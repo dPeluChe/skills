@@ -21,7 +21,7 @@ Magnitudes reales de esta máquina. El orden importa: lo de arriba se regenera s
 | Scratchpads de sesión | `/tmp/claude-*` | 5.2 GB | Agentes descargando, compilando o clonando en su scratchpad | Se resolvió con una regla en el CLAUDE.md global: borrar lo regenerable al terminar y reportar cuánto |
 | Caches de toolchains | `~/go/pkg/mod`, `~/Library/Caches/go-build`, `~/.nvm/.cache`, `~/.cache/uv` | 2 a 10 GB cada uno | Builds y installs | `nvm cache clear` no liberó nada: hubo que borrar `~/.nvm/.cache/{bin,src}` |
 | Docker | build cache, volúmenes anónimos | decenas de GB | `docker compose up` repetidos | Solo build cache y volúmenes **sin nombre**. Las imágenes y los volúmenes con nombre los decide el dueño (pruebas que se retoman) |
-| Xcode | `~/Library/Developer/Xcode/iOS DeviceSupport`, `CoreSimulator/Devices`, `/Library/Developer/CoreSimulator/Caches/dyld` | 5.6 GB por versión de iOS; 21 GB de simuladores; 3.8 GB de dyld | Conectar un iPhone, correr simuladores | DeviceSupport: quedarse con la versión más nueva por dispositivo. dyld requiere sudo |
+| Xcode | `~/Library/Developer/Xcode/iOS DeviceSupport`, `CoreSimulator/Devices`, `/Library/Developer/CoreSimulator/Caches/dyld` | 5.6 GB por versión de iOS; 21 GB de simuladores; 3.8 GB de dyld | Conectar un iPhone, correr simuladores | Ciclo completo y trampas en la sección 6.1 |
 | Versiones viejas del CLI de agentes | `~/.local/share/claude/versions` y similares | ~200 MB por versión | Autoupdate | Conservar las dos últimas y solo con las sesiones cerradas |
 | Descargas | `~/Downloads` | DMGs, zips de cursos, dumps de bases | Humanos | Listar por tipo y antigüedad; el humano decide |
 
@@ -79,6 +79,44 @@ Inventario por gestor y **cruce contra lo que piden los proyectos** antes de bor
 Contexto que vuelve urgente lo último: **macOS 27 es la última versión con Rosetta completo**.
 Todo lo que todavía es x86_64 tiene fecha de caducidad.
 
+### 4.1 Migrar un Homebrew de Intel a `/opt/homebrew`
+
+Típico de una Mac migrada desde una Intel: el `brew` viejo sigue en `/usr/local` y, como
+`/usr/local/bin` va antes que `/usr/bin` en `/etc/paths`, gana comandos del sistema sin que nadie
+lo note (aquí `ssh`, `scp` y `zsh` salían de Intel). Inventario con el propio brew viejo bajo
+Rosetta: `arch -x86_64 /usr/local/bin/brew leaves`, `list --formula`, `list --cask`,
+`services list`.
+
+Lo que dio en esta máquina: 201 fórmulas, **43 leaves** (lo instalado a propósito), 11 de ellas
+ya presentes en el brew nativo y 32 solo en Intel, sin casks ni servicios corriendo. Las 32 caen
+en cuatro grupos, y cada grupo tiene un destino distinto:
+
+| Grupo | Ejemplos | Destino |
+|---|---|---|
+| Ya lo da macOS o otra app | `openssh`, `zsh`, `telnet`, `docker` (lo trae Docker Desktop) | No reinstalar: al irse `/usr/local`, el del sistema toma su lugar |
+| Herramientas del día a día | `ffmpeg`, `wget`, `lazygit`, `yazi`, `git-delta`, `git-lfs`, `imagemagick`, `awscli` | Reinstalar en `/opt/homebrew` **antes** de desinstalar |
+| Versiones viejas de algo que ya está nativo | `postgresql@9.5`, `postgresql@14` (hay `@16` nativo) | No reinstalar, pero respaldar sus datos |
+| Restos de proyectos o pruebas viejas | `aircrack-ng`, `heroku`, `flow`, `cscope`, `sphinx-doc`, `starship` (instalado, nunca cargado) | Preguntar al dueño; por defecto no se reinstalan |
+
+Procedimiento:
+
+1. **Datos primero**: `/usr/local/var` guarda bases de datos de servicios viejos (aquí PostgreSQL
+   9.5 de 2020 y MySQL de 2017, ~70 MB). Un `tar` a un lugar fuera de `/usr/local` antes de
+   cualquier otra cosa.
+2. **Medir uso real**, no solo la lista: qué comandos resuelven hoy a `/usr/local/bin`
+   (`command -v`) y cuáles aparecen en el historial del shell y en scripts de los repos.
+3. **Reinstalar en nativo** la lista aprobada con `/opt/homebrew/bin/brew install ...`.
+4. **Simular la salida** antes de desinstalar: quitar `/usr/local/bin` del PATH en un shell de
+   prueba y correr las herramientas de uso diario. Ojo: `/usr/local/bin` viene de `/etc/paths`,
+   y ahí también viven enlaces que no son de Homebrew (apps que instalan su CLI, como VPNs o
+   runtimes de modelos locales). Esos se quedan.
+5. **Desinstalar** con el script oficial de Homebrew apuntando al prefijo viejo
+   (`uninstall.sh --path=/usr/local`), que corre el humano con sudo.
+6. **Limpiar lo que el script deja**: carpetas de `/usr/local` que no son de nadie (revisar una
+   por una, no borrar `/usr/local` entero) y las líneas del shell que apuntaban ahí.
+7. **Verificar**: `which -a` de cada herramienta, `compaudit` sin carpetas inseguras, tiempo de
+   arranque del shell y `brew doctor` del nativo.
+
 ## 5. El shell: PATH y tiempo de arranque
 
 El `.zshrc` lo carga cada terminal **y cada sesión de agente** (los harnesses toman una copia del
@@ -116,9 +154,7 @@ Checklist que salió de la actualización a 27.2.1:
 - `fdesetup status`, firewall, Gatekeeper, `csrutil authenticated-root status`.
 - `tmutil destinationinfo`: **sin respaldo configurado**. Después de un incidente con pérdida de
   datos, es el hallazgo más importante aunque no libere ni un byte.
-- Command Line Tools vs Xcode: CLT de una versión anterior al sistema con 7 SDKs viejos
-  (~1.4 GB). Ojo: al borrar `/Library/Developer/CommandLineTools`, `softwareupdate` deja de
-  ofrecer la actualización; hay que usar `xcode-select --install`.
+- Command Line Tools y Xcode: ver 6.1.
 - Carga alta en los primeros minutos (macOS 27 reconstruye el índice de Spotlight). Sugerir
   excluir de Spotlight los volúmenes externos y los árboles de código (`node_modules`, `target`):
   los agentes buscan con `rg`, no con Spotlight.
@@ -128,6 +164,53 @@ Checklist que salió de la actualización a 27.2.1:
   intencional. Reportar, no cambiar.
 - Notas de la versión: buscar qué arregla y qué no (en 27.2.1, `curl` y `git` dejaron de aceptar
   ciertos certificados revocados; Mission Control y gestores de barra de menú siguen rotos).
+
+### 6.1 Xcode, Command Line Tools y simuladores
+
+Lo que pasó al llevar Xcode, CLT y simuladores a la versión del sistema nuevo (Xcode 27.2,
+iOS 27.2), en el orden en que conviene hacerlo:
+
+1. **Command Line Tools: verificar antes de borrar.** Las CLT se actualizaron solas en segundo
+   plano con el update del sistema. El plan de "borrar la carpeta y luego `softwareupdate -i`"
+   borró la versión recién instalada, y después `softwareupdate` respondió `No such update`
+   porque el recibo seguía diciendo "instalada". Primero `pkgutil --pkg-info=com.apple.pkg.CLTools_Executables`;
+   si ya es la versión actual, no hay nada que hacer. Instalar la nueva reemplaza la carpeta
+   completa y se lleva los SDKs viejos (de 7 SDKs, 11.1 a 15.5, quedaron solo 26.x y 27.x), así
+   que el `rm` previo sobra. Para reinstalar: `xcode-select --install` (diálogo gráfico que el
+   humano tiene que aceptar; si no lo ve, parece que no pasa nada).
+2. **Mientras tanto nada se rompe** si `xcode-select -p` apunta a `Xcode.app`: `git` y `clang`
+   salen de ahí. Homebrew sí lee la versión de CLT (`brew config`).
+3. **Xcode desde la App Store**: si una versión vieja no abre en el sistema nuevo, actualizarlo.
+   Al abrir, Xcode encola descargas: el simulador de la versión nueva de iOS, a veces **dos
+   builds distintos del mismo iOS** (~8 GB cada uno) y la documentación (~800 MB). Basta un
+   simulador; el resto se cancela y Xcode lo vuelve a pedir si un proyecto lo necesita.
+4. **"Xcode está lento" casi siempre es indexación**: `swift-frontend` y `SWBBuildService`
+   compilando el último proyecto abierto. Revisar procesos y `log show --last 15m` filtrado por
+   `Xcode`, `DeviceHub` y `com.apple.CoreSimulator` antes de concluir que algo falló. Un
+   `ExcUserFault_...CoreSimulatorService` aislado durante la instalación del runtime es ruido.
+5. **Leer las notas de la versión antes de borrar**. En 27.2 se arregló que los runtimes
+   borrados reaparecieran tras reiniciar (borrar antes de esa versión no era confiable), y hay
+   un problema conocido al clonar dispositivos 27.2 que afecta a scripts que clonan simuladores
+   para tests en paralelo (Apple da un `find ... -delete` como workaround).
+6. **Decidir qué runtime viejo sobra con datos, no con intuición**:
+   - qué proyectos apuntan a iPhone (`IPHONEOS_DEPLOYMENT_TARGET` en los `.pbxproj`, `app.json`
+     de Expo) y su mínimo: si todos piden iOS 15 a 18, el simulador nuevo los corre todos y el
+     viejo solo sirve para probar el comportamiento en esa versión concreta;
+   - qué compila Xcode en ese momento (`ps` sobre `swift-frontend`): en este caso eran apps de
+     macOS, que no usan simuladores de iOS;
+   - en qué versión está el teléfono real: estaba en iOS 27.2.1, así que el DeviceSupport de
+     26.6.x ya no servía (Xcode crea uno nuevo al conectar el teléfono).
+7. **Borrar en este orden**: `xcrun simctl runtime delete <id>` se lleva también su cache
+   `dyld` (no hizo falta el `sudo rm` que se había previsto); después
+   `xcrun simctl delete unavailable` limpia los dispositivos que quedaron sin runtime. Antes de
+   borrar el runtime, `/Library/Developer/CoreSimulator/Caches/dyld` se regenera solo cada vez que
+   se usa ese runtime: borrar solo el cache libera espacio por un rato.
+8. **No esperar lo que dice `du`**: los dispositivos marcaban 21 GB y el runtime 7.8 GB, pero el
+   total liberado fue 18 GB, porque los dispositivos comparten bloques con el runtime (clones de
+   APFS). La medida que vale es `df` antes y después.
+9. **Después**: Xcode crea por su cuenta un juego de dispositivos para el runtime nuevo (11, de
+   192 MB en total). Los dispositivos reales (teléfono, reloj) aparecen en la misma lista y
+   nunca se tocan.
 
 ## 7. Reglas de seguridad que salieron del trabajo
 
@@ -148,6 +231,12 @@ Checklist que salió de la actualización a 27.2.1:
    mientras alguien compila Swift, sesiones de agentes vivas.
 8. Confesar el error rápido: un aviso de "reporte antes de borrar" que llega tarde se reporta
    tal cual, con lo que ya se ejecutó.
+9. **zsh no parte variables en palabras**: `for u in $ids` con varios IDs en líneas pasa todo
+   como un solo argumento y `simctl delete` falla con todos. Usar `${(f)ids}` en zsh, un
+   `while read` o la forma nativa de la herramienta (`simctl delete unavailable`). Verificar el
+   resultado, no el código de salida del bucle.
+10. **Un comando que borra y reinstala no va encadenado con `&&`** cuando la reinstalación
+    depende de un servicio externo: si la segunda mitad falla, queda solo el borrado.
 
 ## 8. Propuesta: skill `devbox-steward`
 
