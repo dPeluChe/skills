@@ -1,3 +1,4 @@
 # <path-glob> <kind|*> <until YYYY-MM-DD> <reason>  (flowkit floor-guard)
 scripts/lib/floor-guard.sh * 2027-12-01 the detector's own patterns
 scripts/tests/97-floor-guard.sh * 2027-12-01 fixtures that plant each lowered-bar kind on purpose
+scripts/tests/* gate-softened 2027-12-01 temp-repo fixtures commit with hooks off so the global core.hooksPath never runs inside them
