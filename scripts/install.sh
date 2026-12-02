@@ -55,6 +55,7 @@ case "${1:-}" in
   --docs-health)
     MODE="docs-health"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
   --janitor)
     MODE="janitor"; shift
     while [[ $# -gt 0 ]]; do
