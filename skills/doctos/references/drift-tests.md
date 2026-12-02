@@ -25,7 +25,7 @@ user picks it.
 | env vars a guide lists | every `process.env.X` / `os.environ` read in the source, and `.env.example` | a var read in code, absent from the example; clones failed at boot |
 | a runtime or tool version ("Node 18") | `.nvmrc`, `engines`, the CI matrix | the guide said 18, CI pinned 22, the framework no longer booted on 18 |
 | a table of test files or scripts | the files in `tests/` or `scripts/` | a test added with no row; nobody noticed |
-| commands a doc or skill teaches (`make x`, `cli sub`) | the Makefile targets, the CLI's subcommands | `flowkit docs-health` covers `make`; a CLI needs its own list |
+| commands a doc or skill teaches (`make <target>`, `cli <sub>`) | the Makefile targets, the CLI's subcommands | `flowkit docs-health` covers `make`; a CLI needs its own list |
 | routes or nav entries | the router's route table | a nav link to a page that was deleted |
 
 Write it in the repo's test runner and folder (`src/__tests__/docs-*.test.ts`,
