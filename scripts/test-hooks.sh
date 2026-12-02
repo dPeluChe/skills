@@ -24,6 +24,7 @@
 #   97-floor-guard.sh      floor-guard: a branch must not lower the bar (exit 0/1/2)
 #   97-loc-health.sh       loc-health audit (code lines) + diff-aware loc-warning hook
 #   98-rewire-safety.sh    re-wire keeps baseline classifications and lefthook.yml jobs
+#   99-gate-proofs.sh      gate checks: list + required_proofs by glob; docs-health
 #   99-gate.sh             flowkit gate + pre-push scan of every pushed commit
 #
 # Modules are sourced here in lexical order, in ONE shell, so they share the

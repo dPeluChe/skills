@@ -21,7 +21,13 @@ Executes all fixes identified in the audit.
    - Create docs/README.md with documentation index and writing rules
    - If task-related files were renamed, remind user: "Task folders renamed. Run `/pm-tasks` to audit task content."
 
-4. **Post-clean report:** use the **CLEAN post-clean report format** in `references/report-templates.md` (counts of moved / renamed / created / archived, plus the pm-tasks reminder).
+4. **Verify the repair:** run `flowkit docs-health` when flowkit is installed. Exit 1 lists
+   each link, ignored doc or `make` target that resolves to nothing: fix them before the report,
+   the clean is not done while one is red. Exit 2 means it did not run: say so. Without flowkit,
+   grep the old paths once more. Its notes (backticked paths that name no file) are read, not
+   failed: they often name another repo's docs.
+
+5. **Post-clean report:** use the **CLEAN post-clean report format** in `references/report-templates.md` (counts of moved / renamed / created / archived, plus the pm-tasks reminder).
 
 ### Handling edge cases
 

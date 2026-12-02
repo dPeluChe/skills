@@ -6,22 +6,26 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-usage: flowkit gate [--range <rev-range>] [--full] [--secrets-only] [repo-dir]
+usage: flowkit gate [--range <rev-range>] [--full] [--proofs] [--secrets-only] [repo-dir]
 
-  Scans the commits in <rev-range> for secrets (gitleaks) and runs the lint and
-  typecheck declared in the repo's '## preship config' block of CLAUDE.md.
+  Scans the commits in <rev-range> for secrets (gitleaks) and runs, from the repo's
+  '## preship config' block of CLAUDE.md: lint, typecheck, then each `checks:` entry.
   --range         commits to scan (default: <merge-base with the default branch>..HEAD)
-  --full          also run build: and test:
+  --full          also run build:, test: and the required_proofs
+  --proofs        run the required_proofs whose `when` glob matches a changed file
+                  (the range plus the working tree); implied by --full
   --secrets-only  skip the config commands (CI jobs without the toolchain)
+Every step runs even after a failure, so one run shows every red.
 Exit 0 = every gate green; 1 = a gate failed; 2 = usage error.
 EOF
 }
 
-RANGE="" FULL=0 SECRETS_ONLY=0 TARGET="."
+RANGE="" FULL=0 PROOFS=0 SECRETS_ONLY=0 TARGET="."
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --range) RANGE="${2:?--range needs a value}"; shift 2 ;;
-    --full) FULL=1; shift ;;
+    --full) FULL=1; PROOFS=1; shift ;;
+    --proofs) PROOFS=1; shift ;;
     --secrets-only) SECRETS_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) echo "x gate: unknown option $1" >&2; usage >&2; exit 2 ;;
@@ -73,17 +77,101 @@ else
   fi
 fi
 
-run_key() { # $1 = config key
-  local cmd out
-  cmd="$(fk_config_get "$1")"
-  if [[ -z "$cmd" ]]; then
-    report - "$1: not declared in the preship config"
-  elif out="$( (eval "$cmd") 2>&1 )"; then
-    report ok "$1: $cmd"
+run_cmd() { # $1 = label, $2 = command
+  local out
+  if out="$( (eval "$2") 2>&1 )"; then
+    report ok "$1: $2"
   else
     printf '%s\n' "$out" | tail -15 | sed 's/^/    /'
-    report x "$1: $cmd"
+    report x "$1: $2"
   fi
+}
+
+run_key() { # $1 = config key
+  local cmd
+  cmd="$(fk_config_get "$1")"
+  if [[ -z "$cmd" ]]; then report - "$1: not declared in the preship config"
+  else run_cmd "$1" "$cmd"; fi
+}
+
+yaml_unquote() { sed 's/[[:space:]]#.*$//; s/[[:space:]]*$//; s/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'; }
+
+config_list() { # $1 = key; items of a "key:\n  - item" list, one per line
+  fk_config_block . | awk -v k="$1" '
+    $0 ~ "^" k ":[ \t]*(#.*)?$" { inb = 1; next }
+    inb && /^[^ \t#]/ { inb = 0 }
+    inb && /^[ \t]+-[ \t]+/ { sub(/^[ \t]+-[ \t]+/, ""); print }' | yaml_unquote
+}
+
+config_proofs() { # required_proofs items -> "when<US>run" (a missing when = always)
+  # US (\037), not TAB: read collapses a leading whitespace IFS, losing an empty when
+  fk_config_block . | awk '
+    function flush() { if (run != "") printf "%s\037%s\n", when, run; when = ""; run = "" }
+    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); return s }
+    /^required_proofs:[ \t]*(#.*)?$/ { inb = 1; next }
+    inb && /^[^ \t#]/ { inb = 0; flush() }
+    !inb { next }
+    /^[ \t]+-[ \t]/ { flush(); sub(/-[ \t]+/, "") }
+    /^[ \t]*when:/ { when = val($0) }
+    /^[ \t]*run:/ { run = val($0) }
+    END { flush() }' | while IFS=$'\037' read -r w r; do
+      printf '%s\037%s\n' "$(printf '%s' "$w" | yaml_unquote)" "$(printf '%s' "$r" | yaml_unquote)"
+    done
+}
+
+expand_braces() { # $1 = glob; one alternative per line ("a/{b*,c}" -> a/b*, a/c), nesting ok
+  local g="$1" pre body post depth i ch start alt
+  [[ "$g" != *"{"* ]] && { printf '%s\n' "$g"; return; }
+  pre="${g%%\{*}"; body="${g#*\{}"; depth=1; start=0
+  for (( i = 0; i < ${#body}; i++ )); do
+    ch="${body:i:1}"
+    [[ "$ch" == "{" ]] && depth=$((depth + 1))
+    [[ "$ch" == "}" ]] && { depth=$((depth - 1)); [[ "$depth" == 0 ]] && break; }
+  done
+  [[ "$depth" != 0 ]] && { printf '%s\n' "$g"; return; }
+  post="${body:i+1}"; body="${body:0:i}"
+  depth=0; start=0
+  for (( i = 0; i <= ${#body}; i++ )); do
+    ch="${body:i:1}"
+    if [[ $i -eq ${#body} || ( "$ch" == "," && $depth -eq 0 ) ]]; then
+      alt="${body:start:i-start}"; start=$((i + 1))
+      expand_braces "$pre$alt$post"
+    elif [[ "$ch" == "{" ]]; then depth=$((depth + 1))
+    elif [[ "$ch" == "}" ]]; then depth=$((depth - 1))
+    fi
+  done
+}
+
+glob_hits() { # $1 = when glob, stdin = files; prints the first matching file
+  local -a alts=(); local a f
+  while IFS= read -r a; do alts+=("$a"); done < <(expand_braces "$1")
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    for a in "${alts[@]}"; do
+      # shellcheck disable=SC2053  # $a is a glob on purpose
+      [[ "$f" == $a ]] && { printf '%s\n' "$f"; return 0; }
+    done
+  done
+  return 1
+}
+
+changed_files() { # the range plus staged and unstaged changes
+  { [[ -n "$RANGE" ]] && git -c core.quotePath=false diff --name-only "$RANGE" 2>/dev/null
+    git -c core.quotePath=false diff --name-only HEAD 2>/dev/null; } | sort -u
+}
+
+run_proofs() {
+  local proofs files w r hit
+  proofs="$(config_proofs)"
+  [[ -z "$proofs" ]] && { report - "proofs: no required_proofs declared"; return 0; }
+  files="$(changed_files)"
+  while IFS=$'\037' read -r w r; do
+    [[ -z "$r" ]] && continue
+    if [[ -z "$w" ]]; then hit="always"
+    else hit="$(glob_hits "$w" <<<"$files")"; fi
+    if [[ -z "$hit" ]]; then report - "proof ($w): no changed file matches, not required"
+    else run_cmd "proof (${w:-always})" "$r"; fi
+  done <<<"$proofs"
 }
 
 if [[ "$SECRETS_ONLY" == 0 ]]; then
@@ -92,10 +180,14 @@ if [[ "$SECRETS_ONLY" == 0 ]]; then
   else
     run_key lint
     run_key typecheck
+    while IFS= read -r c; do
+      [[ -n "$c" ]] && run_cmd check "$c"
+    done < <(config_list checks)
     if [[ "$FULL" == 1 ]]; then
       run_key build
       run_key test
     fi
+    [[ "$PROOFS" == 1 ]] && run_proofs
   fi
 fi
 

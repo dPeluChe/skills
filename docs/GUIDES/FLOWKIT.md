@@ -26,7 +26,11 @@ flowkit unhook     # clean removal from the current repo: stubs, OUR configs, OU
 flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pending);
                    # inside a wired repo it also refreshes that repo's lefthook remotes cache
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
-                   # lint/typecheck from the preship config (--full, --range A..B, --secrets-only)
+                   # lint/typecheck + the checks: list from the preship config; --full adds
+                   # build/test and the required_proofs whose `when` glob matches a changed
+                   # file (--proofs alone runs just those; --range A..B, --secrets-only)
+flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets that do not
+                     # exist (exit 0/1/2; history folders skipped; prose paths are notes)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);

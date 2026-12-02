@@ -18,6 +18,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/verify.sh` | `--verify`: effective hook state plus the canary panel |
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
+| `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets (exit 0/1/2) |
 | `lib/floor-guard.sh` | `--floor-guard`: diff-scoped check that a branch does not lower the bar (exit 0/1/2) |
 | `lib/ci.sh` | `--ci`: stamp the caller of the reusable gate workflow |
 | `.lefthook/<hook>/*.sh` | the hook jobs, served to consumers from the remote clone |
