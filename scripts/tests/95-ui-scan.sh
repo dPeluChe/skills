@@ -4,7 +4,6 @@
 
 US="$TMP/ui-scan"
 make_repo "$US"
-uc() { git -C "$US" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
 mkdir -p "$US/src" "$US/src/__tests__"
 cat > "$US/src/Page.tsx" <<'TSX'
 export function Page() {
@@ -23,7 +22,7 @@ export function Page() {
 }
 TSX
 printf 'it("x", () => { window.alert("test only"); });\n' > "$US/src/__tests__/page.test.tsx"
-uc add -A; uc commit -qm init
+git_t "$US" add -A; git_t "$US" commit -qm init
 
 "$FLOWKIT" ui-scan "$US" > "$TMP/us1.log" 2>&1; rc=$?
 m="$(missing_lines "$TMP/us1.log" 'x ui-scan: ' 'UI-01-' 'UI-02-' 'UI-07-' 'UI-10-' 'UI-16-')"
@@ -37,7 +36,7 @@ fi
 id="$(grep -oE 'UI-10-[0-9a-f]{6}' "$TMP/us1.log" | head -1)"
 sed -i.bak 's/^export function Page() {$/\/\/ moved down a line\nexport function Page() {/' "$US/src/Page.tsx" && rm -f "$US/src/Page.tsx.bak"
 mkdir -p "$US/.ui-review"; printf -- '- %s accepted: placeholder until the docs page exists\n' "$id" > "$US/.ui-review/ignore.md"
-uc add -A; uc commit -qm "move lines, accept one"
+git_t "$US" add -A; git_t "$US" commit -qm "move lines, accept one"
 "$FLOWKIT" ui-scan "$US" > "$TMP/us2.log" 2>&1
 if [[ -n "$id" ]] && ! grep -q -- "$id" "$TMP/us2.log" && grep -q 'ignored: 1 finding' "$TMP/us2.log" \
    && grep -q "$(grep -oE 'UI-07-[0-9a-f]{6}' "$TMP/us1.log")" "$TMP/us2.log"; then
@@ -49,8 +48,7 @@ fi
 CLEAN="$TMP/ui-scan-clean"
 make_repo "$CLEAN"
 printf 'export const A = () => <button className="focus-visible:ring-2">Save changes</button>;\n' > "$CLEAN/A.tsx"
-git -C "$CLEAN" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null add -A
-git -C "$CLEAN" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null commit -qm init
+git_t "$CLEAN" add -A; git_t "$CLEAN" commit -qm init
 "$FLOWKIT" ui-scan "$CLEAN" > "$TMP/us3.log" 2>&1; rc=$?
 if [[ "$rc" -eq 0 ]] && grep -q 'ok ui-scan: no candidates' "$TMP/us3.log"; then
   ok "ui-scan: clean source exits 0"
@@ -60,3 +58,9 @@ fi
 
 "$FLOWKIT" ui-scan "$TMP/not-a-repo-ui" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "ui-scan: not a git repo exits 2"; else nope "ui-scan: non-repo exit $rc, want 2"; fi
+
+lib="$(dirname "$FLOWKIT")/../scripts/lib/ui-scan.sh"; doc="$(dirname "$FLOWKIT")/../skills/ui-review/references/signs.md"
+code_ids="$( { grep -oE '^UI-[0-9]{2}' "$lib"; grep -oE '_ui_emit UI-[0-9]{2}' "$lib" | cut -d' ' -f2; } | sort -u)"
+doc_ids="$(grep -oE '^\| UI-[0-9]{2}' "$doc" | cut -c3- | sort -u)"
+if [[ -n "$code_ids" && "$code_ids" == "$doc_ids" ]]; then ok "ui-scan: rule ids in the script match the signs.md Auto table"
+else nope "ui-scan: rule ids drift between ui-scan.sh and signs.md: $(diff <(echo "$code_ids") <(echo "$doc_ids") | grep '^[<>]' | tr '\n' ' ')"; fi

@@ -46,26 +46,22 @@ know is searched for and reported with its own `DG-` id.
 ## Step 2: rendered page (layer 2, when a browser is available)
 
 Open the target at 390px and 1280px, in light and dark when both exist (Chrome, the Exegol
-browser, or Playwright if the repo has it). Load `references/rendered.md` for the checks and
-the computed-style snippet: contrast of real text on its real background, focus visible on
-keyboard, horizontal overflow, tap targets, line length, type steps, states (empty, loading,
-error) reachable from the page, console errors.
+browser, or Playwright if the repo has it). Load `references/rendered.md` and run its checks
+and computed-style snippet.
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
 unverified. Never infer a contrast ratio from class names. Do not start the app yourself if the
 repo or the user says the owner runs it; ask for a URL instead.
 
-Optional, only if the user asks for it or the repo already uses it: Impeccable's detector.
-`references/rendered.md` has the pinned command with telemetry off; its exit 1 is "did not
-run", never "clean".
+Impeccable's detector is optional and runs only as `references/rendered.md` says.
 
 ## Step 3: judgment (layer 3)
 
-Load `references/signs.md` § Judgment and walk the screen against it: is the palette from the
-product's world or a default, does the hero open with the subject or with the stock big-number
-treatment, is there one memorable move, is copy specific, do structural devices encode
-information, is a gradient or glow doing a job. Then the swap test: replace the product name
-with a competitor's. If the screen still fits, it is template.
+Load `references/signs.md` § Judgment and walk the screen against it, swap test last.
+
+A source review does not build or typecheck. Missing generated files, imports that do not
+resolve or framework errors go under "Not verified" as one line, never into the ledger: this
+review is about what people see.
 
 Judgment findings get a `J-` id from a short slug of what and where (`J-hero-generic-stat`), so
 the next run can match them.

@@ -66,7 +66,7 @@ Usage: flowkit <subcommand>
              next version. Exit 0/1/2; the changelog skill folds them
   design-health [path]  does DESIGN.md still tell the truth: frontmatter, spec section
              order, token refs, @-file refs; notes for colors no style file has. Exit 0/1/2
-  ui-scan [path]  layer 1 of the ui-review skill: greps tracked UI source for 20 signs of
+  ui-scan [path]  layer 1 of the ui-review skill: greps tracked UI source for signs of
              default-generated screens, each with a stable finding id; ids in
              .ui-review/ignore.md are dropped. Candidates, not verdicts. Exit 0/1/2
   gate       run this repo's gates in one command: secret scan over the commits since the
