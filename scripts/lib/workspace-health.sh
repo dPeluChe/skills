@@ -28,10 +28,13 @@ _wh_declared() { # $1 = parent dir, $2 = child folder; 0 when the parent indexes
   grep -qE "\"path\"[[:space:]]*:[[:space:]]*\"(\./)?$2/?\"" "$1"/*.code-workspace 2>/dev/null
 }
 
-_wh_slug() { # remote url -> owner/name
-  local u="${1%.git}"
-  u="${u#*github.com[:/]}"; u="${u#*gitlab.com[:/]}"; u="${u#*bitbucket.org[:/]}"
-  printf '%s' "$u"
+_wh_slug() { # remote url -> owner/name, lowercased (hosts treat owner and name case-insensitively)
+  local u="${1%/}"; u="${u%.git}"
+  case "$u" in
+    *://*) u="${u#*://}"; u="${u#*/}" ;;
+    *@*:*) u="${u#*:}" ;;
+  esac
+  printf '%s' "$u" | tr '[:upper:]' '[:lower:]'
 }
 
 _wh_state() { # $1 = sub-repo -> "; "-joined branch, dirty, ahead/behind, docs and hooks notes
@@ -102,7 +105,9 @@ run_workspace_health() {
   done
   if [[ -f repos.txt ]]; then
     local folder repo listed=" " slug
-    while read -r folder repo _; do
+    while read -r folder repo _ || [[ -n "$folder" ]]; do
+      repo="${repo%$'\r'}"; [[ "$repo" == \#* ]] && repo=""
+      repo="$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')"
       [[ -z "$folder" || "$folder" == \#* ]] && continue
       listed+="$folder "
       slug="-"
@@ -121,8 +126,8 @@ run_workspace_health() {
     for i in "${!subs[@]}"; do printf '         %s %s\n' "${subs[$i]}" "${slugs[$i]}"; done
   fi
   local dups
-  dups="$(for i in "${!subs[@]}"; do printf '%s %s\n' "${subs[$i]}" "${slugs[$i]}"; done \
-          | awk '$2 != "" { n[$2]++; f[$2] = f[$2] " " $1 } END { for (k in n) if (n[k] > 1) print k ":" f[k] }')"
+  dups="$(for i in "${!subs[@]}"; do printf '%s\t%s\n' "${subs[$i]}" "${slugs[$i]}"; done \
+          | awk -F'\t' '$2 != "" { n[$2]++; f[$2] = f[$2] " " $1 } END { for (k in n) if (n[k] > 1) print k ":" f[k] }')"
   [[ -n "$dups" ]] && while IFS= read -r s; do echo "   note: same remote cloned twice: $s (intended, or a stale copy?)"; done <<<"$dups"
 
   # 3. what the root itself tracks: git's own pathspecs apply the allowlist
@@ -163,7 +168,7 @@ run_workspace_health() {
   tracked="$(git -c core.quotePath=false ls-files)"
   for d in "${_WH_OTHERS[@]}"; do
     [[ "$d" == .* ]] && continue
-    grep -q "^$d/" <<<"$tracked" || stray+=("$d")
+    awk -v p="$d/" 'index($0, p) == 1 { f = 1; exit } END { exit !f }' <<<"$tracked" || stray+=("$d")
   done
   [[ ${#stray[@]} -gt 0 ]] && echo "   note: folders at the root that are not repos and not tracked: ${stray[*]} (work that belongs in a sub-repo?)"
 

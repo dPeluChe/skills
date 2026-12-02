@@ -5,12 +5,14 @@
 WS="$TMP/wh-ws"
 mkdir -p "$WS"; git -C "$WS" init -q
 for r in alpha beta; do
-  make_repo "$WS/$r"; git -C "$WS/$r" remote add origin "https://github.com/acme/$r.git"
+  make_repo "$WS/$r"
+  [[ "$r" == alpha ]] && url="git@github-work:acme/alpha.git/" || url="https://github.com/acme/$r.git"
+  git -C "$WS/$r" remote add origin "$url"
   printf 'lefthook\n' > "$WS/$r/lefthook.yml"; printf '# %s\n' "$r" > "$WS/$r/CLAUDE.md"
   git_t "$WS/$r" add -A; git_t "$WS/$r" commit -qm docs
 done
 printf '*\n!.gitignore\n!README.md\n!repos.txt\n!lefthook.yml\n!.workspace-allowed\n' > "$WS/.gitignore"
-printf 'alpha acme/alpha\nbeta  acme/beta\n' > "$WS/repos.txt"
+printf 'alpha Acme/Alpha   # api\r\nbeta  acme/beta' > "$WS/repos.txt"
 printf '.gitignore\nREADME.md\nrepos.txt\nlefthook.yml\n.workspace-allowed\n' > "$WS/.workspace-allowed"
 # shellcheck disable=SC2016  # literal hook text
 printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' > "$WS/lefthook.yml"
@@ -19,7 +21,7 @@ git_t "$WS" add -A; git_t "$WS" commit -qm index
 
 "$FLOWKIT" workspace-health "$WS" > "$TMP/wh1.log" 2>&1; rc=$?
 if [[ "$rc" -eq 0 ]] && grep -q 'ok workspace-health: the root indexes 2 sub-repos' "$TMP/wh1.log" && ! grep -q 'note:' "$TMP/wh1.log"; then
-  ok "workspace-health: a full workspace (ignore-all, repos.txt, allowlist, lock-root, map) is clean"
+  ok "workspace-health: a full workspace is clean (repos.txt with CRLF, inline comment, no final newline, mixed case; SSH alias remote)"
 else
   nope "workspace-health: healthy workspace flagged (rc=$rc, see $TMP/wh1.log)"
 fi
