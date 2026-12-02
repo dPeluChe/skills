@@ -8,7 +8,7 @@
     {
       "name": "dpeluche",
       "source": "./",
-      "description": "Eleven agent skills: kickoff, doctos, pm-tasks, standup, preship, deploy-doctor, coding-standards, changelog, design-guide, ui-review and humanize."
+      "description": "Twelve agent skills: kickoff, doctos, pm-tasks, standup, preship, deploy-doctor, coding-standards, changelog, design-guide, ui-review, humanize and deps-review."
     }
   ],
   "description": "Agent skills born from real workflows."

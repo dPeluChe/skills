@@ -38,7 +38,7 @@ case "${1:-}" in
   --upgrade) MODE="upgrade"; shift ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--changelog|--ui-scan|--workspace-health)
+  --loc-health|--docs-health|--design-health|--changelog|--ui-scan|--workspace-health|--deps-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
@@ -101,7 +101,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan ci; do
   # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -124,6 +124,7 @@ case "$MODE" in
   floor-guard) run_floor_guard "${TARGET_REPO:-.}" ;;
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;
+  deps-scan) run_deps_scan "${TARGET_REPO:-.}" ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
   text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;

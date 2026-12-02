@@ -18,6 +18,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/verify.sh` | `--verify`: effective hook state plus the canary panel |
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
+| `lib/deps-scan.sh` + `lib/deps_scan.py` | `--deps-scan`: manifests and package-lock read offline, app-cost signals from source; `python3 -I`; never installs or calls the network (exit 0/1/2) |
 | `lib/workspace-health.sh` | `--workspace-health`: root repo vs the sub-repos cloned in it: ignore, repos.txt, allowlist, lock-root, map, per-repo state (exit 0/1/2) |
 | `lib/text-scan.sh` + `lib/text_scan.py` | `--text-scan`: one file or stdin, EN/ES; word tiers read from the ```` ```tiers ```` blocks in `skills/humanize/references`; `python3 -I` (exit 0/1/2) |
 | `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets (exit 0/1/2) |

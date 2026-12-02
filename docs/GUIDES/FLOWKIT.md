@@ -31,6 +31,9 @@ flowkit gate       # the repo's gates as one command: secret scan over the branc
                    # file (--proofs alone runs just those; --range A..B, --secrets-only)
 flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets that do not
                      # exist (exit 0/1/2; history folders skipped; prose paths are notes)
+flowkit deps-scan [path]  # offline: lockfiles, install scripts, non-registry sources, client-bundle
+                     # secrets, remote fonts, privacy page; questions for billed APIs and SMS;
+                     # lists what it could not assess (advisories, canary) (exit 0/1/2)
 flowkit workspace-health  # a root repo that indexes sub-repos: root ignores them, repos.txt
                      # matches the clones and their remotes, .workspace-allowed, lock-root job,
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)
@@ -64,7 +67,7 @@ that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION p
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all eleven skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)
