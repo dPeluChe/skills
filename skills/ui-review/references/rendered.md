@@ -23,6 +23,7 @@
 | Icons, input borders, focus rings against their surface | 3:1 | broken for focus, friction otherwise |
 | Keyboard focus | every interactive element shows a visible ring when tabbed to | broken |
 | Horizontal overflow | `scrollWidth <= innerWidth` at 390 | broken |
+| Inner scrollers | no element besides the page scrolls (`scrollWidth > clientWidth` or `scrollHeight > clientHeight` with `overflow` auto or scroll), at 390 and 1280 | friction |
 | Tap targets | at least 40px desktop, 44px touch | friction |
 | Body line length | 45 to 75 characters, never over 80 | friction |
 | Type steps | at most 5 sizes on a screen, neighbours at least 1.25 apart | polish |

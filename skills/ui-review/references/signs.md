@@ -51,6 +51,8 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
+| UI-30 | Horizontal scroll area with a visible scrollbar (`overflow-x-auto`) | friction | wrap into rows or a grid; a carousel hides its bar and has arrows or dots; a wide table stacks rows as cards on phones. See **Scrolling** below |
+| UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
 
 ## Auto, needs the rendered page
 
@@ -93,6 +95,13 @@ Each needs a location and a reason in the finding.
   a buyer needs at that point (lead time, minimum order, deposit, delivery area, hours).
   Keep steps only when the order of steps is the information, and then say what each one
   takes from the user.
+- **Scrolling.** The page is the only thing that scrolls, and only vertically. No visible
+  horizontal scrollbar anywhere: content that does not fit wraps, a gallery is a carousel with
+  its bar hidden plus arrows or dots, a wide table becomes stacked rows on a phone. No second
+  vertical scroller inside the page: a sidebar that runs long collapses its groups or sticks
+  and fits, a panel grows with its content, and a modal that needs to scroll wants to be a
+  page or a step. Real exceptions are few and get a waiver: a chat transcript, a log or code
+  viewer, the option list of a select or combobox.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty

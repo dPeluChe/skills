@@ -149,3 +149,17 @@ git_t "$UP" add -A; git_t "$UP" commit -qm init
 if grep -q 'UI-29-.*Steps.tsx' "$TMP/us7.log" && ! grep -qE 'Order.tsx|Nav.tsx' "$TMP/us7.log"; then
   ok "ui-scan: 'how it works' heading flagged (UI-29); a functional order section and a nav link are clean"
 else nope "ui-scan: UI-29 (see $TMP/us7.log)"; fi
+
+US="$TMP/ui-scroll"; make_repo "$US"; mkdir -p "$US/src"
+printf 'export const G = () => <div className="flex gap-4 overflow-x-auto snap-x"><img loading="lazy" src="a.webp" /></div>;\n' > "$US/src/Gallery.tsx"
+printf 'export const C = () => <div className="flex overflow-x-auto snap-x scrollbar-none"><img loading="lazy" src="a.webp" /></div>;\n' > "$US/src/Carousel.tsx"
+printf 'export const A = () => <aside className="w-64 h-screen overflow-y-auto">menu</aside>;\n' > "$US/src/Sidebar.tsx"
+printf 'export const P = () => <div className="max-h-96 overflow-y-auto">rows</div>;\n' > "$US/src/Panel.tsx"
+printf 'export const L = () => <main className="flex-1 overflow-y-auto">page</main>;\n' > "$US/src/Layout.tsx"
+printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-auto">opts</ul>;\n' > "$US/src/Select.tsx"
+git_t "$US" add -A; git_t "$US" commit -qm init
+"$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
+if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Select.tsx' "$TMP/us8.log"; then
+  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main area and listbox are clean"
+else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
