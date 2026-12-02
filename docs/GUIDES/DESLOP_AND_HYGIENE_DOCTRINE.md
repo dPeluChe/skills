@@ -1,6 +1,6 @@
 # Writing and doc-hygiene doctrine
 
-Field-tested principles behind the `writer` and `doctos` skills. This is the WHY, kept in one
+Field-tested principles behind the `humanize` and `doctos` skills. This is the WHY, kept in one
 place so it survives across sessions and is shareable. It does not restate the rules; it points to
 where each is enforced. When a principle and a skill disagree, the skill is the source of truth and
 this doc is stale: fix it.
@@ -12,12 +12,12 @@ All of this came from applying the rules at scale and watching them break, not f
 Almost no human reaches for an em dash while writing, so it is the single strongest "an AI wrote
 this" marker and it reads badly to nearly everyone. The ban is universal, not a per-author
 preference: it holds for prose everywhere, including this repo's own docs, the skills' own text,
-and Claude's replies. Enforced in `skills/writer/SKILL.md` (Formatting slop) and declared for
+and Claude's replies. Enforced in `skills/humanize/SKILL.md` (Formatting slop) and declared for
 Antonio's content in `dpeluche.dev/docs/profile/10-editorial-rules.md`.
 
 Carve-out: an em dash is not always prose. A UI glyph or empty-value marker (`{x || "—"}`), a
 cell marker, code, and code comments are out of scope; converting them is a bug. See
-`skills/writer/references/em-dash.md`.
+`skills/humanize/references/em-dash.md`.
 
 ## Audit the emitted output, not the source
 
@@ -25,7 +25,7 @@ To count a tell, grep the artifact a reader actually gets (rendered page, genera
 installed prompt), never the source. Source over-counts (tells in doc-comments or dead code that
 never render) and under-counts (tells interpolated from a `package.json` / `Cargo.toml`
 description spliced into a header). This is the general form of "verify by rendering". Enforced in
-`skills/writer/references/em-dash.md` and the repo-wide detect steps of `writer/SKILL.md`. One
+`skills/humanize/references/em-dash.md` and the repo-wide detect steps of `humanize/SKILL.md`. One
 value can also live at several config layers (a Next.js title in `layout.tsx` and again in a route
 `page.tsx`): grep the tree for the value, not the one file you expect it in.
 
@@ -38,21 +38,21 @@ punctuation edit must never touch: the set of years and numbers, table shape (co
 count), and link targets. A range is the sharpest case: an em dash between two years is a range and
 goes to an en dash, never to prose punctuation; `2006 — 2015` turned into `2006: 2015` is a
 corrupted fact, irreversible without the source. Run invariant checks as a required last step, not
-a suggestion. Enforced in `skills/writer/references/em-dash.md`.
+a suggestion. Enforced in `skills/humanize/references/em-dash.md`.
 
 ## Structure is durable; words rotate
 
 Structural tells (binary contrast, rule of three, false agency, additive escalation, fake-profound
 kicker) come from how models are trained and do not expire. Word ban-lists rotate quarterly with
 the model. Weight structure as the primary signal, word-lists as secondary. A single structural
-rule does more than ten banned words. Enforced in `writer/SKILL.md` (patterns table is primary)
+rule does more than ten banned words. Enforced in `humanize/SKILL.md` (patterns table is primary)
 and `references/vocabulary.md`.
 
 ## Spanish slop is not a port of English slop
 
 English slop has its own rare vocabulary (delve); Spanish slop reuses ordinary words (impulsar,
 abordar, integral), so a single Spanish word is a weaker signal. Raise the co-occurrence threshold
-in Spanish and lean on structure. Enforced in `skills/writer/references/spanish.md`.
+in Spanish and lean on structure. Enforced in `skills/humanize/references/spanish.md`.
 
 ## Name the destination, not just the ban
 
@@ -73,7 +73,7 @@ lean and the long lists live in references loaded on demand.
 
 `docs/JOURNAL/` and `docs/ARCHIVED/`, changelogs, and commit messages are born-historical: they
 record a moment. Editing them, even to remove a tell, falsifies the record. Detect may note; edit
-skips. Enforced in `writer/SKILL.md` (Boundaries) and `doctos/SKILL.md`.
+skips. Enforced in `humanize/SKILL.md` (Boundaries) and `doctos/SKILL.md`.
 
 ## Not every repo's documents are docs about a system
 
@@ -109,6 +109,6 @@ human and agent writing, unlabeled.
 
 Every rule above earns its place by preventing a real failure or removing a real ambiguity, not by
 being complete. Keep the always-loaded `SKILL.md` lean and push detail into references loaded on
-demand (this is why writer's core barely grew while its capability multiplied). If a skill's single
+demand (this is why humanize's core barely grew while its capability multiplied). If a skill's single
 file approaches the repo LOC limit (`doctos` is the one to watch), split it into references the way
-`writer` is split.
+`humanize` is split.

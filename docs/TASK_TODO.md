@@ -1,7 +1,7 @@
 # skills: Task TODO
 
 > Roadmap **público** de flowkit y la mecánica de las agent skills (tooling
-> verificable). El material **editorial** (writer, social-posts, la voz de
+> verificable). El material **editorial** (humanize, social-posts, la voz de
 > Antonio, estrategia de anuncios) vive privado en `dpeluche.dev/docs/TASK_TODO.md`.
 > Lo terminado va al journal (`docs/JOURNAL/`), no aquí.
 

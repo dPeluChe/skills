@@ -56,7 +56,7 @@ the draft and run the checks again. For detect requests, check only the "Detect"
 
 ## Invocation mode
 
-23. Standalone: full edited draft plus **What changed** plus exit status. Embedded (another skill called writer): finished prose ONLY, no What-changed, no findings list, no status line (unless BLOCKED, as a single `WARN writer:` trailing line)?
+23. Standalone: full edited draft plus **What changed** plus exit status. Embedded (another skill called humanize): finished prose ONLY, no What-changed, no findings list, no status line (unless BLOCKED, as a single `WARN humanize:` trailing line)?
 
 ## At-scale sweep (whole-repo em-dash purge, see references/em-dash.md)
 

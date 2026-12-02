@@ -26,23 +26,37 @@ words into the model's attention. On a prompt, keep a few Tier-1 words plus a PO
 ("concrete over abstract"); the cut is by mechanism, not by token budget. On a linter or reference
 there is no attention to spend, so the full list is fine.
 
+The `tiers` blocks are read by `flowkit text-scan` as written: `~term (note)` is judgment only (the
+scanner skips it, the note decides), `word*` matches its inflections, `cluster: N` is the Tier 2
+threshold per paragraph. Edit the block, not a copy of it.
+
 **Tier 1, flag on a single occurrence** (rarely written by a human unprompted):
-delve, foster, leverage, utilize, facilitate, empower, tapestry, realm, beacon,
-paradigm shift, game changer, ever-evolving, multifaceted, supercharge, underscore (figurative),
-this is huge, this changes everything.
+```tiers
+tier1: delve, foster, leverage, utilize, facilitate, empower, tapestry, realm, beacon,
+  paradigm shift, game changer, ever-evolving, multifaceted, supercharge,
+  ~underscore (figurative), this is huge, this changes everything
+```
 
 **Tier 2, flag only at 2 or more per paragraph** (legitimate in isolation, slop in a cluster):
-robust, seamless, streamline, crucial, pivotal, transformative, elevate, embark, harness,
-vibrant, meticulous, intricate, paramount, testament, boasts, showcase, showcasing,
-landscape (figurative), cutting-edge.
+```tiers
+cluster: 2
+tier2: robust, seamless, streamline, crucial, pivotal, transformative, elevate, embark, harness,
+  vibrant, meticulous, intricate, paramount, testament, boasts, showcase, showcasing,
+  ~landscape (figurative), cutting-edge
+```
 
 **Tier 3, never flag alone, count only inside a cluster:**
-key, important, comprehensive, various, ensure, enhance, significantly, essential, powerful.
+```tiers
+tier3: key, important, comprehensive, various, ensure, enhance, significantly, essential,
+  powerful
+```
 
 **Often-empty phrases** (structural, treat as Tier 1 when they open or pad a sentence):
-it's worth noting, it's important to note, at the end of the day, at its core, in today's world,
-in the age of, when it comes to, in terms of, with regard to, the reality is, the truth is,
-in order to, going forward, let's dive in.
+```tiers
+empty: it's worth noting, it's important to note, at the end of the day, at its core,
+  in today's world, in the age of, when it comes to, in terms of, with regard to, the reality is,
+  the truth is, in order to, going forward, let's dive in
+```
 
 **Era note, 2025 and later tells.** The current wave leans on: emphasizing, enhance, highlighting,
 showcasing, ensuring. These are participles that fake analysis. Weight them higher today than a

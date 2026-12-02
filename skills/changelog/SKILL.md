@@ -94,4 +94,4 @@ that tags releases.
 - No push, tag, `gh release` or deploy: preship and the repo's release guide own those.
 - Released sections are history: fixes go in the next release, never by rewriting a tagged one.
 - Writing quality: this skill keeps notes short and literal; when the user wants them
-  polished, suggest the writer skill instead of rewriting here.
+  polished, suggest the humanize skill instead of rewriting here.

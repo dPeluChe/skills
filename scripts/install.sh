@@ -29,6 +29,7 @@ HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
 VERIFY_ONLY=0; VERIFY_FAILED=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+TS_ARGS=()
 
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
@@ -60,6 +61,10 @@ case "${1:-}" in
         *) TARGET_REPO="$1"; shift ;;
       esac
     done
+    ;;
+  --text-scan)
+    MODE="text-scan"; shift
+    TS_ARGS=("$@"); set --
     ;;
   --floor-guard)
     MODE="floor-guard"; shift
@@ -96,7 +101,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan ci; do
   # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -120,6 +125,7 @@ case "$MODE" in
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
+  text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
   ui-scan) run_ui_scan "${TARGET_REPO:-.}" ;;
