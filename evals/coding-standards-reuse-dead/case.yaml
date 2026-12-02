@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: coding-standards-reuse-dead
+tags: [coding-standards]
+context:
+  scaffold_script: fixture.sh
