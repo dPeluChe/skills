@@ -166,7 +166,7 @@ run_workspace_health() {
   # 5. folders at the root that are neither a sub-repo nor tracked
   local d tracked stray=()
   tracked="$(git -c core.quotePath=false ls-files)"
-  for d in "${_WH_OTHERS[@]}"; do
+  for d in ${_WH_OTHERS[@]+"${_WH_OTHERS[@]}"}; do
     [[ "$d" == .* ]] && continue
     awk -v p="$d/" 'index($0, p) == 1 { f = 1; exit } END { exit !f }' <<<"$tracked" || stray+=("$d")
   done
