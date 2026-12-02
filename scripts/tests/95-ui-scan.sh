@@ -67,3 +67,32 @@ code_ids="$( { grep -oE '^UI-[0-9]{2}' "$lib"; grep -oE '_ui_emit UI-[0-9]{2}' "
 doc_ids="$(grep -oE '^\| UI-[0-9]{2}' "$doc" | cut -c3- | sort -u)"
 if [[ -n "$code_ids" && "$code_ids" == "$doc_ids" ]]; then ok "ui-scan: rule ids in the script match the signs.md Auto table"
 else nope "ui-scan: rule ids drift between ui-scan.sh and signs.md: $(diff <(echo "$code_ids") <(echo "$doc_ids") | grep '^[<>]' | tr '\n' ' ')"; fi
+
+UH="$TMP/ui-house"; make_repo "$UH"; mkdir -p "$UH/src"
+cat > "$UH/src/Users.tsx" <<'TSX'
+export function Users({ rows }) {
+  return (
+    <section>
+      <button title="Add user"><PlusIcon /> Add user</button>
+      <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td></tr>)}</tbody></table>
+    </section>
+  );
+}
+TSX
+cat > "$UH/src/Invoices.tsx" <<'TSX'
+export function Invoices({ rows }) {
+  if (rows.length === 0) return <EmptyState title="No invoices yet" />;
+  return (
+    <Card title="Invoices">
+      <Tooltip content="New invoice"><button aria-label="New invoice"><FilePlusIcon /></button></Tooltip>
+      <table><tbody>{rows.map((r) => <tr key={r.id} className="even:bg-muted"><td>{r.total}</td></tr>)}</tbody></table>
+    </Card>
+  );
+}
+TSX
+git_t "$UH" add -A; git_t "$UH" commit -qm init
+"$FLOWKIT" ui-scan "$UH" > "$TMP/us5.log" 2>&1
+m="$(missing_lines "$TMP/us5.log" 'UI-21-' 'UI-22-' 'UI-23-' 'UI-24-')"
+if [[ -z "$m" ]] && ! grep -q 'Invoices.tsx' "$TMP/us5.log"; then
+  ok "ui-scan: native title tooltip, icon+same word, table without zebra or empty state; a kit-based table is clean"
+else nope "ui-scan: house rules (missing:$m, see $TMP/us5.log)"; fi

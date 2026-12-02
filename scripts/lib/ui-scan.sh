@@ -26,6 +26,8 @@ UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
 UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
+UI-21	native title tooltip	<(button|a|span|div|svg|i|img|td|th|abbr|label)[^>]*[[:space:]]title=
+UI-22	icon and label say the same thing	(Plus|PlusIcon|IconPlus|PlusCircle|FiPlus|faPlus|Trash|Trash2|TrashIcon|Pencil|PencilIcon|EditIcon|Download|DownloadIcon)[^<>]*/?>[[:space:]]*(\{?["'`])?(Add|Agregar|Añadir|New|Nuevo|Nueva|Create|Crear|Delete|Eliminar|Borrar|Remove|Quitar|Edit|Editar|Download|Descargar)\b
 RULES
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files
@@ -76,6 +78,14 @@ run_ui_scan() {
      && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
+
+  for f in "${files[@]}"; do
+    grep -qiE '<(table|tbody)\b' "$f" 2>/dev/null || continue
+    grep -qiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "$f" \
+      || _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
+    grep -qiE 'length[[:space:]]*(===|==|<)[[:space:]]*[01]|!\w+(\?\.|\.)length|EmptyState|empty|no results|sin resultados|no hay|nothing (here|found)' "$f" \
+      || _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results"
+  done
 
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
     || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
