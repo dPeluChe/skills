@@ -1,6 +1,6 @@
 # Skill evals
 
-Every skill except social-posts ships eval cases in `evals/`, run with Claude Code's native
+Every skill ships eval cases in `evals/`, run with Claude Code's native
 `claude plugin eval`. Each case runs twice: with the plugin and without it. The score that
 matters is the **delta**: what Claude does with the skill that it would not do alone.
 

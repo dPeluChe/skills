@@ -64,7 +64,7 @@ that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION p
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all eleven skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)

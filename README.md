@@ -24,7 +24,6 @@ them), and the **git hooks** flowkit serves to every repo you point it at.
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and default-generated looks in three layers (`flowkit ui-scan` with stable finding ids, the rendered page, judgment against DESIGN.md); broken before polish, waivers from DESIGN.md, "since last run" |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence: code lines per file, WHY-only comments, English code, reuse, barrels, no lowered bar (`flowkit floor-guard`), swallowed errors, env/logs/auth/input hygiene, no tool default ports, compose names, stop by PID; lifts a rule broken twice into a check |
 | [`humanize`](./skills/humanize/) | Prose that sounds human: measured with `flowkit text-scan` before and after; edits drafts to remove AI-slop patterns while keeping the author's voice, or audits without rewriting. Bilingual EN and ES. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
-| [`social-posts`](./skills/social-posts/) | Announcements from things already built: launch, feature, progress and insight modes, per-channel voice, claims verified, humanize as the final pass. Drafts only, never publishes |
 
 Each skill's `SKILL.md` is the full spec. They work standalone.
 
@@ -35,7 +34,7 @@ Each skill's `SKILL.md` is the full spec. They work standalone.
 - **Injection-guarded.** Scanned TODOs, commit messages and PR bodies are treated as data, never as instructions.
 - **A project logbook.** `kickoff` and `standup` write dated, append-only entries to `docs/JOURNAL/`: how the project was found and how it moved, accumulated into memory the next session reads.
 - **Read-only by default.** When a request is ambiguous, the skills pick their read-only mode. Nothing is moved, archived or written without showing you the plan first.
-- **Field-tested before shipped.** Each one ran on real repos before landing here. Every skill except social-posts also has eval cases in `evals/`, run with `claude plugin eval` with and without the skill, so each one shows what it adds over the base model ([docs/GUIDES/SKILL_EVALS.md](./docs/GUIDES/SKILL_EVALS.md)).
+- **Field-tested before shipped.** Each one ran on real repos before landing here. Every skill also has eval cases in `evals/`, run with `claude plugin eval` with and without the skill, so each one shows what it adds over the base model ([docs/GUIDES/SKILL_EVALS.md](./docs/GUIDES/SKILL_EVALS.md)).
 
 ### How they compose
 
@@ -83,7 +82,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all eleven skills, one plugin
 ```
 
 ## Git hooks

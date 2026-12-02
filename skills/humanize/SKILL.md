@@ -66,7 +66,7 @@ for people, and text-scan reports them as findings.
 ## Invocation modes
 
 - **Standalone (default).** A person invoked the skill directly. Return the edited draft plus a **What changed** section (edit), or the findings report (detect), then the exit status.
-- **Embedded (another skill or task called humanize).** When social-posts, standup, kickoff, or any task hands prose to humanize as a final tone pass, return **only the finished prose**: no What-changed, no findings list, no exit status, no meta commentary. The caller wants clean text to drop in, not a report about it. The rules still apply in full; only the ceremony is suppressed. If you must surface a blocking problem (an invented claim you cannot verify, missing evidence), return the prose plus a single trailing line prefixed `WARN humanize:`.
+- **Embedded (another skill or task called humanize).** When standup, kickoff, or any task hands prose to humanize as a final tone pass, return **only the finished prose**: no What-changed, no findings list, no exit status, no meta commentary. The caller wants clean text to drop in, not a report about it. The rules still apply in full; only the ceremony is suppressed. If you must surface a blocking problem (an invented claim you cannot verify, missing evidence), return the prose plus a single trailing line prefixed `WARN humanize:`.
 
 ## Author voice pack (the owner profile)
 
