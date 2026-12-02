@@ -156,12 +156,13 @@ printf 'export const C = () => <div className="flex overflow-x-auto snap-x scrol
 printf 'export const A = () => <aside className="w-64 h-screen overflow-y-auto">menu</aside>;\n' > "$US/src/Sidebar.tsx"
 printf 'export const P = () => <div className="max-h-96 overflow-y-auto">rows</div>;\n' > "$US/src/Panel.tsx"
 printf 'export const L = () => <main className="flex-1 overflow-y-auto">page</main>;\n' > "$US/src/Layout.tsx"
+printf 'export const M = () => <main className="h-[calc(100vh-4rem)] overflow-y-auto">page</main>;\n' > "$US/src/Shell.tsx"
 printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-auto">opts</ul>;\n' > "$US/src/Select.tsx"
 git_t "$US" add -A; git_t "$US" commit -qm init
 "$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
 if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
-   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Select.tsx' "$TMP/us8.log"; then
-  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main area and listbox are clean"
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Shell.tsx|Select.tsx' "$TMP/us8.log"; then
+  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas (flex-1 or calc height) and listbox are clean"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
 
 # field feedback: a tint from data still makes an icon tile; a typing indicator and a
