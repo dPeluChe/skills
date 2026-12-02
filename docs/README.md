@@ -20,7 +20,8 @@
 
 | If you want | Read |
 |---|---|
-| To know what each skill does | the [README](../README.md) |
+| To know what each skill does | the [README](../README.md) ([en español](../README.es.md)) |
+| To contribute | [CONTRIBUTING](../CONTRIBUTING.md) |
 | To use the CLI | [`GUIDES/FLOWKIT.md`](./GUIDES/FLOWKIT.md) |
 | To understand what `flowkit hooks` wires into a repo | [`GUIDES/HOOKS.md`](./GUIDES/HOOKS.md) |
 | To know why the prose rules are what they are | [`GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) |
@@ -28,7 +29,8 @@
 
 ## Root-level files
 
-`README.md`, `CLAUDE.md`, `LICENSE`, and `FLOW_CLAUDE.md`. The last one is not documentation
+`README.md` and its Spanish twin `README.es.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`
+(which imports `AGENTS.md`), `LICENSE`, and `FLOW_CLAUDE.md`. The last one is not documentation
 about the repo: it is a payload the installer links into every wired repo's `CLAUDE.md`, which
 is why `.doctos.yml` declares it in `root_allowed` instead of moving it here.
 

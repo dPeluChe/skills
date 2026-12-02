@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+@AGENTS.md
+
 @~/.agents/skills/FLOW_CLAUDE.md
 
 ## preship config

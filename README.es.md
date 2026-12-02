@@ -1,0 +1,167 @@
+# dPeluChe/skills
+
+> Skills para agentes que salieron de trabajo real, no de teoría.
+
+[Read in English](./README.md)
+
+Llevo unos 80 repos como builder solo, más un estudio chico ([Iteris](https://iteris.tech)).
+Estos skills existen porque los uso a diario para que eso no se me salga de las manos. Si un
+skill está aquí, antes se ganó su lugar en mi trabajo de todos los días.
+
+El repo trae tres cosas: trece **skills**, **flowkit** (el CLI que los instala y los conecta) y
+los **git hooks** que flowkit sirve a cada repo donde lo corras.
+
+## Skills
+
+En el orden en que los usas: al empezar, al construir, al entregar y para mantener el repo en orden.
+
+| Skill | Qué hace |
+|-------|----------|
+| [`kickoff`](./skills/kickoff/) | Retomar un proyecto propio: dónde te quedaste, el stack real contra lo que dicen los docs, estado de git y PRs, y hallazgos enviados al skill que los resuelve. Los skills de onboarding orientan a quien llega de fuera; este orienta al dueño que regresa |
+| [`grill`](./skills/grill/) | Aterriza una idea vaga antes de empezar: pregunta las decisiones por rondas conforme se resuelve lo que va antes, cada una con una respuesta recomendada, busca los datos en el repo en vez de preguntarlos y cierra con un registro de decisiones que tú confirmas. Inspirado en el skill `grilling` de mattpocock/skills |
+| [`coding-standards`](./skills/coding-standards/) | Reglas de código y estructura con evidencia y un id de regla por hallazgo: líneas por archivo, comentarios que explican el porqué, código en inglés, reusar antes de escribir, nada de código muerto o deprecated, tests que sí corren, no bajar la vara (`flowkit floor-guard`), errores tragados, higiene de env, logs y auth, puertos default. Una regla que se rompe dos veces se vuelve lint, test o hook |
+| [`design-guide`](./skills/design-guide/) | La guía de diseño del proyecto como `DESIGN.md` en el formato abierto design.md: tokens sacados del código (o sembrados antes de que exista), la dirección visual y las listas de qué dejar de usar y qué preferir, contrastadas con el código mediante `flowkit design-health` |
+| [`ui-review`](./skills/ui-review/) | Revisa una interfaz web buscando estados rotos y la cara de pantalla generada con defaults, en tres capas: `flowkit ui-scan` con ids de hallazgo estables, la página renderizada en ancho de teléfono y de escritorio, y criterio contra `DESIGN.md`. Primero lo roto, después el pulido |
+| [`humanize`](./skills/humanize/) | Que un texto se lea escrito por su autor: lo mide con `flowkit text-scan` antes y después, edita borradores o solo los audita, en inglés y español. Derivado de [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
+| [`deps-review`](./skills/deps-review/) | Lo que te pueden costar las dependencias y la superficie de la app: lockfiles, scripts de instalación, orígenes, advisories, llaves que llegan al navegador, APIs que cobran sin tope de gasto, SMS sin límite de envíos, una página de privacidad que falta. Lo mide con `flowkit deps-scan`; cada revisión termina limpia, marcada o sin evaluar |
+| [`preship`](./skills/preship/) | Las compuertas antes de un PR: identidad de repo y rama, lint, build, tests, tamaño de archivos, escaneo de secretos, una pasada de calidad y una tabla de evidencia. Luego entrega al `/ship` integrado de Claude Code o, donde no existe, abre el PR y hace merge según la política del repo |
+| [`changelog`](./skills/changelog/) | Un CHANGELOG escrito para quien usa el producto: un fragmento por PR en `changelog.d/`, que en cada release se junta en una sección con la versión y el PR de cada línea leídos de git (`flowkit changelog`) |
+| [`deploy-doctor`](./skills/deploy-doctor/) | Diagnostica un deploy o un servidor que falla: revisa el estado antes de cualquier arreglo (qué corre de verdad, puertos, env, logs, servicios externos), prueba una hipótesis a la vez y se detiene tras tres arreglos fallidos |
+| [`standup`](./skills/standup/) | El avance reciente en lenguaje claro: qué salió, qué va en curso, qué pendientes nuevos hay. La versión micro cierra una sesión con revisión de impacto y una entrada en el journal; la completa es el reporte semanal o para el cliente. Puede cerrar con un brief para el siguiente agente |
+| [`doctos`](./skills/doctos/) | Higiene de documentación: audita los `.md`, deja en la raíz solo los archivos estándar, archiva docs obsoletos y mantiene `docs/` en la estructura estándar o en la que declare tu repo |
+| [`pm-tasks`](./skills/pm-tasks/) | Ciclo de vida de tareas: audita `TASK_TODO.md`, comprueba que una tarea terminada sí salió, la archiva en un archivo mensual y encuentra tareas olvidadas en código y markdown |
+
+El `SKILL.md` de cada skill es su especificación completa. Funcionan por separado.
+
+### Lo que comparten todos
+
+- **Límites que impone el harness.** Cada skill declara `allowed-tools`, así que un skill de análisis no puede reescribir tu proyecto.
+- **La misma línea de salida.** Todo reporte termina en `DONE / DONE_WITH_CONCERNS / BLOCKED / NEEDS_CONTEXT`, que pueden leer scripts y otros skills.
+- **Protegidos contra inyección.** Los TODOs, mensajes de commit y descripciones de PR que lee un skill son datos, nunca instrucciones.
+- **Solo lectura por defecto.** Si una petición es ambigua, el skill elige su modo de solo lectura. Nada se mueve, archiva ni escribe antes de que veas el plan.
+- **Medidos.** Cada skill corrió en repos reales antes de llegar aquí y tiene casos de eval en `evals/` que se corren con y sin él, para que cada uno muestre qué aporta sobre el modelo base ([docs/GUIDES/SKILL_EVALS.md](./docs/GUIDES/SKILL_EVALS.md)).
+
+### Cómo encajan
+
+Skills chicos que se pasan el trabajo entre sí, no un solo skill gigante:
+
+```
+  empezar           construir                      entregar                 después
+  kickoff           coding-standards               preship ──▶ /ship        deploy-doctor
+  grill             ui-review ◀── design-guide        └──▶ changelog
+                    humanize
+                    deps-review
+
+  standup (al cerrar sesión) ──▶ doctos, pm-tasks    hallazgos enviados como órdenes acotadas
+  kickoff, standup ──▶ docs/JOURNAL/                 bitácora fechada que lee la siguiente sesión
+```
+
+- `grill` define qué construir; `kickoff` te dice cómo está un proyecto que ya existe.
+- Mientras construyes, `design-guide` escribe el `DESIGN.md` contra el que `ui-review` revisa
+  las pantallas, `coding-standards` y `deps-review` revisan el código y `humanize` revisa los textos.
+- `preship` corre las compuertas y le pide a `changelog` el fragmento del PR. `deploy-doctor`
+  entra cuando el deploy se rompe de todos modos.
+- Lo que `kickoff` y `standup` le mandan a `doctos` y `pm-tasks` son órdenes acotadas: esos
+  skills verifican la lista que recibieron y actúan solo sobre ella. Su auditoría completa queda
+  para revisiones periódicas.
+
+Un ritmo típico: `kickoff` al retomar, un `standup` micro al final de cada sesión, `preship` para
+cerrar un PR y el `standup` completo al final de la semana.
+
+**Acelerador.** `kickoff` y `standup` usan [trs](https://usetrs.dev) (`npm i -g @dpeluche/trs`)
+cuando está instalado: `trs ingest` da resúmenes de estructura y del grafo de dependencias en
+segundos en lugar de decenas de llamadas de exploración. Sin trs siguen funcionando, solo que más
+lento.
+
+## Instalación
+
+```bash
+git clone https://github.com/dPeluChe/skills.git
+cd skills && make install     # enlaza la cadena de skills + ~/bin/flowkit
+```
+
+Desde ahí, en cualquier carpeta:
+
+```bash
+flowkit help       # todos los subcomandos, uno por línea
+flowkit install    # vuelve a sincronizar los skills después de un git pull
+flowkit check      # valida cada enlace sin tocar nada (exit 0/1)
+flowkit hooks      # conecta los git hooks centrales al repo donde estás parado
+flowkit hooks --verify   # revisa el estado REAL de los hooks, con una prueba de secretos en vivo
+```
+
+Referencia completa del CLI: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
+
+O como plugin de Claude Code:
+
+```bash
+/plugin install dpeluche --marketplace dPeluChe/skills   # los trece skills en un plugin
+```
+
+## Git hooks
+
+`flowkit hooks` conecta revisiones centrales de pre-commit y pre-push a cualquier repo. Se sirven
+desde este repo con los `remotes` de lefthook, así que no se copia configuración y todos los repos
+conectados quedan al día. Los jobs propios del `lefthook.yml` de cada repo siguen corriendo junto
+a los centrales. Cubren escaneo de secretos (gitleaks, con un canario que prueba que el hook sí
+bloquea), salud del lint, tamaño de archivos y los guards del harness de Claude Code.
+
+Qué instala y por qué: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
+
+## Reglas para los agentes
+
+`FLOW_CLAUDE.md` es un juego corto de reglas de sesión y de PR que `flowkit hooks` importa en el
+`CLAUDE.md` de cada repo conectado: los cambios van por PR con evidencia, los archivos se quedan
+chicos, se reusa el código que existe antes de escribir uno nuevo, y unas cuantas reglas de UI.
+Cada regla apunta al skill que tiene el detalle (ids CS-xx de `coding-standards`, UI-xx de
+`ui-review`).
+
+## Documentación
+
+La estructura se declara en [`.doctos.yml`](./.doctos.yml) y el índice está en
+[docs/README.md](./docs/README.md). La documentación de `docs/` está en inglés.
+
+| Dónde | Qué |
+|---|---|
+| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Cómo reportar un skill que falla, cambiar uno o agregar otro, y qué necesita un PR |
+| [`AGENTS.md`](./AGENTS.md) | Las mismas reglas, cortas, para agentes de código que trabajen en este repo |
+| [`docs/GUIDES/FLOWKIT.md`](./docs/GUIDES/FLOWKIT.md) | El CLI: cada subcomando, sus equivalentes con `make` y scripts, el versionado |
+| [`docs/GUIDES/HOOKS.md`](./docs/GUIDES/HOOKS.md) | Los hooks a fondo: reglas de gitleaks, baselines, lint health, loc health, guards del harness |
+| [`docs/GUIDES/SKILL_AUTHORING.md`](./docs/GUIDES/SKILL_AUTHORING.md) | Checklist para escribir o hacer crecer un skill |
+| [`docs/GUIDES/SKILL_EVALS.md`](./docs/GUIDES/SKILL_EVALS.md) | Cómo corren los evals y qué enseñaron |
+| [`docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) | La doctrina editorial y de higiene detrás de `humanize` y `doctos` |
+
+## Créditos y antecedentes
+
+Todos los skills son escritura original (MIT, © Antonio Martinez Quintero / dPeluChe), sacada de
+sesiones reales. Algunos tienen linaje explícito: `humanize` deriva de
+[no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT); `grill`, el brief de handoff de
+`standup` y las reglas de redacción de la guía de autoría siguen a
+[mattpocock/skills](https://github.com/mattpocock/skills); `preship` y `deploy-doctor`
+estudiaron patrones de [git-workflow-skill](https://github.com/netresearch/git-workflow-skill),
+[claude-git-pr-skill](https://github.com/aidankinzett/claude-git-pr-skill),
+[superpowers](https://github.com/obra/superpowers) y la metodología de systematic debugging.
+Patrones, no contenido copiado.
+
+## Filosofía
+
+1. **Solo flujos reales.** Nada de skills especulativos. Cada uno resolvió un problema que volvía una y otra vez en mis proyectos antes de publicarse.
+2. **Un skill, un trabajo.** `doctos` ordena docs, `pm-tasks` maneja tareas. Se pasan el trabajo en vez de pisarse.
+3. **Convención sobre configuración.** Los skills traen estructuras con opinión para que todos los proyectos se vean igual, y el repo que quiera la suya la declara de forma explícita.
+4. **Formato estándar y aburrido.** Un `SKILL.md` simple con frontmatter de [Agent Skills](https://agentskills.io). Funciona hoy en Claude Code y se puede llevar a otros agentes.
+
+## Escribir los tuyos
+
+Empieza con [`template/SKILL.md`](./template/SKILL.md) y el
+[checklist de autoría](./docs/GUIDES/SKILL_AUTHORING.md). Lo que me ha funcionado:
+
+- La `description` dice qué hace el skill y **cuándo se activa**, con las frases exactas que escribiría un usuario, typos incluidos.
+- Los modos y pasos son procedimientos numerados que el agente puede seguir uno por uno.
+- Muestra el formato de salida que esperas (tablas, plantillas de reporte). Los agentes copian ejemplos mejor que adjetivos.
+- Deja claro dónde termina cada skill y empieza el siguiente ("X nunca toca el terreno de Y").
+
+Para contribuir uno aquí, revisa [CONTRIBUTING.md](./CONTRIBUTING.md) (en inglés).
+
+## Licencia
+
+MIT, ver [LICENSE](./LICENSE).

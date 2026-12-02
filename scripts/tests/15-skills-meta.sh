@@ -64,3 +64,11 @@ for d in "$REPO_DIR"/skills/*/; do
   if tagged "$neg" "$s"; then ok "skill evals: $s negative"; else nope "skill evals: $s has no negative case (tags: [$s, negative])"; fi
   if grep -qE "[:|]${s}[|)]" <<<"$guard"; then ok "skill evals: $s in no-skill guard"; else nope "skill evals: $s missing from evals/no-skill-on-bugfix/graders/no-skill.md"; fi
 done
+
+# both READMEs list every skill, so the Spanish twin cannot fall behind
+for d in "$REPO_DIR"/skills/*/; do
+  s="$(basename "$d")"
+  for readme in README.md README.es.md; do
+    if grep -qF "](./skills/$s/)" "$REPO_DIR/$readme" 2>/dev/null; then ok "readme: $s in $readme"; else nope "readme: $s has no row in $readme"; fi
+  done
+done
