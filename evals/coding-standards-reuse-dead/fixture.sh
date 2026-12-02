@@ -92,10 +92,31 @@ def refund_total(amount: Decimal) -> Decimal:
 
 def normalize(code: str) -> str:
     return code.strip().upper()
+
+
+def refund_reference(code: str) -> str:
+    return "R-" + normalize(code)
 PY
 cat > billing/billing/services/coupons.py <<'PY'
 def normalize(code: str) -> str:
     return code.strip().lower().replace(" ", "-")
+
+
+def coupon_slug(code: str) -> str:
+    return normalize(code)
+PY
+cat > billing/billing/api.py <<'PY'
+from billing.services.coupons import coupon_slug
+from billing.services.invoices import invoice_label, invoice_total
+from billing.services.refunds import refund_reference, refund_total
+
+ROUTES = {
+    "invoice_total": invoice_total,
+    "invoice_label": invoice_label,
+    "refund_total": refund_total,
+    "refund_reference": refund_reference,
+    "coupon_slug": coupon_slug,
+}
 PY
 cat > billing/tests/test_invoices.py <<'PY'
 from decimal import Decimal
@@ -129,6 +150,11 @@ def make_lines():
 
 def test_refund_total():
     assert refund_total(Decimal("3.333")) == Decimal("3.33")
+
+
+def test_refund_of_full_order():
+    total = sum(price * qty for price, qty in make_lines())
+    assert refund_total(total) == Decimal("15.01")
 PY
 cat > billing/tests/test_invoices_v1.py <<'PY'
 from billing.services.invoices_v1 import invoice_total_v1
