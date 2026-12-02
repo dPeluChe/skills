@@ -1,21 +1,20 @@
 ---
-name: writer
+name: humanize
 description: >
-  Edit drafts into sharper, more human writing while preserving the author's real voice, or
-  detect AI-slop patterns without rewriting, bilingual (English and Spanish). Use whenever the
-  user is writing or reviewing prose: docs, READMEs, product copy, landing text, social posts,
-  fund/accelerator applications, client emails. Trigger phrases: "revisa este texto", "suena
-  muy IA", "quita el slop", "hazlo más humano", "pulir este copy", "redacta esto", "edit this
-  draft", "does this read as AI?", "make it sound human", "de-slop this", "quita las rayas",
-  "muchos guiones", "se ve muy generado" (the user almost never types the slash, trigger from
-  informal prose and typos). Also trigger when
-  another skill or task produces user-facing prose that should not sound AI-generated.
-  Disambiguation: standup/kickoff GENERATE reports (they may hand prose to writer for tone);
-  writer edits or audits prose it is given, it never invents content.
-allowed-tools: Read, Glob, Grep, Edit
+  Makes AI-assisted prose read as written by its author: edits drafts to remove generated-text
+  patterns while keeping the author's real voice, or audits a text without rewriting, English
+  and Spanish. Measures before and after with flowkit text-scan (sentence spread, em dashes,
+  frames, tiered words) instead of guessing. Use for any prose the user writes or reviews:
+  docs, READMEs, copy, landings, posts, applications, client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
+  que es IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "hazlo más
+  humano", "pulir este copy", "revisa este texto", "redacta esto", "humanizer", "make it
+  sound human", "does this read as AI?", "de-slop this", "quita las rayas". Also when another
+  skill produces user-facing prose. Never invents content. Not standup or kickoff (they generate reports and may
+  hand prose here), not doctos (doc structure), not ui-review (screens).
+allowed-tools: Read, Glob, Grep, Edit, Bash
 ---
 
-# Writer, human prose in the author's voice
+# Humanize, human prose in the author's voice
 
 Edits drafts to remove AI patterns without flattening distinctive writing into generic polished prose. Works in English and Spanish.
 
@@ -45,6 +44,20 @@ Everything we publish (docs, product copy, applications) is co-written with agen
 
 **Detect.** The user asks whether a piece reads as AI, or wants an audit without rewriting. Load `references/precision.md` first. Name each pattern found, quote the line, give the fix in a few words. Do not rewrite, score the draft, or guess authorship. AI detectors guess; named patterns are evidence the user can check. Offer to edit after.
 
+## Measure, then edit (flowkit text-scan)
+
+Run `flowkit text-scan <file>` (or pipe the draft with `-`) on the draft before editing and on
+the result after. It prints findings with line numbers, notes, and a 0-100 score: the same
+patterns this file teaches, counted the same way every run. Report both scores and the findings
+that are gone. Without flowkit, say the numbers are not available; never estimate a score.
+
+**AI detectors are not the target.** When the user wants a text to "pass" GPTZero, Originality
+and the like: those tools guess, disagree with each other, and flag plenty of human writing. The
+goal is prose that reads as the author, and a detector is at most a manual smoke test the user
+runs. Never promise a pass. **Never use evasion tricks**: invisible characters, look-alike
+letters from other alphabets, planted misspellings, random synonyms. They make the text worse
+for people, and text-scan reports them as findings.
+
 **Repo-wide detect adds three steps** (learned in the field, all found real bugs on day one):
 
 - **Prose surface mapping first.** Before auditing, locate ALL surfaces with user-facing text: i18n files, data catalogs, canned bot responses, special pages, meta descriptions, not just the obvious ones. Grep for user-facing strings; auditing 3 files when prose lives in 5 produces a false "clean". **Site metadata is a bio, not a footnote:** the browser `<title>`, the OG title, and the Twitter title (usually in `layout`/`head`) are the highest-leverage prose in the repo. They show in Google and in every share preview, so a slop tell or an em dash there ("Name — CEO & Builder") outranks anything in a buried doc. Map them first, not as an afterthought under "meta descriptions".
@@ -55,7 +68,7 @@ Everything we publish (docs, product copy, applications) is co-written with agen
 ## Invocation modes
 
 - **Standalone (default).** A person invoked the skill directly. Return the edited draft plus a **What changed** section (edit), or the findings report (detect), then the exit status.
-- **Embedded (another skill or task called writer).** When social-posts, standup, kickoff, or any task hands prose to writer as a final tone pass, return **only the finished prose**: no What-changed, no findings list, no exit status, no meta commentary. The caller wants clean text to drop in, not a report about it. The rules still apply in full; only the ceremony is suppressed. If you must surface a blocking problem (an invented claim you cannot verify, missing evidence), return the prose plus a single trailing line prefixed `WARN writer:`.
+- **Embedded (another skill or task called humanize).** When social-posts, standup, kickoff, or any task hands prose to humanize as a final tone pass, return **only the finished prose**: no What-changed, no findings list, no exit status, no meta commentary. The caller wants clean text to drop in, not a report about it. The rules still apply in full; only the ceremony is suppressed. If you must surface a blocking problem (an invented claim you cannot verify, missing evidence), return the prose plus a single trailing line prefixed `WARN humanize:`.
 
 ## Author voice pack (the owner profile)
 
@@ -158,13 +171,16 @@ When the target channel is a **CV/application**, a **client/business email**, an
 
 ## Workflow
 
-1. Read the full draft. Identify the core point; if you can't, ask.
+1. Read the full draft. Identify the core point; if you can't, ask. Run `flowkit text-scan`
+   on it (a pasted draft goes on stdin through a quoted heredoc, never into a project file).
 2. Load the author voice pack (see above). Note 3 to 5 voice signals to preserve, keep this note internal.
 3. Detect the language and channel. For Spanish, load `references/spanish.md`; for CV/business/STE/claims-heavy, load `references/registers.md`.
 4. Detect request: load `references/precision.md`, return the findings report (pattern plus quoted line plus short fix), stop.
 5. Edit request: make the minimum effective changes. Apply the clusters rule before cutting.
-6. Self-check the edited draft against `eval.md`. Any check fails: fix and re-check.
-7. Output per invocation mode: standalone gets the full edited draft plus **What changed**; embedded gets the finished prose only.
+6. Self-check the edited draft against `eval.md`, and rerun `flowkit text-scan` on it. A
+   finding still standing is fixed or named in What changed. Any check fails: fix and re-check.
+7. Output per invocation mode: standalone gets the full edited draft plus **What changed** with
+   the text-scan score before and after; embedded gets the finished prose only.
 
 End with the standard exit status: **DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT** (plus one line when not DONE). In embedded mode, suppress the status line unless BLOCKED.
 

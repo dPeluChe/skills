@@ -62,6 +62,10 @@ Usage: flowkit <subcommand>
              repos.txt and the clones disagree, a sub-repo has no remote, or a tracked path is
              outside .workspace-allowed; notes name the missing piece (repos.txt, allowlist,
              lock-root job, map) and each sub-repo's branch, dirty and unpushed state. Exit 0/1/2
+  text-scan <file|-> [--lang en|es]  tells of generated prose, for the humanize skill: sentence
+             spread, em dashes, contrast/escalation frames, triads, repeated openers, tiered
+             words (from skills/humanize/references), invisible characters and homoglyphs.
+             Prints a 0-100 score to compare a draft before and after. Exit 0/1/2
   janitor [--base <ref>] [path]  read-only audit of extra worktrees and local branches:
              age, merged into the base, tracked edits, remote, PR state, recent agent
              session; buckets hold-wip / hold-open-pr / verify-recent / safe / review /
@@ -113,6 +117,7 @@ case "$cmd" in
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   workspace-health) exec bash "$INSTALL" --workspace-health "$@" ;;
   janitor) exec bash "$INSTALL" --janitor "$@" ;;
+  text-scan) exec bash "$INSTALL" --text-scan "$@" ;;
   changelog) exec bash "$INSTALL" --changelog "$@" ;;
   design-health) exec bash "$INSTALL" --design-health "$@" ;;
   ui-scan) exec bash "$INSTALL" --ui-scan "$@" ;;

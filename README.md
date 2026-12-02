@@ -23,8 +23,8 @@ them), and the **git hooks** flowkit serves to every repo you point it at.
 | [`design-guide`](./skills/design-guide/) | A project's design guide as `DESIGN.md` in the open design.md format: tokens from the code (or a seed before any code), the direction in Overview, Stop using / Preferences in Do's and Don'ts, checked against the code with `flowkit design-health` |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and default-generated looks in three layers (`flowkit ui-scan` with stable finding ids, the rendered page, judgment against DESIGN.md); broken before polish, waivers from DESIGN.md, "since last run" |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence: code lines per file, WHY-only comments, English code, reuse, barrels, no lowered bar (`flowkit floor-guard`), swallowed errors, env/logs/auth/input hygiene, no tool default ports, compose names, stop by PID; lifts a rule broken twice into a check |
-| [`writer`](./skills/writer/) | Prose that sounds human: edits drafts to remove AI-slop patterns while keeping the author's voice, or audits without rewriting. Bilingual EN and ES. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
-| [`social-posts`](./skills/social-posts/) | Announcements from things already built: launch, feature, progress and insight modes, per-channel voice, claims verified, writer as the final pass. Drafts only, never publishes |
+| [`humanize`](./skills/humanize/) | Prose that sounds human: measured with `flowkit text-scan` before and after; edits drafts to remove AI-slop patterns while keeping the author's voice, or audits without rewriting. Bilingual EN and ES. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
+| [`social-posts`](./skills/social-posts/) | Announcements from things already built: launch, feature, progress and insight modes, per-channel voice, claims verified, humanize as the final pass. Drafts only, never publishes |
 
 Each skill's `SKILL.md` is the full spec. They work standalone.
 
@@ -103,13 +103,13 @@ Structure declared in [`.doctos.yml`](./.doctos.yml), index in [docs/README.md](
 |---|---|
 | [`docs/GUIDES/FLOWKIT.md`](./docs/GUIDES/FLOWKIT.md) | The CLI: every subcommand, the manual `make` and script equivalents, versioning |
 | [`docs/GUIDES/HOOKS.md`](./docs/GUIDES/HOOKS.md) | Hooks in depth: gitleaks rules, baselines, lint health, loc health, harness guards |
-| [`docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) | The editorial and hygiene doctrine behind `writer` and `doctos` |
+| [`docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) | The editorial and hygiene doctrine behind `humanize` and `doctos` |
 | [`docs/FEATURES/`](./docs/FEATURES/) | Design notes on specific mechanisms (canary determinism, CI backstop) |
 
 ## Credits and prior art
 
 All skills are original writing (MIT, © Antonio Martinez Quintero / dPeluChe), distilled from
-real sessions. Two carry explicit lineage: `writer` derives from
+real sessions. Two carry explicit lineage: `humanize` derives from
 [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT); `preship` and `deploy-doctor`
 studied patterns from [git-workflow-skill](https://github.com/netresearch/git-workflow-skill),
 [claude-git-pr-skill](https://github.com/aidankinzett/claude-git-pr-skill),

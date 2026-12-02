@@ -37,7 +37,7 @@ is why `.doctos.yml` declares it in `root_allowed` instead of moving it here.
 1. **No `.md` at the repo root** beyond the list above
 2. **UPPERCASE_SNAKE_CASE** for file names, **UPPERCASE** for folders, `README.md` excepted
 3. **No em dashes**, here or anywhere else in the repo. The only files that carry them are
-   `writer`'s own, where they are the subject, and the journal, which is a closed record
+   `humanize`'s own, where they are the subject, and the journal, which is a closed record
 4. **No task tracking outside `TASK_TODO.md`**: use `/pm-tasks`
 5. **No pasted code in docs**: reference file paths and function names
 6. **Archive, don't delete**: a doc that stopped being current goes to `ARCHIVED/` with a note

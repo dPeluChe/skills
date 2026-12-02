@@ -9,7 +9,7 @@ description: >
   picks fixes. Trigger from informal prose and typos: "revisa la UI", "se ve generado por IA",
   "se ve muy generico", "que le falla a esta pantalla", "audita el diseño", "ui review",
   "review the UI", "does this look AI-made", "revisa la landing", "checa el contraste", "esta
-  pantalla se ve rara". Not design-guide (writes the guide this reads), not writer (prose
+  pantalla se ve rara". Not design-guide (writes the guide this reads), not humanize (prose
   only), not coding-standards (code rules), not preship (PR gates).
 allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
