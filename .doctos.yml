@@ -16,4 +16,5 @@ folders:
 
 # FLOW_CLAUDE.md is not documentation ABOUT the repo: it is a payload the installer
 # links into every wired repo's CLAUDE.md. Moving it into docs/ would break that link.
-root_allowed: [FLOW_CLAUDE.md]
+# README.es.md is the Spanish twin of the README, kept beside it on purpose.
+root_allowed: [FLOW_CLAUDE.md, README.es.md]
