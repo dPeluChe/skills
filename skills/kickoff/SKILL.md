@@ -62,7 +62,7 @@ The `--agent` format (trs ≥0.7) opens with the project's own description and i
 ```bash
 git status                     # uncommitted work?
 git log --oneline -15          # recent activity + last-touched date
-git branch -a                  # stale branches?
+git branch -a                  # stale branches? (flowkit janitor buckets them, read-only)
 gh pr list --state open        # open PRs (if gh available)
 ```
 

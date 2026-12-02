@@ -57,6 +57,10 @@ Usage: flowkit <subcommand>
   docs-health [path]  do the docs point at things that exist? Relative links and backticked
              docs/ paths that resolve to nothing, docs/ files git ignores, `make <target>`
              mentions the Makefile lacks (docs/ARCHIVED skipped). Exit 0/1/2
+  janitor [--base <ref>] [path]  read-only audit of extra worktrees and local branches:
+             age, merged into the base, tracked edits, remote, PR state, recent agent
+             session; buckets hold-wip / hold-open-pr / verify-recent / safe / review /
+             unanalyzed. Deletes nothing: prints the commands for the safe rows
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -94,6 +98,7 @@ case "$cmd" in
   loc-health)  exec bash "$INSTALL" --loc-health "$@" ;;
   floor-guard) exec bash "$INSTALL" --floor-guard "$@" ;;
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
+  janitor) exec bash "$INSTALL" --janitor "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;

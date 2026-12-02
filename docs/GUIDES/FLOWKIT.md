@@ -35,6 +35,9 @@ flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comm
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
+flowkit janitor    # read-only: extra worktrees and local branches in buckets (hold-wip,
+                   # hold-open-pr, verify-recent, safe, review, unanalyzed); prints the
+                   # delete commands for safe rows, runs none (--base <ref>)
 flowkit ci         # opt-in: stamp .github/workflows/flowkit-gate.yml (CI runs flowkit gate per PR)
 flowkit harness    # wire the Claude Code harness guards into ~/.claude/settings.json
 flowkit about      # what flowkit is + this repo's detected flow status (for agents landing cold)
