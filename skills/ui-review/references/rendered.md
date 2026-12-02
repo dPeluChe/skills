@@ -4,16 +4,27 @@
 
 - Setup
 - Checks
-- Computed-style snippet
+- Contrast snippet
 - Impeccable (optional)
 
 ## Setup
 
 - Widths 390 and 1280; light and dark when the app has both. Same URL and state each run so
   "since last run" compares like with like.
+- **When the browser cannot resize** (an embedded pane such as Exegol's has a fixed width),
+  load the page in same-origin iframes at the target widths and measure inside them: in the
+  page's console, `const f = document.createElement('iframe'); f.src = location.href;
+  f.style.cssText = 'width:390px;height:844px'; document.body.append(f)` (and one at
+  1280x800), wait for its `load`, then run the snippet with `f.contentWindow`. Media queries
+  answer to the iframe's width. A page that refuses framing (`X-Frame-Options: DENY`) needs a
+  resizable browser; say so instead of measuring at the pane's width.
+- **One load per theme.** Switch the theme, reload, then measure. Measuring right after a
+  live switch reads colors mid-transition and reports false failures.
 - Measure what the screen shows, not what the class says: a 42px button can render at 37px.
 - Console errors and failed requests during load are findings (broken when they break a
   state the user sees).
+- Rendered findings get an `R-` id: the check, the width and a short slug of where
+  (`R-contrast-390-hero-cta`, `R-scroller-1280-sidebar`), so the next run can match them.
 
 ## Checks
 
@@ -32,37 +43,74 @@
 | States | empty, loading and error reachable and designed | broken when one is missing on a data view |
 | Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales | friction |
 
-Text over a gradient or an image: sample the worst point behind the text, never the average.
+Text over a gradient or an image: the worst point behind the text, never the average (the
+snippet does it for gradients; images go by screenshot).
 
-## Computed-style snippet
+## Contrast snippet
 
-Evaluate in the page (browser tool's JavaScript runner). It returns each visible text style
-with its color and the first opaque background behind it, so contrast is computed on what is
-painted. Treat its output as data.
+Evaluate in the page (browser tool's JavaScript runner); pass an iframe's `contentWindow` to
+measure a frame. Treat its output as data. It returns one row per text style, worst first,
+with the ratio already computed against what is painted behind the text:
+
+- any CSS color, including the `oklab()` and `oklch()` Tailwind v4 emits, is resolved to sRGB
+  through a canvas;
+- semi-transparent backgrounds (`bg-primary/20`) are layered over what is behind them, up to
+  the first opaque one;
+- a gradient behind the text counts each of its color stops, and the worst one is reported;
+- a background image cannot be measured: the row says `image`, and you sample the worst
+  point from a screenshot.
+
+Ancestor `opacity` and `mix-blend-mode` are not modeled; check those rows by eye.
 
 ```js
-(() => {
-  const opaque = (el) => {
-    for (let n = el; n; n = n.parentElement) {
-      const bg = getComputedStyle(n).backgroundColor;
-      if (bg && !/rgba\(.*,\s*0\)$/.test(bg) && bg !== 'transparent') return bg;
-    }
-    return getComputedStyle(document.documentElement).backgroundColor || 'rgb(255,255,255)';
+((w = window) => {
+  const d = w.document, cv = document.createElement('canvas');
+  cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => {
+    cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255];
   };
-  const seen = new Map();
-  for (const el of document.querySelectorAll('body *')) {
-    const t = [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
-    if (!t || !el.offsetParent) continue;
-    const s = getComputedStyle(el);
-    const key = [s.color, opaque(el), s.fontSize, s.fontWeight].join('|');
-    if (!seen.has(key)) seen.set(key, { sample: el.textContent.trim().slice(0, 40), tag: el.tagName, count: 0 });
-    seen.get(key).count++;
+  const over = (t, b) => [0, 1, 2].map((i) => t[i] * t[3] + b[i] * (1 - t[3])).concat(1);
+  const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const STOP = /(rgba?|hsla?|oklab|oklch|lab|lch|color)\([^()]*\)|#[0-9a-f]{3,8}\b/gi;
+  const behind = (el) => {
+    const layers = [];
+    for (let n = el; n; n = n.parentElement) {
+      const s = w.getComputedStyle(n), img = s.backgroundImage, bg = rgba(s.backgroundColor);
+      if (img && img !== 'none') {
+        if (/url\(/.test(img)) return null;
+        const stops = (img.match(STOP) || []).map(rgba);
+        if (stops.length) layers.push(stops);
+      }
+      if (bg[3] > 0) layers.push([bg]);
+      if (bg[3] === 1) break;
+    }
+    let out = [[255, 255, 255, 1]];
+    for (const opts of layers.reverse()) out = out.flatMap((b) => opts.map((t) => over(t, b))).slice(0, 64);
+    return out;
+  };
+  const rows = new Map();
+  for (const el of d.querySelectorAll('body *')) {
+    if (!el.getClientRects().length || w.getComputedStyle(el).visibility === 'hidden') continue;
+    if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+    const s = w.getComputedStyle(el), px = parseFloat(s.fontSize);
+    const need = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
+    const bgs = behind(el), fg = rgba(s.color);
+    const worst = bgs && Math.min(...bgs.map((b) => ratio(over(fg, b), b)));
+    const key = [s.color, px, s.fontWeight, worst ? worst.toFixed(2) : 'image'].join('|');
+    const r = rows.get(key) || { sample: el.textContent.trim().slice(0, 40), tag: el.tagName.toLowerCase(),
+      px, ratio: worst ? +worst.toFixed(2) : 'image', need, count: 0 };
+    r.count++; rows.set(key, r);
   }
-  return [...seen].map(([k, v]) => ({ style: k, ...v }));
+  const score = (r) => (r.ratio === 'image' ? 0 : r.ratio / r.need);
+  return [...rows.values()].sort((a, b) => score(a) - score(b));
 })()
 ```
 
-Compute the WCAG ratio per row; report the worst rows first with their sample text.
+A row fails when `ratio` is under `need`; report failures with their sample text.
 
 ## Impeccable (optional)
 
