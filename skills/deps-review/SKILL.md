@@ -48,14 +48,9 @@ name instead of hoped away.
 ## Step 1: measure offline
 
 Run `flowkit deps-scan [path]`. It reads manifests and lockfiles without installing or calling
-the network and prints:
-
-- `x` findings: D1 no lockfile, D3 sources outside the registry, D4 floating versions,
-  A1 a secret-looking variable with a public prefix read by client code, A2 remote Google
-  Fonts, A3 a UI with no privacy page.
-- `?` questions only the owner can answer: D2 install scripts, A1 public-prefixed secrets read
-  server-side, A4 SMS/email senders, A5 usage-billed services and hosts, A6 biometrics, A7 bots.
-- `-- not assessed`: what it could not measure (unread lockfile formats, advisories, canary).
+the network, checks each project in the tree on its own, and marks every line `x` (finding),
+`?` (question for the owner) or `-- not assessed` (with the reason). The ids and what each one
+means are in `references/costs.md`.
 
 Exit 1 = findings, 0 = none among what was assessed, 2 = not run. Without flowkit, check the
 same list by hand from `references/costs.md` and say the scan did not run.
@@ -65,10 +60,11 @@ same list by hand from `references/costs.md` and say the scan did not run.
 Run what is installed, one per ecosystem present, and record each as a row of the coverage
 table (tool, ecosystem, what it read, result):
 
-- Advisories: `osv-scanner scan source -r <path>` covers every lockfile it knows; otherwise
-  `npm audit --json` (package-lock only), `pip-audit`, `govulncheck ./...`, `cargo audit`.
-  These send the dependency list to an advisory service; that is the accepted cost.
-- Known compromised versions: `canary scan <path>` if canary is installed (it matches lockfiles
+- Advisories (D5): prefer `osv-scanner scan source -r <path>`, which reads every lockfile it
+  knows; otherwise the ecosystem's own (`npm audit --json` reads package-lock only, `pip-audit`,
+  `govulncheck ./...`, `cargo audit`). They send the dependency list to an advisory service;
+  that is the accepted cost.
+- Known compromised versions (D6): `canary scan <path>` if canary is installed (it matches lockfiles
   and installed trees against recorded supply-chain attacks and prints what it could not
   establish). Not installed: not assessed.
 - Deeper supply-chain risk (abandoned upstreams, publisher concentration): if Trail of Bits'

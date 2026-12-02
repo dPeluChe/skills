@@ -5,5 +5,5 @@
 
 run_deps_scan() { # $1 = repo dir
   command -v python3 >/dev/null 2>&1 || { echo "-- deps-scan: not run: needs python3"; return 2; }
-  python3 -I "$SCRIPT_DIR/lib/deps_scan.py" "${1:-.}"
+  python3 -I "$SCRIPT_DIR/lib/deps_scan.py" "${1:-.}" "$REPO_DIR/skills/deps-review/references/costs.md"
 }
