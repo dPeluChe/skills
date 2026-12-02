@@ -104,3 +104,38 @@ if [[ -z "$m" ]] && ! grep -qE 'Invoices.tsx|small.png' "$TMP/us5.log" && [[ "$(
    && [[ "$(grep -c 'UI-25-' "$TMP/us5.log")" -eq 1 && "$(grep -c 'UI-26-' "$TMP/us5.log")" -eq 1 ]]; then
   ok "ui-scan: house rules UI-21..27 found; iframe/abbr/Alert titles, links, priority images, small images and a kit-based table are clean"
 else nope "ui-scan: house rules (missing:$m, see $TMP/us5.log)"; fi
+
+UC="$TMP/ui-cards"; make_repo "$UC"; mkdir -p "$UC/src"
+cat > "$UC/src/Services.tsx" <<'TSX'
+export function Services({ items }) {
+  return (
+    <div className="grid md:grid-cols-3 gap-6">
+      {items.map((s) => (
+        <div key={s.id} className="rounded-3xl border p-8">
+          <div className="size-14 rounded-full bg-rose-50 grid place-items-center"><s.Icon /></div>
+          <h3>{s.title}</h3><p>{s.text}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+TSX
+cat > "$UC/src/Products.tsx" <<'TSX'
+export function Products({ items }) {
+  return (
+    <div className="grid md:grid-cols-3 gap-6">
+      {items.map((p) => (
+        <article key={p.id}><img src={p.photo} loading="lazy" alt={p.name} />
+          <h3 className="flex items-center gap-2"><p.Icon className="size-4" />{p.name}</h3>
+          <img className="h-12 w-12 rounded-full bg-gray-100 object-cover" src={p.maker} alt="" loading="lazy" />
+          <span className="rounded-full bg-amber-100 px-2 text-xs">{p.category}</span></article>
+      ))}
+    </div>
+  );
+}
+TSX
+git_t "$UC" add -A; git_t "$UC" commit -qm init
+"$FLOWKIT" ui-scan "$UC" > "$TMP/us6.log" 2>&1
+if grep -q 'UI-28-.*Services.tsx' "$TMP/us6.log" && ! grep -q 'UI-28-.*Products.tsx' "$TMP/us6.log"; then
+  ok "ui-scan: icon tile card grid flagged (UI-28); image cards with an inline icon and a badge are clean"
+else nope "ui-scan: UI-28 (see $TMP/us6.log)"; fi

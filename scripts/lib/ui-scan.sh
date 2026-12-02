@@ -90,6 +90,18 @@ run_ui_scan() {
     done < <(grep -LiE 'EmptyState|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${tbl[@]}" 2>/dev/null || true)
   fi
 
+  local -a grids=()
+  while IFS= read -r f; do grids+=("$f"); done < <(grep -lE 'grid-cols-[34]\b|repeat\((3|4|auto-fit|auto-fill)' "${files[@]}" 2>/dev/null || true)
+  if (( ${#grids[@]} > 0 )); then
+    # a colored tint only: gray/slate placeholders are avatars, not icon tiles
+    local n='[^"'"'"'`]*' r='rounded-(full|xl|2xl|lg)' sz='\b(size|[hw])-(8|9|10|11|12|14|16)\b'
+    local bg='bg-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(50|100)'
+    local tile="($r$n$bg|$bg$n$r)"
+    while IFS= read -r f; do
+      _ui_emit UI-28 "$f" "" "icon tile card grid" "tinted icon tile + title + description repeated in a grid; see the Cards note in signs.md"
+    done < <(grep -lE "$tile$n$sz|$sz$n$tile" "${grids[@]}" 2>/dev/null || true)
+  fi
+
   local big
   while IFS= read -r f; do
     [[ -f "$f" ]] || continue

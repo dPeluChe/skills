@@ -49,6 +49,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-25 | `<img>` without `loading` (or a priority flag for the hero) | polish | `loading="lazy"` below the fold, the framework image component |
 | UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
+| UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
 
 ## Auto, needs the rendered page
 
@@ -71,6 +72,18 @@ Each needs a location and a reason in the finding.
 - **Three-up feature grid** of icon tile, heading and two lines, repeated; stat strips; FAQ
   accordions nobody asked for.
 - **Icon tiles** (tinted rounded square behind every icon) above each heading.
+- **Cards.** Icon tile, title, two lines, times six in a 3-column grid is the default every
+  generator reaches for; same shape and weight, so nothing reads first. Pick by what the
+  content has, and vary at least two of size, layout and treatment:
+  - Real pictures (products, work, people): image-led cards with the photo doing the work.
+  - A signature item: one large featured card, the rest as a compact list beside it.
+  - Categories or tags: title with a colored badge or a category color, no icon.
+  - Icon worth keeping: inline with the title, at text size and in text color, no tile.
+  - Specifics: a price from, a count, a lead time or an example in place of the generic line.
+  - Plain list: title and description with dividers when the items are just a list.
+  None of these is the new pattern to repeat. Moving the icon next to the title and giving
+  each card its own color already reads less generic, but six identical shapes with the same
+  decoration (a circle in the corner) is still one template: something has to lead.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty
