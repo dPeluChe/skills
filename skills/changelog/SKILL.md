@@ -80,6 +80,8 @@ Report, in this template:
 ## Changelog: <repo> (<date>)
 Ran: flowkit changelog (exit N) | Not run: <why>
 | Finding | Where | Fix |
+|---|---|---|
+| <finding> | <file:line> | <fix> |
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 

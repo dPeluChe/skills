@@ -82,7 +82,6 @@ Ran: <check> (<command>, exit N) · ... · Not run: <check> (<why>)
 | Rule | Where | Finding | Fix |
 |---|---|---|---|
 | CS-01 | src/orders/service.ts | 712 code lines (limit 500) | split by <seam> |
-(max 15 rows, worst first: CS-06 and auth/logs before size and style)
 
 Checked, not findings: <candidate> (<rule's exception>) (one line each, or "none")
 Routed: <finding> -> doctos | pm-tasks | deploy-doctor (one line each, or "none")
@@ -91,7 +90,7 @@ Next: <the single most valuable fix>
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
-More than 15 findings: show the worst 15 and the count per rule for the rest. Do not pad: a
+Rows go worst first: CS-06 and auth/logs before size and style. More than 15 findings: show the worst 15 and the count per rule for the rest. Do not pad: a
 clean repo gets an empty table and "Next: nothing".
 
 ## Step 5: fix only what the user picks
