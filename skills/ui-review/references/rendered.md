@@ -90,6 +90,7 @@ with the ratio already computed against what is painted behind the text:
         if (/url\(/.test(img)) return null;
         const stops = (img.match(STOP) || []).map(rgba);
         if (stops.length) layers.push(stops);
+        if (stops.length && stops.every((c) => c[3] === 1)) break;
       }
       if (bg[3] > 0) layers.push([bg]);
       if (bg[3] === 1) break;
