@@ -23,6 +23,7 @@
 - UI: no native alert/confirm/prompt or `title` tooltips (project modal and tooltip); icon and
   label never repeat ("+ User"); zebra tables with empty state and paging; skeletons while
   loading; destructive actions confirm; busy buttons lock; errors where they happen; no
-  inline styles (project classes); lazy images under 500 KB; landings have one h1.
-  Catalog: `/ui-review` (UI-17, UI-21..27 and the judgment list).
+  inline styles (project classes); lazy images under 500 KB; landings have one h1; only the
+  page scrolls, vertically (no X scrollbars, no scroll boxes inside it).
+  Catalog: `/ui-review` (UI-17, UI-21..31 and the judgment list).
 - No tool default ports (moved ones stay; new ones: block of 100 from 7100); compose sets `name:`; stop by recorded PID.
