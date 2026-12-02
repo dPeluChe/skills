@@ -2,11 +2,11 @@
 name: coding-standards
 description: >
   Checks a repo or the current branch against code and structure rules, with evidence and a
-  rule id per finding: code lines per file, comments, English code, reuse, barrels, no lowered
-  bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
+  rule id per finding: code lines per file, comments, English code, reuse before writing
+  (components, hooks, functions, classes), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
   stopping by PID. Lifts a rule broken twice into a lint, test or hook. Trigger from informal
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
-  "archivos muy largos", "codigo duplicado", "demasiados comentarios", "el codigo esta en
+  "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
   ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
   siempre". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
   conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks).
@@ -52,6 +52,7 @@ clean.
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
+| Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust) | CS-19 |
 
 Without flowkit, fall back to the manual check each rule in `references/rules.md` names
 (`wc -l` minus comment lines, `git diff` grep) and say the fallback was used. Exit 2 from

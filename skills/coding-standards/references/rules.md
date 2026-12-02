@@ -2,7 +2,7 @@
 
 ## Contents
 
-- Size and shape: CS-01 to CS-05
+- Size and shape: CS-01 to CS-05, CS-19
 - The bar: CS-06 to CS-08
 - Runtime hygiene: CS-09 to CS-15
 - Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
@@ -39,16 +39,42 @@ comments in the scope.
 Not a finding: domain terms with no good English name (`rfc`, `cfdi`, `curp`), established
 names in a schema the code does not own, string literals shown to users.
 
-**CS-04 Reuse on the third copy.** The second copy is tolerated; the third is extracted into a
-shared function, hook or component. Applies to hooks and data access as much as to UI.
-Check: `jscpd` (15+ duplicated lines) when available; otherwise look for the same hook,
-fetcher or component shape in three places.
-Not a finding: test setup repeated for readability, two copies.
+**CS-04 Reuse before writing.** New code uses what the repo already has: a component, hook,
+helper, function, class, trait or query that exists a few folders away is imported or extended
+(a prop, a variant, a parameter), not written again. When no shared piece exists, the second
+copy is tolerated and the third is extracted. Shared pieces are built to be shared: generic
+names, no caller-specific branches.
+In practice, by stack:
+- UI (TS/JS): one `Button`, one `Modal`, one `useFetch`-style hook per concern; no `PayButton`,
+  `ButtonNew` or `Button2` that restyles the kit instead of adding a variant.
+- Python: helpers in one module (`utils/money.py`), base classes or mixins for shared behavior,
+  one query per data shape; no private `_round_money` per service when a public one exists.
+- Rust: shared functions in a module, shared behavior as a trait with impls, not the same `fn`
+  pasted per crate or handler.
+Check: `jscpd --min-lines 15` when installed (it reads TS, Python, Rust, Go and more); then, for
+each new or changed component, function or class, search the repo for its name stem and its
+signature (`rg -n "def round_|fn round_|function round|Button"`) and look for near-twins:
+same props or arguments, names that differ by `New`, `2`, `V2`, `Old`, `Custom`, `My`.
+Not a finding: test setup repeated for readability; two functions with the same name and
+different behavior; a copy inside a package that cannot depend on the other (say why).
 
 **CS-05 Barrels only at a library root.** An `index.ts` that only re-exports its folder is
 allowed at the root of a library or UI kit (its public API), never one per folder.
 Check: `index.(ts|js)` files whose every statement is `export ... from`.
 Why: per-folder barrels hide import cycles and pull whole folders into bundles.
+
+**CS-19 No dead or deprecated code left behind.** Code nothing calls is deleted, not kept
+"just in case": unused exports and files, functions and classes with no callers, old and new
+versions living side by side (`client.ts` and `client_v2.ts`, `pricing_old.py`). Something
+marked deprecated (`@deprecated`, `#[deprecated]`, `warnings.warn(..., DeprecationWarning)`)
+either has a removal date and its callers are being moved, or has no callers and goes.
+Check: the stack's dead-code tool when installed (`knip` or `ts-prune` for TS, `vulture` for
+Python, rustc's `dead_code` warnings and `cargo clippy` for Rust, `deadcode` for Go); then
+grep each deprecated marker and each `old|legacy|v1|v2|deprecated|backup` file name for its
+callers.
+Not a finding: a public API of a published library (deprecate first, remove in a major);
+entry points the framework calls by convention (routes, pages, migrations, CLI commands);
+code behind a flag with a named owner and date.
 
 ## The bar
 
@@ -63,10 +89,16 @@ Not a finding: a scoped suppression with a reason (`-- why`); an exception in
 `.floor-guard-allow` with a date that has not passed.
 
 **CS-07 Tests that still test.** No tests for code that no longer exists, no tests that assert
-nothing, no tests skipped for longer than their reason holds.
-Check: test files importing deleted modules (the import fails or points at a removed path),
-test bodies without an assertion, `.skip` with no linked reason.
-Not a finding: smoke tests whose assertion is "does not throw" when that is the point.
+nothing, no tests skipped for longer than their reason holds, and no tests the runner never
+collects.
+Check: test files importing deleted modules (the import fails or points at a removed path);
+test bodies without an assertion; skips with no linked reason (`.skip`, `xit`,
+`@pytest.mark.skip` without `reason=`, Rust `#[ignore]` without a string); files with test
+functions outside the runner's pattern (pytest `test_*.py` / `*_test.py`, vitest/jest
+`*.test.*` / `*.spec.*` or the config's `include`); obsolete snapshots (`vitest run` or
+`jest --ci` reports them).
+Not a finding: smoke tests whose assertion is "does not throw" when that is the point;
+fixtures and helpers that hold no test functions.
 
 **CS-08 Errors are not swallowed.** A caught error is handled, rethrown or reported with
 context; never dropped. The classic agent move when a fix "needs" a test to pass.
