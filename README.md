@@ -25,6 +25,7 @@ them), and the **git hooks** flowkit serves to every repo you point it at.
 | [`deps-review`](./skills/deps-review/) | What dependencies and the app surface can cost: lockfiles, install scripts, sources, advisories, canary, client-bundle secrets, spend caps, SMS limits, privacy. Measured with `flowkit deps-scan` and installed scanners; every check ends clean, flagged or not assessed |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence: code lines per file, WHY-only comments, English code, reuse before writing, no dead or deprecated code, tests that still run, barrels, no lowered bar (`flowkit floor-guard`), swallowed errors, env/logs/auth/input hygiene, no tool default ports, compose names, stop by PID; lifts a rule broken twice into a check |
 | [`humanize`](./skills/humanize/) | Prose that sounds human: measured with `flowkit text-scan` before and after; edits drafts to remove AI-slop patterns while keeping the author's voice, or audits without rewriting. Bilingual EN and ES. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
+| [`grill`](./skills/grill/) | Settles a vague idea before work starts: decisions asked in rounds by dependency, each with a recommended answer, facts looked up in the repo instead of asked, and a decision record you confirm. After the `grilling` skill in mattpocock/skills |
 
 Each skill's `SKILL.md` is the full spec. They work standalone.
 
@@ -83,7 +84,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all thirteen skills, one plugin
 ```
 
 ## Git hooks
