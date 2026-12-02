@@ -94,24 +94,29 @@ run_key() { # $1 = config key
   else run_cmd "$1" "$cmd"; fi
 }
 
-yaml_unquote() { sed 's/[[:space:]]#.*$//; s/[[:space:]]*$//; s/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'; }
+yaml_unquote() { # a quoted value ends at its closing quote; only an unquoted one loses " # comment"
+  awk -v sq="'" '{
+    s = $0; sub(/^[ \t]+/, "", s); q = substr(s, 1, 1)
+    if ((q == "\"" || q == sq) && (e = index(substr(s, 2), q))) { print substr(s, 2, e - 1); next }
+    sub(/[ \t]#.*$/, "", s); sub(/[ \t]+$/, "", s); print s }'
+}
 
 config_list() { # $1 = key; items of a "key:\n  - item" list, one per line
   fk_config_block . | awk -v k="$1" '
     $0 ~ "^" k ":[ \t]*(#.*)?$" { inb = 1; next }
-    inb && /^[^ \t#]/ { inb = 0 }
-    inb && /^[ \t]+-[ \t]+/ { sub(/^[ \t]+-[ \t]+/, ""); print }' | yaml_unquote
+    inb && /^[^ \t#-]/ { inb = 0 }
+    inb && /^[ \t]*-[ \t]+/ { sub(/^[ \t]*-[ \t]+/, ""); print }' | yaml_unquote
 }
 
 config_proofs() { # required_proofs items -> "when<US>run" (a missing when = always)
   # US (\037), not TAB: read collapses a leading whitespace IFS, losing an empty when
   fk_config_block . | awk '
-    function flush() { if (run != "") printf "%s\037%s\n", when, run; when = ""; run = "" }
+    function flush() { if (run != "" || when != "") printf "%s\037%s\n", when, run; when = ""; run = "" }
     function val(s) { sub(/^[^:]*:[ \t]*/, "", s); return s }
     /^required_proofs:[ \t]*(#.*)?$/ { inb = 1; next }
-    inb && /^[^ \t#]/ { inb = 0; flush() }
+    inb && /^[^ \t#-]/ { inb = 0; flush() }
     !inb { next }
-    /^[ \t]+-[ \t]/ { flush(); sub(/-[ \t]+/, "") }
+    /^[ \t]*-[ \t]/ { flush(); sub(/-[ \t]+/, "") }
     /^[ \t]*when:/ { when = val($0) }
     /^[ \t]*run:/ { run = val($0) }
     END { flush() }' | while IFS=$'\037' read -r w r; do
@@ -144,7 +149,11 @@ expand_braces() { # $1 = glob; one alternative per line ("a/{b*,c}" -> a/b*, a/c
 
 glob_hits() { # $1 = when glob, stdin = files; prints the first matching file
   local -a alts=(); local a f
-  while IFS= read -r a; do alts+=("$a"); done < <(expand_braces "$1")
+  # bash == needs a literal / around **, so "a/**/b" also tries "a/b" (depth 0)
+  while IFS= read -r a; do
+    a="${a#./}"; alts+=("$a")
+    [[ "$a" == *"**/"* ]] && alts+=("${a//\*\*\//}")
+  done < <(expand_braces "$1")
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
     for a in "${alts[@]}"; do
@@ -155,9 +164,10 @@ glob_hits() { # $1 = when glob, stdin = files; prints the first matching file
   return 1
 }
 
-changed_files() { # the range plus staged and unstaged changes
+changed_files() { # the range plus staged, unstaged and untracked (a ship commits those too)
   { [[ -n "$RANGE" ]] && git -c core.quotePath=false diff --name-only "$RANGE" 2>/dev/null
-    git -c core.quotePath=false diff --name-only HEAD 2>/dev/null; } | sort -u
+    git -c core.quotePath=false diff --name-only HEAD 2>/dev/null
+    git -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null; } | sort -u
 }
 
 run_proofs() {
@@ -166,7 +176,8 @@ run_proofs() {
   [[ -z "$proofs" ]] && { report - "proofs: no required_proofs declared"; return 0; }
   files="$(changed_files)"
   while IFS=$'\037' read -r w r; do
-    [[ -z "$r" ]] && continue
+    [[ -z "$w$r" ]] && continue
+    [[ -z "$r" ]] && { report x "proof ($w): no run: command (typo in the key?)"; continue; }
     if [[ -z "$w" ]]; then hit="always"
     else hit="$(glob_hits "$w" <<<"$files")"; fi
     if [[ -z "$hit" ]]; then report - "proof ($w): no changed file matches, not required"

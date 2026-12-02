@@ -54,14 +54,15 @@ run_docs_health() {
 
   local scan
   if ! scan="$(set -o pipefail; git -c core.quotePath=false ls-files -- '*.md' '*.mdx' \
-      | { grep -viE '(^|/)(node_modules|vendor)/|^docs/(ARCHIVED|JOURNAL|TASK_COMPLETED)/|(^|/)CHANGELOG[^/]*$' || true; } \
+      | { grep -viE '(^|/)(node_modules|vendor)/|(^|/)docs/(ARCHIVED|JOURNAL|TASK_COMPLETED)/|(^|/)CHANGELOG[^/]*$' || true; } \
       | _dh_scan)"; then
     echo "x docs-health: the scan failed; result unknown, not clean"
     return 2
   fi
 
-  local targets="" has_make=0
-  [[ -f Makefile ]] && { has_make=1; targets="$(_dh_make_targets)"; }
+  local targets has_make=0
+  targets="$(_dh_make_targets)"
+  [[ -n "$targets" ]] && has_make=1
 
   local -a found=() notes=()
   local kind at ref file dir resolved
@@ -83,11 +84,12 @@ run_docs_health() {
   done <<<"$scan"
 
   local ignored untracked
-  ignored="$(git ls-files --others --ignored --exclude-standard -- 'docs/*.md' 'docs/**/*.md' 2>/dev/null | sort -u)"
+  ignored="$(git -c core.quotePath=false ls-files --others --ignored --exclude-standard -- 'docs/' 2>/dev/null \
+    | { grep -E '\.mdx?$' || true; } | sort -u)"
   while IFS= read -r f; do
     [[ -n "$f" ]] && found+=("$f: ignored by git (a .gitignore rule drops it; it never reaches the repo)")
   done <<<"$ignored"
-  untracked="$(git ls-files --others --exclude-standard -- 'docs/' 2>/dev/null | grep -cE '\.mdx?$' || true)"
+  untracked="$(git -c core.quotePath=false ls-files --others --exclude-standard -- 'docs/' 2>/dev/null | grep -cE '\.mdx?$' || true)"
 
   if [[ ${#found[@]} -eq 0 ]]; then
     echo "ok docs-health: every link, doc path and make target resolves"

@@ -55,6 +55,37 @@ else
   nope "gate --proofs: working-tree change not matched (see $TMP/gp3.log)"
 fi
 
+# review round: column-0 lists, "#" inside quotes, ** at depth 0, untracked files, a proof with no run:
+GQ="$TMP/gate-proofs-edge"
+make_repo "$GQ"
+git -C "$GQ" branch -M main
+git -C "$GQ" update-ref refs/remotes/origin/main HEAD
+printf '# t\n\n## preship config\n\n```yaml\n%s\n```\n' "lint: true
+checks:
+- \"echo 'a # b'\"   # the comment goes, the quoted # stays
+required_proofs:
+- when: \"src/**/*.ts\"
+  run: echo proof-depth0
+- when: new/*
+  run: echo proof-untracked
+- when: x/*
+  cmd: echo typo" > "$GQ/CLAUDE.md"
+mkdir -p "$GQ/src" "$GQ/new"
+echo x > "$GQ/src/a.ts"
+git -C "$GQ" checkout -q -b feat
+git -C "$GQ" add -A
+git -C "$GQ" -c core.hooksPath=/dev/null -c user.email=t@t.t -c user.name=t commit -qm work
+echo y > "$GQ/new/f.txt"
+( bash "$GATE" --proofs "$GQ" ) > "$TMP/gq1.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -qF "ok check: echo 'a # b'" "$TMP/gq1.log" \
+   && grep -q '^ok proof (src/\*\*/\*\.ts): echo proof-depth0$' "$TMP/gq1.log" \
+   && grep -q '^ok proof (new/\*): echo proof-untracked$' "$TMP/gq1.log" \
+   && grep -q '^x proof (x/\*): no run: command' "$TMP/gq1.log"; then
+  ok "gate: column-0 lists, quoted #, ** at depth 0 and untracked files match; a proof with no run: fails loudly"
+else
+  nope "gate: parser edge cases wrong (rc=$rc, see $TMP/gq1.log)"
+fi
+
 # ── docs-health ──
 DH="$TMP/docs-health"
 make_repo "$DH"
