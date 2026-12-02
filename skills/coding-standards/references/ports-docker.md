@@ -1,9 +1,12 @@
-# Ports, containers and processes (CS-14 to CS-16)
+# Ports, containers and processes (CS-16 to CS-18)
 
 ## Port blocks
 
-Every project gets one block of 100 ports from 7100 up, recorded in a single registry the
-owner keeps (a table: block, project, services). Inside the block:
+The finding is a tool's default port, or no port set (which falls back to the default). A
+project already on non-default ports keeps them, inside the scheme or not: do not ask to move
+them. New projects, and any port leaving a default, get one block of 100 ports from 7100 up,
+recorded in a single registry the owner keeps (a table: block, project, services). Inside the
+block:
 
 | Offset | Service |
 |---|---|
@@ -28,9 +31,9 @@ How to set them, by stack:
 - `.env.example` carries the URLs with the block's ports, so a fresh clone works.
 
 Finding the block: the repo's CLAUDE.md names it (`ports_block: 7300` in the preship config
-block) or the registry lists it. A repo with neither gets the finding "no block assigned" and
-the proposal of the next free block; assigning it is the owner's call, with the registry
-updated in the same change.
+block) or the registry lists it. Only a repo with a default port to move needs one: propose the
+next free block; assigning it is the owner's call, with the registry updated in the same
+change.
 
 ## Compose
 

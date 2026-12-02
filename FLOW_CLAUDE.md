@@ -15,5 +15,4 @@
   Barrels (`index.ts` that only re-exports) only at a library or UI kit root.
 - Never lower the bar to get green: no new suppressions, `any`, skipped tests or relaxed
   thresholds (`flowkit floor-guard` checks the branch). Full catalog: `/coding-standards`.
-- Local env: dev ports from the project's block (7100, 7200... blocks of 100, never a tool's
-  default); compose files set `name:`; stop processes by the PID you recorded, never by port.
+- No tool default ports (moved ones stay; new ones: block of 100 from 7100); compose sets `name:`; stop by recorded PID.

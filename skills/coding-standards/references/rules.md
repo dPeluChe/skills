@@ -3,10 +3,12 @@
 ## Contents
 
 - Size and shape: CS-01 to CS-05
-- The bar: CS-06, CS-07
-- Runtime hygiene: CS-08 to CS-13
-- Local environment: CS-14 to CS-16 (detail in `ports-docker.md`)
-- Routed elsewhere: CS-17, CS-18
+- The bar: CS-06 to CS-08
+- Runtime hygiene: CS-09 to CS-15
+- Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
+
+Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
+them (one source of truth), the report routes them.
 
 Ids are stable: other skills, waivers and tasks cite them. A rule that changes meaning gets a
 new id; the old one is retired, not reused.
@@ -66,60 +68,76 @@ Check: test files importing deleted modules (the import fails or points at a rem
 test bodies without an assertion, `.skip` with no linked reason.
 Not a finding: smoke tests whose assertion is "does not throw" when that is the point.
 
+**CS-08 Errors are not swallowed.** A caught error is handled, rethrown or reported with
+context; never dropped. The classic agent move when a fix "needs" a test to pass.
+Check: `catch {}`, `catch (e) {}` or a catch that only logs and continues where the caller
+needs the failure; `except: pass`, `except Exception: pass`; Go `_ = err` or `if err != nil {}`;
+Rust `let _ = fallible()` and `.ok();` on a Result that matters; `.catch(() => {})`.
+Not a finding: a catch with a comment saying why the failure is safe to ignore (best-effort
+cleanup, optional telemetry).
+
 ## Runtime hygiene
 
-**CS-08 Env vars read in one module.** `process.env` / `os.environ` / `std::env::var` is read in
+**CS-09 Env vars read in one module.** `process.env` / `os.environ` / `std::env::var` is read in
 one config module that validates and exports typed values; the rest imports from it. Every name
 read is listed in `.env.example` (names only).
 Check: grep env access outside the config module; diff names read vs `.env.example`.
 
-**CS-09 Logs carry ids, not content.** Logs and error reports name ids, counts and states;
+**CS-10 Logs carry ids, not content.** Logs and error reports name ids, counts and states;
 never message bodies, tokens, passwords, full payloads or personal data.
 Check: grep log calls that interpolate `body`, `payload`, `req.body`, `token`, `password`,
 `email`, `phone` or whole objects.
 
-**CS-10 Identity from the auth context.** Who is acting comes from the verified session or
+**CS-11 Identity from the auth context.** Who is acting comes from the verified session or
 token on the server, never from an argument the client sends (`userId`, `role`, `orgId` in a
 request body or a public function's args).
 Check: public handlers or functions that take an actor id as an argument and trust it.
 Why: it is the bug behind privilege escalation in apps whose backend is reachable with only its
 URL.
 
-**CS-11 Migrations are append-only.** A migration that has run anywhere is never edited; a fix
+**CS-12 Input validated at the boundary.** Data entering from outside (HTTP handlers,
+webhooks, server actions, queue messages, public functions) is parsed with a schema (zod,
+valibot, pydantic, serde with types) before use; the rest of the code trusts typed values.
+Check: handlers that read `req.body`, `request.json()`, `formData` or args and use fields
+without a schema parse.
+Not a finding: internal calls between modules that already receive typed values.
+
+**CS-13 Migrations are append-only.** A migration that has run anywhere is never edited; a fix
 is a new migration.
 Check: `git log` on the migrations folder for modifications to files older than the branch.
 
-**CS-12 The typecheck checks files.** The typecheck command covers the source it claims to
+**CS-14 The typecheck checks files.** The typecheck command covers the source it claims to
 (`tsc --listFiles` lists the app's files; `include` matches the real folders). A green
 typecheck over zero files is a false green.
 Check: run the repo's typecheck with a file-listing flag once, or plant nothing and read the
 config's `include`/`exclude` against the tree.
 
-**CS-13 Generated code is not committed.** Generated clients and types (`convex/_generated`,
+**CS-15 Generated code is not committed.** Generated clients and types (`convex/_generated`,
 Prisma client, GraphQL codegen, OpenAPI clients) are gitignored and regenerated in CI and
 setup, unless the repo declares otherwise in its CLAUDE.md.
 Check: `git ls-files` for generated folders; CI and README run the codegen step.
 
 ## Local environment (detail and examples in `ports-docker.md`)
 
-**CS-14 Dev ports from the project's block.** No tool default ports (3000, 3030, 5173, 4321,
-4200, 8000, 8080, 5432, 6379, 27017 on the host). Each project owns a block of 100 starting at
-7100 (7100, 7200, 7300...) recorded in one registry; its services use ports inside the block.
+**CS-16 No tool default ports.** A dev server or a published container port is never a tool's
+default on the host (3000, 3030, 5173, 4321, 4200, 8000, 8080, 5432, 6379, 27017), and a dev
+server with no port set falls back to its default. A port already moved off the default stays
+where it is, even outside the block scheme: asking to move it again is churn. New projects, and
+ports leaving a default, take a block of 100 from 7100 up (7100, 7200, 7300...) recorded in one
+registry.
 Check: dev scripts, framework configs, compose `ports:`, `.env.example`.
+Not a finding: any non-default port already in use; container-internal ports (`6543:5432`);
+libraries and CLIs with no dev server.
 
-**CS-15 Docker compose names the project.** Every compose file sets `name: <project>`, labels
-its services with the project, and publishes host ports from the project's block.
+**CS-17 Docker compose names the project.** Every compose file sets `name: <project>`, labels
+its services with the project, and never publishes a default port on the host.
 Check: compose files for `name:` and `labels:`; container names without the project prefix.
+Not a finding: a repo without compose; ports already moved off the defaults (see CS-16).
 
-**CS-16 Stop by recorded PID.** Scripts that start a process record its PID and stop exactly
+**CS-18 Stop by recorded PID.** Scripts that start a process record its PID and stop exactly
 that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by pattern (`pkill -f`,
 `killall`), because other sessions and other people's work run on the same machine. Containers
 stop with `docker compose stop` for this project only, never `down -v`.
 Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
-
-## Routed elsewhere (report in "Routed", do not fix here)
-
-**CS-17 Root docs.** CHANGELOG at the repo root; root and public docs in English; inside
-`docs/` the language follows the audience. -> doctos.
-
-**CS-18 Task archives.** `docs/TASK_COMPLETED/YYMM.md` so files sort by date. -> pm-tasks.
+Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
+this project.

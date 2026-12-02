@@ -34,7 +34,7 @@ needs judgment (a split seam, a comment's value).
 
 | Rule broke twice | Lifted to |
 |---|---|
-| Actor id taken from function args (CS-10) | a wrapper every public handler uses, plus a test that lists public functions and fails on an actor argument |
-| Env read outside the config module (CS-08) | `no-restricted-properties` for `process.env` outside `src/config` |
-| Port drifting to the next free one (CS-14) | `strictPort: true` and a test that reads the config |
+| Actor id taken from function args (CS-11) | a wrapper every public handler uses, plus a test that lists public functions and fails on an actor argument |
+| Env read outside the config module (CS-09) | `no-restricted-properties` for `process.env` outside `src/config` |
+| Port drifting to the next free one (CS-16) | `strictPort: true` and a test that reads the config |
 | Docs drifting from code (route to doctos) | a test that greps the documented names against the source |

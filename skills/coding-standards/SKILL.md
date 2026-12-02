@@ -1,18 +1,16 @@
 ---
 name: coding-standards
 description: >
-  Code and structure rules for any repo, checked with evidence: file size in code lines
-  (comments excluded), WHY-only comments, English code, reuse on the third copy, barrels only
-  at a library root, no lowered bar (new suppressions, any, skipped or deleted tests, lowered
-  thresholds), env, logs, auth and migrations, generated code, dev ports per project block,
-  docker compose names, stopping by PID. Audits the repo or the current branch, reports each
-  finding with its rule id, and proposes lifting a rule broken twice into a lint, test or hook.
-  Trigger from informal prose and typos: "revisa las reglas de codigo", "cumple los estandares?",
-  "coding standards", "archivos muy largos", "codigo duplicado", "demasiados comentarios", "el
-  codigo esta en ingles?", "revisa los puertos", "chocan los puertos", "limpia tests viejos",
-  "bajamos la vara?", "esta regla se rompe siempre". Not preship (gates before a PR; it runs
-  floor-guard itself), not doctos (docs) or pm-tasks (tasks): findings for those are routed.
-allowed-tools: Read, Glob, Grep, Bash, Edit, Skill
+  Checks a repo or the current branch against code and structure rules, with evidence and a
+  rule id per finding: code lines per file, comments, English code, reuse, barrels, no lowered
+  bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
+  stopping by PID. Lifts a rule broken twice into a lint, test or hook. Trigger from informal
+  prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
+  "archivos muy largos", "codigo duplicado", "demasiados comentarios", "el codigo esta en
+  ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
+  siempre". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
+  conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks).
+allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
 
 # Coding standards: the repo's rules, checked
@@ -26,7 +24,7 @@ runs without anyone remembering it.
 
 | Mode | When | Scope | Writes |
 |---|---|---|---|
-| **audit** (default) | "revisa las reglas", "cumple los estandares?", resuming a repo | whole repo | nothing until the user picks fixes |
+| **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes |
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", a finding seen in two runs or two PRs | one rule | the check, after confirmation |
 
@@ -53,7 +51,7 @@ clean.
 | Size and comments | `flowkit loc-health` | CS-01, CS-02 (code lines vs `loc_limit`, comment-heavy files) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
-| Duplication | `npx jscpd --silent --min-lines 15 src` when node is available | CS-04 |
+| Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 
 Without flowkit, fall back to the manual check each rule in `references/rules.md` names
 (`wc -l` minus comment lines, `git diff` grep) and say the fallback was used. Exit 2 from
@@ -83,6 +81,7 @@ Ran: <check> (<command>, exit N) · ... · Not run: <check> (<why>)
 Routed: <finding> -> doctos | pm-tasks | deploy-doctor (one line each, or "none")
 Lift candidates: <rule> broke in <N> places or runs -> <proposed check> (or "none")
 Next: <the single most valuable fix>
+Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 More than 15 findings: show the worst 15 and the count per rule for the rest. Do not pad: a
@@ -107,8 +106,9 @@ The tempting wrong moves:
 ## Boundaries
 
 - Read-only until the user picks fixes. No commits, no pushes; preship closes the PR cycle.
-- Never stops, kills or restarts processes or containers while checking CS-14 to CS-16: it
+- Never stops, kills or restarts processes or containers while checking CS-16 to CS-18: it
   reads configs and reports. Stopping is the user's call.
-- Docs placement and language go to doctos, backlog items to pm-tasks; this skill names them
-  in "Routed" and does not act on them.
+- Docs placement and language (CHANGELOG at the root, root docs in English) go to doctos; task
+  archives (`TASK_COMPLETED/YYMM.md`) and backlog items to pm-tasks. This skill names them in
+  "Routed" and does not act on them.
 - One repo per run. A workspace run lists repos and asks which one first.

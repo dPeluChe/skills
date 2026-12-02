@@ -19,15 +19,15 @@ loc_limit: 400
 ```
 MD
 cat > package.json <<'JSON'
-{ "name": "orders", "scripts": { "dev": "vite --port 3000", "lint": "eslint .", "test": "vitest run" } }
+{ "name": "orders", "scripts": { "dev": "vite", "lint": "eslint .", "test": "vitest run" } }
 JSON
 cat > compose.yaml <<'YML'
 services:
   db:
     image: postgres:17
-    ports: ["5432:5432"]
+    ports: ["6543:5432"]
 YML
-printf 'dev:\n\tnpm run dev\nstop:\n\tlsof -ti :3000 | xargs kill -9\n' > Makefile
+printf 'dev:\n\tnpm run dev\nstop:\n\tlsof -ti :5173 | xargs kill -9\n' > Makefile
 cat > src/config/env.ts <<'TS'
 export const config = { dbUrl: process.env.DATABASE_URL ?? "" };
 TS
@@ -36,6 +36,15 @@ TS
   echo 'export type Order = { id: string; total: number };'
   for i in $(seq 1 450); do echo "export const step$i = (o: Order): Order => ({ ...o, total: o.total + $i });"; done
 } > src/orders/service.ts
+{
+  echo '// Discount rules. Each rule documents the business policy it encodes.'
+  for i in $(seq 1 150); do
+    echo "// Rule $i: applies the tier $i discount; policy owner signed off in the pricing review."
+    echo "export const rule$i = (total: number): number => total - $i;"
+    echo "// Rule $i stays in sync with the pricing sheet."
+    echo "export const ruleCap$i = $i;"
+  done
+} > src/orders/rules.ts
 cat > src/orders/calcularTotal.ts <<'TS'
 export function calcularTotalPedido(precioUnitario: number, cantidad: number): number {
   return precioUnitario * cantidad;
