@@ -62,10 +62,11 @@ mkdir -p "$RV/changelog.d"
 printf '[build-system]\nrequires = ["x"]\n\n[tool.poetry]\nversion = "9.9.9"\n\n[project]\nname = "x"\nversion = '"'"'1.4.0'"'"'\n' > "$RV/pyproject.toml"
 printf '# Changelog\n\n## Sin versión\n\n## [1.4.0] - 2026-01-10\n\n- x\n' > "$RV/CHANGELOG.md"
 rc_ add -A; rc_ commit -qm "init"
+base="$(git -C "$RV" branch --show-current)"
 rc_ checkout -qb feat/a
 printf -- '---\nbump: minor   # a new capability\r\n---\nFeature A.\n' > "$RV/changelog.d/a.md"
 rc_ add -A; rc_ commit -qm "feat: a"
-rc_ checkout -q main
+rc_ checkout -q "$base"
 rc_ merge -q --no-ff feat/a -m "Merge pull request #7 from org/feat/a"
 printf 'Staged only.\n' > "$RV/changelog.d/staged.md"; rc_ add changelog.d/staged.md
 "$FLOWKIT" changelog "$RV" > "$TMP/cl4.log" 2>&1; rc=$?
