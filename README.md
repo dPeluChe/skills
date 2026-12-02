@@ -22,6 +22,7 @@ them), and the **git hooks** flowkit serves to every repo you point it at.
 | [`changelog`](./skills/changelog/) | CHANGELOG written for the people who use the product: one fragment per PR in `changelog.d/`, folded into one root section per release with the version and the PR of each line read from git (`flowkit changelog`) |
 | [`design-guide`](./skills/design-guide/) | A project's design guide as `DESIGN.md` in the open design.md format: tokens from the code (or a seed before any code), the direction in Overview, Stop using / Preferences in Do's and Don'ts, checked against the code with `flowkit design-health` |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and default-generated looks in three layers (`flowkit ui-scan` with stable finding ids, the rendered page, judgment against DESIGN.md); broken before polish, waivers from DESIGN.md, "since last run" |
+| [`deps-review`](./skills/deps-review/) | What dependencies and the app surface can cost: lockfiles, install scripts, sources, advisories, canary, client-bundle secrets, spend caps, SMS limits, privacy. Measured with `flowkit deps-scan` and installed scanners; every check ends clean, flagged or not assessed |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence: code lines per file, WHY-only comments, English code, reuse, barrels, no lowered bar (`flowkit floor-guard`), swallowed errors, env/logs/auth/input hygiene, no tool default ports, compose names, stop by PID; lifts a rule broken twice into a check |
 | [`humanize`](./skills/humanize/) | Prose that sounds human: measured with `flowkit text-scan` before and after; edits drafts to remove AI-slop patterns while keeping the author's voice, or audits without rewriting. Bilingual EN and ES. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 
@@ -82,7 +83,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all eleven skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
 ```
 
 ## Git hooks
