@@ -127,6 +127,7 @@ export function Products({ items }) {
       {items.map((p) => (
         <article key={p.id}><img src={p.photo} loading="lazy" alt={p.name} />
           <h3 className="flex items-center gap-2"><p.Icon className="size-4" />{p.name}</h3>
+          <img className="h-12 w-12 rounded-full bg-gray-100 object-cover" src={p.maker} alt="" loading="lazy" />
           <span className="rounded-full bg-amber-100 px-2 text-xs">{p.category}</span></article>
       ))}
     </div>
