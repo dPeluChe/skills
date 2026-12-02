@@ -12,34 +12,43 @@ jc checkout -q -b squashed; jc commit -q --allow-empty -m sq
 jc checkout -q main; jc checkout -q -b open-pr; jc commit -q --allow-empty -m op
 jc checkout -q main; jc checkout -q -b moved-on; jc commit -q --allow-empty -m mo
 jc checkout -q main; jc checkout -q -b lonely; jc commit -q --allow-empty -m lo
+jc checkout -q main; jc checkout -q -b sub; jc commit -q --allow-empty -m sub   # PR merged into another branch
 jc checkout -q main
 git -C "$JN" update-ref refs/remotes/origin/main HEAD
 jc worktree add -q -b wip "$TMP/jn-wip" main
 echo edit > "$TMP/jn-wip/f.txt"; git -C "$TMP/jn-wip" add f.txt
 jc worktree add -q --detach "$TMP/jn-detached" main
 jc worktree add -q -b agent-wt "$TMP/jn-agent" main
+jc worktree add -q -b scratchy "$TMP/jn-scratch" main
+echo new > "$TMP/jn-scratch/notes.txt"                  # untracked only
+jc worktree add -q -b unreadable "$TMP/jn-unread" main
+jc worktree add -q -b standing "$TMP/jn-here" main
 mkdir -p "$TMP/jn-transcripts/p"
 printf '{"cwd":"%s"}\n' "$(git -C "$TMP/jn-agent" rev-parse --show-toplevel)" > "$TMP/jn-transcripts/p/s.jsonl"
 
-sq="$(git -C "$JN" rev-parse squashed)" op="$(git -C "$JN" rev-parse open-pr)"
+sq="$(git -C "$JN" rev-parse squashed)" op="$(git -C "$JN" rev-parse open-pr)" sb="$(git -C "$JN" rev-parse sub)"
 mkdir -p "$TMP/jn-bin"
 cat > "$TMP/jn-bin/gh" <<EOF
 #!/bin/sh
-printf 'squashed\t#7/merged\t%s\nopen-pr\t#8/open\t%s\nmoved-on\t#9/merged\t%s\n' "$sq" "$op" "0000000"
+printf 'squashed\t#7/merged\t%s\tmain\nopen-pr\t#8/open\t%s\tmain\nmoved-on\t#9/merged\t%s\tmain\nsub\t#10/merged\t%s\tepic\n' "$sq" "$op" "0000000" "$sb"
 EOF
 chmod +x "$TMP/jn-bin/gh"
 before="$(git -C "$JN" for-each-ref refs/heads | wc -l)"
 
-PATH="$TMP/jn-bin:$PATH" JANITOR_TRANSCRIPTS="$TMP/jn-transcripts" "$FLOWKIT" janitor "$JN" > "$TMP/jn1.log" 2>&1; rc=$?
+chmod 000 "$TMP/jn-unread/.git"
+( cd "$TMP/jn-here" && PATH="$TMP/jn-bin:$PATH" JANITOR_TRANSCRIPTS="$TMP/jn-transcripts" "$FLOWKIT" janitor . ) > "$TMP/jn1.log" 2>&1; rc=$?
+chmod 644 "$TMP/jn-unread/.git"
 row() { grep -E "$1" "$TMP/jn1.log" | grep -q "$2"; }
 if [[ "$rc" -eq 0 ]] && row ' ff-merged$' ' safe ' && row ' squashed$' ' safe ' \
    && row ' open-pr$' 'hold-open-pr' && row ' moved-on$' ' review ' && row ' lonely$' ' review ' \
    && row 'jn-wip$' 'hold-wip' && row 'jn-detached$' ' safe ' && row 'jn-agent$' 'verify-recent' \
-   && grep -q "git branch -d 'ff-merged'" "$TMP/jn1.log" \
-   && grep -q "git branch -D 'squashed'   # squash-merged as #7/merged" "$TMP/jn1.log" \
-   && grep -q "git worktree remove '.*jn-detached'" "$TMP/jn1.log" \
-   && ! grep -qE "remove '.*jn-(wip|agent)'|branch -[dD] '(open-pr|moved-on|lonely|wip)'" "$TMP/jn1.log"; then
-  ok "janitor: merged/squash-at-head safe, open PR held, tracked edits held, recent agent session held, PR at another head = review"
+   && row 'jn-scratch$' ' review ' && row 'jn-unread$' 'unanalyzed' && row ' sub$' '#10/merged->epic.* review ' \
+   && ! grep -qE '(jn-here|standing)$' "$TMP/jn1.log" \
+   && grep -q "git branch -d -- 'ff-merged'" "$TMP/jn1.log" \
+   && grep -q "git branch -D -- 'squashed'   # squash-merged as #7/merged" "$TMP/jn1.log" \
+   && grep -q "git worktree remove -- '.*jn-detached'" "$TMP/jn1.log" \
+   && ! grep -qE "remove -- '.*jn-(wip|agent|scratch|unread)'|branch -[dD] -- '(open-pr|moved-on|lonely|wip|sub)'" "$TMP/jn1.log"; then
+  ok "janitor: merged/squash-at-head safe; open PR, tracked edits, untracked files, recent session, unreadable worktree, PR into another base, PR at another head all kept out of safe; the worktree it runs from is skipped"
 else
   nope "janitor: wrong buckets (rc=$rc, see $TMP/jn1.log)"
 fi
