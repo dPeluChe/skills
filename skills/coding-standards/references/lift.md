@@ -1,0 +1,40 @@
+# Lift: a rule that keeps breaking becomes a check
+
+A rule only written down is the weakest level. When the same rule breaks twice (two runs of
+this skill, two PRs, two review comments), move it up one level and no further than needed.
+
+## The ladder (lowest to highest)
+
+1. **Written**: a line in CLAUDE.md or FLOW. Read once per session, forgotten under pressure.
+2. **Reported**: this skill's catalog checks it and the report shows it.
+3. **Warned**: a pre-commit hook or a flowkit audit prints it on every commit. Never blocks.
+4. **Checked**: a lint rule, a test or a CI job fails when it breaks.
+5. **Impossible**: the structure prevents it (a type, a wrapper every handler goes through, a
+   generated file nobody edits).
+
+Pick the lowest level that would have caught both breaks. A test that fails is better than a
+hook that warns when the rule is objective; a warning is better than a failure when the rule
+needs judgment (a split seam, a comment's value).
+
+## Steps
+
+1. Name the rule (catalog id or `REPO-n`) and the two or more breaks, with location.
+2. Propose the check with its level and where it lives: an ESLint rule in the repo config, a
+   test under `tests/`, a script in `scripts/` wired to the preship config, a `required_proofs`
+   entry, a flowkit change (only for rules every repo shares).
+3. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
+   show it passes. A check that never failed has not been shown to work.
+4. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
+   fixed in the same change or listed as a task; the check does not ship with a blanket
+   exception.
+5. Exceptions need an end date and a reason (`.floor-guard-allow` style). An exception without
+   a date is a rule nobody decided.
+
+## Examples
+
+| Rule broke twice | Lifted to |
+|---|---|
+| Actor id taken from function args (CS-11) | a wrapper every public handler uses, plus a test that lists public functions and fails on an actor argument |
+| Env read outside the config module (CS-09) | `no-restricted-properties` for `process.env` outside `src/config` |
+| Port drifting to the next free one (CS-16) | `strictPort: true` and a test that reads the config |
+| Docs drifting from code (route to doctos) | a test that greps the documented names against the source |

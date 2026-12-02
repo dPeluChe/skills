@@ -135,7 +135,10 @@ build and test from the config in one command; use it when flowkit is installed 
 lines into the evidence table. The checks below are what it must cover.
 
 1. **Lint**: repo's lint command, 0 errors AND 0 warnings; no new `eslint-disable` (or
-   equivalent) introduced by the diff.
+   equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:
+   exit 1 means the diff lowers the bar (suppressions, `any`, skipped or deleted tests, lowered
+   thresholds, softened CI); fix it or add a dated exception with a reason to
+   `.floor-guard-allow`. Exit 2 means it did not run: say so, never count it as green.
 2. **Build/tests**: repo's commands, exit 0. Use the configured isolated variant when declared.
    **A gate command must run in a FRESH CLONE.** If it needs a file that does not travel with
    the repo, it is not a gate, it is a local ritual: it passes on the machine that already has

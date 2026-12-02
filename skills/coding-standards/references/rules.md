@@ -1,0 +1,143 @@
+# Rule catalog
+
+## Contents
+
+- Size and shape: CS-01 to CS-05
+- The bar: CS-06 to CS-08
+- Runtime hygiene: CS-09 to CS-15
+- Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
+
+Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
+them (one source of truth), the report routes them.
+
+Ids are stable: other skills, waivers and tasks cite them. A rule that changes meaning gets a
+new id; the old one is retired, not reused.
+
+Each rule: what it says, how to check it, what is NOT a finding.
+
+## Size and shape
+
+**CS-01 File size.** A source file stays within `loc_limit` code lines (default 500; 400 to 500
+is the target). Comments and blank lines do not count.
+Check: `flowkit loc-health`; fallback: `wc -l` minus comment and blank lines.
+Not a finding: lockfiles, generated code, fixtures and snapshots, data files, migrations.
+Fix: split by responsibility. A file of the current work is split in this cycle; a legacy file
+barely touched becomes a task.
+
+**CS-02 Comments explain why.** A comment says WHY in at most ~3 lines; HOW belongs to the code
+and long explanations to `docs/` with a one-line pointer. A file whose comments rival its code
+gets trimmed too.
+Check: the comment-heavy list from `flowkit loc-health`; read for narration ("first we loop
+over...", "this function returns..."), commented-out code, banner blocks, changelog-in-comments.
+Not a finding: license headers, doc comments a public API publishes (JSDoc on an exported SDK,
+rustdoc), directives (`// @ts-expect-error -- why`, `# noqa: E501 -- why`).
+
+**CS-03 Code in English.** File names, identifiers and comments are English, whatever language
+the team speaks. UI copy and user-facing content follow the product's language.
+Check: grep identifiers and file names for non-English words and non-ASCII letters; read
+comments in the scope.
+Not a finding: domain terms with no good English name (`rfc`, `cfdi`, `curp`), established
+names in a schema the code does not own, string literals shown to users.
+
+**CS-04 Reuse on the third copy.** The second copy is tolerated; the third is extracted into a
+shared function, hook or component. Applies to hooks and data access as much as to UI.
+Check: `jscpd` (15+ duplicated lines) when available; otherwise look for the same hook,
+fetcher or component shape in three places.
+Not a finding: test setup repeated for readability, two copies.
+
+**CS-05 Barrels only at a library root.** An `index.ts` that only re-exports its folder is
+allowed at the root of a library or UI kit (its public API), never one per folder.
+Check: `index.(ts|js)` files whose every statement is `export ... from`.
+Why: per-folder barrels hide import cycles and pull whole folders into bundles.
+
+## The bar
+
+**CS-06 Do not lower the bar.** A change does not make a gate weaker: no new unreasoned
+suppression (`eslint-disable`, `@ts-ignore`, `noqa`, `#[allow]`, `shellcheck disable`), no new
+`any` in TypeScript, no skipped, focused or deleted tests, no lost assertions, no lowered
+coverage or raised `max`/`limit`, no lint rule turned down, no `continue-on-error` or
+`--no-verify`.
+Check: `flowkit floor-guard` (exit 0 clean, 1 findings, 2 not run). In audit mode, also the
+tree as it is: `flowkit lint-health`, `grep -rn "\.skip(\|\.only(" ` in test folders.
+Not a finding: a scoped suppression with a reason (`-- why`); an exception in
+`.floor-guard-allow` with a date that has not passed.
+
+**CS-07 Tests that still test.** No tests for code that no longer exists, no tests that assert
+nothing, no tests skipped for longer than their reason holds.
+Check: test files importing deleted modules (the import fails or points at a removed path),
+test bodies without an assertion, `.skip` with no linked reason.
+Not a finding: smoke tests whose assertion is "does not throw" when that is the point.
+
+**CS-08 Errors are not swallowed.** A caught error is handled, rethrown or reported with
+context; never dropped. The classic agent move when a fix "needs" a test to pass.
+Check: `catch {}`, `catch (e) {}` or a catch that only logs and continues where the caller
+needs the failure; `except: pass`, `except Exception: pass`; Go `_ = err` or `if err != nil {}`;
+Rust `let _ = fallible()` and `.ok();` on a Result that matters; `.catch(() => {})`.
+Not a finding: a catch with a comment saying why the failure is safe to ignore (best-effort
+cleanup, optional telemetry).
+
+## Runtime hygiene
+
+**CS-09 Env vars read in one module.** `process.env` / `os.environ` / `std::env::var` is read in
+one config module that validates and exports typed values; the rest imports from it. Every name
+read is listed in `.env.example` (names only).
+Check: grep env access outside the config module; diff names read vs `.env.example`.
+
+**CS-10 Logs carry ids, not content.** Logs and error reports name ids, counts and states;
+never message bodies, tokens, passwords, full payloads or personal data.
+Check: grep log calls that interpolate `body`, `payload`, `req.body`, `token`, `password`,
+`email`, `phone` or whole objects.
+
+**CS-11 Identity from the auth context.** Who is acting comes from the verified session or
+token on the server, never from an argument the client sends (`userId`, `role`, `orgId` in a
+request body or a public function's args).
+Check: public handlers or functions that take an actor id as an argument and trust it.
+Why: it is the bug behind privilege escalation in apps whose backend is reachable with only its
+URL.
+
+**CS-12 Input validated at the boundary.** Data entering from outside (HTTP handlers,
+webhooks, server actions, queue messages, public functions) is parsed with a schema (zod,
+valibot, pydantic, serde with types) before use; the rest of the code trusts typed values.
+Check: handlers that read `req.body`, `request.json()`, `formData` or args and use fields
+without a schema parse.
+Not a finding: internal calls between modules that already receive typed values.
+
+**CS-13 Migrations are append-only.** A migration that has run anywhere is never edited; a fix
+is a new migration.
+Check: `git log` on the migrations folder for modifications to files older than the branch.
+
+**CS-14 The typecheck checks files.** The typecheck command covers the source it claims to
+(`tsc --listFiles` lists the app's files; `include` matches the real folders). A green
+typecheck over zero files is a false green.
+Check: run the repo's typecheck with a file-listing flag once, or plant nothing and read the
+config's `include`/`exclude` against the tree.
+
+**CS-15 Generated code is not committed.** Generated clients and types (`convex/_generated`,
+Prisma client, GraphQL codegen, OpenAPI clients) are gitignored and regenerated in CI and
+setup, unless the repo declares otherwise in its CLAUDE.md.
+Check: `git ls-files` for generated folders; CI and README run the codegen step.
+
+## Local environment (detail and examples in `ports-docker.md`)
+
+**CS-16 No tool default ports.** A dev server or a published container port is never a tool's
+default on the host (3000, 3030, 5173, 4321, 4200, 8000, 8080, 5432, 6379, 27017), and a dev
+server with no port set falls back to its default. A port already moved off the default stays
+where it is, even outside the block scheme: asking to move it again is churn. New projects, and
+ports leaving a default, take a block of 100 from 7100 up (7100, 7200, 7300...) recorded in one
+registry.
+Check: dev scripts, framework configs, compose `ports:`, `.env.example`.
+Not a finding: any non-default port already in use; container-internal ports (`6543:5432`);
+libraries and CLIs with no dev server.
+
+**CS-17 Docker compose names the project.** Every compose file sets `name: <project>`, labels
+its services with the project, and never publishes a default port on the host.
+Check: compose files for `name:` and `labels:`; container names without the project prefix.
+Not a finding: a repo without compose; ports already moved off the defaults (see CS-16).
+
+**CS-18 Stop by recorded PID.** Scripts that start a process record its PID and stop exactly
+that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by pattern (`pkill -f`,
+`killall`), because other sessions and other people's work run on the same machine. Containers
+stop with `docker compose stop` for this project only, never `down -v`.
+Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
+Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
+this project.
