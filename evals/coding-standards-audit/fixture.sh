@@ -1,0 +1,1 @@
+../_fixtures/coding-standards-repo.sh
