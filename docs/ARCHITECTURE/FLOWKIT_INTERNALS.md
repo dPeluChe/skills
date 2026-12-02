@@ -19,6 +19,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
 | `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets (exit 0/1/2) |
+| `lib/design-health.sh` | `--design-health`: read-only DESIGN.md check for the design-guide skill (exit 0/1/2) |
 | `lib/changelog.sh` | `--changelog`: read-only release status for the changelog skill (exit 0/1/2) |
 | `lib/janitor.sh` | `--janitor`: read-only worktree and branch audit; one `for-each-ref` pass, PR state from `gh`, recent agent sessions from transcripts (exit 0/2) |
 | `lib/floor-guard.sh` | `--floor-guard`: diff-scoped check that a branch does not lower the bar (exit 0/1/2) |

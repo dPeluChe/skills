@@ -127,7 +127,7 @@ Proceed? (y/n)
 
 ## Root-level files (only these)
 
-README.md, CLAUDE.md, AGENTS.md, CONTRIBUTING.md, CHANGELOG.md, LICENSE
+README.md, CLAUDE.md, AGENTS.md, CONTRIBUTING.md, CHANGELOG.md, DESIGN.md, LICENSE
 
 ## Writing rules
 

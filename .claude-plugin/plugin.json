@@ -1,6 +1,6 @@
 {
   "name": "dpeluche",
-  "description": "Agent skills born from real workflows: kickoff, doctos, pm-tasks, standup, preship, deploy-doctor, coding-standards, changelog, writer, social-posts.",
+  "description": "Agent skills born from real workflows: kickoff, doctos, pm-tasks, standup, preship, deploy-doctor, coding-standards, changelog, design-guide, writer, social-posts.",
   "author": {
     "name": "Antonio Martinez (dPeluChe)",
     "url": "https://dpeluche.dev"
