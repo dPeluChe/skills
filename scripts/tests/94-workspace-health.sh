@@ -13,7 +13,7 @@ for r in alpha beta; do
 done
 printf '*\n!.gitignore\n!README.md\n!repos.txt\n!lefthook.yml\n!.workspace-allowed\n' > "$WS/.gitignore"
 printf 'alpha Acme/Alpha   # api\r\nbeta  acme/beta' > "$WS/repos.txt"
-printf '.gitignore\nREADME.md\nrepos.txt\nlefthook.yml\n.workspace-allowed\n' > "$WS/.workspace-allowed"
+printf '.gitignore\r\nREADME.md\nrepos.txt\nlefthook.yml\n.workspace-allowed' > "$WS/.workspace-allowed"
 # shellcheck disable=SC2016  # literal hook text
 printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' > "$WS/lefthook.yml"
 printf '# ws\n- alpha: api\n- beta: web\n' > "$WS/README.md"
@@ -60,4 +60,15 @@ if [[ "$rc" -eq 2 ]] && grep -q 'not a workspace' "$TMP/wh4.log"; then
   ok "workspace-health: a project inside a plain repo of projects does not climb (a lock-root job alone does not make it a workspace)"
 else
   nope "workspace-health: climbed into an undeclared parent (rc=$rc, see $TMP/wh4.log)"
+fi
+
+WE="$TMP/wh-empty-allow"; mkdir -p "$WE"; git -C "$WE" init -q; make_repo "$WE/one"
+git -C "$WE/one" remote add origin https://github.com/acme/one.git
+printf '*\n!.gitignore\n!.workspace-allowed\n' > "$WE/.gitignore"; printf '# nothing yet\n' > "$WE/.workspace-allowed"
+git_t "$WE" add -A; git_t "$WE" commit -qm index
+"$FLOWKIT" workspace-health "$WE" > "$TMP/wh5.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'x tracked outside .workspace-allowed: .gitignore .workspace-allowed' "$TMP/wh5.log" && ! grep -q 'unbound' "$TMP/wh5.log"; then
+  ok "workspace-health: an allowlist with only comments allows nothing (no unbound-array crash)"
+else
+  nope "workspace-health: comment-only allowlist (rc=$rc, see $TMP/wh5.log)"
 fi

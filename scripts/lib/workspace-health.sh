@@ -133,11 +133,11 @@ run_workspace_health() {
   # 3. what the root itself tracks: git's own pathspecs apply the allowlist
   if [[ -f .workspace-allowed ]]; then
     local line out ex=()
-    while IFS= read -r line; do
-      line="${line%%#*}"; line="${line%"${line##*[![:space:]]}"}"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line="${line%$'\r'}"; line="${line%%#*}"; line="${line%"${line##*[![:space:]]}"}"
       [[ -n "$line" ]] && ex+=(":(exclude,literal)$line")
     done < .workspace-allowed
-    out="$(git -c core.quotePath=false ls-files -- . "${ex[@]}" | tr '\n' ' ')"
+    out="$(git -c core.quotePath=false ls-files -- . ${ex[@]+"${ex[@]}"} | tr '\n' ' ')"
     if [[ -n "$out" ]]; then
       echo "  x tracked outside .workspace-allowed: ${out:0:300}"; findings=1
     fi
