@@ -22,6 +22,7 @@
 #                          config off-rules, ignored source, --measure, dispatch
 #   96-lint-health-hook.sh pre-commit lint-health-staged + default-branch nudge
 #   97-floor-guard.sh      floor-guard: a branch must not lower the bar (exit 0/1/2)
+#   97-changelog.sh        changelog status: PR from git, flags, next version, drift
 #   97-janitor.sh          janitor buckets, read-only, missing PR data is unanalyzed
 #   97-loc-health.sh       loc-health audit (code lines) + diff-aware loc-warning hook
 #   98-rewire-safety.sh    re-wire keeps baseline classifications and lefthook.yml jobs

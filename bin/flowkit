@@ -61,6 +61,9 @@ Usage: flowkit <subcommand>
              age, merged into the base, tracked edits, remote, PR state, recent agent
              session; buckets hold-wip / hold-open-pr / verify-recent / safe / review /
              unanalyzed. Deletes nothing: prints the commands for the safe rows
+  changelog [path]  read-only release status: changelog.d/ fragments with the PR that added
+             each (from git), bump and important flags, last release, manifest version, the
+             next version. Exit 0/1/2; the changelog skill folds them
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -99,6 +102,7 @@ case "$cmd" in
   floor-guard) exec bash "$INSTALL" --floor-guard "$@" ;;
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   janitor) exec bash "$INSTALL" --janitor "$@" ;;
+  changelog) exec bash "$INSTALL" --changelog "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;

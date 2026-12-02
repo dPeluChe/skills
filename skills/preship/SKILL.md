@@ -229,6 +229,8 @@ someone's code silently.
 
 - Docs whose claims the diff invalidates → fix if trivial, otherwise route to `/doctos`.
 - Completed tasks → delegate to `/pm-tasks` (TASK_TODO.md → TASK_COMPLETED/YYMM.md).
+- A change users will notice, in a repo with a CHANGELOG → `/changelog` writes its fragment in
+  `changelog.d/` (never an edit to CHANGELOG.md or the version; the release does that).
 - Repo uses Tasky MCP → sync the task there too (comment + status) so the two
   never diverge.
 

@@ -35,6 +35,8 @@ flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comm
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
+flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
+                   # git), bump/important flags, last release, manifest version, next version
 flowkit janitor    # read-only: extra worktrees and local branches in buckets (hold-wip,
                    # hold-open-pr, verify-recent, safe, review, unanalyzed); prints the
                    # delete commands for safe rows, runs none (--base <ref>)
@@ -54,7 +56,7 @@ that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION p
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all nine skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all ten skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)
