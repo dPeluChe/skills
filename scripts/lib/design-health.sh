@@ -159,13 +159,14 @@ run_design_health() {
     esac
   done < <(_dg_body "$file")
 
-  local colors found
+  local colors corpus found
   colors="$(awk -F$'\037' '$1 ~ /^colors\./ && $2 != "" && $2 !~ /^\{/ { v = tolower($2); gsub(/[ \t]/, "", v); print $1 "\037" $2 "\037" v }' <<<"$vals")"
   if [[ -n "$colors" ]]; then
-    found="$(_dg_corpus | grep -oFf <(cut -d$'\037' -f3 <<<"$colors") | sort -u || true)"
-    if [[ -z "$(git ls-files -- '*.css' '*.scss' '*.ts' '*.tsx' '*.js' '*.json' '*.swift' '*.kt' 2>/dev/null | head -1)" ]]; then
+    corpus="$(_dg_corpus)"
+    if [[ -z "$corpus" ]]; then
       echo "   note: no tracked style or token files yet: a seed guide, colors not checked against code"
     else
+      found="$(grep -oFf <(cut -d$'\037' -f3 <<<"$colors") <<<"$corpus" | sort -u || true)"
       awk -F$'\037' 'NR == FNR { f[$0] = 1; next } !($3 in f) { print "   note: " $1 " (" $2 ") appears in no tracked style or token file" }' \
         <(printf '%s\n' "$found") <(printf '%s\n' "$colors")
     fi
