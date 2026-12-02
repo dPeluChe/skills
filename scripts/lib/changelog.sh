@@ -7,9 +7,9 @@
 
 _cl_frag_meta() { # $1 = fragment -> "bump<US>important<US>first sentence"
   awk -v us=$'\037' '
+    { sub(/\r$/, "") }
     NR == 1 && /^---[ \t]*$/ { fm = 1; next }
     fm && /^---[ \t]*$/ { fm = 0; next }
-    { sub(/\r$/, "") }
     fm && /^bump:/      { b = $0; sub(/^bump:[ \t]*/, "", b); sub(/[ \t]*(#.*)?$/, "", b) }
     fm && /^important:/ { i = $0; sub(/^important:[ \t]*/, "", i); sub(/[ \t]*(#.*)?$/, "", i) }
     fm { next }

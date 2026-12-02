@@ -64,7 +64,7 @@ printf '# Changelog\n\n## Sin versión\n\n## [1.4.0] - 2026-01-10\n\n- x\n' > "$
 rc_ add -A; rc_ commit -qm "init"
 base="$(git -C "$RV" branch --show-current)"
 rc_ checkout -qb feat/a
-printf -- '---\nbump: minor   # a new capability\r\n---\nFeature A.\n' > "$RV/changelog.d/a.md"
+printf -- '---\r\nbump: minor   # a new capability\r\n---\r\nFeature A.\r\n' > "$RV/changelog.d/a.md"
 rc_ add -A; rc_ commit -qm "feat: a"
 rc_ checkout -q "$base"
 rc_ merge -q --no-ff feat/a -m "Merge pull request #7 from org/feat/a"
