@@ -252,7 +252,9 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 
 `git checkout <default branch> && git pull` (repos with symlinked checkouts serve whatever
 branch is checked out; returning to main is mandatory, not cosmetic). Branch cleanup per
-config. Re-verify working tree is clean.
+config. Re-verify working tree is clean. When older branches or worktrees pile up, run
+`flowkit janitor` and show its table; deleting them stays the person's call, never a step of
+this skill.
 
 ## Step 7: Evidence report (kills the "¿seguro?")
 
