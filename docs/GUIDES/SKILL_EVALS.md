@@ -9,13 +9,16 @@ matters is the **delta**: what Claude does with the skill that it would not do a
 ```bash
 # iterate on one case: one run, no baseline arm (cheap)
 claude plugin eval . --case kickoff-resume-light --runs 1 --ablation none \
-  --model sonnet --trust-plugin --scaffold --allow-tools Bash Write Edit --no-publish
+  --model sonnet --trust-plugin --scaffold --allow-tools Bash Write Edit Skill --no-publish
 
 # a verdict: both arms, 3 runs each
 claude plugin eval . --tag doctos --runs 3 -j 3 \
-  --model sonnet --trust-plugin --scaffold --allow-tools Bash Write Edit --no-publish \
+  --model sonnet --trust-plugin --scaffold --allow-tools Bash Write Edit Skill --no-publish \
   --json evals/results/doctos.json
 ```
+
+`Skill` must be in `--allow-tools`: the sandbox runs in dontAsk mode and denies a Skill call
+that is not allowed there, so the with-plugin arm silently runs without the skill.
 
 Iterate with `--runs 1`; trust a delta only at `--runs 3` (2 runs hide a 1-in-3 failure).
 

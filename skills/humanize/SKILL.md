@@ -42,14 +42,19 @@ Everything we publish (docs, product copy, applications) is co-written with agen
 
 **Edit (default).** The user shares a draft to fix. Make the minimum effective edit with the rules below and return the edited draft plus a **What changed** section.
 
-**Detect.** The user asks whether a piece reads as AI, or wants an audit without rewriting. Load `references/precision.md` first. Name each pattern found, quote the line, give the fix in a few words. Do not rewrite, score the draft, or guess authorship. AI detectors guess; named patterns are evidence the user can check. Offer to edit after.
+**Detect.** The user asks whether a piece reads as AI, or wants an audit without rewriting. Load `references/precision.md` first. Name each pattern found, quote the line, give the fix in a few words. Do not rewrite or guess authorship; report text-scan's findings, not its score. AI detectors guess; named patterns are evidence the user can check. Offer to edit after.
 
-## Measure, then edit (flowkit text-scan)
+**Repo-wide detect adds four steps** (learned in the field, all found real bugs on day one):
 
-Run `flowkit text-scan <file>` (or pipe the draft with `-`) on the draft before editing and on
-the result after. It prints findings with line numbers, notes, and a 0-100 score: the same
-patterns this file teaches, counted the same way every run. Report both scores and the findings
-that are gone. Without flowkit, say the numbers are not available; never estimate a score.
+- **Prose surface mapping first.** Before auditing, locate ALL surfaces with user-facing text: i18n files, data catalogs, canned bot responses, special pages, meta descriptions, not just the obvious ones. Grep for user-facing strings; auditing 3 files when prose lives in 5 produces a false "clean". **Site metadata is a bio, not a footnote:** the browser `<title>`, the OG title, and the Twitter title (usually in `layout`/`head`) are the highest-leverage prose in the repo. They show in Google and in every share preview, so a slop tell or an em dash there ("Name — CEO & Builder") outranks anything in a buried doc. Map them first, not as an afterthought under "meta descriptions".
+- **Source before derived.** Order the surface map by the source-to-derived relationship, and fix the source first. `docs/profile/` (or wherever CV, LinkedIn, bios, and landing copy are generated from) is the source; a README, a landing page, or a bio that quotes it is derived. Cleaning the derived surface while leaving the source dirty just makes the tell regenerate on the next pass. Fix the source, then let the derived surfaces re-derive (or fix them in the same sweep).
+- **Count in the emitted output, not the source.** To audit a tell, grep the artifact a reader actually gets (the rendered page, the generated report, the installed prompt), not the source files. Source over-counts (tells in comments, dead code, or examples that never render) and under-counts (tells that enter by interpolation, e.g. a `package.json`/`Cargo.toml` `description` spliced into a header). Details in `references/em-dash.md`.
+- **Claims consistency sweep.** The same fact must carry the same value on every surface: metrics ("60% here, 60-90% there"), product names, package names, dates. Cross-check each hard claim across all surfaces found in the mapping; a claim that disagrees with itself is a finding even when no sentence is slop.
+
+## Measure with flowkit text-scan, never by eye
+
+`flowkit text-scan` counts the patterns this file teaches the same way every run (workflow steps
+1, 6 and 7 say when). Without flowkit, say the numbers are not available; never estimate a score.
 
 **AI detectors are not the target.** When the user wants a text to "pass" GPTZero, Originality
 and the like: those tools guess, disagree with each other, and flag plenty of human writing. The
@@ -57,13 +62,6 @@ goal is prose that reads as the author, and a detector is at most a manual smoke
 runs. Never promise a pass. **Never use evasion tricks**: invisible characters, look-alike
 letters from other alphabets, planted misspellings, random synonyms. They make the text worse
 for people, and text-scan reports them as findings.
-
-**Repo-wide detect adds three steps** (learned in the field, all found real bugs on day one):
-
-- **Prose surface mapping first.** Before auditing, locate ALL surfaces with user-facing text: i18n files, data catalogs, canned bot responses, special pages, meta descriptions, not just the obvious ones. Grep for user-facing strings; auditing 3 files when prose lives in 5 produces a false "clean". **Site metadata is a bio, not a footnote:** the browser `<title>`, the OG title, and the Twitter title (usually in `layout`/`head`) are the highest-leverage prose in the repo. They show in Google and in every share preview, so a slop tell or an em dash there ("Name — CEO & Builder") outranks anything in a buried doc. Map them first, not as an afterthought under "meta descriptions".
-- **Source before derived.** Order the surface map by the source-to-derived relationship, and fix the source first. `docs/profile/` (or wherever CV, LinkedIn, bios, and landing copy are generated from) is the source; a README, a landing page, or a bio that quotes it is derived. Cleaning the derived surface while leaving the source dirty just makes the tell regenerate on the next pass. Fix the source, then let the derived surfaces re-derive (or fix them in the same sweep).
-- **Count in the emitted output, not the source.** To audit a tell, grep the artifact a reader actually gets (the rendered page, the generated report, the installed prompt), not the source files. Source over-counts (tells in comments, dead code, or examples that never render) and under-counts (tells that enter by interpolation, e.g. a `package.json`/`Cargo.toml` `description` spliced into a header). Details in `references/em-dash.md`.
-- **Claims consistency sweep.** The same fact must carry the same value on every surface: metrics ("60% here, 60-90% there"), product names, package names, dates. Cross-check each hard claim across all surfaces found in the mapping; a claim that disagrees with itself is a finding even when no sentence is slop.
 
 ## Invocation modes
 

@@ -38,7 +38,7 @@ else nope "text-scan: human text flagged (rc=$rc, see $TMP/ts2.log)"; fi
 
 sed 's/precio/pr\xe2\x80\x8becio/; s/clientes pequeños/clientes p\xd0\xb5queños/' "$TS/human.md" > "$TS/evasion.md"
 "$FLOWKIT" text-scan "$TS/evasion.md" > "$TMP/ts3.log" 2>&1; rc=$?
-if [[ "$rc" -eq 1 ]] && grep -q 'invisible character U+200B' "$TMP/ts3.log" && grep -q 'mixed-script word' "$TMP/ts3.log"; then
+if [[ "$rc" -eq 1 ]] && grep -q 'invisible character U+200B' "$TMP/ts3.log" && grep -q 'look-alike letter' "$TMP/ts3.log"; then
   ok "text-scan: zero-width characters and look-alike letters are findings, not fixes"
 else nope "text-scan: evasion residue missed (rc=$rc, see $TMP/ts3.log)"; fi
 
@@ -51,3 +51,24 @@ else nope "text-scan: English stdin wrong (rc=$rc, see $TMP/ts4.log)"; fi
 printf 'Too short.\n' > "$TS/short.md"
 "$FLOWKIT" text-scan "$TS/short.md" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "text-scan: under 40 words exits 2 (not measured)"; else nope "text-scan: short text exit $rc, want 2"; fi
+
+for f in vocabulary spanish; do
+  # shellcheck disable=SC2016  # python source, not shell
+  if python3 -I -c '
+import re, sys
+blocks = re.findall(r"```tiers\n(.*?)```", open(sys.argv[1], encoding="utf-8").read(), flags=re.S)
+keys = sorted(re.findall(r"^(\w+):", "\n".join(blocks), flags=re.M))
+bad = [ln for b in blocks for ln in b.split("\n") if ln and not re.match(r"(\w+: |  )\S", ln)]
+print(keys, bad)
+sys.exit(0 if keys == ["cluster", "empty", "tier1", "tier2", "tier3"] and not bad else 1)
+' "$REPO_DIR/skills/humanize/references/$f.md" > "$TMP/ts-tiers-$f.log" 2>&1; then
+    ok "text-scan: $f.md tiers blocks parse (tier1, tier2, tier3, empty, cluster; no stray lines)"
+  else nope "text-scan: $f.md tiers blocks malformed: $(cat "$TMP/ts-tiers-$f.log")"; fi
+done
+
+printf 'The latency budget is 100μs per call and the α build runs on the β branch. Note: this only applies on macOS. We did not ship a patch. A full rewrite landed later that month. The file is not JSON. The truth is we waited too long, and that was on us; next time we ship the fix the same week we find it.\n' \
+  | "$FLOWKIT" text-scan - --lang en > "$TMP/ts6.log" 2>&1
+n="$(grep -c '^  x ' "$TMP/ts6.log")"
+if [[ "$n" -eq 1 ]] && grep -q 'x empty phrase.*The truth is' "$TMP/ts6.log"; then
+  ok "text-scan: Greek units, 'Note:' labels and plain negations are not findings; an empty phrase counts once"
+else nope "text-scan: false positives ($n findings, see $TMP/ts6.log)"; fi
