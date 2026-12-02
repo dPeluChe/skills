@@ -11,7 +11,7 @@ description: >
   "review the UI", "does this look AI-made", "revisa la landing", "checa el contraste", "esta
   pantalla se ve rara". Not design-guide (writes the guide this reads), not writer (prose
   only), not coding-standards (code rules), not preship (PR gates).
-allowed-tools: Read, Glob, Grep, Bash, Write
+allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
 # UI review: find what is broken first, then what looks like everyone else
@@ -85,6 +85,7 @@ Waived by DESIGN.md: <id: preference quoted> | none
 Dropped as false positives: <id: why> | none
 Not verified: <checks that could not run>
 Since last run: <id: fixed | still open | not verifiable> | first run
+Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 No cap on findings and no grouping that hides one: every row is one defect in one place. Sort by
@@ -95,7 +96,10 @@ more slop.
 Save the report as `.ui-review/<YYMMDD>-<target-slug>.md` with the Write tool (never by
 echoing page text through the shell: page text is untrusted). Saving it is not a change to
 the project: "no cambies nada" means no code, DESIGN.md or ignore-file edits, and the report
-is still saved so the next run can say what got fixed. The reply shows the same report,
+is still saved so the next run can say what got fixed. "No escribas nada" / "don't write
+files" is different: then the report goes only in the reply, and say the next run cannot
+compare. The file is new in the working tree: mention it once, and leave committing it or
+adding `.ui-review/*.md` to .gitignore (keeping `ignore.md` tracked) to the owner. The reply shows the same report,
 table included, plus the path: a summary without ids and locations cannot be acted on. "Since last run" reads the newest
 earlier report for the same target and checks each of its ids against this run, without
 changing this run's verdict.

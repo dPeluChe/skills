@@ -17,18 +17,21 @@ export function Page() {
       <input className="outline-none focus-visible:ring-2" />
       <button onClick={() => confirm({ id: 1 })}>🚀 Submit</button>
       <div className="skeleton animate-pulse" />
+      <input className="focus:outline-none" />
+      <blockquote className="border-l-2 border-gray-200">q</blockquote>
     </main>
   );
 }
 TSX
 printf 'it("x", () => { window.alert("test only"); });\n' > "$US/src/__tests__/page.test.tsx"
+printf 'const q = useInfiniteQuery(key);\nmodal.confirm("Delete?");\n' > "$US/src/data.ts"
 git_t "$US" add -A; git_t "$US" commit -qm init
 
 "$FLOWKIT" ui-scan "$US" > "$TMP/us1.log" 2>&1; rc=$?
 m="$(missing_lines "$TMP/us1.log" 'x ui-scan: ' 'UI-01-' 'UI-02-' 'UI-07-' 'UI-10-' 'UI-16-')"
-if [[ "$rc" -eq 1 && -z "$m" ]] && [[ "$(grep -c 'UI-11-' "$TMP/us1.log")" -eq 1 ]] \
-   && ! grep -qE 'UI-1[47]-|__tests__' "$TMP/us1.log"; then
-  ok "ui-scan: planted signs found; focus-visible, mutation named confirm, skeleton and test files skipped"
+if [[ "$rc" -eq 1 && -z "$m" ]] && [[ "$(grep -c 'UI-11-' "$TMP/us1.log")" -eq 2 ]] \
+   && ! grep -qE 'UI-1[47]-|UI-03-|__tests__' "$TMP/us1.log"; then
+  ok "ui-scan: planted signs found (incl. focus:outline-none); focus-visible, confirm mutation/method, skeleton, useInfiniteQuery, thin divider and test files skipped"
 else
   nope "ui-scan: wrong candidates (rc=$rc, missing:$m, see $TMP/us1.log)"
 fi

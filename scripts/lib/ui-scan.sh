@@ -10,7 +10,7 @@ _UI_RULES=""
 IFS= read -r -d '' _UI_RULES <<'RULES' || true
 UI-01	violet/indigo gradient or default indigo	(from|via|to)-(indigo|violet|purple|fuchsia)-[0-9]{2,3}|#(6366f1|4f46e5|4338ca|8b5cf6|7c3aed|a855f7)\b
 UI-02	gradient text	bg-clip-text[^"'`]*text-transparent|text-transparent[^"'`]*bg-clip-text|background-clip:[[:space:]]*text
-UI-03	colored accent stripe on a card	border-[lt]-[2-8][^"'`]*border-[a-z]+-[0-9]00|border-(left|top):[[:space:]]*[3-8]px[[:space:]]+solid
+UI-03	colored accent stripe on a card	border-[lt]-[3-8][^"'`]*border-[a-z]+-[0-9]00|border-(left|top):[[:space:]]*[3-8]px[[:space:]]+solid
 UI-04	colored glow shadow	shadow-(indigo|purple|violet|blue|cyan|pink|fuchsia)-[0-9]|drop-shadow-\[[^]]*(#|rgb)
 UI-05	blur orb or glass blob	blur-(2xl|3xl)|filter:[[:space:]]*blur\((4[0-9]|[5-9][0-9]|1[0-9]{2})px
 UI-06	emoji in a heading, button, nav or list item	<(h[1-6]|button|nav|li)[^>]*>[^<]*(✨|⚡|🚀|🎉|🔥|💡|✅|📈|🎯|👋|⭐|💪|🙌)
@@ -18,13 +18,13 @@ UI-07	hype words	\b(supercharge|seamless(ly)?|revolutioni[sz]e|reimagine[d]?|wor
 UI-08	filler copy	lorem ipsum|placeholder text|sample content|feature (one|two|three)\b|your (company|name) here
 UI-09	placeholder assets	unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder|placekitten
 UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[:space:]]*\}\}
-UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus
+UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:(ring|border|outline-[1-9]|shadow|bg-)|:focus
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
-UI-14	idle decorative motion	animate-(bounce|ping)\b|infinite[^;]*;|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress
+UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress
 UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)|join[[:space:]]+[0-9,]+\+?[[:space:]]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
-UI-17	native alert/confirm/prompt	\b(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
+UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
 UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
 RULES
 
@@ -70,10 +70,10 @@ run_ui_scan() {
   shopt -u nocasematch
 
   local radii
-  radii="$( { grep -ohE '\brounded-(none|sm|md|lg|xl|2xl|3xl|full|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
+  radii="$( { grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
   (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)"
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
-     && ! grep -qE 'reducedMotion=' "${files[@]}" 2>/dev/null; then
+     && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
 
