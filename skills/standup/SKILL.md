@@ -111,7 +111,7 @@ The during-development cadence. Window = since the last journal entry of today (
 
 **2b. Retro lens (optional, disciplined).** Beyond what the work invalidated, notice what slowed THIS session down and would make the next one better. Categories: navigation (a pointer the agent lacked), a missing automated check, coding-standard drift, AGENTS.md/CLAUDE.md hygiene (stale or bloated), tool economy (calls that were wasted), a no-op (a step that did nothing), or information the agent could not reach. **Do not propose by default:** surface a finding ONLY when it is concrete, sits on a named surface, one reusable rule would prevent it, and it recurred or was costly this session; a speculative "maybe improve X" is worse than none. Route each, never apply it (standup edits nothing but its journal): a doc or navigation gap → `/doctos`; a task → `/pm-tasks`; a skill or doctrine gap → flag it as a suggestion for the user to act on. Most sessions surface nothing here, and that is the correct default.
 
-**3. Journal append.** Write to `docs/JOURNAL/STANDUP_<YYMMDD>.md` for TODAY:
+**3. Journal append.** Write to `docs/JOURNAL/STANDUP_<YYMMDD>.md` for TODAY. If `docs/JOURNAL/` already follows another scheme (one file per month like `2026-12.md`, or the path the repo's CLAUDE.md names), append to that file instead; the repo's convention wins:
 - File doesn't exist → create it with the entry
 - File exists (earlier run today) → **append** a new timestamped section; never rewrite earlier sections
 - Never touch past days' files: they're closed records
@@ -127,7 +127,17 @@ The during-development cadence. Window = since the last journal entry of today (
 
 This is what makes the weekly report cheap: it composes from these entries instead of re-deriving everything from raw git.
 
-**4. Handoff prompt (optional).** If the user asks for it ("dame un prompt de donde debe retomar el agente", "prepara el handoff"), or another agent/session will continue the work, produce a paste-ready prompt: project + branch state, what just shipped (PR#/SHA), what's open and WHERE exactly to resume (file, task, next concrete step), plus the repo's hard rules the next agent must know. Append it to the journal entry under `**Handoff**:` so it's recoverable later.
+**4. Handoff prompt (optional).** If the user asks for it ("dame un prompt de donde debe retomar el agente", "prepara el handoff"), or another agent/session will continue the work, produce a paste-ready brief for an agent that knows nothing of this session:
+- **State**: project, branch and what just shipped (PR#/SHA).
+- **Goal**: the target state of the next session, and the next concrete step (file, task).
+- **Decisions**: what was decided and the options rejected, with the reason. A next agent without them reopens settled questions.
+- **Boundaries**: what it may do, what it must not, and "stop and ask before" (merge, delete, deploy, anything external). Plus the repo's hard rules it must know.
+- **Done when**: the check that says the next session's work is finished.
+- **Suggested skills**: the ones to call (for example `/kickoff` resume, `/preship`).
+- **References, not copies**: specs, plans, PRs, issues and commits by path or URL; the brief carries only what is in none of them.
+- **No secrets**: no keys, tokens, passwords or personal data, even when a file the session read had them; name where they live instead.
+
+Append it to the journal entry under `**Handoff**:` so it's recoverable later.
 
 ## Audience variants
 
