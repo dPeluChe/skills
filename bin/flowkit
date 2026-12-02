@@ -54,6 +54,9 @@ Usage: flowkit <subcommand>
              branch (working tree included): new suppressions and `any`, skipped/focused or
              deleted tests, lost assertions, lowered thresholds, softened CI. Exit 0/1/2;
              dated exceptions in .floor-guard-allow
+  docs-health [path]  do the docs point at things that exist? Relative links and backticked
+             docs/ paths that resolve to nothing, docs/ files git ignores, `make <target>`
+             mentions the Makefile lacks (docs/ARCHIVED skipped). Exit 0/1/2
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -90,6 +93,7 @@ case "$cmd" in
   lint-health) exec bash "$INSTALL" --lint-health "$@" ;;
   loc-health)  exec bash "$INSTALL" --loc-health "$@" ;;
   floor-guard) exec bash "$INSTALL" --floor-guard "$@" ;;
+  docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;

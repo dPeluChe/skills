@@ -40,6 +40,9 @@ jobs:
           ref: ${{ inputs.flowkit-ref }}
           path: .flowkit
 
+      - name: flowkit on PATH (for `checks:` entries like `flowkit docs-health`)
+        run: echo "$GITHUB_WORKSPACE/.flowkit/bin" >> "$GITHUB_PATH"
+
       - name: Install gitleaks
         env:
           GITLEAKS_VERSION: 8.30.1

@@ -82,6 +82,8 @@ lint: npm run lint
 build: NEXT_BUILD_DIR=.next-ci npm run build   # isolated variants welcome
 test: npm run test                              # omit if none
 merge_policy: auto                              # auto | ask (default ask)
+checks:                                         # extra cheap gates, run after typecheck
+  - flowkit docs-health
 required_proofs:
   - when: "convex/mcp*"                         # glob over touched files
     run: node scripts/mcp-smoke.mjs             # must exit 0 before merge
@@ -118,9 +120,13 @@ Key semantics, with defaults only where safe:
   branch protection (Settings → Branches → require PR + approval); recommend it once per
   supervised repo. Enforcement scale in one line:
   memory < tool-read config < server-side protection < compiler invariant.
+- `checks`: a list of extra commands, each must exit 0 (docs-health, an env drift script, a
+  task-key check). `flowkit gate` runs them after lint and typecheck, CI included.
 - `required_proofs`: per-repo/per-area field tests that must pass BEFORE merge regardless of
   policy (e.g. "convex/mcp* touched → run scripts/mcp-smoke.mjs, exit 0"). Heavier flows declare
-  heavier proofs; a green build is not proof that the feature works.
+  heavier proofs; a green build is not proof that the feature works. `flowkit gate --full` (or
+  `--proofs`) runs each one whose `when` glob matches a file changed on the branch or in the
+  working tree; a proof without `when` always runs.
 - `loc_limit` (default 500) · `simplify` (default 500; `off` = only on request) ·
   `reviewer` (team repos) · `release_prefix` rules ·
   `branch_cleanup: delete | keep | ask` (default ask).
@@ -130,9 +136,10 @@ Key semantics, with defaults only where safe:
 
 ## Step 1: Pre-gates (mechanical; any failure = stop with report)
 
-`flowkit gate --full` runs the secret scan over the branch's commits plus lint, typecheck,
-build and test from the config in one command; use it when flowkit is installed and read its
-lines into the evidence table. The checks below are what it must cover.
+`flowkit gate --full` runs the secret scan over the branch's commits plus lint, typecheck, the
+`checks:` list, build, test and the matching `required_proofs` in one command, every step even
+after a red one; use it when flowkit is installed and read its lines into the evidence table
+(a `-` line is a step that did not apply, never a green). The checks below are what it must cover.
 
 1. **Lint**: repo's lint command, 0 errors AND 0 warnings; no new `eslint-disable` (or
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:

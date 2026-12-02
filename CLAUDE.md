@@ -9,6 +9,8 @@ lint: shellcheck -x scripts/*.sh bin/flowkit scripts/lib/*.sh scripts/tests/*.sh
 # typecheck: (n/a -- shell)
 # build: (n/a -- no build artifact)
 test: bash scripts/test-hooks.sh
+checks:
+  - bin/flowkit docs-health
 merge_policy: auto        # practica real: suite verde = merge (los agentes ya lo hacen)
 loc_limit: 500
 simplify: 500
