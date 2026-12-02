@@ -108,7 +108,7 @@ ensure_flow_link() {
     bad "$link exists and is not a symlink -- remove it to adopt"
   else
     [[ "$MODE" == "check" ]] && { bad "FLOW_CLAUDE.md link missing ($link)"; return 0; }
-    rm -f "$link"; ln -s "$src" "$link"; note "-> FLOW linked  FLOW_CLAUDE.md"
+    mkdir -p "$AGENTS_DIR"; rm -f "$link"; ln -s "$src" "$link"; note "-> FLOW linked  FLOW_CLAUDE.md"
   fi
 }
 
@@ -154,6 +154,8 @@ ensure_flowkit_link() {
 
 # ── sync/check/prune driver: the default mode of install.sh ───────────────
 run_sync() { # $@ = specific skill names (default: all repo skills)
+  # only sync writes the chain; reports must run where $HOME is read-only (eval sandboxes, CI)
+  [[ "$MODE" == "check" ]] || mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR"
   [[ "$MODE" == "check" ]] && note "$(flowkit_version)"
   if [[ $# -gt 0 ]]; then
     for s in "$@"; do sync_one "$s"; done

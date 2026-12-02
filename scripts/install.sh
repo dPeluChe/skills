@@ -37,6 +37,10 @@ case "${1:-}" in
   --upgrade) MODE="upgrade"; shift ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
+  --loc-health|--docs-health|--design-health|--changelog)
+    MODE="${1#--}"; shift
+    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
   --lint-health)
     MODE="lint-health"; shift
     while [[ $# -gt 0 ]]; do
@@ -47,22 +51,6 @@ case "${1:-}" in
         *) TARGET_REPO="$1"; shift ;;
       esac
     done
-    ;;
-  --loc-health)
-    MODE="loc-health"; shift
-    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
-    ;;
-  --docs-health)
-    MODE="docs-health"; shift
-    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
-    ;;
-  --design-health)
-    MODE="design-health"; shift
-    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
-    ;;
-  --changelog)
-    MODE="changelog"; shift
-    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
   --janitor)
     MODE="janitor"; shift
@@ -113,11 +101,6 @@ for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-he
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
 
-# read-only reports must run where $HOME is not writable (eval sandboxes, CI)
-case "$MODE" in
-  lint-health|loc-health|floor-guard|docs-health|janitor|changelog|design-health|about) ;;
-  *) mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR" ;;
-esac
 
 case "$MODE" in
   repo)    install_repo ;;

@@ -78,16 +78,13 @@ x
 See `@components/missing.html` and `@../outside.md`.
 MD
 "$FLOWKIT" design-health "$DH" > "$TMP/dh2.log" 2>&1; rc=$?
-if [[ "$rc" -eq 1 ]] && grep -q 'duplicate section: Colors' "$TMP/dh2.log" \
-   && grep -q "'## Overview' is out of the spec order" "$TMP/dh2.log" \
-   && grep -q 'token ref {colors.paper} resolves to nothing' "$TMP/dh2.log" \
-   && grep -q '@components/missing.html does not exist' "$TMP/dh2.log" \
-   && grep -q '@../outside.md points outside' "$TMP/dh2.log" \
-   && grep -q 'colors.ghost (#7c3aed) appears in no tracked style' "$TMP/dh2.log" \
-   && grep -q 'no typography tokens' "$TMP/dh2.log" && grep -q "no '## Do's and Don'ts'" "$TMP/dh2.log"; then
+m="$(missing_lines "$TMP/dh2.log" 'duplicate section: Colors' "'## Overview' is out of the spec order" \
+  'token ref {colors.paper} resolves to nothing' '@components/missing.html does not exist' '@../outside.md points outside' \
+  'colors.ghost (#7c3aed) appears in no tracked style' 'no typography tokens' "no '## Do's and Don'ts'")"
+if [[ "$rc" -eq 1 && -z "$m" ]]; then
   ok "design-health: duplicate/out-of-order sections, dead token and @ refs are findings; drift and coverage are notes"
 else
-  nope "design-health: broken guide not caught (rc=$rc, see $TMP/dh2.log)"
+  nope "design-health: broken guide not caught (rc=$rc, missing:$m, see $TMP/dh2.log)"
 fi
 
 printf -- '---\nname: Shelf\nomitted:\n  - section: typography\n    reason: system fonts\ncolors:\n  ink: "#1c1b1a"\n---\n\n## Do'"'"'s and Don'"'"'ts\n- x\n' > "$DH/DESIGN.md"
@@ -100,17 +97,24 @@ fi
 
 
 # shellcheck disable=SC2016  # backticks are Markdown, not expansion
-printf -- '---\r\nname: Shelf\r\nomitted:\r\n  - reason: "system fonts"\r\n    section: typography\r\n  - section: motion   # none yet\r\ncolors:\r\n  light:\r\n    ink: "#1c1b1a"\r\n  dark: { ink: "#eeeeee" }\r\ncomponents:\r\n  card:\r\n    textColor: "{colors.light.ink}"\r\n    backgroundColor: "{ink}"\r\n---\r\n\r\n## Do'"'"'s and Don'"'"'ts\r\nSee `@parts/x.md`.\r\n' > "$DH/DESIGN.md"
+printf -- '---\r\nname: Shelf\r\nomitted:\r\n  - reason: "system fonts"\r\n    section: typography\r\n  - section: motion   # none yet\r\ncolors:\r\n  light:\r\n    ink: "#1c1b1a"\r\n  dark: { ink: "#eeeeee" }\r\ncomponents:\r\n  card:\r\n    textColor: "{colors.light.ink}"\r\n    borderColor: {colors.dark.ink}\r\n    backgroundColor: "{ink}"\r\n---\r\n\r\n## Do'"'"'s and Don'"'"'ts\r\nSee `@parts/x.md`.\r\n' > "$DH/DESIGN.md"
 mkdir -p "$DH/sub/parts"; printf 'x\n' > "$DH/sub/parts/x.md"; cp "$DH/DESIGN.md" "$DH/sub/DESIGN.md"
 "$FLOWKIT" design-health "$DH" > "$TMP/dh4.log" 2>&1; rc=$?
 DESIGN_FILE=sub/DESIGN.md "$FLOWKIT" design-health "$DH" > "$TMP/dh5.log" 2>&1
-if [[ "$rc" -eq 1 ]] && ! grep -q 'no typography tokens' "$TMP/dh4.log" && ! grep -q 'x no YAML frontmatter' "$TMP/dh4.log" \
-   && grep -q 'inline { } mapping at colors.dark' "$TMP/dh4.log" && ! grep -q '{colors.light.ink}' "$TMP/dh4.log" \
-   && grep -q 'token ref {ink} resolves to nothing' "$TMP/dh4.log" && grep -q '@parts/x.md does not exist' "$TMP/dh4.log" \
+m="$(missing_lines "$TMP/dh4.log" 'token ref {ink} resolves to nothing' '@parts/x.md does not exist')"
+if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'no typography tokens|no YAML frontmatter|does not parse|colors\.(light|dark)\.ink\}' "$TMP/dh4.log" \
    && ! grep -q '@parts/x.md does not exist' "$TMP/dh5.log"; then
-  ok "design-health: CRLF, omitted reason-first and inline comment, inline mapping flagged, anchored refs, @ref from DESIGN.md's folder"
+  ok "design-health: CRLF, omitted reason-first and inline comment, inline and unquoted-ref YAML, anchored refs, @ref from DESIGN.md's folder"
 else
-  nope "design-health: review edge cases wrong (rc=$rc, see $TMP/dh4.log, $TMP/dh5.log)"
+  nope "design-health: edge cases wrong (rc=$rc, missing:$m, see $TMP/dh4.log, $TMP/dh5.log)"
+fi
+
+printf -- '---\nname: Bad\ncolors: [unclosed\n---\n' > "$DH/DESIGN.md"
+"$FLOWKIT" design-health "$DH" > "$TMP/dh6.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'x frontmatter does not parse' "$TMP/dh6.log"; then
+  ok "design-health: frontmatter that is not valid YAML is a finding"
+else
+  nope "design-health: bad YAML not reported (rc=$rc, see $TMP/dh6.log)"
 fi
 
 rm -f "$DH/DESIGN.md"

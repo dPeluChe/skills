@@ -1,83 +1,109 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # globals come from install.sh
 # design-health: does DESIGN.md (google-labs-code/design.md format) still tell the truth?
-# Findings: no frontmatter or name, duplicate or out-of-order sections, token refs that resolve
-# to nothing, @-references to missing files. Notes: colors that no tracked style or token file
-# contains, missing colors/typography, no Do's and Don'ts, a file long enough to stop being read.
-# Exit 0 clean, 1 findings, 2 not run (no DESIGN.md, not a repo).
+# Findings: frontmatter missing, unparseable or without name, duplicate or out-of-order sections,
+# token refs and @-file refs that resolve to nothing. Notes: colors no tracked style or token
+# file contains, missing colors/typography, no Do's and Don'ts, a guide over 300 lines.
+# Exit 0 clean, 1 findings, 2 not run (no DESIGN.md, no YAML parser, not a repo).
 
-_dg_flatten() { # $1 = DESIGN.md -> "path<US>value" per scalar, "LIST<US>path<US>item" per list item,
-  # "FLOW<US>path" for an inline { k: v } mapping (block style only; reported as a finding)
-  awk -v us=$'\037' '
+# Frontmatter through a real YAML parser (PyYAML, else Ruby's stdlib Psych). Prints
+# FM | ERR<US>msg | VAL<US>path<US>value | LIST<US>path<US>item (omitted: sections, plain lists).
+_DG_PY='
+import sys, yaml
+lines = open(sys.argv[1], encoding="utf-8").read().replace("\r\n", "\n").split("\n")
+if not lines or lines[0].strip() != "---": sys.exit(0)
+end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+if end is None: print("ERR\x1fno closing --- for the frontmatter"); sys.exit(0)
+try: data = yaml.safe_load("\n".join(lines[1:end])) or {}
+except yaml.YAMLError as e: print("ERR\x1f" + str(e).splitlines()[0]); sys.exit(0)
+if not isinstance(data, dict): print("ERR\x1ffrontmatter is not a mapping"); sys.exit(0)
+print("FM")
+def walk(v, p):
+    if isinstance(v, dict) and len(v) == 1 and list(v.values())[0] is None and p:
+        print("VAL\x1f" + p + "\x1f{" + str(list(v)[0]) + "}")
+    elif isinstance(v, dict):
+        for k, x in v.items(): walk(x, f"{p}.{k}" if p else str(k))
+    elif isinstance(v, list):
+        for x in v:
+            s = x.get("section") if isinstance(x, dict) else x
+            if s is not None and not isinstance(s, (dict, list)): print(f"LIST\x1f{p}\x1f{s}")
+    else: print("VAL\x1f" + p + "\x1f" + ("" if v is None else str(v)))
+walk(data, "")
+'
+_DG_RB='
+require "yaml"
+l = File.read(ARGV[0], encoding: "utf-8").gsub("\r\n", "\n").split("\n", -1)
+exit 0 unless l[0] && l[0].strip == "---"
+e = (1...l.size).find { |i| l[i].strip == "---" }
+(puts "ERR\x1fno closing --- for the frontmatter"; exit 0) unless e
+begin d = YAML.safe_load(l[1...e].join("\n")) || {}
+rescue Psych::Exception => x then puts "ERR\x1f#{x.message.lines.first.strip}"; exit 0 end
+(puts "ERR\x1ffrontmatter is not a mapping"; exit 0) unless d.is_a?(Hash)
+puts "FM"
+w = lambda do |v, p|
+  case v
+  when Hash
+    if v.size == 1 && v.values[0].nil? && !p.empty? then puts "VAL\x1f#{p}\x1f{#{v.keys[0]}}"
+    else v.each { |k, x| w.call(x, p.empty? ? k.to_s : "#{p}.#{k}") } end
+  when Array then v.each { |x| s = x.is_a?(Hash) ? x["section"] : x; puts "LIST\x1f#{p}\x1f#{s}" unless s.nil? || s.is_a?(Hash) || s.is_a?(Array) }
+  else puts "VAL\x1f#{p}\x1f#{v}"
+  end
+end
+w.call(d, "")
+'
+
+_dg_tokens() { # $1 = DESIGN.md; exit 3 when no parser is available
+  if python3 -c 'import yaml' 2>/dev/null; then python3 -c "$_DG_PY" "$1"
+  elif ruby -ryaml -e '' 2>/dev/null; then ruby -e "$_DG_RB" "$1"
+  else return 3; fi
+}
+
+_dg_body() { # $1 = DESIGN.md -> "x<US>msg" findings and "n<US>msg" notes from the Markdown body
+  awk -v us=$'\037' -v f="$1" '
+    function idx(h) {
+      h = tolower(h); sub(/[ \t]+$/, "", h)
+      if (h == "overview" || h == "brand & style") return 1
+      if (h == "colors") return 2
+      if (h == "typography") return 3
+      if (h == "layout" || h == "layout & spacing") return 4
+      if (h == "elevation & depth" || h == "elevation") return 5
+      if (h == "shapes") return 6
+      if (h ~ /^motion( & micro-interactions?)?$/) return 7
+      if (h == "voice & content strategy") return 8
+      if (h == "components") return 9
+      if (h ~ /^do.?s and don.?ts$/ || h == "do\342\200\231s and don\342\200\231ts") return 10
+      return 0
+    }
     { sub(/\r$/, "") }
-    NR == 1 { if ($0 !~ /^---[ \t]*$/) exit; fm = 1; next }
-    fm && /^---[ \t]*$/ { exit }
-    /^[ \t]*(#|$)/ { next }
-    {
-      line = $0; match(line, /^ */); ind = RLENGTH; line = substr(line, ind + 1)
-      while (n > 0 && sind[n] >= ind) n--
-      path = ""; for (k = 1; k <= n; k++) path = path (path == "" ? "" : ".") skey[k]
-      if (line ~ /^- /) {
-        item = substr(line, 3); lpath = path; lind = ind
-        if (item ~ /^section:[ \t]*/) sub(/^section:[ \t]*/, "", item)
-        else if (item ~ /^[A-Za-z_-]+:/) next
-        if (item !~ /^["\047]/) sub(/[ \t]+#.*$/, "", item)
-        gsub(/^["\047]|["\047][ \t]*$/, "", item)
-        print "LIST" us path us item; next
-      }
-      if (!match(line, /^("[^"]*"|\047[^\047]*\047|[^:]+):/)) next
-      key = substr(line, 1, RLENGTH - 1); gsub(/^["\047]|["\047]$/, "", key)
-      val = substr(line, RLENGTH + 1); sub(/^[ \t]+/, "", val)
-      if (val ~ /^"/) { match(val, /^"[^"]*"/); val = substr(val, 2, RLENGTH - 2) }
-      else if (val ~ /^\047/) { match(val, /^\047[^\047]*\047/); val = substr(val, 2, RLENGTH - 2) }
-      else { sub(/[ \t]+#.*$/, "", val); sub(/[ \t]+$/, "", val) }
-      full = path (path == "" ? "" : ".") key
-      if (key == "section" && path == lpath && ind > lind) { print "LIST" us path us val; next }
-      if (val ~ /^\{.*:.*\}$/) { print "FLOW" us full; next }
-      if (val == "") { n++; sind[n] = ind; skey[n] = key; next }
-      print full us val
-    }' "$1"
-}
-
-_dg_sections() { # $1 = DESIGN.md -> "line<US>canonical index<US>heading" for each ## outside fences
-  awk -v us=$'\037' '
-    /^[ \t]*(```|~~~)/ { fence = !fence; next }
-    fence || !/^## / { next }
-    {
-      h = tolower(substr($0, 4)); sub(/[ \t]+$/, "", h); i = 0
-      if (h == "overview" || h == "brand & style") i = 1
-      else if (h == "colors") i = 2
-      else if (h == "typography") i = 3
-      else if (h == "layout" || h == "layout & spacing") i = 4
-      else if (h == "elevation & depth" || h == "elevation") i = 5
-      else if (h == "shapes") i = 6
-      else if (h ~ /^motion( & micro-interactions?)?$/) i = 7
-      else if (h == "voice & content strategy") i = 8
-      else if (h == "components") i = 9
-      else if (h == "do\047s and don\047ts" || h == "dos and donts" || h == "do\342\200\231s and don\342\200\231ts") i = 10
-      print NR us i us substr($0, 4)
-    }' "$1"
-}
-
-_dg_atrefs() { # $1 = DESIGN.md -> "line<US>path" for each `@path.ext[#frag]` code span outside fences
-  awk -v us=$'\037' '
+    NR == 1 && /^---[ \t]*$/ { fm = 1; next }
+    fm { if (/^---[ \t]*$/) fm = 0; next }
     /^[ \t]*(```|~~~)/ { fence = !fence; next }
     fence { next }
+    /^## / {
+      h = substr($0, 4); i = idx(h)
+      if (i) {
+        if (++seen[i] == 2) print "x" us "duplicate section: " h
+        if (i < prev) print "x" us f ":" NR " \047## " h "\047 is out of the spec order"
+        prev = i
+      }
+    }
     {
       s = $0
       while (match(s, /`@[^` \t]+\.[A-Za-z0-9]+(#[^` \t]*)?`/)) {
         t = substr(s, RSTART + 2, RLENGTH - 3); sub(/#.*$/, "", t)
-        print NR us t
+        print "@" us NR us t
         s = substr(s, RSTART + RLENGTH)
       }
-    }' "$1"
+    }
+    END { if (!seen[10]) print "n" us "no \047## Do\047s and Don\047ts\047 (ui-review reads Stop using / Preferences there)"
+          if (NR > 300) print "n" us NR " lines; agents skim long guides: move detail to @-referenced files" }' "$1"
 }
 
-_dg_corpus() { # tracked style/token sources, lowercased, spaces removed, to $1
+_dg_corpus() { # tracked style/token sources, lowercased, spaces removed, on stdout
   git ls-files -z -- '*.css' '*.scss' '*.sass' '*.less' '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' \
       '*.cjs' '*.json' '*.astro' '*.vue' '*.svelte' '*.swift' '*.kt' '*.xml' 2>/dev/null \
     | { grep -zvE '(^|/)(node_modules|dist|build|\.next|vendor)/|package-lock\.json$' || true; } \
-    | xargs -0 cat 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d ' \t' > "$1" || true
+    | xargs -0 cat 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d ' \t' || true
 }
 
 run_design_health() {
@@ -90,78 +116,62 @@ run_design_health() {
     echo "-- design-health: no $file at the repo root (the design-guide skill writes one)"
     return 2
   fi
+  local tok rc=0
+  tok="$(_dg_tokens "$file")" || rc=$?
+  if [[ "$rc" == 3 ]]; then
+    echo "-- design-health: not run: needs python3 with PyYAML, or ruby, to read the frontmatter"
+    return 2
+  fi
   echo "-- design-health ($root/$file)"
 
-  local findings=0 flat lines
-  flat="$(_dg_flatten "$file")"
-  lines="$(wc -l < "$file" | tr -d ' ')"
-  if [[ "$(head -1 "$file" | tr -d '\r')" != "---" ]]; then
+  local findings=0 err vals
+  err="$(awk -F$'\037' '$1 == "ERR" { print $2; exit }' <<<"$tok")"
+  vals="$(awk -F$'\037' '$1 == "VAL" { print $2 "\037" $3 }' <<<"$tok")"
+  if [[ -n "$err" ]]; then
+    echo "  x frontmatter does not parse: $err"; findings=1
+  elif ! grep -qx 'FM' <<<"$tok"; then
     echo "  x no YAML frontmatter: tokens are what tools and ui-review read"; findings=1
-  elif ! grep -q $'^name\037' <<<"$flat"; then
+  elif ! grep -q $'^name\037.' <<<"$vals"; then
     echo "  x frontmatter has no name"; findings=1
   fi
-
-  local flow
-  flow="$(awk -F$'\037' '$1 == "FLOW" { print $2 }' <<<"$flat")"
-  [[ -n "$flow" ]] && { echo "  x inline { } mapping at $(tr '\n' ' ' <<<"$flow"): write groups in block style"; findings=1; }
-
-  local omitted cat
-  omitted="$(awk -F$'\037' '$1 == "LIST" && $2 == "omitted" { print $3 }' <<<"$flat")"
+  local cat
   for cat in colors typography; do
-    grep -q "^$cat\." <<<"$flat" || grep -qx "$cat" <<<"$omitted" \
+    grep -q "^$cat\." <<<"$vals" || grep -qx $'LIST\037omitted\037'"$cat" <<<"$tok" \
       || echo "   note: no $cat tokens and not listed under omitted:"
   done
 
-  local secs dup prev=0 ln idx head
-  secs="$(_dg_sections "$file")"
-  dup="$(awk -F$'\037' '$2 > 0 { c[$2]++; if (c[$2] == 2) print $3 }' <<<"$secs")"
-  [[ -n "$dup" ]] && { echo "  x duplicate section: $dup"; findings=1; }
-  while IFS=$'\037' read -r ln idx head; do
-    [[ -z "$idx" || "$idx" == 0 ]] && continue
-    if (( idx < prev )); then echo "  x $file:$ln '## $head' is out of the spec order"; findings=1; fi
-    prev=$idx
-  done <<<"$secs"
-  awk -F$'\037' '$2 == 10 { f = 1 } END { exit !f }' <<<"$secs" \
-    || echo "   note: no '## Do's and Don'ts' (ui-review reads Stop using / Preferences there)"
+  local refs
+  refs="$(awk -F$'\037' 'NR == FNR { p[$1] = 1; n = split($1, a, "."); s = a[1]; for (i = 2; i <= n; i++) { p[s] = 1; s = s "." a[i] }; next }
+           { v = $2; while (match(v, /\{[A-Za-z0-9_.-]+\}/)) { r = substr(v, RSTART + 1, RLENGTH - 2); if (!(r in p)) print r; v = substr(v, RSTART + RLENGTH) } }' \
+           <(printf '%s\n' "$vals") <(grep -vE $'^(name|description)\037' <<<"$vals") | sort -u)"
+  if [[ -n "$refs" ]]; then
+    while IFS= read -r p; do echo "  x token ref {$p} resolves to nothing"; done <<<"$refs"; findings=1
+  fi
 
-  local paths ref p
-  paths="$(awk -F$'\037' '$1 != "LIST" && $1 != "FLOW" { print $1 }' <<<"$flat")"
-  while IFS= read -r ref; do
-    [[ -z "$ref" ]] && continue
-    p="${ref#\{}"; p="${p%\}}"
-    awk -v p="$p" '$0 == p || index($0, p ".") == 1 { ok = 1; exit } END { exit !ok }' <<<"$paths" \
-      || { echo "  x token ref {$p} resolves to nothing"; findings=1; }
-  done < <(awk -F$'\037' '$1 != "LIST" && $1 != "FLOW" && $1 !~ /^(name|description)$/ { print $2 }' <<<"$flat" \
-             | grep -oE '\{[A-Za-z0-9_.-]+\}' | sort -u)
+  local kind a b base
+  base="$(dirname "$file")"
+  while IFS=$'\037' read -r kind a b; do
+    case "$kind" in
+      x) echo "  x $a"; findings=1 ;;
+      n) echo "   note: $a" ;;
+      @) if [[ "$b" == /* || "$b" == ../* || "$b" == */../* ]]; then echo "  x $file:$a @$b points outside the DESIGN.md folder"; findings=1
+         elif [[ ! -e "$base/$b" ]]; then echo "  x $file:$a @$b does not exist"; findings=1; fi ;;
+    esac
+  done < <(_dg_body "$file")
 
-  local base; base="$(dirname "$file")"
-  while IFS=$'\037' read -r ln p; do
-    [[ -z "$p" ]] && continue
-    if [[ "$p" == /* || "$p" == ../* || "$p" == */../* ]]; then
-      echo "  x $file:$ln @$p points outside the DESIGN.md folder"; findings=1
-    elif [[ ! -e "$base/$p" ]]; then
-      echo "  x $file:$ln @$p does not exist"; findings=1
+  local colors found
+  colors="$(awk -F$'\037' '$1 ~ /^colors\./ && $2 != "" && $2 !~ /^\{/ { v = tolower($2); gsub(/[ \t]/, "", v); print $1 "\037" $2 "\037" v }' <<<"$vals")"
+  if [[ -n "$colors" ]]; then
+    found="$(_dg_corpus | grep -oFf <(cut -d$'\037' -f3 <<<"$colors") | sort -u || true)"
+    if [[ -z "$(git ls-files -- '*.css' '*.scss' '*.ts' '*.tsx' '*.js' '*.json' '*.swift' '*.kt' 2>/dev/null | head -1)" ]]; then
+      echo "   note: no tracked style or token files yet: a seed guide, colors not checked against code"
+    else
+      awk -F$'\037' 'NR == FNR { f[$0] = 1; next } !($3 in f) { print "   note: " $1 " (" $2 ") appears in no tracked style or token file" }' \
+        <(printf '%s\n' "$found") <(printf '%s\n' "$colors")
     fi
-  done < <(_dg_atrefs "$file")
-
-  local corpus key val norm drift=0
-  corpus="$(mktemp)"; _dg_corpus "$corpus"
-  if [[ -s "$corpus" ]]; then
-    while IFS=$'\037' read -r key val; do
-      [[ "$key" == colors.* && -n "$val" && "$val" != \{* ]] || continue
-      norm="$(tr '[:upper:]' '[:lower:]' <<<"$val" | tr -d ' \t')"
-      grep -qF -- "$norm" "$corpus" || { echo "   note: $key ($val) appears in no tracked style or token file"; drift=$((drift + 1)); }
-    done <<<"$flat"
-  else
-    echo "   note: no tracked style or token files yet: a seed guide, colors not checked against code"
   fi
-  rm -f "$corpus"
-  (( lines > 400 )) && echo "   note: $lines lines; agents skim long guides: move detail to @-referenced files"
 
-  if [[ "$findings" == 0 ]]; then
-    echo "ok design-health: $file holds up$( ((drift)) && echo " ($drift color note(s))")"
-  else
-    echo "x design-health: findings above"
-  fi
+  if [[ "$findings" == 0 ]]; then echo "ok design-health: $file holds up"
+  else echo "x design-health: findings above"; fi
   return "$findings"
 }
