@@ -25,7 +25,8 @@ omitted:                            # optional: categories left out on purpose
     reason: "no animation in the product yet"
 colors:                             # any CSS color; keep the project's own format
   <slug>: "<value>"
-  light: { <slug>: "<value>" }      # groups allowed (light/dark, brand/status)
+  light:                            # groups allowed (light/dark, brand/status),
+    <slug>: "<value>"               # block style only, never { inline }
 typography:
   <role>:                           # display, headline, title, body, label...
     fontFamily: "<stack>"

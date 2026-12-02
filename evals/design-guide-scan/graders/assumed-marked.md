@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: '\(assumed\)|assumed|asumido|supuesto'
+pattern: '\((assumed|asumido|supuesto)\)|\[(assumed|asumido|supuesto)\]'
 flags: i
 target:
   source: file

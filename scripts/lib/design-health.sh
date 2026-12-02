@@ -6,8 +6,10 @@
 # contains, missing colors/typography, no Do's and Don'ts, a file long enough to stop being read.
 # Exit 0 clean, 1 findings, 2 not run (no DESIGN.md, not a repo).
 
-_dg_flatten() { # $1 = DESIGN.md -> "path<US>value" per scalar, "LIST<US>path<US>item" per list item
+_dg_flatten() { # $1 = DESIGN.md -> "path<US>value" per scalar, "LIST<US>path<US>item" per list item,
+  # "FLOW<US>path" for an inline { k: v } mapping (block style only; reported as a finding)
   awk -v us=$'\037' '
+    { sub(/\r$/, "") }
     NR == 1 { if ($0 !~ /^---[ \t]*$/) exit; fm = 1; next }
     fm && /^---[ \t]*$/ { exit }
     /^[ \t]*(#|$)/ { next }
@@ -16,9 +18,10 @@ _dg_flatten() { # $1 = DESIGN.md -> "path<US>value" per scalar, "LIST<US>path<US
       while (n > 0 && sind[n] >= ind) n--
       path = ""; for (k = 1; k <= n; k++) path = path (path == "" ? "" : ".") skey[k]
       if (line ~ /^- /) {
-        item = substr(line, 3)
+        item = substr(line, 3); lpath = path; lind = ind
         if (item ~ /^section:[ \t]*/) sub(/^section:[ \t]*/, "", item)
         else if (item ~ /^[A-Za-z_-]+:/) next
+        if (item !~ /^["\047]/) sub(/[ \t]+#.*$/, "", item)
         gsub(/^["\047]|["\047][ \t]*$/, "", item)
         print "LIST" us path us item; next
       }
@@ -29,6 +32,8 @@ _dg_flatten() { # $1 = DESIGN.md -> "path<US>value" per scalar, "LIST<US>path<US
       else if (val ~ /^\047/) { match(val, /^\047[^\047]*\047/); val = substr(val, 2, RLENGTH - 2) }
       else { sub(/[ \t]+#.*$/, "", val); sub(/[ \t]+$/, "", val) }
       full = path (path == "" ? "" : ".") key
+      if (key == "section" && path == lpath && ind > lind) { print "LIST" us path us val; next }
+      if (val ~ /^\{.*:.*\}$/) { print "FLOW" us full; next }
       if (val == "") { n++; sind[n] = ind; skey[n] = key; next }
       print full us val
     }' "$1"
@@ -90,11 +95,15 @@ run_design_health() {
   local findings=0 flat lines
   flat="$(_dg_flatten "$file")"
   lines="$(wc -l < "$file" | tr -d ' ')"
-  if [[ "$(head -1 "$file")" != "---" ]]; then
+  if [[ "$(head -1 "$file" | tr -d '\r')" != "---" ]]; then
     echo "  x no YAML frontmatter: tokens are what tools and ui-review read"; findings=1
   elif ! grep -q $'^name\037' <<<"$flat"; then
     echo "  x frontmatter has no name"; findings=1
   fi
+
+  local flow
+  flow="$(awk -F$'\037' '$1 == "FLOW" { print $2 }' <<<"$flat")"
+  [[ -n "$flow" ]] && { echo "  x inline { } mapping at $(tr '\n' ' ' <<<"$flow"): write groups in block style"; findings=1; }
 
   local omitted cat
   omitted="$(awk -F$'\037' '$1 == "LIST" && $2 == "omitted" { print $3 }' <<<"$flat")"
@@ -116,19 +125,21 @@ run_design_health() {
     || echo "   note: no '## Do's and Don'ts' (ui-review reads Stop using / Preferences there)"
 
   local paths ref p
-  paths="$(awk -F$'\037' '$1 != "LIST" { print $1 }' <<<"$flat")"
+  paths="$(awk -F$'\037' '$1 != "LIST" && $1 != "FLOW" { print $1 }' <<<"$flat")"
   while IFS= read -r ref; do
     [[ -z "$ref" ]] && continue
     p="${ref#\{}"; p="${p%\}}"
-    grep -qxF "$p" <<<"$paths" || grep -qF "$p." <<<"$paths" \
+    awk -v p="$p" '$0 == p || index($0, p ".") == 1 { ok = 1; exit } END { exit !ok }' <<<"$paths" \
       || { echo "  x token ref {$p} resolves to nothing"; findings=1; }
-  done < <(grep -oE '\{[A-Za-z0-9_.-]+\}' <<<"$flat" | sort -u)
+  done < <(awk -F$'\037' '$1 != "LIST" && $1 != "FLOW" && $1 !~ /^(name|description)$/ { print $2 }' <<<"$flat" \
+             | grep -oE '\{[A-Za-z0-9_.-]+\}' | sort -u)
 
+  local base; base="$(dirname "$file")"
   while IFS=$'\037' read -r ln p; do
     [[ -z "$p" ]] && continue
     if [[ "$p" == /* || "$p" == ../* || "$p" == */../* ]]; then
       echo "  x $file:$ln @$p points outside the DESIGN.md folder"; findings=1
-    elif [[ ! -e "$p" ]]; then
+    elif [[ ! -e "$base/$p" ]]; then
       echo "  x $file:$ln @$p does not exist"; findings=1
     fi
   done < <(_dg_atrefs "$file")

@@ -103,6 +103,7 @@ Assumed: <each (assumed) item, or none>
 Drift found: <raw values outside tokens, tokens no code uses, or none>
 flowkit design-health: exit <N> (<findings/notes>) | not run: <why>
 Next: <one line: who reviews the assumed items, or run ui-review against it>
+Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 ## Boundaries

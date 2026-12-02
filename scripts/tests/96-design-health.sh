@@ -98,6 +98,21 @@ else
   nope "design-health: omitted: ignored (rc=$rc, see $TMP/dh3.log)"
 fi
 
-rm "$DH/DESIGN.md"
+
+# shellcheck disable=SC2016  # backticks are Markdown, not expansion
+printf -- '---\r\nname: Shelf\r\nomitted:\r\n  - reason: "system fonts"\r\n    section: typography\r\n  - section: motion   # none yet\r\ncolors:\r\n  light:\r\n    ink: "#1c1b1a"\r\n  dark: { ink: "#eeeeee" }\r\ncomponents:\r\n  card:\r\n    textColor: "{colors.light.ink}"\r\n    backgroundColor: "{ink}"\r\n---\r\n\r\n## Do'"'"'s and Don'"'"'ts\r\nSee `@parts/x.md`.\r\n' > "$DH/DESIGN.md"
+mkdir -p "$DH/sub/parts"; printf 'x\n' > "$DH/sub/parts/x.md"; cp "$DH/DESIGN.md" "$DH/sub/DESIGN.md"
+"$FLOWKIT" design-health "$DH" > "$TMP/dh4.log" 2>&1; rc=$?
+DESIGN_FILE=sub/DESIGN.md "$FLOWKIT" design-health "$DH" > "$TMP/dh5.log" 2>&1
+if [[ "$rc" -eq 1 ]] && ! grep -q 'no typography tokens' "$TMP/dh4.log" && ! grep -q 'x no YAML frontmatter' "$TMP/dh4.log" \
+   && grep -q 'inline { } mapping at colors.dark' "$TMP/dh4.log" && ! grep -q '{colors.light.ink}' "$TMP/dh4.log" \
+   && grep -q 'token ref {ink} resolves to nothing' "$TMP/dh4.log" && grep -q '@parts/x.md does not exist' "$TMP/dh4.log" \
+   && ! grep -q '@parts/x.md does not exist' "$TMP/dh5.log"; then
+  ok "design-health: CRLF, omitted reason-first and inline comment, inline mapping flagged, anchored refs, @ref from DESIGN.md's folder"
+else
+  nope "design-health: review edge cases wrong (rc=$rc, see $TMP/dh4.log, $TMP/dh5.log)"
+fi
+
+rm -f "$DH/DESIGN.md"
 "$FLOWKIT" design-health "$DH" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "design-health: no DESIGN.md exits 2 (not run)"; else nope "design-health: missing file exit $rc, want 2"; fi
