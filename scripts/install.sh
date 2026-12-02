@@ -52,6 +52,15 @@ case "${1:-}" in
     MODE="loc-health"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
+  --floor-guard)
+    MODE="floor-guard"; shift
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --base) FG_BASE="${2:?usage: install.sh --floor-guard [--base <ref>] [path]}"; shift 2 ;;
+        *) TARGET_REPO="$1"; shift ;;
+      esac
+    done
+    ;;
   --repo)
     MODE="repo"; shift
     TARGET_REPO="${1:?usage: install.sh --repo <path> [--team] [--children-only|--include-parent]}"; shift
@@ -78,7 +87,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard ci; do
   # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -99,5 +108,6 @@ case "$MODE" in
       else run_lint_measure "$LINT_MEASURE" "${TARGET_REPO:-.}"; fi
     else run_lint_health "${TARGET_REPO:-.}"; fi ;;
   loc-health) run_loc_health "${TARGET_REPO:-.}" ;;
+  floor-guard) run_floor_guard "${TARGET_REPO:-.}" ;;
   *)       run_sync "$@" ;;
 esac
