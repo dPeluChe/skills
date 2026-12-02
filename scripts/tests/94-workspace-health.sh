@@ -50,3 +50,12 @@ fi
 make_repo "$TMP/wh-plain"
 "$FLOWKIT" workspace-health "$TMP/wh-plain" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "workspace-health: a repo with no sub-repos exits 2 (not a workspace)"; else nope "workspace-health: plain repo exit $rc, want 2"; fi
+
+make_repo "$TMP/wh-projects"; make_repo "$TMP/wh-projects/one"; make_repo "$TMP/wh-projects/two"
+printf 'pre-commit:\n  jobs:\n    - name: lock-root\n' > "$TMP/wh-projects/lefthook.yml"
+"$FLOWKIT" workspace-health "$TMP/wh-projects/one" > "$TMP/wh4.log" 2>&1; rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q 'not a workspace' "$TMP/wh4.log"; then
+  ok "workspace-health: a project inside a plain repo of projects does not climb (a lock-root job alone does not make it a workspace)"
+else
+  nope "workspace-health: climbed into an undeclared parent (rc=$rc, see $TMP/wh4.log)"
+fi

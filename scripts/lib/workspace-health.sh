@@ -6,13 +6,26 @@
 # outside .workspace-allowed, a sub-repo with no remote. Notes name the missing piece of the
 # contract and what to add. Read-only, no fetch. Exit 0 clean, 1 findings, 2 not a workspace.
 
-_wh_subrepos() { # direct children that are git repos (dir or worktree .git file)
+_WH_SUBS=(); _WH_OTHERS=()
+_wh_scan() { # classify the direct children of $PWD into sub-repos and other folders
   local d
+  _WH_SUBS=(); _WH_OTHERS=()
   for d in */; do
     d="${d%/}"
-    [[ -L "$d" ]] && continue
-    [[ -e "$d/.git" ]] && printf '%s\n' "$d"
+    [[ "$d" == "*" || -L "$d" ]] && continue
+    if [[ -e "$d/.git" ]]; then _WH_SUBS+=("$d"); else _WH_OTHERS+=("$d"); fi
   done
+}
+
+_wh_lock_root() { # $1 = dir; a lock-root job outside comments
+  sed 's/#.*//' "$1/lefthook.yml" 2>/dev/null | grep -q 'lock-root'
+}
+
+_wh_declared() { # $1 = parent dir, $2 = child folder; 0 when the parent indexes that child on purpose
+  # a lock-root job alone is not enough: a plain folder of projects can lock its root too
+  [[ -f "$1/.workspace-allowed" ]] && return 0
+  awk -v c="$2" '$1 == c { f = 1 } END { exit !f }' "$1/repos.txt" 2>/dev/null && return 0
+  grep -qE "\"path\"[[:space:]]*:[[:space:]]*\"(\./)?$2/?\"" "$1"/*.code-workspace 2>/dev/null
 }
 
 _wh_slug() { # remote url -> owner/name
@@ -21,15 +34,32 @@ _wh_slug() { # remote url -> owner/name
   printf '%s' "$u"
 }
 
-_wh_allowed() { # $1 = path, $2 = allowlist text -> 0 when an exact line or a dir/ prefix covers it
-  local line
+_wh_state() { # $1 = sub-repo -> "; "-joined branch, dirty, ahead/behind, docs and hooks notes
+  local s="$1" line head="" up="" ab="" dirty=0 def out=()
   while IFS= read -r line; do
-    line="${line%%#*}"; line="${line%"${line##*[![:space:]]}"}"
-    [[ -z "$line" ]] && continue
-    [[ "$1" == "$line" ]] && return 0
-    [[ "$line" == */ && "$1" == "$line"* ]] && return 0
-  done <<<"$2"
-  return 1
+    case "$line" in
+      "# branch.head "*) head="${line#\# branch.head }" ;;
+      "# branch.upstream "*) up="${line#\# branch.upstream }" ;;
+      "# branch.ab "*) ab="${line#\# branch.ab }" ;;
+      "#"*) ;;
+      *) dirty=$((dirty + 1)) ;;
+    esac
+  done < <(git -C "$s" status --porcelain=v2 --branch 2>/dev/null)
+  def="$(cd "$s" && fk_default_branch || true)"; def="${def#origin/}"
+  if [[ "$head" == "(detached)" ]]; then out+=("detached HEAD")
+  elif [[ -n "$def" && -n "$head" && "$head" != "$def" ]]; then out+=("on $head (default $def)"); fi
+  (( dirty > 0 )) && out+=("$dirty uncommitted")
+  if [[ -n "$up" && -n "$ab" ]]; then
+    local ahead="${ab%% *}" behind="${ab##* }"
+    ahead="${ahead#+}"; behind="${behind#-}"
+    (( ahead > 0 )) && out+=("$ahead unpushed")
+    (( behind > 0 )) && out+=("$behind behind (as of last fetch)")
+  fi
+  [[ -f "$s/CLAUDE.md" || -f "$s/AGENTS.md" ]] || out+=("no CLAUDE.md/AGENTS.md")
+  [[ -f "$s/lefthook.yml" || -f "$s/.lefthook.yml" || -f "$s/lefthook-local.yml" ]] \
+    || out+=("no lefthook config file (flowkit hooks, then --verify)")
+  [[ ${#out[@]} -gt 0 ]] || return 0
+  local j; j="$(printf '%s; ' "${out[@]}")"; printf '%s' "${j%; }"
 }
 
 run_workspace_health() {
@@ -37,50 +67,50 @@ run_workspace_health() {
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x workspace-health: not a git repo: $target" >&2; return 2; }
   cd "$root" || return 2
-  if [[ -z "$(_wh_subrepos)" ]]; then
+  _wh_scan
+  if [[ ${#_WH_SUBS[@]} -eq 0 ]]; then
+    # climb only into a parent that declares the contract, not any repo that holds projects
     parent="$(cd .. && git rev-parse --show-toplevel 2>/dev/null || true)"
-    if [[ -n "$parent" && "$parent" != "$root" ]] && (cd "$parent" && [[ -n "$(_wh_subrepos)" ]]); then
-      root="$parent"; cd "$root" || return 2
-    else
-      echo "-- workspace-health: $root has no sub-repos: not a workspace"; return 2
+    if [[ -n "$parent" && "$parent" != "$root" ]] && _wh_declared "$parent" "$(basename "$root")"; then
+      root="$parent"; cd "$root" || return 2; _wh_scan
     fi
   fi
-
-  local -a subs=()
-  local s
-  while IFS= read -r s; do subs+=("$s"); done < <(_wh_subrepos)
+  if [[ ${#_WH_SUBS[@]} -eq 0 ]]; then
+    echo "-- workspace-health: $root has no sub-repos: not a workspace"; return 2
+  fi
+  local -a subs=("${_WH_SUBS[@]}") slugs=()
   echo "-- workspace-health ($root, ${#subs[@]} sub-repos)"
-  local findings=0 url slug
+  local findings=0 s i url
 
   # 1. the root must not be able to take a sub-repo's files
-  local loose=()
   # status, not check-ignore: check-ignore answers per pattern and misreads a negated folder
-  for s in "${subs[@]}"; do git status --porcelain --ignored -- "$s" 2>/dev/null | grep -q '^!! ' || loose+=("$s"); done
+  local ign loose=()
+  ign="$(git status --porcelain --ignored -- "${subs[@]}" 2>/dev/null | sed -n 's/^!! //p')"
+  for s in "${subs[@]}"; do grep -qxF "$s/" <<<"$ign" || loose+=("$s"); done
   if [[ ${#loose[@]} -gt 0 ]]; then
     echo "  x not ignored by the root: ${loose[*]} (a 'git add -A' here stages them; ignore all with '*' and allowlist the index)"
     findings=1
   fi
-  grep -qE '^\*[[:space:]]*$' .gitignore 2>/dev/null \
-    || echo "   note: .gitignore does not start from '*': new folders at the root are trackable by default"
+  git check-ignore -q "__wh_probe_$$" 2>/dev/null \
+    || echo "   note: the root does not ignore by default ('*' in .gitignore): new folders here are trackable"
 
   # 2. repos.txt: the list a fresh clone rebuilds from
-  local -a remotes=()
   for s in "${subs[@]}"; do
     url="$(git -C "$s" remote get-url origin 2>/dev/null || true)"
-    if [[ -z "$url" ]]; then echo "  x $s has no origin remote: nothing to clone it back from"; findings=1; fi
-    remotes+=("$s $(_wh_slug "$url")")
+    [[ -z "$url" ]] && { echo "  x $s has no origin remote: nothing to clone it back from"; findings=1; }
+    slugs+=("$(_wh_slug "$url")")
   done
   if [[ -f repos.txt ]]; then
-    local folder repo listed=" "
+    local folder repo listed=" " slug
     while read -r folder repo _; do
       [[ -z "$folder" || "$folder" == \#* ]] && continue
       listed+="$folder "
-      if [[ ! -e "$folder/.git" ]]; then
+      slug="-"
+      for i in "${!subs[@]}"; do [[ "${subs[$i]}" == "$folder" ]] && slug="${slugs[$i]}"; done
+      if [[ "$slug" == "-" ]]; then
         echo "   note: repos.txt lists $folder, not cloned here (run the workspace setup)"
-      else
-        slug="$(_wh_slug "$(git -C "$folder" remote get-url origin 2>/dev/null || true)")"
-        [[ -n "$repo" && "$slug" != "$repo" ]] \
-          && { echo "  x $folder: repos.txt says $repo, origin is ${slug:-none}"; findings=1; }
+      elif [[ -n "$repo" && "$slug" != "$repo" ]]; then
+        echo "  x $folder: repos.txt says $repo, origin is ${slug:-none}"; findings=1
       fi
     done < repos.txt
     for s in "${subs[@]}"; do
@@ -88,41 +118,37 @@ run_workspace_health() {
     done
   else
     echo "   note: no repos.txt (<folder> <owner/name> per line): a fresh clone cannot rebuild the workspace. From what is here:"
-    printf '         %s\n' "${remotes[@]}"
+    for i in "${!subs[@]}"; do printf '         %s %s\n' "${subs[$i]}" "${slugs[$i]}"; done
   fi
   local dups
-  dups="$(printf '%s\n' "${remotes[@]}" | awk '$2 != "" { n[$2]++; f[$2] = f[$2] " " $1 } END { for (k in n) if (n[k] > 1) print k ":" f[k] }')"
+  dups="$(for i in "${!subs[@]}"; do printf '%s %s\n' "${subs[$i]}" "${slugs[$i]}"; done \
+          | awk '$2 != "" { n[$2]++; f[$2] = f[$2] " " $1 } END { for (k in n) if (n[k] > 1) print k ":" f[k] }')"
   [[ -n "$dups" ]] && while IFS= read -r s; do echo "   note: same remote cloned twice: $s (intended, or a stale copy?)"; done <<<"$dups"
 
-  # 3. what the root itself tracks
-  local tracked; tracked="$(git -c core.quotePath=false ls-files)"
+  # 3. what the root itself tracks: git's own pathspecs apply the allowlist
   if [[ -f .workspace-allowed ]]; then
-    local allow f out=()
-    allow="$(cat .workspace-allowed)"
-    while IFS= read -r f; do
-      [[ -z "$f" ]] && continue
-      _wh_allowed "$f" "$allow" || out+=("$f")
-    done <<<"$tracked"
-    if [[ ${#out[@]} -gt 0 ]]; then
-      echo "  x tracked outside .workspace-allowed: ${out[*]:0:8}$([[ ${#out[@]} -gt 8 ]] && echo " (+$((${#out[@]} - 8)))")"
-      findings=1
+    local line out ex=()
+    while IFS= read -r line; do
+      line="${line%%#*}"; line="${line%"${line##*[![:space:]]}"}"
+      [[ -n "$line" ]] && ex+=(":(exclude,literal)$line")
+    done < .workspace-allowed
+    out="$(git -c core.quotePath=false ls-files -- . "${ex[@]}" | tr '\n' ' ')"
+    if [[ -n "$out" ]]; then
+      echo "  x tracked outside .workspace-allowed: ${out:0:300}"; findings=1
     fi
   else
     echo "   note: no .workspace-allowed: nothing fails when a file is forced in with 'git add -f'"
   fi
-  if ! grep -qE 'lock-root|WORKSPACE_INDEX' lefthook.yml 2>/dev/null; then
-    echo "   note: no lock-root pre-commit job: a commit at the root is not stopped (lefthook job + WORKSPACE_INDEX=1 escape)"
-  fi
+  _wh_lock_root . \
+    || echo "   note: no lock-root pre-commit job: a commit at the root is not stopped (lefthook job + WORKSPACE_INDEX=1 escape)"
 
   # 4. the map agents read
-  local map=""
-  for f in CLAUDE.md AGENTS.md README.md; do [[ -f "$f" ]] && { map="$f"; break; }; done
-  if [[ -z "$map" ]]; then
-    echo "   note: no CLAUDE.md, AGENTS.md or README.md at the root: agents land here with no map"
-  else
+  if [[ -f CLAUDE.md || -f AGENTS.md || -f README.md ]]; then
     local unnamed=()
     for s in "${subs[@]}"; do grep -qF -- "$s" CLAUDE.md AGENTS.md README.md 2>/dev/null || unnamed+=("$s"); done
     [[ ${#unnamed[@]} -gt 0 ]] && echo "   note: root docs never name: ${unnamed[*]}"
+  else
+    echo "   note: no CLAUDE.md, AGENTS.md or README.md at the root: agents land here with no map"
   fi
   local cw
   for cw in *.code-workspace; do
@@ -133,33 +159,19 @@ run_workspace_health() {
   done
 
   # 5. folders at the root that are neither a sub-repo nor tracked
-  local d stray=()
-  for d in */; do
-    d="${d%/}"
-    [[ -e "$d/.git" || "$d" == .* ]] && continue
+  local d tracked stray=()
+  tracked="$(git -c core.quotePath=false ls-files)"
+  for d in "${_WH_OTHERS[@]}"; do
+    [[ "$d" == .* ]] && continue
     grep -q "^$d/" <<<"$tracked" || stray+=("$d")
   done
   [[ ${#stray[@]} -gt 0 ]] && echo "   note: folders at the root that are not repos and not tracked: ${stray[*]} (work that belongs in a sub-repo?)"
 
   # 6. each sub-repo on its own
-  local br def dirty behind ahead
-  local -a st
+  local st
   for s in "${subs[@]}"; do
-    st=()
-    br="$(git -C "$s" branch --show-current 2>/dev/null)"
-    def="$(git -C "$s" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)"; def="${def#origin/}"
-    [[ -n "$def" && -n "$br" && "$br" != "$def" ]] && st+=("on $br (default $def)")
-    [[ -z "$br" ]] && st+=("detached HEAD")
-    dirty="$(git -C "$s" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
-    (( dirty > 0 )) && st+=("$dirty uncommitted")
-    if git -C "$s" rev-parse -q --verify '@{u}' >/dev/null 2>&1; then
-      read -r behind ahead < <(git -C "$s" rev-list --left-right --count '@{u}...HEAD' 2>/dev/null || echo "0 0")
-      (( ahead > 0 )) && st+=("$ahead unpushed")
-      (( behind > 0 )) && st+=("$behind behind (as of last fetch)")
-    fi
-    [[ -f "$s/CLAUDE.md" || -f "$s/AGENTS.md" ]] || st+=("no CLAUDE.md/AGENTS.md")
-    [[ -f "$s/lefthook.yml" || -f "$s/.lefthook.yml" || -f "$s/lefthook-local.yml" ]] || st+=("no lefthook config (flowkit hooks)")
-    if [[ ${#st[@]} -gt 0 ]]; then local j; j="$(IFS=';'; echo "${st[*]}")"; echo "   $s: ${j//;/; }"; fi
+    st="$(_wh_state "$s")"
+    [[ -n "$st" ]] && echo "   $s: $st"
   done
 
   if [[ "$findings" == 0 ]]; then echo "ok workspace-health: the root indexes ${#subs[@]} sub-repos and cannot take their files"
