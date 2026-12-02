@@ -38,10 +38,17 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | polish | motion only in answer to an action |
 | UI-15 | Social proof with no source ("Trusted by 10,000+") | broken if invented | sourced number or none |
 | UI-16 | Generic action label (Submit, OK, Continue) | friction | verb plus object: "Save changes" |
-| UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's dialog |
+| UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | polish | 1 to 3 radii by role |
 | UI-20 | Motion library installed without reduced-motion config | friction | `<MotionConfig reducedMotion="user">` |
+| UI-21 | Native `title` tooltip on an element | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
+| UI-22 | Icon and label say the same thing (plus icon + "Add user") | polish | "+ User", or one combined icon (user-plus) with a tooltip |
+| UI-23 | Table rows without zebra striping | polish | alternate row backgrounds (`even:bg-*`), in the kit's table |
+| UI-24 | Table or list with no empty state | friction | a state that names what is empty, why, and one action |
+| UI-25 | `<img>` without `loading` (or a priority flag for the hero) | polish | `loading="lazy"` below the fold, the framework image component |
+| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | polish | a class or token from the project's CSS or theme |
+| UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 
 ## Auto, needs the rendered page
 
@@ -66,7 +73,28 @@ Each needs a location and a reason in the finding.
 - **Icon tiles** (tinted rounded square behind every icon) above each heading.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
-- **States.** Empty, loading, error and success designed, or only the happy path?
+- **States.** Empty, loading, error and success designed, or only the happy path? An empty
+  table never renders as headers over nothing: no data yet ("No invoices yet" + create), no
+  results for a search or filter (repeat the query + clear filters), no access (say who
+  grants it). Loading keeps the layout (skeleton rows), not a spinner over an empty table.
+- **Actions.** A destructive action asks first in the project's modal, naming what goes
+  ("Delete invoice F-102"), with the verb on a red button; undo in a toast where it can. A
+  button that sends a request disables itself and shows progress until the answer, so a
+  double click never creates two records.
+- **Modals.** Close X in the top right, plus Cancel and the confirm action named by its verb;
+  Esc closes, focus stays inside.
+- **Errors.** Next to the field or block that failed, saying what to do; never one generic
+  "Error" above the form.
+- **Tables.** Numbers right-aligned with `tabular-nums`, one money and date format app-wide;
+  long tables paginate or load as you scroll, with the header fixed; long text truncates
+  with the full value in the tooltip.
+- **Loading.** Views load with skeletons shaped like the content, built and checked with
+  the view, not added later.
+- **Landing pages (SEO).** Exactly one `h1` per page with the page's subject, headings in
+  order, a title and meta description per page, `alt` on content images.
+- **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
+  component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
+  An icon next to a label adds meaning or goes; one icon set, no emoji.
 - **Swap test.** Put a competitor's name on it. If it still fits, the screen is template.
 
 ## Not signs on their own

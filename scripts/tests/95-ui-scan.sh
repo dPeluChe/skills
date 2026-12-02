@@ -67,3 +67,40 @@ code_ids="$( { grep -oE '^UI-[0-9]{2}' "$lib"; grep -oE '_ui_emit UI-[0-9]{2}' "
 doc_ids="$(grep -oE '^\| UI-[0-9]{2}' "$doc" | cut -c3- | sort -u)"
 if [[ -n "$code_ids" && "$code_ids" == "$doc_ids" ]]; then ok "ui-scan: rule ids in the script match the signs.md Auto table"
 else nope "ui-scan: rule ids drift between ui-scan.sh and signs.md: $(diff <(echo "$code_ids") <(echo "$doc_ids") | grep '^[<>]' | tr '\n' ' ')"; fi
+
+UH="$TMP/ui-house"; make_repo "$UH"; mkdir -p "$UH/src"
+cat > "$UH/src/Users.tsx" <<'TSX'
+export function Users({ rows }) {
+  return (
+    <section>
+      <button title="Add user"><PlusIcon /> Add user</button>
+      <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td></tr>)}</tbody></table>
+      <iframe title="Map" src="/map" /><Alert title="Heads up" /><abbr title="Value added tax">VAT</abbr>
+      <a href="/download">Download</a>
+      <img src="/a.png" alt="" />
+      <img src="/hero.png" fetchpriority="high" alt="" />
+      <p style={{ color: "#333" }}>x</p><p className="p-[13px]">y</p>
+      <p style={{ display: "grid" }}>z</p>
+    </section>
+  );
+}
+TSX
+cat > "$UH/src/Invoices.tsx" <<'TSX'
+export function Invoices({ rows }) {
+  if (rows.length === 0) return <EmptyState title="No invoices yet" />;
+  return (
+    <Card title="Invoices">
+      <Tooltip content="New invoice"><button aria-label="New invoice"><FilePlusIcon /></button></Tooltip>
+      <table><tbody>{rows.map((r) => <tr key={r.id} className="even:bg-muted"><td>{r.total}</td></tr>)}</tbody></table>
+    </Card>
+  );
+}
+TSX
+mkdir -p "$UH/public"; head -c 600000 /dev/zero > "$UH/public/big.png"; head -c 1000 /dev/zero > "$UH/public/small.png"
+git_t "$UH" add -A; git_t "$UH" commit -qm init
+"$FLOWKIT" ui-scan "$UH" > "$TMP/us5.log" 2>&1
+m="$(missing_lines "$TMP/us5.log" 'UI-21-' 'UI-22-' 'UI-23-' 'UI-24-' 'UI-25-' 'UI-26-' 'UI-27-')"
+if [[ -z "$m" ]] && ! grep -qE 'Invoices.tsx|small.png' "$TMP/us5.log" && [[ "$(grep -c 'UI-2[12]-' "$TMP/us5.log")" -eq 2 ]] \
+   && [[ "$(grep -c 'UI-25-' "$TMP/us5.log")" -eq 1 && "$(grep -c 'UI-26-' "$TMP/us5.log")" -eq 1 ]]; then
+  ok "ui-scan: house rules UI-21..27 found; iframe/abbr/Alert titles, links, priority images, small images and a kit-based table are clean"
+else nope "ui-scan: house rules (missing:$m, see $TMP/us5.log)"; fi

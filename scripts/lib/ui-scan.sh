@@ -26,6 +26,10 @@ UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
 UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
+UI-21	native title tooltip	<(button|a|span|div|img|td|th|label)[[:space:]]([^>]*[[:space:]])?title=
+UI-22	icon and label say the same thing	<(Icon|Fi|fa)?(Plus|PlusCircle|Trash2?|Pencil|Edit|Download)(Icon)?\b[^<>]*/>[[:space:]]*(\{?["'`])?(Add|Agregar|Añadir|New|Nuevo|Nueva|Create|Crear|Delete|Eliminar|Borrar|Remove|Quitar|Edit|Editar|Download|Descargar)\b
+UI-25	image without lazy loading	<img[[:space:]]	loading=|priority|fetchpriority
+UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]
 RULES
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files
@@ -76,6 +80,22 @@ run_ui_scan() {
      && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
+
+  local -a tbl=()
+  while IFS= read -r f; do tbl+=("$f"); done < <(grep -lE '<(table|tbody)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
+  if (( ${#tbl[@]} > 0 )); then
+    while IFS= read -r f; do _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
+    done < <(grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "${tbl[@]}" 2>/dev/null || true)
+    while IFS= read -r f; do _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results"
+    done < <(grep -LiE 'EmptyState|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${tbl[@]}" 2>/dev/null || true)
+  fi
+
+  local big
+  while IFS= read -r f; do
+    [[ -f "$f" ]] || continue
+    big="$(wc -c < "$f" | tr -d ' ')"
+    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)"
+  done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
 
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
     || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"

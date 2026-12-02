@@ -247,8 +247,8 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
   proceed) instead of opening a PR against a spec that no longer exists. Field case: a spec point
   was rewritten mid-implementation and only surfaced by accident in the merge output.
 - **Never create a new branch without being asked** (recurring correction in the corpus). The
-  branch you're on is the branch that ships. Exception: commits stranded on a protected main,
-  see Step 0.
+  branch you're on is the branch that ships. Exceptions: commits stranded on a protected main
+  (Step 0), and work on the default branch when the repo's flow says changes ship through PRs.
 - Title/description per repo convention. With no PR template, the body is **What** (the
   change, for the reader), **Left out** (scope consciously not done), **Verified** (the
   evidence table) and **Not verified** (its NOT DONE rows and anything only reasoned about,
