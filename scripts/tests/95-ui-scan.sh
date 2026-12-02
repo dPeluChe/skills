@@ -1,0 +1,62 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # TMP/FLOWKIT come from 00-helpers.sh via the runner
+# ── flowkit ui-scan: planted signs found, traps skipped, ids stable, ignore file honored ──
+
+US="$TMP/ui-scan"
+make_repo "$US"
+uc() { git -C "$US" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
+mkdir -p "$US/src" "$US/src/__tests__"
+cat > "$US/src/Page.tsx" <<'TSX'
+export function Page() {
+  const confirm = useMutation("orders:confirm");
+  return (
+    <main>
+      <h1 className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-violet-600">Hi</h1>
+      <p>Seamless, next-gen planning.</p>
+      <a href="#">More</a>
+      <input className="outline-none" />
+      <input className="outline-none focus-visible:ring-2" />
+      <button onClick={() => confirm({ id: 1 })}>🚀 Submit</button>
+      <div className="skeleton animate-pulse" />
+    </main>
+  );
+}
+TSX
+printf 'it("x", () => { window.alert("test only"); });\n' > "$US/src/__tests__/page.test.tsx"
+uc add -A; uc commit -qm init
+
+"$FLOWKIT" ui-scan "$US" > "$TMP/us1.log" 2>&1; rc=$?
+m="$(missing_lines "$TMP/us1.log" 'x ui-scan: ' 'UI-01-' 'UI-02-' 'UI-07-' 'UI-10-' 'UI-16-')"
+if [[ "$rc" -eq 1 && -z "$m" ]] && [[ "$(grep -c 'UI-11-' "$TMP/us1.log")" -eq 1 ]] \
+   && ! grep -qE 'UI-1[47]-|__tests__' "$TMP/us1.log"; then
+  ok "ui-scan: planted signs found; focus-visible, mutation named confirm, skeleton and test files skipped"
+else
+  nope "ui-scan: wrong candidates (rc=$rc, missing:$m, see $TMP/us1.log)"
+fi
+
+id="$(grep -oE 'UI-10-[0-9a-f]{6}' "$TMP/us1.log" | head -1)"
+sed -i.bak 's/^export function Page() {$/\/\/ moved down a line\nexport function Page() {/' "$US/src/Page.tsx" && rm -f "$US/src/Page.tsx.bak"
+mkdir -p "$US/.ui-review"; printf -- '- %s accepted: placeholder until the docs page exists\n' "$id" > "$US/.ui-review/ignore.md"
+uc add -A; uc commit -qm "move lines, accept one"
+"$FLOWKIT" ui-scan "$US" > "$TMP/us2.log" 2>&1
+if [[ -n "$id" ]] && ! grep -q -- "$id" "$TMP/us2.log" && grep -q 'ignored: 1 finding' "$TMP/us2.log" \
+   && grep -q "$(grep -oE 'UI-07-[0-9a-f]{6}' "$TMP/us1.log")" "$TMP/us2.log"; then
+  ok "ui-scan: finding ids survive line moves; an id in .ui-review/ignore.md is dropped and counted"
+else
+  nope "ui-scan: ids not stable or ignore not applied (see $TMP/us1.log, $TMP/us2.log)"
+fi
+
+CLEAN="$TMP/ui-scan-clean"
+make_repo "$CLEAN"
+printf 'export const A = () => <button className="focus-visible:ring-2">Save changes</button>;\n' > "$CLEAN/A.tsx"
+git -C "$CLEAN" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null add -A
+git -C "$CLEAN" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null commit -qm init
+"$FLOWKIT" ui-scan "$CLEAN" > "$TMP/us3.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'ok ui-scan: no candidates' "$TMP/us3.log"; then
+  ok "ui-scan: clean source exits 0"
+else
+  nope "ui-scan: clean source flagged (rc=$rc, see $TMP/us3.log)"
+fi
+
+"$FLOWKIT" ui-scan "$TMP/not-a-repo-ui" > /dev/null 2>&1; rc=$?
+if [[ "$rc" -eq 2 ]]; then ok "ui-scan: not a git repo exits 2"; else nope "ui-scan: non-repo exit $rc, want 2"; fi

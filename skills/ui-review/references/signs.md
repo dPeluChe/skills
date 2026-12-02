@@ -1,0 +1,75 @@
+# Signs catalog
+
+Reviewed: 2026-12-02. Refresh by 2027-03-02: generate one screen from a one-line prompt with a
+current model, list what it reached for, and add what is new. Defaults move; a catalog that is
+not refreshed starts flagging last year's tells and missing this year's.
+
+## Contents
+
+- How to read a sign
+- Auto (flowkit ui-scan)
+- Auto, needs the rendered page
+- Judgment
+- Not signs on their own
+
+## How to read a sign
+
+A sign is a default, not a crime. One gradient is a choice; a violet gradient, gradient text,
+a glow, a pill badge over the headline and three icon cards on one page is a cluster. Count
+categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the quote.
+
+## Auto (flowkit ui-scan)
+
+| Id | Sign | Default severity | Usual fix |
+|---|---|---|---|
+| UI-01 | Violet or indigo gradient, default indigo hex | polish (friction when it is the main accent) | accent hue from the product's world |
+| UI-02 | Gradient text | polish | solid text; weight or size for emphasis |
+| UI-03 | Colored stripe on one edge of a card | polish | drop it, or let it carry status |
+| UI-04 | Colored glow shadow | polish | neutral shadow tinted to the surface, or none |
+| UI-05 | Blur orbs, glass blobs behind content | polish | remove; real overlays only |
+| UI-06 | Emoji in a heading, button, nav or list item | friction | one icon set, `currentColor` |
+| UI-07 | Hype words (seamless, next-gen, supercharge) | friction | say what it does, with a number |
+| UI-08 | Filler copy (lorem ipsum, "Feature one") | broken in a release | real content |
+| UI-09 | Placeholder images (unsplash, picsum) | friction | real product images or none |
+| UI-10 | `href="#"`, empty click handler | broken | wire it or remove it |
+| UI-11 | Focus outline removed with no replacement | broken | `focus-visible` ring, 2px, 3:1 |
+| UI-12 | `transition-all` | polish | list the properties that change |
+| UI-13 | Animating width, height, top, left, margin | friction | transform and opacity |
+| UI-14 | Idle loops (bounce, ping, infinite) outside loaders | polish | motion only in answer to an action |
+| UI-15 | Social proof with no source ("Trusted by 10,000+") | broken if invented | sourced number or none |
+| UI-16 | Generic action label (Submit, OK, Continue) | friction | verb plus object: "Save changes" |
+| UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's dialog |
+| UI-18 | 800 or 900 weight outside display text | polish | 400 body, 600 to 700 for one value per block |
+| UI-19 | More than 4 distinct radii in the project | polish | 1 to 3 radii by role |
+| UI-20 | Motion library installed without reduced-motion config | friction | `<MotionConfig reducedMotion="user">` |
+
+## Auto, needs the rendered page
+
+See `rendered.md`: contrast, focus, overflow, tap targets, line length, type steps, nested
+cards, centered body text, identical card grids.
+
+## Judgment
+
+Each needs a location and a reason in the finding.
+
+- **Palette from the world or from a default.** Violet-on-white is the first-wave default;
+  cream with terracotta and near-black with an acid accent are the second wave. Same failure.
+- **Hero.** Does it open with the most characteristic thing about the product, or the stock
+  big number, gradient headline and pill badge?
+- **One memorable move.** Boldness spent in one place, everything else quiet. Seven card
+  treatments on one page is the opposite.
+- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page?
+- **Structural devices.** Numbers only on a real sequence, eyebrows only when they say
+  something, dividers where space would do.
+- **Three-up feature grid** of icon tile, heading and two lines, repeated; stat strips; FAQ
+  accordions nobody asked for.
+- **Icon tiles** (tinted rounded square behind every icon) above each heading.
+- **Centered everything**: body paragraphs over two lines centered.
+- **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
+- **States.** Empty, loading, error and success designed, or only the happy path?
+- **Swap test.** Put a competitor's name on it. If it still fits, the screen is template.
+
+## Not signs on their own
+
+Bento grids, dark mode, a single gradient with a job, Inter or any named font, weights 400
+to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
