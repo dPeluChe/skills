@@ -25,6 +25,7 @@
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
 #   97-changelog.sh        changelog status: PR from git, flags, next version, drift
+#   94-workspace-health.sh workspace root vs sub-repos: clean, climb from a sub-repo, drift
 #   97-janitor.sh          janitor buckets, read-only, missing PR data is unanalyzed
 #   97-loc-health.sh       loc-health audit (code lines) + diff-aware loc-warning hook
 #   98-rewire-safety.sh    re-wire keeps baseline classifications and lefthook.yml jobs

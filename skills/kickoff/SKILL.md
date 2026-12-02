@@ -66,6 +66,10 @@ git branch -a                  # stale branches? (flowkit janitor buckets them, 
 gh pr list --state open        # open PRs (if gh available)
 ```
 
+Root of a workspace (sub-repos cloned inside it, each with its own `.git`): run `flowkit
+workspace-health` once and route its findings and notes into the report, then analyze the
+sub-repo the user means instead of the index.
+
 Note: date of last commit (is this project active, dormant, or abandoned mid-change?), unmerged branches with names that suggest unfinished features, and any uncommitted changes (someone stopped mid-work; surface this prominently, it's usually the "where was I?" answer).
 
 **Team repos**: if the git history shows authors besides the user (e.g. authors other than you), add a dedicated step: new PRs and commits BY OTHERS since the last session (`git log --oneline --since=<last session> --author=<each>` / `gh pr list`), summarized as "what the team moved". Today the user asks for this by hand at the start of nearly every team-repo session; it belongs in the kickoff by default.
