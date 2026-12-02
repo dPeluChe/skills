@@ -141,12 +141,9 @@ Read TASK_TODO.md and identify which key convention is in use:
 
 Preserve whatever the project already uses. If the project has no keys, suggest adopting module-keyed format (DOMAIN-NNN) because it helps organize and reference tasks, but don't force it.
 
-**Taking a new key** (any mode that adds a task): the next number is the max over
-`TASK_TODO.md` AND the archive, not over the backlog alone (archived keys are taken). Re-read
-the file right before writing when another agent may be working in the repo (a worktree, a
-parallel session): two agents that both read "max = 22" both write 23. That read already lists
-every key, so a key it finds on two different titles goes in the same reply as a key collision
-(see AUDIT), even when the user only asked to add a task.
+**Taking a new key** (any mode that adds a task): max over `TASK_TODO.md` AND the archive, plus
+one; re-read right before writing when other agents may be active. A key that read finds on two
+titles is reported in the same reply as a collision (see AUDIT).
 
 ### Detect language
 

@@ -92,7 +92,7 @@ simplify: 500   # run /simplify only if changed LOC > N (off = only on request)
 reviewer: <github-handle>                       # team repos only
 release_prefix: "STAGING RELEASE:|PROD RELEASE:" # only where applicable
 branch_cleanup: delete                          # delete | keep | ask
-deploy_check: curl -fsS https://app.example/version   # optional: what actually runs
+deploy_check: curl -fsS https://app.example/version   # optional shell command: what runs
 hooks_skip:                                     # conscious git-hook gaps (flowkit verify
   pre-push: "CI runs the same lint on every push"  # reports ok-skipped instead of failing)
 ```
@@ -160,10 +160,13 @@ after a red one; use it when flowkit is installed and read its lines into the ev
    **Skipped is not green.** Put the runner's skipped/pending count in the evidence table; a
    suite that skipped tests because an env var or service was missing is NOT GREEN, name what
    was missing.
-   **A red gate: regression or already red?** Run the same command on the base commit in a
-   throwaway worktree (`git worktree add --detach <tmp> origin/<base>`, remove it after) and
-   report which. Already red on base is named in the PR as such; it is never fixed by deleting,
-   skipping or relaxing the gate.
+   **A red gate: regression or already red?** Look first at the base branch's last CI run for
+   that gate (`gh run list --branch <base> --limit 1`). Only when there is none, rerun the
+   command on the base in a throwaway worktree, and only if it runs there without installing
+   dependencies; "already red" means the SAME error, never a missing module or env (that is
+   "not measured"). Remove it with `git worktree remove --force <tmp>`. Already red on base is
+   named in the PR and still blocks `merge_policy: auto` (Step 5 falls back to ask); it is
+   never fixed by deleting, skipping or relaxing the gate.
 3. **LOC**: run `flowkit loc-health` when flowkit is installed (it reads `loc_limit` and lists
    every file over it); otherwise `wc -l` the changed files.
    A file over `loc_limit` that IS part of the current work → do the split RIGHT THERE, same
@@ -267,9 +270,11 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 
 `git checkout <default branch> && git pull` (repos with symlinked checkouts serve whatever
 branch is checked out; returning to main is mandatory, not cosmetic). Branch cleanup per
-config. Re-verify working tree is clean. When the config has `deploy_check` (a command or URL
-that shows the deployed version), run it once the deploy finishes and put the version it
-reports in the evidence table; "merged" is not "running". When older branches or worktrees pile up, run
+config. Re-verify working tree is clean. When the config has `deploy_check` (a shell command
+that prints the deployed version), run it and put what it prints in the evidence table;
+"merged" is not "running". A deploy that is still building shows the old version: if the
+platform says it is not done, the row reads "deploy_check: not verified, deploy in progress",
+never a failure and never a sleep loop. When older branches or worktrees pile up, run
 `flowkit janitor` and show its table; deleting them stays the person's call, never a step of
 this skill.
 
