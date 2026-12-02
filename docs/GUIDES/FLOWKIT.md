@@ -27,6 +27,10 @@ flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pen
                    # inside a wired repo it also refreshes that repo's lefthook remotes cache
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck from the preship config (--full, --range A..B, --secrets-only)
+flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
+flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
+                     # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
+                     # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
 flowkit ci         # opt-in: stamp .github/workflows/flowkit-gate.yml (CI runs flowkit gate per PR)
 flowkit harness    # wire the Claude Code harness guards into ~/.claude/settings.json
 flowkit about      # what flowkit is + this repo's detected flow status (for agents landing cold)

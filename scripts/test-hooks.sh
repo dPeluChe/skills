@@ -21,7 +21,8 @@
 #   95-lint-health.sh      lint-health: blanket eslint-disable vs scoped-reasoned,
 #                          config off-rules, ignored source, --measure, dispatch
 #   96-lint-health-hook.sh pre-commit lint-health-staged + default-branch nudge
-#   97-loc-health.sh       loc-health audit + diff-aware loc-warning hook
+#   97-floor-guard.sh      floor-guard: a branch must not lower the bar (exit 0/1/2)
+#   97-loc-health.sh       loc-health audit (code lines) + diff-aware loc-warning hook
 #   98-rewire-safety.sh    re-wire keeps baseline classifications and lefthook.yml jobs
 #   99-gate.sh             flowkit gate + pre-push scan of every pushed commit
 #

@@ -29,8 +29,8 @@ seq 50 > "$LC1/src/big.ts"      # 50 > 20 -> over
 seq 5  > "$LC1/src/small.ts"    # 5  < 20 -> fine
 git -C "$LC1" add -A
 if "$FLOWKIT" loc-health "$LC1" > "$TMP/loc1.log" 2>&1 \
-   && grep -q "limit 20 LOC" "$TMP/loc1.log" \
-   && grep -q "1 file(s) over 20 LOC" "$TMP/loc1.log" \
+   && grep -q "limit 20 code lines" "$TMP/loc1.log" \
+   && grep -q "1 file(s) over 20 code lines" "$TMP/loc1.log" \
    && grep -q "src/big.ts" "$TMP/loc1.log" \
    && ! grep -q "src/small.ts" "$TMP/loc1.log" \
    && grep -q "^ALERT:" "$TMP/loc1.log"; then
@@ -46,7 +46,7 @@ make_repo "$LC2"
 seq 30 > "$LC2/src/a.ts"
 git -C "$LC2" add -A
 if "$FLOWKIT" loc-health "$LC2" > "$TMP/loc2.log" 2>&1 \
-   && grep -q "no files over 500 LOC" "$TMP/loc2.log" \
+   && grep -q "no files over 500 code lines" "$TMP/loc2.log" \
    && ! grep -q "ALERT" "$TMP/loc2.log"; then
   ok "loc-health: repo within the default 500 limit is clean (no ALERT, exit 0)"
 else
@@ -69,6 +69,24 @@ if "$FLOWKIT" loc-health "$LC3" > "$TMP/loc3.log" 2>&1 \
   ok "loc-health: lockfile + generated skipped, real over-limit code reported"
 else
   nope "loc-health: denylist did not exclude lockfile/generated (see $TMP/loc3.log)"
+fi
+
+# ── (3b) comments do not count; a comment-heavy file is flagged on its own ────
+LC3B="$TMP/loc-comments"
+mkdir -p "$LC3B/src"
+make_repo "$LC3B"
+mk_shipcfg "$LC3B" 20
+{ for i in $(seq 60); do echo "// note $i"; done; seq 10; } > "$LC3B/src/chatty.ts"
+{ echo '"""'; seq 60; echo '"""'; seq 10; } > "$LC3B/src/doc.py"
+git -C "$LC3B" add -A
+"$FLOWKIT" loc-health "$LC3B" > "$TMP/loc3b.log" 2>&1
+if ! grep -q "over 20 code lines (largest" "$TMP/loc3b.log" \
+   && grep -q "comment-heavy" "$TMP/loc3b.log" \
+   && grep -qE "^ +60  src/chatty.ts" "$TMP/loc3b.log" \
+   && grep -qE "^ +62  src/doc.py" "$TMP/loc3b.log"; then
+  ok "loc-health: comment lines excluded from the limit; comment-heavy files listed (// and docstrings)"
+else
+  nope "loc-health: comment handling wrong (see $TMP/loc3b.log)"
 fi
 
 # ── (4) dispatch parity: flowkit loc-health == install.sh --loc-health ────────
@@ -107,11 +125,17 @@ git -C "$LC5" -c user.email=t@t.t -c user.name=t commit -q -m shrink
 seq 5 > "$LC5/small.txt"; git -C "$LC5" add small.txt
 ( cd "$LC5" && sh "$LC_HOOK" ) > "$TMP/loc5c.log" 2>&1
 
-if grep -q "f.txt has 20 lines (>10)" "$TMP/loc5a.log" \
+# a commit that only adds comments to an over-limit-by-raw-lines file -> SILENT
+git -C "$LC5" -c user.email=t@t.t -c user.name=t commit -q -m small
+{ seq 8; for i in $(seq 30); do echo "# c $i"; done; } > "$LC5/notes.sh"; git -C "$LC5" add notes.sh
+( cd "$LC5" && sh "$LC_HOOK" ) > "$TMP/loc5d.log" 2>&1
+
+if grep -q "f.txt has 20 code lines (>10" "$TMP/loc5a.log" \
    && grep -q "grew it (+12)" "$TMP/loc5a.log" \
    && [[ ! -s "$TMP/loc5b.log" ]] \
-   && [[ ! -s "$TMP/loc5c.log" ]]; then
-  ok "hook loc-warning: grew-past-limit warns (custom loc_limit 10); shrink + under-limit silent"
+   && [[ ! -s "$TMP/loc5c.log" ]] \
+   && [[ ! -s "$TMP/loc5d.log" ]]; then
+  ok "hook loc-warning: grew-past-limit warns (custom loc_limit 10); shrink, under-limit and comment-only growth silent"
 else
   nope "hook loc-warning: diff-aware behavior wrong (see $TMP/loc5a.log / b / c)"
 fi

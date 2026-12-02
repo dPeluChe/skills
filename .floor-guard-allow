@@ -1,0 +1,3 @@
+# <path-glob> <kind|*> <until YYYY-MM-DD> <reason>  (flowkit floor-guard)
+scripts/lib/floor-guard.sh * 2027-12-01 the detector's own patterns
+scripts/tests/97-floor-guard.sh * 2027-12-01 fixtures that plant each lowered-bar kind on purpose

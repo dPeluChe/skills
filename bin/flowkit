@@ -47,8 +47,13 @@ Usage: flowkit <subcommand>
                        it would reveal; --list prints each finding so the number is checkable
              --canary: plant a violation per extension present + prove the repo's lint CATCHES it
                        (a green lint proves nothing if the linter never reached those files)
-  loc-health [path]  audit file sizes repo-wide against the loc_limit rule (preship config,
-             default 500); advisory, exit 0. The pre-commit hook warns per-diff too
+  loc-health [path]  audit code lines per file (comments and blanks excluded) against loc_limit
+             (preship config, default 500) and flag comment-heavy files; advisory, exit 0.
+             The pre-commit hook warns per-diff too
+  floor-guard [--base <ref>] [path]  does this branch lower the bar? Diff vs the default
+             branch (working tree included): new suppressions and `any`, skipped/focused or
+             deleted tests, lost assertions, lowered thresholds, softened CI. Exit 0/1/2;
+             dated exceptions in .floor-guard-allow
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -84,6 +89,7 @@ case "$cmd" in
   upgrade) exec bash "$INSTALL" --upgrade "$@" ;;
   lint-health) exec bash "$INSTALL" --lint-health "$@" ;;
   loc-health)  exec bash "$INSTALL" --loc-health "$@" ;;
+  floor-guard) exec bash "$INSTALL" --floor-guard "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;

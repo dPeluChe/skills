@@ -18,9 +18,10 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/verify.sh` | `--verify`: effective hook state plus the canary panel |
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
+| `lib/floor-guard.sh` | `--floor-guard`: diff-scoped check that a branch does not lower the bar (exit 0/1/2) |
 | `lib/ci.sh` | `--ci`: stamp the caller of the reusable gate workflow |
 | `.lefthook/<hook>/*.sh` | the hook jobs, served to consumers from the remote clone |
-| `.lefthook/lib/common.sh` | the one copy of the preship-config parser, gitleaks config and invocation, default branch, `.env` template list and LOC skip list; sourced by the hooks, `scripts/gate.sh`, `install.sh` and secret-guard |
+| `.lefthook/lib/common.sh` | the one copy of the preship-config parser, gitleaks config and invocation, default branch, `.env` template list, LOC skip list and the code-line counter (`fk_code_lines`); sourced by the hooks, `scripts/gate.sh`, `install.sh` and secret-guard |
 
 Skills chain: `~/.claude/skills/<name> -> ~/.agents/skills/<name> -> <repo>/skills/<name>`.
 
