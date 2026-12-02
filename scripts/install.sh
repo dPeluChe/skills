@@ -56,6 +56,10 @@ case "${1:-}" in
     MODE="docs-health"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
+  --changelog)
+    MODE="changelog"; shift
+    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
   --janitor)
     MODE="janitor"; shift
     while [[ $# -gt 0 ]]; do
@@ -100,7 +104,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog ci; do
   # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -124,5 +128,6 @@ case "$MODE" in
   floor-guard) run_floor_guard "${TARGET_REPO:-.}" ;;
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
+  changelog) run_changelog "${TARGET_REPO:-.}" ;;
   *)       run_sync "$@" ;;
 esac
