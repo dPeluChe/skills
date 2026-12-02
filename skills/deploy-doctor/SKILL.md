@@ -26,7 +26,7 @@ consistently lands the fix in one attempt where ad-hoc iteration burns hours).
 
 | Check | How | Kills |
 |---|---|---|
-| What version actually runs | deployed SHA/timestamp vs expected HEAD (build info endpoint, binary mtime, image tag, `git log -1`) | the stale-binary trap: validating fixes against an old build |
+| What version actually runs | `deploy_check` from the preship config when set; else deployed SHA/timestamp vs expected HEAD (build info endpoint, binary mtime, image tag, `git log -1`) | the stale-binary trap: validating fixes against an old build |
 | Port ownership | `lsof -i :<port>`: report WHO owns it; **never kill the user's processes, tell them** | "address already in use" loops |
 | Env vars | diff required (from code/README) vs present (shell, Coolify/Vercel panel), names only, NEVER print secret values | silent missing-config failures |
 | Logs, filtered | last relevant lines via `trs` or grep on error patterns, never paste raw walls | re-reading identical logs for hours |
@@ -69,9 +69,11 @@ Every resolved incident ends with:
    make it automatic. Append under a dedicated `## Reglas de incidentes` section so they don't
    scatter; when that section grows past ~10 rules, route to `/doctos` to consolidate them into
    a proper guide instead of letting CLAUDE.md bloat.
-3. **Build indicator recommendation** (once per project): if the incident involved "which
-   version is running?", recommend exposing version+timestamp visibly in the app. A build
-   indicator turns Phase 1 check #1 into a 2-second glance.
+3. **The cheap signal** (one proposal, not a project): if the decisive fact took a long dig,
+   propose the permanent signal that would have shown it first. "Which version is running?"
+   gets a build indicator (version + timestamp visible in the app, once per project) plus a
+   `deploy_check` shell command in the preship config; other cases get a health field or a
+   startup log line.
 
 ## Boundaries
 

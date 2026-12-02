@@ -141,6 +141,10 @@ Read TASK_TODO.md and identify which key convention is in use:
 
 Preserve whatever the project already uses. If the project has no keys, suggest adopting module-keyed format (DOMAIN-NNN) because it helps organize and reference tasks, but don't force it.
 
+**Taking a new key** (any mode that adds a task): max over `TASK_TODO.md` AND the archive, plus
+one; re-read right before writing when other agents may be active. A key that read finds on two
+titles is reported in the same reply as a collision (see AUDIT).
+
 ### Detect language
 
 Check if existing task files are in Spanish or English. Match the language when writing new content.
@@ -217,6 +221,11 @@ Read all pending tasks and analyze them for overlap. This is about finding tasks
 - Tasks that touch the same UI component: "change the login button style" + "add validation to login form" + "add loading state to login" → these could be one task: "Login form improvements"
 - Tasks that touch the same module/service: "add rate limiting to auth" + "add retry logic to auth" → "Auth service hardening"
 - Sequential tasks that make more sense together: "create user table" + "add user API endpoints" + "build user settings page" → might stay separate but should be noted as a sequence
+
+**Key collisions** (structural, not judgment): the same key on two different titles across
+`TASK_TODO.md` and every `TASK_COMPLETED/*.md`. A key cited in a PR, a commit or another repo's
+`Related:` line now points at two tasks. Report each with both locations; the fix renumbers the
+newer one, never the archived one.
 
 **How to report:** group the overlapping tasks and name a suggested merged task (example: `references/report-formats.md`).
 
