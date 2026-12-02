@@ -23,14 +23,14 @@ git_t "$WS" add -A; git_t "$WS" commit -qm index
 if [[ "$rc" -eq 0 ]] && grep -q 'ok workspace-health: the root indexes 2 sub-repos' "$TMP/wh1.log" && ! grep -q 'note:' "$TMP/wh1.log"; then
   ok "workspace-health: a full workspace is clean (repos.txt with CRLF, inline comment, no final newline, mixed case; SSH alias remote)"
 else
-  nope "workspace-health: healthy workspace flagged (rc=$rc, see $TMP/wh1.log)"
+  nope "workspace-health: healthy workspace flagged (rc=$rc, see $TMP/wh1.log): $(tr "\n" "|" < "$TMP/wh1.log")"
 fi
 
 "$FLOWKIT" workspace-health "$WS/alpha" > "$TMP/wh2.log" 2>&1; rc=$?
 if [[ "$rc" -eq 0 ]] && grep -q -- '/wh-ws, 2 sub-repos)' "$TMP/wh2.log"; then
   ok "workspace-health: run from inside a sub-repo, it checks the workspace around it"
 else
-  nope "workspace-health: did not climb to the workspace (rc=$rc, see $TMP/wh2.log)"
+  nope "workspace-health: did not climb to the workspace (rc=$rc, see $TMP/wh2.log): $(tr "\n" "|" < "$TMP/wh2.log")"
 fi
 
 make_repo "$WS/gamma"; make_repo "$WS/delta"; git -C "$WS/delta" remote add origin "https://github.com/acme/other.git"
@@ -46,7 +46,7 @@ m="$(missing_lines "$TMP/wh3.log" 'x not ignored by the root: gamma' 'x gamma ha
 if [[ "$rc" -eq 1 && -z "$m" ]]; then
   ok "workspace-health: loose sub-repo, no remote, repos.txt drift both ways, forced-in file are findings"
 else
-  nope "workspace-health: drift not caught (rc=$rc, missing:$m, see $TMP/wh3.log)"
+  nope "workspace-health: drift not caught (rc=$rc, missing:$m, see $TMP/wh3.log): $(tr "\n" "|" < "$TMP/wh3.log")"
 fi
 
 make_repo "$TMP/wh-plain"
@@ -59,7 +59,7 @@ printf 'pre-commit:\n  jobs:\n    - name: lock-root\n' > "$TMP/wh-projects/lefth
 if [[ "$rc" -eq 2 ]] && grep -q 'not a workspace' "$TMP/wh4.log"; then
   ok "workspace-health: a project inside a plain repo of projects does not climb (a lock-root job alone does not make it a workspace)"
 else
-  nope "workspace-health: climbed into an undeclared parent (rc=$rc, see $TMP/wh4.log)"
+  nope "workspace-health: climbed into an undeclared parent (rc=$rc, see $TMP/wh4.log): $(tr "\n" "|" < "$TMP/wh4.log")"
 fi
 
 WE="$TMP/wh-empty-allow"; mkdir -p "$WE"; git -C "$WE" init -q; make_repo "$WE/one"
@@ -70,5 +70,5 @@ git_t "$WE" add -A; git_t "$WE" commit -qm index
 if [[ "$rc" -eq 1 ]] && grep -q 'x tracked outside .workspace-allowed: .gitignore .workspace-allowed' "$TMP/wh5.log" && ! grep -q 'unbound' "$TMP/wh5.log"; then
   ok "workspace-health: an allowlist with only comments allows nothing (no unbound-array crash)"
 else
-  nope "workspace-health: comment-only allowlist (rc=$rc, see $TMP/wh5.log)"
+  nope "workspace-health: comment-only allowlist (rc=$rc, see $TMP/wh5.log): $(tr "\n" "|" < "$TMP/wh5.log")"
 fi
