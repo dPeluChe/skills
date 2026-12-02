@@ -35,6 +35,7 @@ flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comm
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
+flowkit ui-scan    # ui-review layer 1: 20 signs in UI source, stable ids, .ui-review/ignore.md
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs;
                        # notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
@@ -58,7 +59,7 @@ that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION p
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all eleven skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all twelve skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)

@@ -46,6 +46,7 @@ missing_lines() { # $1 = file, rest = required literals -> prints the absent one
 ok()   { echo "✓ $*"; PASS=$((PASS + 1)); }
 nope() { echo "✗ $*"; FAIL=$((FAIL + 1)); }
 
+git_t() { local d="$1"; shift; git -C "$d" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
 make_repo() { # $1 = dir -- git repo with one commit
   mkdir -p "$1"
   git -C "$1" init -q

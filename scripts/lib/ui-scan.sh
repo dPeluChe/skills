@@ -1,0 +1,87 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # globals come from install.sh
+# ui-scan: layer 1 of ui-review. Greps tracked UI source for signs a screen was generated on
+# defaults, each with a stable rule id and a finding id that survives line moves (rule + file +
+# hash of the matched line). Ids listed in .ui-review/ignore.md are dropped and counted.
+# Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
+
+# id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
+_UI_RULES=""
+IFS= read -r -d '' _UI_RULES <<'RULES' || true
+UI-01	violet/indigo gradient or default indigo	(from|via|to)-(indigo|violet|purple|fuchsia)-[0-9]{2,3}|#(6366f1|4f46e5|4338ca|8b5cf6|7c3aed|a855f7)\b
+UI-02	gradient text	bg-clip-text[^"'`]*text-transparent|text-transparent[^"'`]*bg-clip-text|background-clip:[[:space:]]*text
+UI-03	colored accent stripe on a card	border-[lt]-[3-8][^"'`]*border-[a-z]+-[0-9]00|border-(left|top):[[:space:]]*[3-8]px[[:space:]]+solid
+UI-04	colored glow shadow	shadow-(indigo|purple|violet|blue|cyan|pink|fuchsia)-[0-9]|drop-shadow-\[[^]]*(#|rgb)
+UI-05	blur orb or glass blob	blur-(2xl|3xl)|filter:[[:space:]]*blur\((4[0-9]|[5-9][0-9]|1[0-9]{2})px
+UI-06	emoji in a heading, button, nav or list item	<(h[1-6]|button|nav|li)[^>]*>[^<]*(✨|⚡|🚀|🎉|🔥|💡|✅|📈|🎯|👋|⭐|💪|🙌)
+UI-07	hype words	\b(supercharge|seamless(ly)?|revolutioni[sz]e|reimagine[d]?|world-class|next-gen|cutting-edge|game-chang[a-z]*|unleash|effortless(ly)?)\b
+UI-08	filler copy	lorem ipsum|placeholder text|sample content|feature (one|two|three)\b|your (company|name) here
+UI-09	placeholder assets	unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder|placekitten
+UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[:space:]]*\}\}
+UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:(ring|border|outline-[1-9]|shadow|bg-)|:focus
+UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
+UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
+UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress
+UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)|join[[:space:]]+[0-9,]+\+?[[:space:]]
+UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
+UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
+UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
+RULES
+
+_ui_files() { # tracked UI sources, minus generated, vendored and test files
+  git -c core.quotePath=false ls-files -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' \
+      '*.html' '*.css' '*.scss' '*.mdx' 2>/dev/null \
+    | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage|public)/|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
+}
+
+_ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
+
+run_ui_scan() {
+  local target="${1:-.}" root
+  root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
+    || { echo "x ui-scan: not a git repo: $target" >&2; return 2; }
+  cd "$root" || return 2
+  local -a files=()
+  local f
+  while IFS= read -r f; do [[ -f "$f" ]] && files+=("$f"); done < <(_ui_files)
+  if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
+  echo "-- ui-scan ($root, ${#files[@]} files)"
+
+  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n'
+  [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
+  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 matched text
+    local fid; fid="$1-$(_ui_hash "$2|$5")"
+    [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
+    [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); return; }
+    local t="${5#"${5%%[![:space:]]*}"}"
+    printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
+    hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
+  }
+  local id label re unless ln text
+  shopt -s nocasematch
+  while IFS=$'\t' read -r id label re unless; do
+    [[ -z "$id" ]] && continue
+    while IFS=: read -r f ln text; do
+      [[ -z "$f" ]] && continue
+      [[ -n "$unless" && "$text" =~ $unless ]] && continue
+      _ui_emit "$id" "$f" "$ln" "$label" "$text"
+    done < <(grep -nEiH -- "$re" "${files[@]}" 2>/dev/null || true)
+  done <<<"$_UI_RULES"
+  shopt -u nocasematch
+
+  local radii
+  radii="$( { grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
+  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)"
+  if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
+     && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
+    _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
+  fi
+
+  [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
+    || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
+  (( ignored > 0 )) && echo "   ignored: $ignored finding(s) listed in $ignore"
+  if (( hits == 0 )); then echo "ok ui-scan: no candidates"; return 0; fi
+  local ncat; ncat="$(wc -w <<<"$cats" | tr -d ' ')"
+  echo "x ui-scan: $hits candidate(s) in $ncat rule(s); confirm each before reporting"
+  return 1
+}
