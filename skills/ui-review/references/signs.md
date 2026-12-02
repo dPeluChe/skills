@@ -50,6 +50,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
+| UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
 
 ## Auto, needs the rendered page
 
@@ -84,6 +85,14 @@ Each needs a location and a reason in the finding.
   None of these is the new pattern to repeat. Moving the icon next to the title and giving
   each card its own color already reads less generic, but six identical shapes with the same
   decoration (a circle in the corner) is still one template: something has to lead.
+- **Process strips.** "How it works" in three numbered steps (icon in a tile, 01/02/03, a
+  connector line, a centered title and a generic line) explains what the page could just
+  do. Make it functional: put the first step's action right there (the order builder, the
+  form, a button that starts it); show the real artifact instead of describing it (the
+  WhatsApp message the order produces, the confirmation the client gets); and give the facts
+  a buyer needs at that point (lead time, minimum order, deposit, delivery area, hours).
+  Keep steps only when the order of steps is the information, and then say what each one
+  takes from the user.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty
