@@ -18,6 +18,9 @@
   1280x800), wait for its `load`, then run the snippet with `f.contentWindow`. Media queries
   answer to the iframe's width. A page that refuses framing (`X-Frame-Options: DENY`) needs a
   resizable browser; say so instead of measuring at the pane's width.
+- **Measure in one synchronous call.** A pane in the background throttles timers hard, so a
+  queue of `setTimeout` steps crawls; run the snippet as one evaluate, and drive multi-step
+  work (scroll, open, measure) one tool call per step.
 - **One load per theme.** Switch the theme, reload, then measure. Measuring right after a
   live switch reads colors mid-transition and reports false failures.
 - Measure what the screen shows, not what the class says: a 42px button can render at 37px.
@@ -58,9 +61,12 @@ with the ratio already computed against what is painted behind the text:
   the first opaque one;
 - a gradient behind the text counts each of its color stops, and the worst one is reported;
 - a background image cannot be measured: the row says `image`, and you sample the worst
-  point from a screenshot.
+  point from a screenshot;
+- text under `opacity` below 1 (itself or an ancestor) is usually mid-entrance animation:
+  the row says `opacity` and is not measured. Run again once animations settle; a row still
+  at `opacity` is a permanent fade, checked from a screenshot.
 
-Ancestor `opacity` and `mix-blend-mode` are not modeled; check those rows by eye.
+`mix-blend-mode` is not modeled; check those rows by eye.
 
 ```js
 ((w = window) => {
@@ -96,16 +102,19 @@ Ancestor `opacity` and `mix-blend-mode` are not modeled; check those rows by eye
   for (const el of d.querySelectorAll('body *')) {
     if (!el.getClientRects().length || w.getComputedStyle(el).visibility === 'hidden') continue;
     if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+    let op = 1;
+    for (let n = el; n; n = n.parentElement) op *= +w.getComputedStyle(n).opacity;
     const s = w.getComputedStyle(el), px = parseFloat(s.fontSize);
     const need = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
-    const bgs = behind(el), fg = rgba(s.color);
+    const bgs = op < 1 ? null : behind(el), fg = rgba(s.color);
     const worst = bgs && Math.min(...bgs.map((b) => ratio(over(fg, b), b)));
-    const key = [s.color, px, s.fontWeight, worst ? worst.toFixed(2) : 'image'].join('|');
+    const tag = op < 1 ? 'opacity' : 'image';
+    const key = [s.color, px, s.fontWeight, worst ? worst.toFixed(2) : tag].join('|');
     const r = rows.get(key) || { sample: el.textContent.trim().slice(0, 40), tag: el.tagName.toLowerCase(),
-      px, ratio: worst ? +worst.toFixed(2) : 'image', need, count: 0 };
+      px, ratio: worst ? +worst.toFixed(2) : tag, need, count: 0 };
     r.count++; rows.set(key, r);
   }
-  const score = (r) => (r.ratio === 'image' ? 0 : r.ratio / r.need);
+  const score = (r) => (typeof r.ratio === 'string' ? 0 : r.ratio / r.need);
   return [...rows.values()].sort((a, b) => score(a) - score(b));
 })()
 ```

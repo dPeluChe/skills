@@ -54,10 +54,15 @@ run_ui_scan() {
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
-  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n'
+  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
   [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
-  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 matched text
-    local fid; fid="$1-$(_ui_hash "$2|$5")"
+  # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
+  # a repeat of the same match in the same file gets its ordinal.
+  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
+    local key="$1|$2|${6:-$5}" k=1 fid
+    while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
+    keys+="$key#$k"$'\n'
+    if (( k == 1 )); then fid="$1-$(_ui_hash "$2|${6:-$5}")"; else fid="$1-$(_ui_hash "$2|${6:-$5}|$k")"; fi
     [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
     [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); return; }
     local t="${5#"${5%%[![:space:]]*}"}"
@@ -71,14 +76,14 @@ run_ui_scan() {
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
-      _ui_emit "$id" "$f" "$ln" "$label" "$text"
+      _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done < <(grep -nEiH -- "$re" "${files[@]}" 2>/dev/null || true)
   done <<<"$_UI_RULES"
   shopt -u nocasematch
 
   local radii
   radii="$( { grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
-  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)"
+  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)" radii
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
      && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
@@ -113,7 +118,7 @@ run_ui_scan() {
   while IFS= read -r f; do
     [[ -f "$f" ]] || continue
     big="$(wc -c < "$f" | tr -d ' ')"
-    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)"
+    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
   done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
 
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \

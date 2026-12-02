@@ -184,3 +184,16 @@ git_t "$UF" add -A; git_t "$UF" commit -qm init
 if grep -q 'UI-28-.*Features.tsx' "$TMP/us9.log" && ! grep -qE 'Avatars.tsx|chat.css|Shell.tsx' "$TMP/us9.log"; then
   ok "ui-scan: data-driven icon tile flagged (UI-28); untinted avatars, typing dots and a dvh calc are clean"
 else nope "ui-scan: field feedback cases (see $TMP/us9.log)"; fi
+
+# the id hashes the match, so editing the rest of the line keeps it; a repeat gets its own id
+UI5="$TMP/ui-stable"; make_repo "$UI5"; mkdir -p "$UI5/src"
+printf 'export const B = () => <div className="absolute blur-3xl dark:bg-primary-900/20" />;\nexport const C = () => <div className="blur-3xl" />;\n' > "$UI5/src/Blob.tsx"
+git_t "$UI5" add -A; git_t "$UI5" commit -qm init
+"$FLOWKIT" ui-scan "$UI5" > "$TMP/us10.log" 2>&1
+sed -i.bak 's| dark:bg-primary-900/20||' "$UI5/src/Blob.tsx" && rm -f "$UI5/src/Blob.tsx.bak"
+git_t "$UI5" commit -qam edit
+"$FLOWKIT" ui-scan "$UI5" > "$TMP/us11.log" 2>&1
+a="$(grep -oE 'UI-05-[0-9a-f]{6}' "$TMP/us10.log" | sort | tr '\n' ' ')"; b="$(grep -oE 'UI-05-[0-9a-f]{6}' "$TMP/us11.log" | sort | tr '\n' ' ')"
+if [[ -n "$a" && "$a" == "$b" && "$(wc -w <<<"$a")" -eq 2 ]]; then
+  ok "ui-scan: ids survive an edit elsewhere on the line; two identical matches keep two ids"
+else nope "ui-scan: unstable ids (before: $a, after: $b)"; fi
