@@ -31,11 +31,11 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
       else return ""
       return k
     }
-    function rulekey(s,   name, val) { # "no-console": "error" or eqeqeq: ["warn"] -> name, level in LVLV
-      if (!match(s, /["\x27]?[@A-Za-z0-9\/_-]+["\x27]?[ \t]*:[ \t]*\[?[ \t]*["\x27]?(error|warn|off|[012])["\x27]?[ \t]*[,\]]?[ \t]*$/)) return ""
+    function rulekey(s,   name, val) { # "no-console": "error", eqeqeq: ["warn", {...}] -> name, level in LVLV
+      if (!match(s, /["\x27]?[@A-Za-z0-9\/_-]+["\x27]?[ \t]*:[ \t]*\[?[ \t]*["\x27]?(error|warn|off|[012])["\x27]?[ \t]*([,\]].*)?$/)) return ""
       s = substr(s, RSTART, RLENGTH)
       name = substr(s, 1, index(s, ":") - 1); gsub(/["\x27 \t]/, "", name)
-      val = substr(s, index(s, ":") + 1)
+      val = substr(s, index(s, ":") + 1); sub(/[,\]].*$/, "", val)
       LVLV = lvl(val); return name
     }
     function endhunk(  k) { # pairs live inside one hunk: the same key in another block never matches

@@ -123,6 +123,7 @@ cat > "$FG5/eslint.config.js" <<'EOF'
 export default [{ rules: {
   "prefer-promise-reject-errors": "error",
   eqeqeq: "error",
+  "no-console": ["error", { allow: ["warn"] }],
 } }];
 EOF
 printf 'port: 8080\ntimeout-minutes: 30\n' > "$FG5/compose.yml"
@@ -140,7 +141,7 @@ echo 'export const page = (q) => q;' > "$FG5/src/db.ts"
 echo '#!/bin/sh' > "$FG5/release.sh"
 fg_commit "$FG5" base
 git -C "$FG5" checkout -q -b feat
-sed -i.bak 's/"prefer-promise-reject-errors": "error"/"prefer-promise-reject-errors": "off"/; s/eqeqeq: "error"/eqeqeq: "warn"/' "$FG5/eslint.config.js"
+sed -i.bak 's/"prefer-promise-reject-errors": "error"/"prefer-promise-reject-errors": "off"/; s/eqeqeq: "error"/eqeqeq: "warn"/; s/\["error", { allow/["off", { allow/' "$FG5/eslint.config.js"
 printf 'port: 3000\ntimeout-minutes: 15\n' > "$FG5/compose.yml"
 sed -i.bak 's/loc_limit: 500/loc_limit: 900/' "$FG5/CLAUDE.md"
 printf '{ "scripts": { "lint": "eslint ." } }\n' > "$FG5/package.json"
@@ -151,7 +152,7 @@ rm -f "$FG5"/*.bak
 git -C "$FG5" add -A
 echo 'export const x: any = 1;' > "$FG5/src/new.ts"
 "$FLOWKIT" floor-guard "$FG5" > "$TMP/fg5.log" 2>&1; rc=$?
-miss="$(missing_lines "$TMP/fg5.log" "prefer-promise-reject-errors" "eqeqeq" "loc_limit: 900" \
+miss="$(missing_lines "$TMP/fg5.log" "prefer-promise-reject-errors" "eqeqeq" "no-console" "loc_limit: 900" \
   "--max-warnings removed" "--no-verify" "1 untracked file(s) not scanned")"
 if [[ "$rc" -eq 1 && -z "$miss" ]] \
    && ! grep -qE "port: 3000|timeout-minutes|src/db.ts|docs/RULES.md" "$TMP/fg5.log"; then
