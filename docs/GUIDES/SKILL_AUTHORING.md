@@ -17,7 +17,7 @@ Sources: [best practices](https://platform.claude.com/docs/en/agents-and-tools/a
 - `allowed-tools` present.
 - No em dash in the frontmatter.
 - Every `references/x.md` that SKILL.md names exists, and every file in `references/` is named.
-- Every skill (except social-posts) has a behavior eval, a negative-trigger eval, and is in the
+- Every skill has a behavior eval, a negative-trigger eval, and is in the
   suite-wide `no-skill-on-bugfix` guard.
 
 Local only (`16-plugin-validate.sh`, needs the claude CLI, so CI skips it): `claude plugin
