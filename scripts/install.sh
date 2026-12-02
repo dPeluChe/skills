@@ -56,6 +56,10 @@ case "${1:-}" in
     MODE="docs-health"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
+  --design-health)
+    MODE="design-health"; shift
+    [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
   --changelog)
     MODE="changelog"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
@@ -104,12 +108,16 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ci; do
   # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
 
-mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR"
+# read-only reports must run where $HOME is not writable (eval sandboxes, CI)
+case "$MODE" in
+  lint-health|loc-health|floor-guard|docs-health|janitor|changelog|design-health|about) ;;
+  *) mkdir -p "$AGENTS_DIR" "$CLAUDE_DIR" ;;
+esac
 
 case "$MODE" in
   repo)    install_repo ;;
@@ -129,5 +137,6 @@ case "$MODE" in
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
+  design-health) run_design_health "${TARGET_REPO:-.}" ;;
   *)       run_sync "$@" ;;
 esac

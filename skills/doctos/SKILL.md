@@ -2,7 +2,7 @@
 name: doctos
 description: >
   Documentation hygiene for any project: audits .md files, keeps the root to README,
-  CLAUDE, AGENTS, CONTRIBUTING, CHANGELOG and LICENSE, moves the rest into docs/ (ARCHITECTURE,
+  CLAUDE, AGENTS, CONTRIBUTING, CHANGELOG, DESIGN and LICENSE, moves the rest into docs/ (ARCHITECTURE,
   FEATURES, GUIDES, RESEARCH, ARCHIVED, or the structure a repo declares), renames to
   UPPERCASE_SNAKE and archives obsolete docs. Trigger from informal prose and typos, slash or
   not: "limpia los docs", "ordena los docs", "revisa los md", "actualiza los docs", "los docs
@@ -133,6 +133,7 @@ Only these files are allowed at the project root:
 | `LICENSE` | Optional | License file (no .md extension) |
 | `CODE_OF_CONDUCT.md` | Optional | Community standards |
 | `SECURITY.md` | Optional | Security policy |
+| `DESIGN.md` | Optional | Design guide in the open design.md format (design-guide skill); tools read it at the root |
 
 **Everything else at root that is .md must move to docs/** (in a code / docs repo). Files like `REFACTOR_PLAN.md`, `DATABASE_LOCK_FIX.md`, `UI_UX_ANALYSIS.md`, `PROJECT-SUMMARY.md` at root are violations: they belong in the appropriate docs/ subfolder. The exception is a content repo (see "Repo type" above): there the `.md` files ARE the product and stay in their domain structure, only meta-docs about the repo go in `docs/`.
 

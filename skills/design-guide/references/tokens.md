@@ -1,0 +1,94 @@
+# Choosing and checking token values
+
+## Contents
+
+- When these apply
+- Color
+- Typography
+- Spacing, radius, sizes
+- Depth
+- Motion
+- Checks before writing
+
+## When these apply
+
+Seed mode, and any token the project has no system behind. In scan mode, record what the
+code does; a value outside these ranges goes in the report as a suggestion, not into the guide.
+These are starting ranges from working design systems, not laws.
+
+## Color
+
+Work in OKLCH: lightness (L), chroma (C) and hue (H) move independently, so one channel can be
+fixed without breaking the others.
+
+**Neutrals** (most of the screen):
+- H from the World: paper, wood, food, skin 60 to 85; night, sky, water, technical 250 to 270;
+  no material = graphite (C at most 0.004). Apps and dashboards default to graphite.
+- C 0.002 to 0.006 on light surfaces, 0.003 to 0.014 on dark; never above 0.02 on a surface.
+- At most 3 neutral families, one temperature. Never pure grey with R=G=B next to tinted ones.
+- L by role, light: page 0.975, card 0.995, raised 0.945, text 0.22 / 0.44 / 0.52. Dark: page
+  0.19, card 0.215, raised 0.255, text 0.94 / 0.72 / 0.645. These steps keep muted text at
+  4.5:1 or better in both modes.
+
+**Accent**: hue from the World (warm 30 to 70, cool 200 to 260, natural 120 to 150). Avoid the
+violet-to-indigo family (H 250 to 310 with high chroma) unless the brand already owns it. It
+covers a few percent of a screen; in an app, the primary color stays under ~10% of the area.
+
+**Status**: success H 140 to 160, warning H 70 to 90, error H 20 to 35, turned up to 15 degrees
+toward the palette's hue. A status mark needs 3:1 against its surface, status text 4.5:1.
+
+**Dark mode**: remap the ramp, never invert it; brand chroma 20 to 30% lower at the same hue;
+elevated surfaces lighter, shadows black.
+
+**Mood to ranges** (from brief words to numbers): calm = narrow L span, low C; bold = wide L
+span, one high-C accent; clinical = field L at least 0.95, primary C 0.12 to 0.18, H 200 to 270;
+luxury = field L at most 0.25, gold H 80 to 95, C 0.10 to 0.14; natural = H 60 to 150, C at most
+0.15.
+
+## Typography
+
+- Pick the family from the World (what its signs, papers and screens use). Write down the
+  first family that comes to mind and discard it: it is everyone's default.
+- One family, or two that are clearly different. Check `tabular-nums`, weights 400 and 500, and
+  the language's glyphs (accents, ñ) before choosing.
+- At most 5 sizes per screen. Starting scale: meta 12/16, secondary 13 to 14/20, body 14 to
+  16/20 to 24, title 28 to 36 at line-height 1.15, hero 56 to 72 desktop and 36 to 44 mobile at
+  1.05 to 1.1. Neighbouring steps at least 1.25 apart.
+- Tracking: 0 below 28px, -0.01em from 28 to 47px, -0.022em from 48px, +0.08em for capitals.
+- Body 400; 600 to 700 only for titles, labels and one value per block. Body line length 45 to
+  75 characters.
+
+## Spacing, radius, sizes
+
+- Spacing on a 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128. Inside a control
+  4 to 12; related items 8; between groups 12 to 24 (at least twice the gap inside a group);
+  between sections 32 to 64 (landing 80 to 128).
+- Radius by role: tag 4 to 6, input/button 8 to 10, card 12 to 16, panel 14 to 20. Nested:
+  inner = outer minus padding, never below 4. At most 3 radii on a screen. The shape comes
+  from the Character ("exact" 2 to 6px, "soft" large or pill) and is justified in one line.
+- Controls: hit area at least 44pt iOS, 48dp Android, 40px desktop; inputs at 16px text on
+  mobile; horizontal padding about twice the vertical.
+
+## Depth
+
+Choose one and write it down: tonal steps plus hairlines (default on dark), or shadows tinted
+to the neutral hue: small `0 1px 2px` at 5% opacity, floating `0 8px 24px` at 6%. No layer
+with blur over 28px or opacity over 0.16. Shadows only on what truly floats.
+
+## Motion
+
+Name tokens by purpose and keep durations by size of change: press, hover, color 100 to
+150ms; tooltip 125ms; dropdown 150 to 250ms; modal, drawer, toast 200 to 300ms; page or shared
+element 300 to 400ms; a rare moment up to 500ms. Exits 20 to 30% shorter than entries. Enter
+with ease-out, exit with ease-in, stay with ease-in-out. Animate transform and opacity, never
+width, height, top, left or margin. Honor `prefers-reduced-motion`.
+
+## Checks before writing
+
+- Every text and surface pair the guide names reaches 4.5:1 (3:1 for large text, icons,
+  borders and focus rings), in light and dark when both exist.
+- Peers (tags, chart series, categories) share L and C and differ only in H.
+- Ramps keep one hue or drift one way, at most 8 degrees per step.
+- Two colors closer than a just-visible difference (OKLCH distance under 0.02 in apps) are one
+  token.
+- Nothing invented: every token in a scan-mode guide exists in code.

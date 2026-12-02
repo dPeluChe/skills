@@ -64,6 +64,8 @@ Usage: flowkit <subcommand>
   changelog [path]  read-only release status: changelog.d/ fragments with the PR that added
              each (from git), bump and important flags, last release, manifest version, the
              next version. Exit 0/1/2; the changelog skill folds them
+  design-health [path]  does DESIGN.md still tell the truth: frontmatter, spec section
+             order, token refs, @-file refs; notes for colors no style file has. Exit 0/1/2
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -103,6 +105,7 @@ case "$cmd" in
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   janitor) exec bash "$INSTALL" --janitor "$@" ;;
   changelog) exec bash "$INSTALL" --changelog "$@" ;;
+  design-health) exec bash "$INSTALL" --design-health "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;
