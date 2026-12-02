@@ -54,3 +54,26 @@ fi
 
 "$FLOWKIT" changelog "$TMP/not-a-repo-xyz" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "changelog: not a git repo exits 2"; else nope "changelog: non-repo exit $rc, want 2"; fi
+
+RV="$TMP/changelog-review"
+make_repo "$RV"
+rc_() { git -C "$RV" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
+mkdir -p "$RV/changelog.d"
+printf '[build-system]\nrequires = ["x"]\n\n[tool.poetry]\nversion = "9.9.9"\n\n[project]\nname = "x"\nversion = '"'"'1.4.0'"'"'\n' > "$RV/pyproject.toml"
+printf '# Changelog\n\n## Sin versión\n\n## [1.4.0] - 2026-01-10\n\n- x\n' > "$RV/CHANGELOG.md"
+rc_ add -A; rc_ commit -qm "init"
+rc_ checkout -qb feat/a
+printf -- '---\nbump: minor   # a new capability\r\n---\nFeature A.\n' > "$RV/changelog.d/a.md"
+rc_ add -A; rc_ commit -qm "feat: a"
+rc_ checkout -q main
+rc_ merge -q --no-ff feat/a -m "Merge pull request #7 from org/feat/a"
+printf 'Staged only.\n' > "$RV/changelog.d/staged.md"; rc_ add changelog.d/staged.md
+"$FLOWKIT" changelog "$RV" > "$TMP/cl4.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'manifest: pyproject.toml 1.4.0' "$TMP/cl4.log" \
+   && grep -q 'last release 1.4.0' "$TMP/cl4.log" \
+   && grep -E 'a\.md' "$TMP/cl4.log" | grep -q '#7 *minor' \
+   && grep -E 'staged\.md' "$TMP/cl4.log" | grep -q 'uncommitted'; then
+  ok "changelog: [project] version only, accented unreleased label, merge-commit PR, bump with comment/CRLF, staged = uncommitted"
+else
+  nope "changelog: review cases wrong (rc=$rc, see $TMP/cl4.log)"
+fi

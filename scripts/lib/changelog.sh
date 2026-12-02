@@ -9,8 +9,9 @@ _cl_frag_meta() { # $1 = fragment -> "bump<US>important<US>first sentence"
   awk -v us=$'\037' '
     NR == 1 && /^---[ \t]*$/ { fm = 1; next }
     fm && /^---[ \t]*$/ { fm = 0; next }
-    fm && /^bump:/      { b = $0; sub(/^bump:[ \t]*/, "", b) }
-    fm && /^important:/ { i = $0; sub(/^important:[ \t]*/, "", i) }
+    { sub(/\r$/, "") }
+    fm && /^bump:/      { b = $0; sub(/^bump:[ \t]*/, "", b); sub(/[ \t]*(#.*)?$/, "", b) }
+    fm && /^important:/ { i = $0; sub(/^important:[ \t]*/, "", i); sub(/[ \t]*(#.*)?$/, "", i) }
     fm { next }
     !done && NF {
       s = $0; sub(/^[-*][ \t]+/, "", s)
@@ -24,7 +25,11 @@ _cl_frag_pr() { # $1 = fragment path -> "#N", "uncommitted" or "?"
   local sub sha n
   git ls-files --error-unmatch -- "$1" >/dev/null 2>&1 || { echo uncommitted; return; }
   IFS=$'\037' read -r sha sub < <(git log --diff-filter=A --format='%H%x1f%s' -- "$1" | tail -1) || true
+  [[ -z "$sha" ]] && { echo uncommitted; return; } # staged, never committed
   if [[ "$sub" =~ \(\#([0-9]+)\)[[:space:]]*$ ]]; then echo "#${BASH_REMATCH[1]}"; return; fi
+  # merge-commit repos: the branch commit has no (#N); the merge that brought it in does
+  sub="$(git log --ancestry-path --merges --reverse --format='%s' "$sha"..HEAD 2>/dev/null | head -1)"
+  if [[ "$sub" =~ ^Merge\ pull\ request\ \#([0-9]+) ]]; then echo "#${BASH_REMATCH[1]}"; return; fi
   if [[ -n "$sha" ]] && command -v gh >/dev/null 2>&1; then
     n="$(gh pr list --state merged --search "$sha" --json number --jq '.[0].number' 2>/dev/null)"
     [[ -n "$n" && "$n" != null ]] && { echo "#$n"; return; }
@@ -32,13 +37,22 @@ _cl_frag_pr() { # $1 = fragment path -> "#N", "uncommitted" or "?"
   echo "?"
 }
 
+_cl_toml_version() { # $1 = table, $2 = file -> version under [table] only
+  awk -v t="[$1]" '
+    /^\[/ { s = $0; sub(/[ \t]*(#.*)?$/, "", s); in_t = (s == t); next }
+    in_t && /^version[ \t]*=/ {
+      v = $0; sub(/^version[ \t]*=[ \t]*/, "", v)
+      if (match(v, /^["\047][^"\047]+["\047]/)) { print substr(v, 2, RLENGTH - 2); exit }
+    }' "$2"
+}
+
 _cl_manifest() { # -> "file<US>version" of the first manifest that spells a version
   local v
   if [[ -f package.json ]] && v="$(sed -nE 's/^[^"]*("[^"]*"[^"]*)*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\2/p' package.json | head -1)" && [[ -n "$v" ]]; then
     printf 'package.json\037%s\n' "$v"
-  elif [[ -f Cargo.toml ]] && v="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' Cargo.toml | head -1)" && [[ -n "$v" ]]; then
+  elif [[ -f Cargo.toml ]] && v="$(_cl_toml_version package Cargo.toml)" && [[ -n "$v" ]]; then
     printf 'Cargo.toml\037%s\n' "$v"
-  elif [[ -f pyproject.toml ]] && v="$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' pyproject.toml | head -1)" && [[ -n "$v" ]]; then
+  elif [[ -f pyproject.toml ]] && v="$(_cl_toml_version project pyproject.toml)" && [[ -n "$v" ]]; then
     printf 'pyproject.toml\037%s\n' "$v"
   elif [[ -f VERSION ]] && v="$(tr -d '[:space:]' < VERSION)" && [[ -n "$v" ]]; then
     printf 'VERSION\037%s\n' "$v"
@@ -50,7 +64,7 @@ _cl_last_release() { # $1 = changelog -> "version<US>date" of the first released
   awk -v us=$'\037' '
     /^## / {
       h = substr($0, 4)
-      if (tolower(h) ~ /unreleased|sin publicar|no publicado|sin version/) next
+      if (tolower(h) ~ /unreleased|sin publicar|no publicado|sin versi(o|ó|Ó)n/) next
       if (match(h, /v?[0-9]+\.[0-9]+(\.[0-9]+)*/)) {
         v = substr(h, RSTART, RLENGTH); sub(/^v/, "", v)
         d = ""; if (match(h, /[0-9]{4}-[0-9]{2}-[0-9]{2}/)) d = substr(h, RSTART, RLENGTH)
