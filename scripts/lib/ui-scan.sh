@@ -30,6 +30,7 @@ UI-21	native title tooltip	<(button|a|span|div|img|td|th|label)[[:space:]]([^>]*
 UI-22	icon and label say the same thing	<(Icon|Fi|fa)?(Plus|PlusCircle|Trash2?|Pencil|Edit|Download)(Icon)?\b[^<>]*/>[[:space:]]*(\{?["'`])?(Add|Agregar|Añadir|New|Nuevo|Nueva|Create|Crear|Delete|Eliminar|Borrar|Remove|Quitar|Edit|Editar|Download|Descargar)\b
 UI-25	image without lazy loading	<img[[:space:]]	loading=|priority|fetchpriority
 UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]
+UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
 RULES
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files

@@ -139,3 +139,13 @@ git_t "$UC" add -A; git_t "$UC" commit -qm init
 if grep -q 'UI-28-.*Services.tsx' "$TMP/us6.log" && ! grep -q 'UI-28-.*Products.tsx' "$TMP/us6.log"; then
   ok "ui-scan: icon tile card grid flagged (UI-28); image cards with an inline icon and a badge are clean"
 else nope "ui-scan: UI-28 (see $TMP/us6.log)"; fi
+
+UP="$TMP/ui-steps"; make_repo "$UP"; mkdir -p "$UP/src"
+printf 'export const S = () => <section><h2>Cómo pedir</h2><ol><li>Arma tu pedido</li></ol></section>;\n' > "$UP/src/Steps.tsx"
+printf 'export const N = () => <nav><a href="#como-funciona">Cómo funciona</a></nav>;\n' > "$UP/src/Nav.tsx"
+printf 'export const O = () => <section><h2>Tu pedido</h2><p>Entrega en 5 dias habiles, minimo 50 piezas.</p></section>;\n' > "$UP/src/Order.tsx"
+git_t "$UP" add -A; git_t "$UP" commit -qm init
+"$FLOWKIT" ui-scan "$UP" > "$TMP/us7.log" 2>&1
+if grep -q 'UI-29-.*Steps.tsx' "$TMP/us7.log" && ! grep -qE 'Order.tsx|Nav.tsx' "$TMP/us7.log"; then
+  ok "ui-scan: 'how it works' heading flagged (UI-29); a functional order section and a nav link are clean"
+else nope "ui-scan: UI-29 (see $TMP/us7.log)"; fi
