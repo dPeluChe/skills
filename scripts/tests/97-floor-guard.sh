@@ -114,3 +114,58 @@ if [[ "$rc" -eq 2 ]] && grep -q -- "--base" "$TMP/fg4.log"; then
 else
   nope "floor-guard: no-base case wrong (rc=$rc, see $TMP/fg4.log)"
 fi
+
+# review round 1: no noise from ports, prod .skip(), docs; real misses now caught
+FG5="$TMP/fg-review"
+mkdir -p "$FG5/src" "$FG5/docs"
+git -C "$FG5" init -q -b main
+cat > "$FG5/eslint.config.js" <<'EOF'
+export default [{ rules: {
+  "prefer-promise-reject-errors": "error",
+  eqeqeq: "error",
+} }];
+EOF
+printf 'port: 8080\ntimeout-minutes: 30\n' > "$FG5/compose.yml"
+cat > "$FG5/CLAUDE.md" <<'EOF'
+# t
+
+## preship config
+
+```yaml
+loc_limit: 500
+```
+EOF
+printf '{ "scripts": { "lint": "eslint . --max-warnings 0" } }\n' > "$FG5/package.json"
+echo 'export const page = (q) => q;' > "$FG5/src/db.ts"
+echo '#!/bin/sh' > "$FG5/release.sh"
+fg_commit "$FG5" base
+git -C "$FG5" checkout -q -b feat
+sed -i.bak 's/"prefer-promise-reject-errors": "error"/"prefer-promise-reject-errors": "off"/; s/eqeqeq: "error"/eqeqeq: "warn"/' "$FG5/eslint.config.js"
+printf 'port: 3000\ntimeout-minutes: 15\n' > "$FG5/compose.yml"
+sed -i.bak 's/loc_limit: 500/loc_limit: 900/' "$FG5/CLAUDE.md"
+printf '{ "scripts": { "lint": "eslint ." } }\n' > "$FG5/package.json"
+echo 'export const page = (q) => q.skip(10).limit(5);' > "$FG5/src/db.ts"
+echo 'Never add eslint-disable or test.skip( to dodge a rule.' > "$FG5/docs/RULES.md"
+echo 'git push --no-verify' >> "$FG5/release.sh"
+rm -f "$FG5"/*.bak
+git -C "$FG5" add -A
+echo 'export const x: any = 1;' > "$FG5/src/new.ts"
+"$FLOWKIT" floor-guard "$FG5" > "$TMP/fg5.log" 2>&1; rc=$?
+miss="$(missing_lines "$TMP/fg5.log" "prefer-promise-reject-errors" "eqeqeq" "loc_limit: 900" \
+  "--max-warnings removed" "--no-verify" "1 untracked file(s) not scanned")"
+if [[ "$rc" -eq 1 && -z "$miss" ]] \
+   && ! grep -qE "port: 3000|timeout-minutes|src/db.ts|docs/RULES.md" "$TMP/fg5.log"; then
+  ok "floor-guard: rule names with 'error' and unquoted keys, loc_limit raised, max-warnings dropped, --no-verify caught; ports, prod .skip() and docs quiet; untracked counted"
+else
+  nope "floor-guard: review-round cases wrong (rc=$rc, missing:$miss; see $TMP/fg5.log)"
+fi
+
+# a scanner that crashes must not read as clean
+FG6="$TMP/fg-crash"; mkdir -p "$FG6/bin"
+printf '#!/bin/sh\nexit 2\n' > "$FG6/bin/awk"; chmod +x "$FG6/bin/awk"
+PATH="$FG6/bin:$PATH" "$FLOWKIT" floor-guard "$FG3" > "$TMP/fg6.log" 2>&1; rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q "not clean" "$TMP/fg6.log"; then
+  ok "floor-guard: a crashed scan exits 2, never a false green"
+else
+  nope "floor-guard: crashed scan should exit 2 (rc=$rc, see $TMP/fg6.log)"
+fi

@@ -38,7 +38,6 @@ fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -
       if (s == "") next
       if (open_block(s)) { com++; next }
       if ((st == "c" || st == "web") && substr(s, 1, 2) == "//") { com++; next }
-      if ((st == "c" || st == "web") && substr(s, 1, 1) == "*") { com++; next }
       if ((st == "hash" || st == "py") && substr(s, 1, 1) == "#") { com++; next }
       if (st == "sql" && substr(s, 1, 2) == "--") { com++; next }
       code++
