@@ -101,6 +101,8 @@ Verdict: <N> findings, <M> questions, <K> not assessed
 
 ### Dropped
 - <candidate>: <why it is not a finding>
+
+Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 Order findings by what they can cost: money leaving an account (secrets, missing spend caps,

@@ -20,9 +20,12 @@ UI_DEPS = {"react", "next", "vue", "nuxt", "svelte", "@sveltejs/kit", "astro", "
 SOURCE_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".html", ".css", ".py")
 
 ENV_FILE = re.compile(r"(^|/)\.env[^/]*$")
-NOT_SHIPPED = re.compile(r"(^|/)(scripts|tests?|__tests__|e2e|fixtures?)/|\.(test|spec)\.|\.min\.js$")
-SERVER_FILE = re.compile(r"(^|/)(api|server|convex|functions)/|\.server\.|(^|/)server\.(ts|js)$|\.py$")
-SERVER_ONLY = re.compile(r"""^\s*import\s+['"]server-only['"]""", re.M)
+NOT_SHIPPED = re.compile(r"(^|/)(scripts|tests?|__tests__|e2e|fixtures?)/|\.(test|spec|stories)\.|\.min\.js$")
+SERVER_FILE = re.compile(r"(^|/)(pages|app)/api/|^api/|(^|/)(server|convex|functions|scripts)/|\.server\.|(^|/)server\.(ts|js)$"
+                         r"|(^|/)(route|middleware)\.(ts|js|mjs)$|(^|/)(next|vite|astro|nuxt|svelte)\.config\.|\.py$")
+SERVER_ONLY = re.compile(r"""^\s*(import\s+['"]server-only['"]|['"]use server['"])""", re.M)
+USE_CLIENT = re.compile(r"""^\s*['"]use client['"]""", re.M)
+PRIVACY = re.compile(r"privac|aviso[-_]de[-_]privacidad|aviso[-_]privacidad|politica[-_]de[-_]privacidad|datenschutz", re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
 PUBLIC_BY_DESIGN = re.compile(r"(ANON_?KEY|PUBLISHABLE|PUBLIC_?KEY|SITE_?KEY|_URL$|_ID$|MEASUREMENT|DSN$)", re.I)
@@ -89,6 +92,7 @@ class Scan:
         self.root, self.pk = root, pk
         self.findings, self.questions, self.gaps, self.oks = [], [], [], []
         self.apps = {}          # project dir -> set of dependency names
+        self.ui = set()         # project dirs whose runtime dependencies include a UI framework
 
     def rel(self, p):
         return os.path.relpath(p, self.root)
@@ -96,12 +100,15 @@ class Scan:
     def npm(self, pj, lock_dirs):
         d = os.path.dirname(pj)
         try:
-            deps = npm_deps(json.loads(read(pj) or "{}"))
+            pkg = json.loads(read(pj) or "{}")
         except ValueError:
             self.gaps.append("%s does not parse as JSON" % self.rel(pj)); return
+        deps = npm_deps(pkg)
         if not deps:
             return
         self.apps.setdefault(d, set()).update(deps)
+        if UI_DEPS & set(pkg.get("dependencies") or {}):
+            self.ui.add(d)
         here = self.rel(pj)
         foreign = []
         for n, spec in sorted(deps.items()):
@@ -167,8 +174,9 @@ class Scan:
             loose = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith(("#", "-")) and "==" not in ln]
             if loose:
                 self.findings.append(("D4 unpinned requirement", self.rel(p), "%d line(s) without ==, e.g. %s" % (len(loose), loose[0][:40])))
-        for ln in text.splitlines():
-            if re.search(r"(git\+|https?://)", ln) and not ln.strip().startswith("#") and "index-url" not in ln:
+        dep_text = text if is_req else "\n".join(re.findall(r"dependencies\s*=\s*\[(.*?)\]", text, re.S))
+        for ln in dep_text.splitlines():
+            if re.search(r"(^\s*git\+|@\s*(git\+|https?://)|^\s*https?://)", ln.strip().strip("\"',")) and not ln.strip().startswith("#"):
                 self.findings.append(("D3 non-registry source", self.rel(p), ln.strip()[:70]))
         return True
 
@@ -183,13 +191,18 @@ class Scan:
             text = read(p)
             if not text:
                 continue
-            kind = "env" if ENV_FILE.search(r) else "server" if SERVER_FILE.search(r) or SERVER_ONLY.search(text) else "client"
+            if NOT_SHIPPED.search(r) and not ENV_FILE.search(r):
+                continue
+            if ENV_FILE.search(r):
+                kind = "env"
+            elif USE_CLIENT.search(text):
+                kind = "client"
+            else:
+                kind = "server" if SERVER_FILE.search(r) or SERVER_ONLY.search(text) else "client"
             for m in CLIENT_SECRET.finditer(text):
                 v = m.group(1)
                 if not PUBLIC_BY_DESIGN.search(v) and (v not in seen or A1_RANK[kind] < A1_RANK[seen[v][0]]):
                     seen[v] = (kind, r)
-            if NOT_SHIPPED.search(r):
-                continue
             if "fonts.googleapis.com" in text or "fonts.gstatic.com" in text:
                 fonts.append(r)
             if CHAT_HINT.search(text):
@@ -203,8 +216,8 @@ class Scan:
                 self.questions.append(("A1 public prefix on a secret", r, "%s is defined but no code reads it; remove it or drop the prefix" % v))
         if fonts:
             self.findings.append(("A2 remote Google Fonts", fonts[0], "%d shipped file(s) load fonts from Google at runtime (each visit sends the IP); self-host them" % len(fonts)))
-        if UI_DEPS & deps:
-            if any(re.search(r"(privac|aviso-de-privacidad|aviso_privacidad)", self.rel(p), re.I) for p in files):
+        if proj in self.ui:
+            if any(PRIVACY.search(self.rel(p)) for p in files):
                 self.oks.append("A3 privacy page: %s has a privacy route or file" % label)
             else:
                 self.findings.append(("A3 no privacy page", label, "an app with a UI and no privacy route or file"))

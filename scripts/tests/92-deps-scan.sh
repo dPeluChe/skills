@@ -32,3 +32,14 @@ else nope "deps-scan: yarn repo (rc=$rc, see $TMP/ds3.log)"; fi
 DN="$TMP/deps-none"; mkdir -p "$DN"
 "$FLOWKIT" deps-scan "$DN" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "deps-scan: nothing to scan exits 2"; else nope "deps-scan: empty dir exit $rc, want 2"; fi
+
+DF="$TMP/deps-fp"; mkdir -p "$DF/lib/src/api" "$DF/lib/src/__tests__" "$DF/py"
+printf '{ "name": "ui-lib", "peerDependencies": { "react": ">=18" }, "dependencies": { "clsx": "2.1.1" } }\n' > "$DF/lib/package.json"
+printf '{ "lockfileVersion": 3, "packages": { "": {}, "node_modules/clsx": { "version": "2.1.1", "resolved": "https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz" } } }\n' > "$DF/lib/package-lock.json"
+printf 'export const k = import.meta.env.VITE_OPENAI_API_KEY;\n' > "$DF/lib/src/api/openai.ts"
+printf 'expect(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY).toBeDefined(); // fonts.googleapis.com\n' > "$DF/lib/src/__tests__/env.test.ts"
+printf '[project]\nname = "svc"\ndependencies = ["httpx==0.27.0"]\n[project.urls]\nHomepage = "https://example.test"\n' > "$DF/py/pyproject.toml"
+"$FLOWKIT" deps-scan "$DF" > "$TMP/ds5.log" 2>&1
+if grep -q 'x A1 secret in the client bundle.*VITE_OPENAI_API_KEY' "$TMP/ds5.log" && ! grep -qE 'A3|A2|STRIPE|example.test' "$TMP/ds5.log"; then
+  ok "deps-scan: src/api in an SPA is client code; tests, peer-only React and project URLs are not findings"
+else nope "deps-scan: false positives or negatives (see $TMP/ds5.log)"; fi
