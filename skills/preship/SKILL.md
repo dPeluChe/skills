@@ -92,6 +92,7 @@ simplify: 500   # run /simplify only if changed LOC > N (off = only on request)
 reviewer: <github-handle>                       # team repos only
 release_prefix: "STAGING RELEASE:|PROD RELEASE:" # only where applicable
 branch_cleanup: delete                          # delete | keep | ask
+deploy_check: curl -fsS https://app.example/version   # optional: what actually runs
 hooks_skip:                                     # conscious git-hook gaps (flowkit verify
   pre-push: "CI runs the same lint on every push"  # reports ok-skipped instead of failing)
 ```
@@ -129,7 +130,8 @@ Key semantics, with defaults only where safe:
   working tree; a proof without `when` always runs.
 - `loc_limit` (default 500) · `simplify` (default 500; `off` = only on request) ·
   `reviewer` (team repos) · `release_prefix` rules ·
-  `branch_cleanup: delete | keep | ask` (default ask).
+  `branch_cleanup: delete | keep | ask` (default ask) · `deploy_check` (optional; Step 6 and
+  deploy-doctor read it).
 - `hooks_skip`: nested map of git hooks this repo consciously does not run, with the reason
   (`flowkit hooks --verify` reports them as ok-skipped instead of failing forever). The
   one-line `hooks_skip: pre-push: "reason"` form is also accepted.
@@ -155,6 +157,13 @@ after a red one; use it when flowkit is installed and read its lines into the ev
    at the committed template (`--env-file env.ejemplo`), or make the missing input explicit and
    fail with that message. When you hit one, say so and propose the corrected line for the
    repo's `## preship config` instead of silently working around it.
+   **Skipped is not green.** Put the runner's skipped/pending count in the evidence table; a
+   suite that skipped tests because an env var or service was missing is NOT GREEN, name what
+   was missing.
+   **A red gate: regression or already red?** Run the same command on the base commit in a
+   throwaway worktree (`git worktree add --detach <tmp> origin/<base>`, remove it after) and
+   report which. Already red on base is named in the PR as such; it is never fixed by deleting,
+   skipping or relaxing the gate.
 3. **LOC**: run `flowkit loc-health` when flowkit is installed (it reads `loc_limit` and lists
    every file over it); otherwise `wc -l` the changed files.
    A file over `loc_limit` that IS part of the current work → do the split RIGHT THERE, same
@@ -235,7 +244,10 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 - **Never create a new branch without being asked** (recurring correction in the corpus). The
   branch you're on is the branch that ships. Exception: commits stranded on a protected main,
   see Step 0.
-- Title/description per repo convention; respect release prefixes where configured
+- Title/description per repo convention. With no PR template, the body is **What** (the
+  change, for the reader), **Left out** (scope consciously not done), **Verified** (the
+  evidence table) and **Not verified** (its NOT DONE rows and anything only reasoned about,
+  never run). Respect release prefixes where configured
   (e.g. `STAGING RELEASE:` / `PROD RELEASE:` only on staging/prod branches, never develop).
 - Assign the configured reviewer in team repos.
 - **gh CLI failure mode**: if `gh` fails (auth expired, TLS/keychain), report the EXACT error,
@@ -245,6 +257,9 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 
 - `auto`: gates green + required proofs green → merge now, then Step 6. Any gate or proof
   failed → behave as `ask`.
+- Promotion branches (`stg`, `prod`, or any `release_prefix` target): merge commit or
+  fast-forward, never squash; a squash leaves the branches with different histories and the
+  next promotion conflicts on changes already shipped.
 - `ask`: show the exact commands that WILL run (merge method, branch deletion) and WAIT for
   explicit OK. No merge, no PR close, no branch delete without it. Silence is not consent.
 
@@ -252,7 +267,9 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 
 `git checkout <default branch> && git pull` (repos with symlinked checkouts serve whatever
 branch is checked out; returning to main is mandatory, not cosmetic). Branch cleanup per
-config. Re-verify working tree is clean. When older branches or worktrees pile up, run
+config. Re-verify working tree is clean. When the config has `deploy_check` (a command or URL
+that shows the deployed version), run it once the deploy finishes and put the version it
+reports in the evidence table; "merged" is not "running". When older branches or worktrees pile up, run
 `flowkit janitor` and show its table; deleting them stays the person's call, never a step of
 this skill.
 

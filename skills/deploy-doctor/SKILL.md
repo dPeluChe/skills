@@ -26,7 +26,7 @@ consistently lands the fix in one attempt where ad-hoc iteration burns hours).
 
 | Check | How | Kills |
 |---|---|---|
-| What version actually runs | deployed SHA/timestamp vs expected HEAD (build info endpoint, binary mtime, image tag, `git log -1`) | the stale-binary trap: validating fixes against an old build |
+| What version actually runs | `deploy_check` from the preship config when set; else deployed SHA/timestamp vs expected HEAD (build info endpoint, binary mtime, image tag, `git log -1`) | the stale-binary trap: validating fixes against an old build |
 | Port ownership | `lsof -i :<port>`: report WHO owns it; **never kill the user's processes, tell them** | "address already in use" loops |
 | Env vars | diff required (from code/README) vs present (shell, Coolify/Vercel panel), names only, NEVER print secret values | silent missing-config failures |
 | Logs, filtered | last relevant lines via `trs` or grep on error patterns, never paste raw walls | re-reading identical logs for hours |
@@ -71,7 +71,11 @@ Every resolved incident ends with:
    a proper guide instead of letting CLAUDE.md bloat.
 3. **Build indicator recommendation** (once per project): if the incident involved "which
    version is running?", recommend exposing version+timestamp visibly in the app. A build
-   indicator turns Phase 1 check #1 into a 2-second glance.
+   indicator turns Phase 1 check #1 into a 2-second glance, and `deploy_check` in the preship
+   config lets preship confirm it after every merge.
+4. **The cheap signal**: if the decisive fact took a long dig (a log nobody reads, a value only
+   visible on the server), propose the permanent, cheap signal that would have shown it first:
+   a health field, a startup log line, a check in `deploy_check`. One proposal, not a project.
 
 ## Boundaries
 

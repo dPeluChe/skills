@@ -24,6 +24,7 @@ Enforces a clean, consistent documentation structure across any project. Moves s
 | `references/subfolders.md` | The classification table does not decide a file, or archiving (the archival note) |
 | `references/clean.md` / `references/init.md` | Running that mode: its full steps and edge cases |
 | `references/obsolete-signals.md` | AUDIT step 4: detecting obsolete documents |
+| `references/drift-tests.md` | AUDIT step 4 found a stale claim that is mechanical (command, hook, env var, version, file list, route) |
 | `references/content-repos.md` | The repo-type check finds a content repo |
 | `references/doctos-yml.md` | The repo has `.doctos.yml`, or INIT/CLEAN writes one |
 
@@ -201,7 +202,9 @@ Full scan of the project's documentation health.
 3b. **Broken references**: run `flowkit docs-health` when flowkit is installed; each line it prints (a relative link to nothing, a docs/ file git ignores so it never reaches the repo, a `make` target the Makefile lacks) is a finding with its location. Exit 2 = not run, say so. Without flowkit, skip it and say so rather than guessing
 4. **Detect obsolete documents.** Load `references/obsolete-signals.md` for how to detect and
    word each signal: **age** (90+ days, `docs/JOURNAL/` excluded), **low reread value**,
-   **stale claims** (spot-check each doc's boldest claim against the code), **derived artifact
+   **stale claims** (spot-check each doc's boldest claim against the code; a stale claim that
+   is mechanical, such as a command, hook, env var, version, file list or route, also gets a
+   proposed drift test from `references/drift-tests.md`), **derived artifact
    older than its source** (`X.pdf` vs `X.md`, generated vs source), **coverage gaps** (recent
    shipped work no doc mentions). Start where the latest `docs/JOURNAL/` entries point.
 5. **Check for task-related issues**: if task folders/files use non-standard names, flag for renaming and suggest running `/pm-tasks` after
