@@ -47,7 +47,8 @@ know is searched for and reported with its own `DG-` id.
 
 Open the target at 390px and 1280px, in light and dark when both exist (Chrome, the Exegol
 browser, or Playwright if the repo has it). Load `references/rendered.md` and run its checks
-and computed-style snippet.
+and contrast snippet. If the browser cannot resize, use the iframe method there; load the
+page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
 unverified. Never infer a contrast ratio from class names. Do not start the app yourself if the

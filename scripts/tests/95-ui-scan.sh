@@ -163,3 +163,23 @@ if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx'
    && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Select.tsx' "$TMP/us8.log"; then
   ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main area and listbox are clean"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
+
+# field feedback: a tint from data still makes an icon tile; a typing indicator and a
+# viewport calc are not findings
+UF="$TMP/ui-field"; make_repo "$UF"; mkdir -p "$UF/src"
+cat > "$UF/src/Features.tsx" <<'TSX'
+const items = [{ bg: "bg-blue-100", t: "Fast" }, { bg: "bg-rose-100", t: "Safe" }];
+export const F = () => <div className="grid grid-cols-3 gap-6">{items.map((f) => (
+  <div><div className={`${f.bg} rounded-xl size-12 grid place-items-center`}><Icon /></div><h3>{f.t}</h3></div>))}</div>;
+TSX
+cat > "$UF/src/Avatars.tsx" <<'TSX'
+export const A = ({ users }) => <div className="grid grid-cols-4">{users.map((u) => (
+  <div className={`${u.tone} rounded-full size-10`} />))}</div>;
+TSX
+printf '.typing-dot { animation: blink 1.4s infinite; }\n' > "$UF/src/chat.css"
+printf 'export const S = () => <main style={{ height: "calc(100dvh - 64px)" }}>x</main>;\n' > "$UF/src/Shell.tsx"
+git_t "$UF" add -A; git_t "$UF" commit -qm init
+"$FLOWKIT" ui-scan "$UF" > "$TMP/us9.log" 2>&1
+if grep -q 'UI-28-.*Features.tsx' "$TMP/us9.log" && ! grep -qE 'Avatars.tsx|chat.css|Shell.tsx' "$TMP/us9.log"; then
+  ok "ui-scan: data-driven icon tile flagged (UI-28); untinted avatars, typing dots and a dvh calc are clean"
+else nope "ui-scan: field feedback cases (see $TMP/us9.log)"; fi
