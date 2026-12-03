@@ -50,3 +50,13 @@ if grep -q 'ignored: 1 finding' "$TMP/ss5.log" && ! grep -q 'OAI-SearchBot is bl
    && grep -q 'PerplexityBot is blocked' "$TMP/ss5.log"; then
   ok "seo-scan: ids in .seo-review/ignore.md are dropped and counted"
 else nope "seo-scan: ignore file (see $TMP/ss5.log)"; fi
+
+# a single-page app: SEO-04 rides on SEO-13 (one cause, one finding) and its routes are a gap
+SPA="$TMP/seo-spa"; mkdir -p "$SPA/dist"
+printf '<!doctype html><html lang="en"><head><title>App</title><meta name="description" content="d"></head><body><div id="root"></div></body></html>\n' > "$SPA/dist/index.html"
+"$FLOWKIT" seo-scan "$SPA" > "$TMP/ss6.log" 2>&1
+m="$(missing_lines "$TMP/ss6.log" 'x SEO-13' 'note: SEO-04 index.html: 0 <h1>, a consequence of SEO-13' \
+  'not assessed: SEO-13 routes of this single-page app')"
+if [[ -z "$m" ]] && ! grep -q 'x SEO-04' "$TMP/ss6.log"; then
+  ok "seo-scan: an empty SPA shell is one finding (SEO-04 noted under SEO-13) and its routes are not assessed"
+else nope "seo-scan: SPA shell (missing:$m, see $TMP/ss6.log)"; fi
