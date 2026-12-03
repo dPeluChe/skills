@@ -197,7 +197,12 @@ class Scan:
                 self.x("SEO-03", rel, "no meta description", "missing")
             else:
                 descs.setdefault(d, []).append(rel)
-            if pg.h1 != 1:
+            shell = pg.empty_root and pg.words < 50
+            if shell:
+                self.x("SEO-13", rel, "%d words in the HTML and an empty app root: crawlers that do not run JS see nothing" % pg.words, "csr")
+                if pg.h1 != 1:
+                    self.notes.append("SEO-04 %s: %d <h1>, a consequence of SEO-13 (the JS shell renders it)" % (rel, pg.h1))
+            elif pg.h1 != 1:
                 self.x("SEO-04", rel, "%d <h1> (one per page, saying what the page is about)" % pg.h1,
                        "none" if pg.h1 == 0 else "many")
             self.canonical(rel, pg, site)
@@ -207,8 +212,6 @@ class Scan:
             if pg.img_no_alt:
                 self.x("SEO-11", rel, "%d <img> without alt (alt=\"\" is fine for decoration): %s"
                        % (len(pg.img_no_alt), ", ".join(pg.img_no_alt[:3])), "img-alt")
-            if pg.empty_root and pg.words < 50:
-                self.x("SEO-13", rel, "%d words in the HTML and an empty app root: crawlers that do not run JS see nothing" % pg.words, "csr")
         for kind, seen, rule in (("title", titles, "SEO-02"), ("description", descs, "SEO-03")):
             for val, rels in seen.items():
                 if len(rels) > 1:
@@ -401,6 +404,9 @@ def main():
     s.robots_sitemap()
     s.llms()
     kinds = Counter(p.kind for p in s.pages.values())
+    if kinds["page"] == 1 and any(p.empty_root for p in s.pages.values()):
+        s.gaps.append("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
+                      " routes and check each one live (SKILL.md Step 2)")
     print("-- seo-scan (%s, %d page(s), %d redirect stub(s) and %d error page(s) skipped)"
           % (base, len(s.pages), kinds["stub"], kinds["error"]))
     for fid, where, text in sorted(s.found, key=lambda f: (f[0][:6], f[1])):

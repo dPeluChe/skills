@@ -10,7 +10,7 @@ own docs win over any blog when they disagree.
 | SEO-01 | indexing and snippet | a `noindex` page is in the sitemap; `nosnippet` or `max-snippet:0` on an indexable page (it also removes the page from AI Overviews input) | | developers.google.com/search/docs/crawling-indexing/block-indexing, /robots-meta-tag |
 | SEO-02 | `<title>` | missing, or the same on two indexable pages | | developers.google.com/search/docs/appearance/title-link |
 | SEO-03 | meta description | missing, or the same on two indexable pages | | developers.google.com/search/docs/appearance/snippet |
-| SEO-04 | `<h1>` | not exactly one per page | | title-link (Google reads the main visible title) |
+| SEO-04 | `<h1>` | not exactly one per page | when the page is an empty JS shell (SEO-13 already says why) | title-link (Google reads the main visible title) |
 | SEO-05 | `<html lang>` | missing or not a language(-region) code | | developers.google.com/search/docs/specialty/international/localized-versions |
 | SEO-06 | canonical | more than one, relative, or pointing to a page not in the build | none on the page; points to another host | developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls |
 | SEO-07 | hreflang | invalid code, the set does not list the page itself, a target in the build does not link back | | localized-versions |
@@ -38,5 +38,6 @@ own docs win over any blog when they disagree.
 
 ## Not measured by the scan
 
-Headers, redirects, what the live server answers, Core Web Vitals, indexing and citations:
-SKILL.md Step 2 and the owner tasks.
+Headers, redirects, what the live server answers (including `X-Robots-Tag` on a path that
+should carry it, and other hosts serving the same build), the routes of a single-page app,
+Core Web Vitals, indexing and citations: SKILL.md Step 2 and the owner tasks.
