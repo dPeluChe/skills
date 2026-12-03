@@ -40,7 +40,8 @@ Usage: flowkit <subcommand>
   harness    wire the Claude Code harness guards (git-guard, secret-guard) into ~/.claude/settings.json
   unhook     clean removal from $PWD: lefthook stubs, OUR config files, OUR exclude entries
   upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 if pending);
-             inside a wired repo it also refreshes that repo's lefthook remotes cache
+             inside a wired repo it also reports its hooks pin vs the latest hooks-v* tag
+             and refreshes its lefthook remotes cache; --repin moves the pin to that tag
   lint-health [path]  audit a JS/TS/React repo's lint gate for false greens: blanket
              eslint-disable, rules turned off in config, unreasoned/ignored source (advisory, exit 0)
              --measure '<rule>' [--list]: force <rule> on (no config change) + count what

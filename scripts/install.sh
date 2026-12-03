@@ -14,14 +14,22 @@ BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
-VERIFY_ONLY=0; VERIFY_FAILED=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 TS_ARGS=(); UI_ARGS=()
 
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
   --prune)   MODE="prune"; shift ;;
   --copy)    COPY=1; shift ;;
-  --upgrade) MODE="upgrade"; shift ;;
+  --upgrade)
+    MODE="upgrade"; shift
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --repin) REPIN=1; shift ;;
+        *) echo "x unknown upgrade option: $1 (usage: flowkit upgrade [--repin])" >&2; exit 1 ;;
+      esac
+    done
+    ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
   --loc-health|--docs-health|--design-health|--changelog|--workspace-health|--deps-scan|--seo-scan)

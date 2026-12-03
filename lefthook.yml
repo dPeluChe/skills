@@ -1,9 +1,6 @@
-# Managed by dPeluChe/skills scripts/install.sh --repo.
-# Central hooks live in that repo (hooks/lefthook-base.yml); lefthook
-# refetches them at most once a day.
-remotes:
-  - git_url: https://github.com/dPeluChe/skills
-    ref: main
-    refetch_frequency: 24h
-    configs:
-      - hooks/lefthook-base.yml
+# This repo IS the hooks source (https://github.com/dPeluChe/skills), so it
+# runs hooks/lefthook-base.yml and .lefthook/ from its own tree: a PR that
+# changes a hook runs the changed hook on its own commits. Consumer repos pin
+# a hooks-v* tag instead (docs/GUIDES/HOOKS.md).
+extends:
+  - hooks/lefthook-base.yml

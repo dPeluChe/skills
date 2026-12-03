@@ -20,19 +20,59 @@ check_tool_versions() {
   [[ "$missing" == 0 ]] || die "missing/outdated tools -- install them and re-run"
 }
 
+latest_hooks_tag() { # newest hooks-v* tag in the flowkit clone; empty before the first release
+  git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null | head -1
+}
+
+hooks_pin_ref() { # the ref new wiring pins: latest hooks-v* tag, else main
+  local t
+  t="$(latest_hooks_tag)"
+  printf '%s\n' "${t:-main}"
+}
+
+# Prints the ref: of the remotes item whose git_url is $REMOTE_URL, "(default)"
+# when that item has no ref, nothing when no such item exists.
+cfg_pinned_ref() { # $1 = config file
+  awk -v url="$REMOTE_URL" '
+    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); sub(/[ \t]+$/, "", s); gsub(/["\047]/, "", s); return s }
+    /^[^ \t#-]/ { if (inside) exit; next }
+    /^[ \t]*-?[ \t]*git_url:/ { if (inside) exit; inside = (val($0) == url); if (inside) found = 1; next }
+    inside && /^[ \t]*ref:/ { print val($0); done = 1; exit }
+    END { if (found && !done) print "(default)" }
+  ' "$1"
+}
+
+set_pinned_ref() { # $1 = config file, $2 = new ref; rewrites only our item's ref: line
+  local f="$1" tmp
+  tmp="$(mktemp)"
+  awk -v url="$REMOTE_URL" -v ref="$2" '
+    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); sub(/[ \t]+$/, "", s); gsub(/["\047]/, "", s); return s }
+    /^[^ \t#-]/ { inside = 0 }
+    /^[ \t]*-?[ \t]*git_url:/ { inside = (val($0) == url) }
+    inside && !done && /^[ \t]*ref:/ { match($0, /^[ \t]*/); print substr($0, 1, RLENGTH) "ref: " ref; done = 1; next }
+    { print }
+    END { exit done ? 0 : 1 }
+  ' "$f" > "$tmp" || { rm -f "$tmp"; return 1; }
+  cat "$tmp" > "$f"; rm -f "$tmp"
+}
+
 write_remotes_config() { # $1 = destination yml path
+  local ref
+  ref="$(hooks_pin_ref)"
   cat > "$1" <<EOF
 # Managed by dPeluChe/skills scripts/install.sh --repo.
-# Central hooks live in that repo (hooks/lefthook-base.yml); lefthook
-# refetches them at most once a day.
+# Central hooks live in that repo (hooks/lefthook-base.yml), pinned to a
+# hooks-v* release tag; move the pin with: flowkit upgrade --repin
 remotes:
   - git_url: $REMOTE_URL
-    ref: main
+    ref: $ref
     refetch_frequency: 24h
     configs:
       - hooks/lefthook-base.yml
 EOF
-  note "-> wrote $(basename "$1")"
+  note "-> wrote $(basename "$1") (hooks pinned to $ref)"
+  [[ "$ref" == main ]] && note "-> no hooks-v* tag published yet: pinned to main until one exists (then: flowkit upgrade --repin)"
+  return 0
 }
 
 ensure_global_gitignore() { # team mode: lefthook-local.yml must be globally ignored
@@ -176,12 +216,17 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
     bad "$(basename "$cfg_file") exists and does not reference $REMOTE_URL -- merge this snippet manually:"
     echo "  remotes:"
     echo "    - git_url: $REMOTE_URL"
-    echo "      ref: main"
+    echo "      ref: $(hooks_pin_ref)"
     echo "      refetch_frequency: 24h"
     echo "      configs: [hooks/lefthook-base.yml]"
   elif [[ -f "$cfg_file" ]]; then
     # already wired: keep the file, it may hold the repo's own migrated jobs
     note "-> $(basename "$cfg_file") already references the central hooks -- left as is"
+    local cur latest
+    cur="$(cfg_pinned_ref "$cfg_file")"; latest="$(latest_hooks_tag)"
+    if [[ -n "$cur" && -n "$latest" && "$cur" != "$latest" ]]; then
+      note "-> hooks pinned to $cur, latest is $latest -- move it with: flowkit upgrade --repin"
+    fi
   else
     write_remotes_config "$cfg_file"
   fi

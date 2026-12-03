@@ -32,6 +32,9 @@ git -C "$FF_REMOTE" init -q -b main
 git -C "$FF_REMOTE" add -A
 git -C "$FF_REMOTE" -c user.email=t@t.t -c user.name=t commit -q -m hooks
 export REMOTE_URL="$FF_REMOTE"
+# hooks-v* tags are read here too, so a tag in the real clone never pins a
+# fixture to a ref the offline remote lacks
+export HOOKS_TAG_SRC="$FF_REMOTE"
 
 
 PASS=0; FAIL=0
