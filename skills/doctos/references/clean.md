@@ -33,7 +33,7 @@ Executes all fixes identified in the audit.
 
 **File name conflicts:** If moving `ARCHITECTURE.md` from root to `docs/ARCHITECTURE/` but `docs/ARCHITECTURE/ARCHITECTURE.md` already exists: ask the user whether to merge, rename, or skip.
 
-**Published docs sites:** the guard is defined once, in SKILL.md AUDIT step 1a; when it fired, no move or rename under `docs/`.
+**Published docs sites:** the guard is defined once, in SKILL.md § Published-site guard; when it fired, no move or rename under `docs/`.
 
 **Non-markdown files in docs/:** Shell scripts (`.sh`), config files, images: these are fine. Only audit `.md` and `.txt` files.
 

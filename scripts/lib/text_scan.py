@@ -5,10 +5,14 @@ Word tiers and structure patterns come from the ```tiers and ```structures block
 references, read as written. Exit 0/1/2; 1 follows humanize's precision rule (TELL_WEIGHT).
 """
 import bisect
+import os
 import re
 import statistics
 import sys
 from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mdparse import Fences  # noqa: E402
 
 SPREAD_MIN = 0.35          # sentence-length coefficient of variation; human prose is usually > 0.45
 FINDING_WEIGHT = 6         # points per finding per 1000 words, capped
@@ -109,11 +113,9 @@ def alternation(rxs):
 def prose_of(raw):
     """Prose with code, tables, link targets and tags blanked; line count kept 1:1 with raw."""
     text = re.sub(r"\A---\n.*?\n---\n", lambda m: "\n" * m.group().count("\n"), raw, flags=re.S)
-    keep, fence = [], False
+    keep, fences = [], Fences()
     for ln in text.split("\n"):
-        if re.match(r"\s*(```|~~~)", ln):
-            fence = not fence; keep.append(""); continue
-        if fence or ln.lstrip().startswith("|"):
+        if fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
             keep.append(""); continue
         ln = re.sub(r"`[^`]*`", " ", ln)
         ln = re.sub(r"\]\([^)]*\)", "]", ln)

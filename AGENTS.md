@@ -17,7 +17,7 @@ other repos. The README has the list of skills and what each one does.
 | `hooks/` | `lefthook-base.yml` served to wired repos as a remote, plus the harness guards |
 | `evals/` | `claude plugin eval` cases: one folder per case, shared graders in `evals/_graders/` |
 | `FLOW_CLAUDE.md` | Session and PR rules that the installer links into every wired repo; they apply here too |
-| `template/SKILL.md` | Starting point for a new skill |
+| `template/` | Starting point for a new skill: `SKILL.md`, a reference, a behavior and a negative eval |
 | `docs/` | Guides, design notes, journal and tasks; structure declared in `.doctos.yml` |
 
 ## Rules
@@ -30,7 +30,9 @@ other repos. The README has the list of skills and what each one does.
 - **No em dashes** in any file or message, except inside `humanize`, where they are the subject,
   and the journal, which is a closed record.
 - **English** in skill bodies, code and docs. Spanish trigger phrases go in descriptions;
-  Spanish prose lives in its own reference or in `README.es.md`.
+  Spanish prose lives in its own reference or in `README.es.md`. Exception: the task files
+  (`docs/TASK_TODO.md`, `docs/TASK_COMPLETED/`) and the journal (`docs/JOURNAL/`) stay in the
+  owner's language, Spanish here; never translate them.
 - **Shell targets macOS bash 3.2**: no `mapfile`, no associative arrays; it has to pass
   shellcheck (the lint command is in the `## preship config` block of `CLAUDE.md`).
 - **Comments say why, not what**: at most three lines, none by default.

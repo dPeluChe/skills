@@ -9,7 +9,7 @@ description: >
   typos: "valida lint y build", "preship", "listo para merge?", "haz pr merge", "cierra este pr",
   "cerremos los prs", "hagamos elmerge", "valida y haz el pr", "haz commit y pr". Request-only:
   fire only when the user asks to validate or close work as a PR, never just because work
-  finished (offer standup). standup closes a session; preship closes one PR cycle.
+  finished (offer standup). Not standup (it closes a session; preship closes one PR cycle).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
 
@@ -19,12 +19,10 @@ Turns the user's dictated ritual (lint → build → review → PR → merge →
 mechanical flow. Every "done" claim carries its command and output; the report kills the
 "¿seguro? ¿ya todo?" round-trips.
 
-## Why this exists
-
-Corpus evidence (~250 sessions): the same ritual dictated in prose 5-8 messages per cycle,
-dozens of times; regressions shipped by skipping pre-push validation; branches created without
-being asked; PRs merged (or left open) against the user's standing instruction for that repo;
-real secrets (PATs, DB passwords, cloud keys) pasted into diffs and chats.
+| Load | When |
+|---|---|
+| `references/config.md` | The `## preship config` block is missing or incomplete, or a key's meaning is in doubt (schema, `merge_policy` scope, `required_proofs`, typecheck traps) |
+| `references/quality-pass.md` | Step 2, every run that reaches it |
 
 ## Preship and the built-in /ship
 
@@ -71,70 +69,17 @@ git branch --show-current              # on the branch I think I'm on?
 
 ## Config per repo (read from CLAUDE.md, fail loud on gaps)
 
-Read the repo's CLAUDE.md for a `## preship config` block. The legacy `## ship config` heading
-is read the same way (repos wired before the rename); flowkit stamps the new one. **Canonical
-format** (one schema so every repo writes it the same way; without it the skill falls back to
-detect-and-confirm):
+Read the repo's CLAUDE.md for a `## preship config` block (legacy heading `## ship config` is
+read the same way; flowkit stamps the new one). Schema and every key: `references/config.md`.
 
-```yaml
-# preship config
-lint: npm run lint
-build: NEXT_BUILD_DIR=.next-ci npm run build   # isolated variants welcome
-test: npm run test                              # omit if none
-merge_policy: auto                              # auto | ask (default ask)
-checks:                                         # extra cheap gates, run after typecheck
-  - flowkit docs-health
-required_proofs:
-  - when: "convex/mcp*"                         # glob over touched files
-    run: node scripts/mcp-smoke.mjs             # must exit 0 before merge
-loc_limit: 500
-simplify: 500   # run /simplify only if changed LOC > N (off = only on request)
-reviewer: <github-handle>                       # team repos only
-release_prefix: "STAGING RELEASE:|PROD RELEASE:" # only where applicable
-branch_cleanup: delete                          # delete | keep | ask
-deploy_check: curl -fsS https://app.example/version   # optional shell command: what runs
-hooks_skip:                                     # conscious git-hook gaps (flowkit verify
-  pre-push: "CI runs the same lint on every push"  # reports ok-skipped instead of failing)
-```
-
-Key semantics, with defaults only where safe:
-
-- `lint` / `build` / `test` / `typecheck` commands, **no safe default**: if absent, detect from
-  manifest scripts and CONFIRM with the user once; never guess silently. Respect overrides like
-  isolated build dirs (e.g. `NEXT_BUILD_DIR=.next-ci npm run build`; a normal build there kills
-  the user's running dev server). **A gate that passes without validating anything is a FALSE
-  GREEN, worse than no gate.** The classic trap: `npx tsc --noEmit` against a root `tsconfig.json`
-  that is a project-references stub (`"files": []` + `"references"`) checks NOTHING and exits 0;
-  the real command is `tsc --noEmit -p tsconfig.app.json`. Worse, `tsc -b` and the framework
-  build only cover *referenced* projects; a sibling dir with its own tsconfig that the root
-  doesn't reference (`convex/`, `functions/`, `workers/`) is checked by none of them, so the
-  repo ships green with that code broken (it surfaces only at deploy). Chain a `-p` per
-  unreferenced sibling: `tsc -b --noEmit && tsc --noEmit -p convex/tsconfig.json`. When first
-  wiring a repo's `typecheck:` (or any gate), confirm it FAILS on a real error in EACH area
-  before trusting its green; a check you have never seen go red has not been verified.
-- `merge_policy: auto | ask`, default **ask**. `auto` = merge immediately once ALL gates and
-  required proofs pass (the user's standing instruction in some solo repos: "no dejes los prs
-  abiertos"). `ask` = draft → show exactly what will run → explicit OK → execute. Team repos and
-  supervised flows are `ask` even if the session feels fluid.
-  **Scope honesty**: merge_policy binds ONLY preship when invoked; nothing stops a web
-  merge or `gh pr merge` outside it. It is the reminder, not the lock. The lock is server-side
-  branch protection (Settings → Branches → require PR + approval); recommend it once per
-  supervised repo. Enforcement scale in one line:
-  memory < tool-read config < server-side protection < compiler invariant.
-- `checks`: a list of extra commands, each must exit 0 (docs-health, an env drift script, a
-  task-key check). `flowkit gate` runs them after lint and typecheck, CI included.
-- `required_proofs`: per-repo/per-area field tests that must pass BEFORE merge regardless of
-  policy (e.g. "convex/mcp* touched → run scripts/mcp-smoke.mjs, exit 0"). Heavier flows declare
-  heavier proofs; a green build is not proof that the feature works. `flowkit gate --full` (or
-  `--proofs`) runs each one whose `when` glob matches a file changed on the branch or in the
-  working tree; a proof without `when` always runs.
-- `loc_limit` (default 500) · `simplify` (default 500; `off` = only on request) ·
-  `reviewer` (team repos) · `release_prefix` rules ·
-  `branch_cleanup: delete | keep | ask` (default ask) · `deploy_check` (optional; Step 6 and
-  deploy-doctor read it).
-- `hooks_skip`: nested map of git hooks this repo consciously does not run, with the reason
-  (`flowkit hooks --verify` reports them as ok-skipped instead of failing forever). The
-  one-line `hooks_skip: pre-push: "reason"` form is also accepted.
+- `lint` / `build` / `test` / `typecheck` have **no safe default**: if absent, detect from
+  manifest scripts and CONFIRM with the user once; never guess silently.
+- **A gate that passes without validating anything is a FALSE GREEN, worse than no gate.**
+  When first wiring a repo's `typecheck:` (or any gate), confirm it FAILS on a real error in
+  EACH area before trusting its green; a check you have never seen go red has not been
+  verified.
+- `merge_policy` defaults to **ask**, and team repos and supervised flows are `ask` even if
+  the session feels fluid; Step 5 says what each value does.
 
 ## Step 1: Pre-gates (mechanical; any failure = stop with report)
 
@@ -183,47 +128,10 @@ after a red one; use it when flowkit is installed and read its lines into the ev
 
 ## Step 2: Quality pass
 
-Invoke `/simplify` on the diff (the user's recurring "¿algo que optimizar/mejorar?"
-formalized) only when the diff exceeds the `simplify` threshold (default 500 changed lines;
-`off` = never automatically). Below the threshold, run it only on explicit request. Apply what
-it finds or record why not. Future: per-area importance thresholds (e.g. anything touching
-auth), noted as an evolution, not implemented.
-
-**Lint health on the diff (JS/TS/React repos).** Run `flowkit lint-health` and read it against
-the DIFF, not the whole tree: a NEW blanket `eslint-disable` (no rule named), or a rule newly
-turned `off`/`0` in the eslint config, is a finding; that is a gate the diff just switched off
-(a false green). A **scoped, reasoned** disable the diff adds
-(`/* eslint-disable <rule> -- why */`) is fine and never a finding. Pre-existing holes in
-untouched files are advisory only; do not block the PR on them (note them for a task if worth
-it). When a diff turns a rule off, `flowkit lint-health --measure '<rule>'` quantifies what that
-now hides. The check never auto-fixes and never blocks a commit; it informs the report.
-
-**Lockfile changed → run `flowkit lint-health --canary`.** If the diff touches a lockfile
-(`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, …), a dependency bump may have silently
-shifted lint/typecheck coverage with no code change; an upgrade can unscope a preset and stop a
-whole extension from being linted. The canary plants a violation per extension and confirms the
-gate still catches it (or surfaces a parse error). A green lint proves nothing if a dep bump
-quietly stopped the linter from reaching those files.
-
-**Tests in the diff (always).** Two checks, both from field failures, not theory. (1) Every
-test the diff ADDS must fail when the thing it guards breaks: read the assertion, or flip the
-fixture once and watch it go red. A check that only looks at an exit code, or greps a substring
-that also matches the negative ("no leaks found" contains "leaks found"), passes forever and
-proves nothing. (2) A `fix` commit with no test change is a finding unless the message says why
-(no harness, not reproducible, covered by an existing test named there). The regression test is
-what stops the same bug from shipping twice, and it tends to pay for itself within a PR.
-
-**Comment hygiene (always, regardless of the simplify threshold).** Scan the diff for comment
-blocks longer than ~3 lines that narrate the logic. Reduce each to a terse WHY reference; if
-the explanation is worth keeping, move it to the repo's docs/ and leave a one-line pointer in
-the code (route to `/doctos` when the content is large enough to need placement).
-
-**Language: code in English (always).** English is the codebase's base language. Read the diff
-for **file names, identifiers (functions, variables) and comments** the change introduces in
-another language (`calcularFactura` → `computeInvoice`, a Spanish comment → English + terse).
-This is a **judgment call, not a grep**: domain terms, proper nouns and established names in the
-repo are fine; the target is NEW code drifting off English. Flag it in the report; never rewrite
-someone's code silently.
+Load `references/quality-pass.md` and run each check on the diff: `/simplify` over the
+`simplify` threshold, lint health on the diff (`flowkit lint-health`; `--canary` when a
+lockfile changed), tests the diff adds or a `fix` without one, comment hygiene, and code in
+English. Findings go in the report.
 
 ## Step 3: Bookkeeping
 

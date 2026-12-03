@@ -8,8 +8,8 @@ description: >
   misbehaves: "no jala el deploy", "sigue igual", "no se ejecuto en coolify", "address already
   in use", "el server no levanta", "revisa si hay algo raro", pasted deploy/startup logs,
   "/deploy-doctor". The user almost never types the slash: trigger from informal prose and
-  typos, and from raw logs pasted with frustration. Disambiguation: this is for INFRA/runtime
-  (deploys, ports, env, services, stale builds). Plain code bugs follow normal debugging; preship
+  typos, and from raw logs pasted with frustration. For INFRA/runtime only (deploys, ports,
+  env, services, stale builds). Not plain code bugs (normal debugging); preship
   invokes deploy-doctor when a post-merge release fails its verification.
 allowed-tools: Read, Glob, Grep, Bash, Edit
 ---

@@ -2,6 +2,15 @@
 
 Copy-paste templates used by INIT and ARCHIVE modes. Adapt project name and language to the project.
 
+## Contents
+
+- TASK_TODO.md (fresh setup)
+- TASK_COMPLETED/README.md
+- Rich session-based archive format (optional)
+- Archive entry format (ARCHIVE writes this to YYMM.md)
+- Task date format
+- Archive entry rules
+
 ## TASK_TODO.md (fresh setup)
 
 ```markdown
