@@ -188,6 +188,7 @@ else nope "ui-scan: field feedback cases (see $TMP/us9.log)"; fi
 # the id hashes the match, so editing the rest of the line keeps it; a repeat gets its own id
 UI5="$TMP/ui-stable"; make_repo "$UI5"; mkdir -p "$UI5/src"
 printf 'export const B = () => <div className="absolute blur-3xl dark:bg-primary-900/20" />;\nexport const C = () => <div className="blur-3xl" />;\n' > "$UI5/src/Blob.tsx"
+printf 'export const D = () => <p style={{ color: "#333" }}>a</p>;\nexport const E = () => <p style={{color:"#333"}}>b</p>;\n' > "$UI5/src/Ink.tsx"
 git_t "$UI5" add -A; git_t "$UI5" commit -qm init
 "$FLOWKIT" ui-scan "$UI5" > "$TMP/us10.log" 2>&1
 sed -i.bak 's| dark:bg-primary-900/20||' "$UI5/src/Blob.tsx" && rm -f "$UI5/src/Blob.tsx.bak"
@@ -197,3 +198,6 @@ a="$(grep -oE 'UI-05-[0-9a-f]{6}' "$TMP/us10.log" | sort | tr '\n' ' ')"; b="$(g
 if [[ -n "$a" && "$a" == "$b" && "$(wc -w <<<"$a")" -eq 2 ]]; then
   ok "ui-scan: ids survive an edit elsewhere on the line; two identical matches keep two ids"
 else nope "ui-scan: unstable ids (before: $a, after: $b)"; fi
+if [[ "$(grep -c 'UI-26-.*Ink.tsx' "$TMP/us10.log")" -eq 2 ]]; then
+  ok "ui-scan: matches that differ only in spaces keep two ids"
+else nope "ui-scan: whitespace twins collapsed (see $TMP/us10.log)"; fi

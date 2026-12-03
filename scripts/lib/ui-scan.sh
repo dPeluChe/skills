@@ -59,10 +59,11 @@ run_ui_scan() {
   # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
   # a repeat of the same match in the same file gets its ordinal.
   _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
-    local key="$1|$2|${6:-$5}" k=1 fid
+    local basis="${6:-$5}" k=1 fid key
+    basis="${basis//[[:space:]]/}"; key="$1|$2|$basis"
     while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
     keys+="$key#$k"$'\n'
-    if (( k == 1 )); then fid="$1-$(_ui_hash "$2|${6:-$5}")"; else fid="$1-$(_ui_hash "$2|${6:-$5}|$k")"; fi
+    if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
     [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
     [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); return; }
     local t="${5#"${5%%[![:space:]]*}"}"
