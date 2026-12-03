@@ -63,8 +63,8 @@ might not do on its own. Three kinds per skill:
 | Negative trigger | `tool_used: Skill` with `max: 0, arm: both` | a sibling's phrase must not fire it; delta is 0 by design |
 
 **Read-only cases** (a review or audit that must change nothing) carry the tag `read-only`
-and link three shared guards: `no-edit.md`, `no-write.md` (or a scoped pair when the skill
-saves a report, like `ui-review-no-edit.md`) and `no-shell-writes.md` (sed -i, perl -i, `>` or
+and link three shared guards: `no-edit.md`, `no-write.md` (when the skill saves a report, a
+scoped Write guard like `ui-review-no-write.md`; any Edit still fails) and `no-shell-writes.md` (sed -i, perl -i, `>` or
 `>>` to a file, tee, mv, rm; temp dirs are fine). Where the fixture allows, add a final-state
 check: `no-new-commit.md` counts the reflog lines a one-commit fixture leaves, and a `regex`
 on a planted file (`target: {source: file, path: ...}`) proves the defect is still there.
