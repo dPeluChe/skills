@@ -82,14 +82,41 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     nope "upgrade --repin: rerun changed something (see $TMP/out.log)"
   fi
 
-  # a pin newer than this clone knows is never moved down
+  # a pin the tag list does not know is never moved down
   git -C "$PIN_SRC" tag -d hooks-v0.2.0 >/dev/null
   run_pin "$PIN_B" --upgrade --repin
-  if grep -q "which this clone does not have" "$TMP/out.log" \
+  if grep -q "which the tag list does not have" "$TMP/out.log" \
      && [[ "$(pin_of "$PIN_B")" == "hooks-v0.2.0" ]]; then
-    ok "upgrade --repin: stale clone never repins downward"
+    ok "upgrade --repin: a pin missing from the tag list is never moved down"
   else
     nope "upgrade --repin: downgraded or wrong message (see $TMP/out.log)"
+  fi
+
+  # the remote decides: a tag only in the local clone is never pinned
+  PIN_LOCAL="$TMP/pin-local"
+  git clone -q "$PIN_SRC" "$PIN_LOCAL"
+  git -C "$PIN_SRC" tag hooks-v0.3.0
+  git -C "$PIN_LOCAL" tag hooks-v9.9.9
+  PIN_C="$TMP/pin-localonly"; make_repo "$PIN_C"
+  ( cd "$PIN_C" && REMOTE_URL="$PIN_SRC" HOOKS_TAG_SRC="$PIN_LOCAL" \
+    AGENTS_SKILLS_DIR="$TMP/pin-agents" CLAUDE_SKILLS_DIR="$TMP/pin-claude" \
+    GIT_CONFIG_GLOBAL="$PIN_GCFG" bash "$INSTALL" --repo "$PIN_C" ) \
+    > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
+  if [[ "$(pin_of "$PIN_C")" == "hooks-v0.3.0" ]]; then
+    ok "hooks pin: a tag only in the local clone is not pinned while the remote answers"
+  else
+    nope "hooks pin: pinned '$(pin_of "$PIN_C")', expected the remote's hooks-v0.3.0 (see $TMP/out.log)"
+  fi
+  # offline: an unreachable remote falls back to the local clone's tags
+  PIN_D="$TMP/pin-offline"; make_repo "$PIN_D"
+  ( cd "$PIN_D" && REMOTE_URL="$TMP/no-such-remote" HOOKS_TAG_SRC="$PIN_LOCAL" \
+    AGENTS_SKILLS_DIR="$TMP/pin-agents" CLAUDE_SKILLS_DIR="$TMP/pin-claude" \
+    GIT_CONFIG_GLOBAL="$PIN_GCFG" bash "$INSTALL" --repo "$PIN_D" ) \
+    > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
+  if [[ "$(pin_of "$PIN_D")" == "hooks-v9.9.9" ]]; then
+    ok "hooks pin: unreachable remote falls back to the local clone's tags"
+  else
+    nope "hooks pin: offline fallback pinned '$(pin_of "$PIN_D")' (see $TMP/out.log)"
   fi
 
   run_pin "$TMP" --upgrade --repin

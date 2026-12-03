@@ -325,9 +325,9 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
     echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
   elif [[ "$cur" == "$latest" ]]; then
     echo "ok $name: hooks pinned to $latest (latest)"
-  elif [[ "$cur" == hooks-v* && -z "$(git -C "$HOOKS_TAG_SRC" tag -l "$cur")" ]]; then
-    # never repin downward from a stale clone
-    echo "! $name: hooks pinned to $cur, which this clone does not have (latest here: $latest) -- run: git pull in the skills clone"
+  elif [[ "$cur" == hooks-v* ]] && ! hooks_tag_exists "$cur"; then
+    # never repin downward on a tag list that does not know the current pin
+    echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
     UPGRADE_PENDING=1
   elif [[ "$REPIN" == 1 ]]; then
     if set_pinned_ref "$root/$cfg" "$latest"; then
@@ -353,7 +353,7 @@ run_upgrade() {
   # this skills clone vs its public remote -- report only, never pull. It runs
   # first: the fetch also brings the hooks-v* tags the pin report compares to
   local behind
-  if git -C "$REPO_DIR" fetch --quiet origin 2>/dev/null; then
+  if git -C "$REPO_DIR" fetch --quiet --tags origin 2>/dev/null; then
     behind="$(git -C "$REPO_DIR" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
     if [[ "$behind" == "0" ]]; then
       echo "ok skills repo: up to date with origin/main"

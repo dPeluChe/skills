@@ -159,8 +159,10 @@ where the chain picks them up. Missing wrappers fail the install with the culpri
 
 ### Pinning and promotion
 
-`flowkit hooks` writes `ref:` as the newest `hooks-v*` tag in your flowkit clone
-(`git tag -l 'hooks-v*' --sort=-v:refname`), never a moving branch. Before the first tag
+`flowkit hooks` writes `ref:` as the newest `hooks-v*` tag on the remote
+(`git ls-remote --tags --refs --sort=-v:refname`), never a moving branch. A tag that exists only
+in your local clone is never pinned; the local clone's tags are used only when the remote cannot
+be reached. Before the first tag
 exists it writes `ref: main` and prints one line saying so; `flowkit upgrade --repin` moves it
 once a tag lands.
 
@@ -174,7 +176,7 @@ Promoting a hooks change:
    (`hooks pinned to hooks-v0.1.0, latest is hooks-v0.2.0`, exit 1). `flowkit upgrade --repin`
    rewrites only the `ref:` line of our remotes item and refreshes the lefthook cache; commit
    the file if it is tracked. A rerun at the latest tag changes nothing, and a pin newer than
-   your clone knows is never moved down (pull the skills clone first).
+   the tag list does not have is never moved down.
 
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.

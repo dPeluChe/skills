@@ -20,8 +20,24 @@ check_tool_versions() {
   [[ "$missing" == 0 ]] || die "missing/outdated tools -- install them and re-run"
 }
 
-latest_hooks_tag() { # newest hooks-v* tag in the flowkit clone; empty before the first release
-  git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null | head -1
+# The remote decides: a tag only in the local clone would pin a ref consumers
+# cannot fetch. The local clone answers only when the remote is unreachable.
+latest_hooks_tag() { # newest hooks-v* tag; empty before the first release
+  local out
+  if out="$(git ls-remote --tags --refs --sort=-v:refname "$REMOTE_URL" 'hooks-v*' 2>/dev/null)"; then
+    printf '%s\n' "$out" | head -1 | sed 's|.*refs/tags/||'
+  else
+    git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null | head -1
+  fi
+}
+
+hooks_tag_exists() { # $1 = tag; same source order as latest_hooks_tag
+  local out
+  if out="$(git ls-remote --tags --refs "$REMOTE_URL" "refs/tags/$1" 2>/dev/null)"; then
+    [[ -n "$out" ]]
+  else
+    [[ -n "$(git -C "$HOOKS_TAG_SRC" tag -l "$1" 2>/dev/null)" ]]
+  fi
 }
 
 hooks_pin_ref() { # the ref new wiring pins: latest hooks-v* tag, else main
