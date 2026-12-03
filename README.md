@@ -46,17 +46,69 @@ Each skill's `SKILL.md` is the full spec. They work standalone.
 
 Small skills that hand work to each other, not one big skill:
 
-```
-  start             build                          ship                     after
-  kickoff           coding-standards               preship ──▶ /ship        deploy-doctor
-  grill             ui-review ◀── design-guide        └──▶ changelog
-                    humanize
-                    deps-review
-                    seo-review (landings)
+```mermaid
+flowchart LR
+  classDef skill fill:#eef4ff,stroke:#3b6fd8,color:#0b1f44
+  classDef file fill:#fff6e0,stroke:#c79a2b,color:#3d2c00
+  classDef ext fill:#f2f2f2,stroke:#888,color:#222,stroke-dasharray:4 3
 
-  standup (closing a session) ──▶ doctos, pm-tasks   findings routed as scoped work orders
-  kickoff, standup ──▶ docs/JOURNAL/                 dated logbook the next session reads
+  subgraph S1["1 · Start"]
+    direction TB
+    grill["<b>grill</b><br/>settle a vague idea"]
+    kickoff["<b>kickoff</b><br/>where the repo stands"]
+  end
+
+  subgraph S2["2 · Build"]
+    direction TB
+    design["<b>design-guide</b><br/>design-health"]
+    ui["<b>ui-review</b><br/>ui-scan"]
+    cs["<b>coding-standards</b><br/>floor-guard"]
+    deps["<b>deps-review</b><br/>deps-scan"]
+    hum["<b>humanize</b><br/>text-scan"]
+    seo["<b>seo-review</b><br/>seo-scan · seo-live"]
+  end
+
+  subgraph S3["3 · Ship"]
+    direction TB
+    pre["<b>preship</b><br/>gates + evidence"]
+    cl["<b>changelog</b><br/>fragment per PR"]
+    ship(["/ship · merge"])
+    dd["<b>deploy-doctor</b><br/>when the deploy fails"]
+  end
+
+  subgraph S4["4 · Close the session"]
+    direction TB
+    su["<b>standup</b><br/>delta + impact"]
+    doc["<b>doctos</b><br/>docs hygiene"]
+    pm["<b>pm-tasks</b><br/>task lifecycle"]
+  end
+
+  DESIGN[("DESIGN.md")]
+  FRAG[("changelog.d/")]
+  JOURNAL[("docs/JOURNAL/")]
+
+  grill -- decision record --> S2
+  kickoff -- what to work on --> S2
+  design -- writes --> DESIGN
+  DESIGN -- checked against --> ui
+  S2 -- PR ready --> pre
+  pre -- asks for --> cl
+  cl --> FRAG
+  pre --> ship
+  ship -. deploy breaks .-> dd
+  ship --> su
+  su -- routed findings --> doc
+  su -- routed findings --> pm
+  kickoff -- routed findings --> doc
+  su -- appends --> JOURNAL
+  JOURNAL -- read when resuming --> kickoff
+
+  class grill,kickoff,design,ui,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class DESIGN,FRAG,JOURNAL file
+  class ship ext
 ```
+
+Blue boxes are skills; the second line is what each does or the `flowkit` command that measures it. Yellow cylinders are the files they hand to each other. `/ship` is Claude Code's built-in command.
 
 - `grill` settles what to build; `kickoff` tells you where an existing project stands.
 - While building, `design-guide` writes the `DESIGN.md` that `ui-review` checks screens
