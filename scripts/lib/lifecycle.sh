@@ -374,7 +374,11 @@ run_upgrade() {
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
      && cwd_cfg="$(lefthook_cfg_file "$cwd_root")"; then
-    report_hooks_pin "$cwd_root" "$cwd_cfg"
+    # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
+    for cwd_cfg in lefthook.yml lefthook-local.yml; do
+      [[ -f "$cwd_root/$cwd_cfg" ]] && grep -qF "$(remote_key)" "$cwd_root/$cwd_cfg" \
+        && report_hooks_pin "$cwd_root" "$cwd_cfg"
+    done
     cwd_gitdir="$(git -C "$cwd_root" rev-parse --absolute-git-dir)"
     # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
     # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin

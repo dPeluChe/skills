@@ -8,10 +8,10 @@ else
   PV="$TMP/plugin-validate"; mkdir -p "$PV"
   (cd "$REPO_DIR" && git ls-files | tar -cf - -T - | tar -xf - -C "$PV")
   if claude plugin validate "$PV" --json > "$PV.json" 2>/dev/null; then
-    # allowed by design: the root CLAUDE.md is this repo's dev guide, and no version field so
-    # installs update on every commit (a pinned version only updates when the string changes)
+    # allowed by design: root CLAUDE.md is the dev guide; no version so installs follow every
+    # commit; bin/flowkit ships for Claude Code installs (claude.ai upload is not a target)
     extra="$(jq -r '[.manifest.warnings[]?, .contents[]?.warnings[]?]
-      | map(select(.path != "root" and (.path | test("version$")) == false)) | .[].message' "$PV.json")"
+      | map(select(.path != "root" and .path != "bin" and (.path | test("version$")) == false)) | .[].message' "$PV.json")"
     if [[ -z "$extra" ]]; then ok "plugin validate: no errors, no unexpected warnings"
     else nope "plugin validate: unexpected warnings: $(tr '\n' ';' <<<"$extra")"; fi
   else
