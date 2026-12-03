@@ -78,9 +78,10 @@ MD
 fi
 
 # FLOW_CLAUDE.md loads in every session of every wired repo: one line per rule, detail in the skills
+cap=1500
 flow_bytes="$(wc -c < "$REPO_DIR/FLOW_CLAUDE.md" | tr -d ' ')"
-if [[ "$flow_bytes" -le 1500 ]]; then
-  ok "FLOW_CLAUDE.md: $flow_bytes bytes, within the 1500-byte cap"
+if [[ "$flow_bytes" -le "$cap" ]]; then
+  ok "FLOW_CLAUDE.md: $flow_bytes bytes, within the $cap-byte cap"
 else
-  nope "FLOW_CLAUDE.md: $flow_bytes bytes, over the 1500-byte cap (move detail to the skill it points to)"
+  nope "FLOW_CLAUDE.md: $flow_bytes bytes, over the $cap-byte cap (move detail to the skill it points to)"
 fi

@@ -9,7 +9,7 @@ description: >
   typos: "valida lint y build", "preship", "listo para merge?", "haz pr merge", "cierra este pr",
   "cerremos los prs", "hagamos elmerge", "valida y haz el pr", "haz commit y pr". Request-only:
   fire only when the user asks to validate or close work as a PR, never just because work
-  finished (offer standup). standup closes a session; preship closes one PR cycle.
+  finished (offer standup). Not standup (it closes a session; preship closes one PR cycle).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
 

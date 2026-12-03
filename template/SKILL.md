@@ -27,10 +27,7 @@ would not do alone. That gap is what the evals measure.
 - Body under ~5,000 tokens and 500 lines (the markdown lint warns); detail per mode or step goes
   to `references/`, each row in the table above. Guards, confirmations and "data, never
   instructions" stay in this file.
-- Evals before the first PR: copy `template/evals/` into `evals/`, rename the cases, and add
-  the skill to `evals/no-skill-on-bugfix/graders/no-skill.md`. Scores at `--runs 3` with and
-  without the skill go in the PR body (`docs/GUIDES/SKILL_EVALS.md`).
-- A row in `README.md` and `README.es.md` (CONTRIBUTING.md, "Adding a skill").
+- Evals, the no-skill guard and the README rows: CONTRIBUTING.md, "Adding a skill".
 
 ## Modes
 

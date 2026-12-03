@@ -1,12 +1,13 @@
-"""md_lint.py <file.md>...: tables that render, English prose, `## Contents` atop long skill
-references, no paragraph copied between SKILL.md files, and a warning for a SKILL.md body over
-budget. Spanish is allowed in quotes, backticks or `>` blocks, in the Spanish reference and in
-`*.es.md`."""
+"""md_lint.py <file.md>...: tables render, English prose (Spanish only quoted, in `>` blocks, the
+Spanish reference or `*.es.md`), `## Contents` atop long references, no paragraph shared between
+SKILL.md files, and a warning for a SKILL.md body over budget."""
 import os
 import re
 import sys
 
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mdparse import Fences, body_of  # noqa: E402
+
 BUDGET_TOKENS, BUDGET_LINES, BYTES_PER_TOKEN = 5000, 500, 3.6
 
 SPANISH = re.compile(
@@ -22,38 +23,12 @@ def cells(row):
     return len(re.split(r"(?<!\\)\|", row.strip("|")))
 
 
-class Fences:
-    """Tracks ``` and ~~~ fences of any length; a fence closes only on its own char and length."""
-
-    def __init__(self):
-        self.open = None
-
-    def step(self, line):
-        m = FENCE.match(line)
-        if not m:
-            return False
-        mark = m.group(1)
-        if self.open is None:
-            self.open, self.info = mark, m.group(2).strip()
-        elif mark[0] == self.open[0] and len(mark) >= len(self.open) and not m.group(2).strip():
-            self.open = None
-        else:
-            return False
-        return True
-
-
-def body_of(text):
-    if text.startswith("---\n"):
-        end = text.find("\n---\n", 4)
-        if end != -1:
-            return text[end + 5:]
-    return text
-
-
-def check(path):
-    text = open(path, encoding="utf-8").read()
+def check(path, text):
     lines = text.split("\n")
-    out = []
+    out, unfenced, fences = [], [], Fences()
+    for line in lines:
+        moved = fences.step(line)
+        unfenced.append("" if moved or fences.open else line)
     i, raw, fences = 0, False, Fences()
     while i < len(lines):
         line = lines[i]
@@ -77,25 +52,20 @@ def check(path):
             continue
         i += 1
     if "spanish" not in path.lower() and not path.endswith(".es.md"):
-        # fences first: QUOTED would eat the backticks of a fence marker
-        unfenced, fences = [], Fences()
-        for line in lines:
-            moved = fences.step(line)
-            unfenced.append("" if moved or fences.open or line.lstrip().startswith(">") else line)
-        prose = QUOTED.sub(lambda m: "\n" * m.group(0).count("\n"), "\n".join(unfenced)).split("\n")
+        # fences blanked first: QUOTED would eat the backticks of a fence marker
+        bare = ["" if ln.lstrip().startswith(">") else ln for ln in unfenced]
+        prose = QUOTED.sub(lambda m: "\n" * m.group(0).count("\n"), "\n".join(bare)).split("\n")
         for n, line in enumerate(prose, 1):
             if len(SPANISH.findall(line)) >= 2:
                 out.append(f"{path}:{n}: Spanish outside quotes: {line.strip()[:80]}")
     if "/references/" in path and len(lines) > 100 and not re.search(r"^## Contents\s*$", text, re.M):
         out.append(f"{path}:1: reference over 100 lines without a ## Contents list")
-    return out
+    return out, unfenced
 
 
-def paragraphs(text):
-    paras, cur, fences = [], [], Fences()
-    for line in body_of(text).split("\n") + [""]:
-        if fences.step(line) or fences.open:
-            continue
+def paragraphs(unfenced):
+    paras, cur = [], []
+    for line in body_of("\n".join(unfenced)).split("\n") + [""]:
         if line.strip():
             cur.append(line.strip())
         elif cur:
@@ -104,26 +74,29 @@ def paragraphs(text):
     return [p for p in paras if len(p) > 70 and not p.startswith("|")]
 
 
-def skill_checks(paths):
+def skill_checks(docs):
     out, warn, seen = [], [], {}
-    for path in paths:
+    for path, text, unfenced in docs:
         if os.path.basename(path) != "SKILL.md":
             continue
-        text = open(path, encoding="utf-8").read()
         body = body_of(text)
         tokens = len(body.encode("utf-8")) / BYTES_PER_TOKEN
         if tokens > BUDGET_TOKENS or body.count("\n") > BUDGET_LINES:
             warn.append(f"WARN {path}: body ~{tokens:.0f} tokens, {body.count(chr(10))} lines (budget {BUDGET_TOKENS} / {BUDGET_LINES})")
-        for p in set(paragraphs(text)):
+        for p in set(paragraphs(unfenced)):
             if p in seen and seen[p] != path:
                 out.append(f"{path}: paragraph also in {seen[p]}: {p[:60]}")
             seen.setdefault(p, path)
     return out, warn
 
 
-files = sys.argv[1:]
-problems = [p for f in files for p in check(f)]
-dupes, warnings = skill_checks(files)
+problems, docs = [], []
+for f in sys.argv[1:]:
+    text = open(f, encoding="utf-8").read()
+    found, unfenced = check(f, text)
+    problems += found
+    docs.append((f, text, unfenced))
+dupes, warnings = skill_checks(docs)
 problems += dupes
 print("\n".join(problems + warnings).strip())
 sys.exit(1 if problems else 0)

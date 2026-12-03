@@ -117,13 +117,12 @@ What it sets up and why: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
 wired repo's `CLAUDE.md`: changes go through a PR with evidence, files stay small, existing code
 is reused before new code is written. It loads in every session of every wired repo, so each
 rule is one line that points to the skill holding the detail (`coding-standards` rule ids CS-xx,
-`ui-review` ids UI-xx); the suite caps the file at 1,500 bytes.
+`ui-review` ids UI-xx), and the suite caps its size.
 
 ## Documentation
 
 Structure declared in [`.doctos.yml`](./.doctos.yml), index in [docs/README.md](./docs/README.md).
-Guides and design notes are in English; the task files (`TASK_TODO.md`, `TASK_COMPLETED/`) and
-the journal (`JOURNAL/`) are in the owner's language, Spanish here.
+Which language each part of `docs/` uses: [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 | Where | What |
 |---|---|
@@ -156,7 +155,7 @@ Patterns, not copied content.
 
 ## Writing your own
 
-Start from [`template/`](./template/) (a `SKILL.md`, a reference and an eval skeleton) and the
+Start from [`template/`](./template/) (what it holds: [CONTRIBUTING.md](./CONTRIBUTING.md#adding-a-skill)) and the
 [authoring checklist](./docs/GUIDES/SKILL_AUTHORING.md). What has held up in practice:
 
 - The `description` says what the skill does and **when it fires**, with the exact phrases a user would type, typos included.

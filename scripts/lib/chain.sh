@@ -23,6 +23,7 @@ skill_meta_problems() { # $1 = skill dir; prints one problem per line, nothing w
   elif (( ${#desc} > 1024 )); then echo "description ${#desc} chars > 1024 (the skill listing truncates it)"
   fi
   [[ "$desc" == *[\<\>]* ]] && echo "description has < or > (no XML tags; the listing escapes them)"
+  [[ "$desc" =~ (^|[.\;][[:space:]])Not[[:space:]] ]] || echo "description has no 'Not <sibling> (...)' clause"
   grep -q '^allowed-tools:' <<<"$fm" || echo "no allowed-tools"
   if grep -q $'\xe2\x80\x94' <<<"$fm"; then echo "em dash in frontmatter"; fi
   # progressive disclosure only works if every reference is routed from SKILL.md and exists
