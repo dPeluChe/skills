@@ -48,7 +48,11 @@ luxury = field L at most 0.25, gold H 80 to 95, C 0.10 to 0.14; natural = H 60 t
 ## Typography
 
 - Pick the family from the World (what its signs, papers and screens use). Write down the
-  first family that comes to mind and discard it: it is everyone's default.
+  first family that comes to mind and discard it: it is everyone's default. For a landing,
+  never seed with one of the faces agents always pick (Inter, Geist, Space Grotesk, Instrument
+  Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat and the rest of
+  ui-review's UI-32): propose two or three Google Fonts faces, each with the reason it fits
+  this brand, and let the owner choose. The reason goes in Typography.
 - One family, or two that are clearly different. Check `tabular-nums`, weights 400 and 500, and
   the language's glyphs (accents, ñ) before choosing.
 - At most 5 sizes per screen. Starting scale: meta 12/16, secondary 13 to 14/20, body 14 to

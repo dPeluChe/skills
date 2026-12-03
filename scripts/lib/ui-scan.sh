@@ -33,6 +33,7 @@ UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|styl
 UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
 UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
+UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(Inter|Geist|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree)\b|\b(Inter|Geist|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree)\b[^;]*(next/font/google|@fontsource)
 RULES
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files

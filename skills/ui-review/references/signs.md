@@ -53,6 +53,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
 | UI-30 | Horizontal scroll area with a visible scrollbar (`overflow-x-auto`) | friction | wrap into rows or a grid; a carousel hides its bar and has arrows or dots; a wide table stacks rows as cards on phones. See **Scrolling** below |
 | UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
+| UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 
 ## Auto, needs the rendered page
 
@@ -102,6 +103,16 @@ Each needs a location and a reason in the finding.
   and fits, a panel grows with its content, and a modal that needs to scroll wants to be a
   page or a step. Real exceptions are few and get a waiver: a chat transcript, a log or code
   viewer, the option list of a select or combobox.
+- **Typography.** On a landing, the font is the first thing that says whose page it is, and
+  the defaults (UI-32) say nobody's. Choose from Google Fonts by what the brand is: its trade,
+  its place, its era, the material it works with, the tone it talks in. Say that reason in
+  one line in DESIGN.md's Typography section; "clean and modern" is not a reason. Look past
+  the most popular page of the catalog, pair one display face with one text face that are
+  clearly different, and check the weights you use, Spanish glyphs (accents, ñ, ¿ ¡) and
+  `tabular-nums` before choosing. A serif italic for one accent word in the hero is its own
+  tell. An app's UI can keep Inter or the system stack: there the font should disappear, so
+  it is polish, not friction. Never propose a fixed replacement list: it becomes the next
+  default.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty
@@ -130,5 +141,5 @@ Each needs a location and a reason in the finding.
 
 ## Not signs on their own
 
-Bento grids, dark mode, a single gradient with a job, Inter or any named font, weights 400
-to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
+Bento grids, dark mode, a single gradient with a job, Inter or the system stack inside an
+app's UI, weights 400 to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
