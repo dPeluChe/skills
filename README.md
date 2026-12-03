@@ -8,7 +8,7 @@ I run ~80 repos as a solo builder plus a small studio ([Iteris](https://iteris.t
 skills exist because I use them every day to keep that manageable. If a skill is here, it
 earned its place in my actual workflow first.
 
-The repo ships three things: thirteen **skills**, **flowkit** (the CLI that installs and wires
+The repo ships three things: fourteen **skills**, **flowkit** (the CLI that installs and wires
 them), and the **git hooks** flowkit serves to every repo you point it at.
 
 ## Skills
@@ -23,6 +23,7 @@ Ordered by when you reach for them: starting, building, shipping, and keeping th
 | [`design-guide`](./skills/design-guide/) | The project's design guide as `DESIGN.md` in the open design.md format: tokens taken from the code (or seeded before any code), the direction, and the Stop using and Preferences lists, checked against the code with `flowkit design-health` |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and the look of default-generated screens, in three layers: `flowkit ui-scan` with stable finding ids, the rendered page at phone and desktop widths, and judgment against `DESIGN.md`. Broken before polish |
 | [`humanize`](./skills/humanize/) | Prose that reads as written by its author: measured with `flowkit text-scan` before and after, edits drafts or only audits them, English and Spanish. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
+| [`seo-review`](./skills/seo-review/) | Whether a landing can be found by search engines and quoted by AI answer engines: `flowkit seo-scan` on the built site (titles, canonical, hreflang, JSON-LD, robots and sitemap, AI search bots, empty JS shells), the live site's headers and redirects, and judgment on what each page says. Keeps AI-search claims to what studies measured; hands off-site work to the owner |
 | [`deps-review`](./skills/deps-review/) | What dependencies and the app surface can cost you: lockfiles, install scripts, sources, advisories, keys shipped to the browser, billed APIs with no spend cap, SMS with no rate limit, a missing privacy page. Measured with `flowkit deps-scan`; every check ends clean, flagged or not assessed |
 | [`preship`](./skills/preship/) | The gates before a PR: repo and branch identity, lint, build, tests, file size, secret scan, a quality pass and an evidence table. Then hands off to Claude Code's built-in `/ship`, or opens the PR and merges per repo policy where that is not available |
 | [`changelog`](./skills/changelog/) | A CHANGELOG written for the people who use the product: one fragment per PR in `changelog.d/`, folded into one section per release with the version and each line's PR read from git (`flowkit changelog`) |
@@ -51,6 +52,7 @@ Small skills that hand work to each other, not one big skill:
   grill             ui-review ◀── design-guide        └──▶ changelog
                     humanize
                     deps-review
+                    seo-review (landings)
 
   standup (closing a session) ──▶ doctos, pm-tasks   findings routed as scoped work orders
   kickoff, standup ──▶ docs/JOURNAL/                 dated logbook the next session reads
@@ -58,7 +60,8 @@ Small skills that hand work to each other, not one big skill:
 
 - `grill` settles what to build; `kickoff` tells you where an existing project stands.
 - While building, `design-guide` writes the `DESIGN.md` that `ui-review` checks screens
-  against, `coding-standards` and `deps-review` check the code, and `humanize` checks the prose.
+  against, `coding-standards` and `deps-review` check the code, `humanize` checks the prose, and
+  `seo-review` checks that a landing can be found and quoted.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
 - Findings that `kickoff` and `standup` route to `doctos` and `pm-tasks` are scoped work orders:
@@ -95,7 +98,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all thirteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all fourteen skills, one plugin
 ```
 
 ## Git hooks

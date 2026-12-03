@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:kickoff|doctos|pm-tasks|standup|preship|humanize|deploy-doctor|coding-standards|changelog|design-guide|ui-review|deps-review|grill)"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:kickoff|doctos|pm-tasks|standup|preship|humanize|deploy-doctor|coding-standards|changelog|design-guide|ui-review|deps-review|seo-review|grill)"'
 min: 0
 max: 0
 arm: both

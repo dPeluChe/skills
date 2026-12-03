@@ -18,7 +18,7 @@ work done. The same sign weighs differently on each, and some checks only belong
 | Font (UI-32) | friction: the face carries the brand | polish: Inter or the system stack is fine; the font should disappear |
 | Motion | suggested: one signature moment, below | only in answer to an action; nothing enters on load or scroll |
 | Lighthouse, react-doctor | measured, below | not a gate; measure a slow screen only when asked |
-| SEO and `llms.txt` | one `h1` with the page's subject, headings in order, title and meta description per page, `alt` on content images, Open Graph image, JSON-LD, sitemap and robots, a `/llms.txt` saying what the site offers and where its key pages are | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
+| SEO and AI search | the seo-review skill (`flowkit seo-scan` on the build) | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
 | Density | generous spacing, one idea per section | dense: zebra tables, pagination, sticky headers, filters that persist |
 | States (UI-23, UI-24, skeletons) | rare: a form's success and error; a table on a landing is a picture of one, so UI-23 and UI-24 there go to Dropped (or mark it `aria-hidden`) | required on every data view |
 | Cards and strips (UI-28, UI-29) | friction | stat cards are fine when each shows a real number |

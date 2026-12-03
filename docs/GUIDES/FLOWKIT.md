@@ -34,6 +34,8 @@ flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets
 flowkit deps-scan [path]  # offline: lockfiles, install scripts, non-registry sources, client-bundle
                      # secrets, remote fonts, privacy page; questions for billed APIs and SMS;
                      # lists what it could not assess (advisories, canary) (exit 0/1/2)
+flowkit seo-scan [path]  # the built site (dist/, out/...): titles, h1, canonical, hreflang, JSON-LD,
+                     # robots/sitemap, AI search bots, OG, alt, empty JS shells (exit 0/1/2)
 flowkit workspace-health  # a root repo that indexes sub-repos: root ignores them, repos.txt
                      # matches the clones and their remotes, .workspace-allowed, lock-root job,
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)
@@ -69,7 +71,7 @@ that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION p
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all thirteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all fourteen skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)
