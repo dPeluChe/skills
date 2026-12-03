@@ -92,12 +92,18 @@ run_ui_scan() {
   fi
 
   local -a tbl=()
-  while IFS= read -r f; do tbl+=("$f"); done < <(grep -lE '<(table|tbody)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
+  # data tables only: a <table> fed by .map(), or a HeroUI/NextUI <Table> (zebra and empty
+  # state are props there); a static <table> is layout, and a project kit's <Table> is checked
+  # in the kit's own file
+  while IFS= read -r f; do
+    if grep -qE '@(heroui|nextui-org)/' "$f"; then tbl+=("$f")
+    elif grep -qE '<(table|tbody)[[:space:]>]' "$f" && grep -qE '\.map\(' "$f"; then tbl+=("$f"); fi
+  done < <(grep -lE '<(table|tbody|Table)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
   if (( ${#tbl[@]} > 0 )); then
     while IFS= read -r f; do _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
     done < <(grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "${tbl[@]}" 2>/dev/null || true)
     while IFS= read -r f; do _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results"
-    done < <(grep -LiE 'EmptyState|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${tbl[@]}" 2>/dev/null || true)
+    done < <(grep -LiE 'EmptyState|emptyContent|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${tbl[@]}" 2>/dev/null || true)
   fi
 
   local -a grids=()

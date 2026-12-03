@@ -133,7 +133,12 @@ Each needs a location and a reason in the finding.
 - **Loading.** Views load with skeletons shaped like the content, built and checked with
   the view, not added later.
 - **Landing pages (SEO).** Exactly one `h1` per page with the page's subject, headings in
-  order, a title and meta description per page, `alt` on content images.
+  order, a title and meta description per page, `alt` on content images, an Open Graph image,
+  and a `/llms.txt` that tells AI assistants what the site offers and where its key pages are.
+  Landings only: an app's pages are `noindex` and need none of this (`surfaces.md`).
+- **Motion on a landing.** None at all reads as template as much as the same fade-up on every
+  section. Suggest one or two moves with a job from `surfaces.md`; in an app, motion only
+  answers an action.
 - **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
   An icon next to a label adds meaning or goes; one icon set, no emoji.

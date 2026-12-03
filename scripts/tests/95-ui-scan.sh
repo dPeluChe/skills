@@ -218,3 +218,23 @@ if grep -q 'UI-32-.*fonts.ts' "$TMP/us12.log" && grep -q 'UI-32-.*main.ts' "$TMP
    && grep -q 'UI-32-.*tailwind.config.ts' "$TMP/us12.log" && ! grep -qE 'base.css|Copy.tsx' "$TMP/us12.log"; then
   ok "ui-scan: default fonts flagged in next/font, geist/font, @fontsource, CSS and a multi-line Tailwind fontFamily (UI-32); a chosen face, inherit and prose are clean"
 else nope "ui-scan: UI-32 (see $TMP/us12.log)"; fi
+
+# tables: a HeroUI <Table> is checked through its props; a static <table> is layout
+UT="$TMP/ui-tables"; make_repo "$UT"; mkdir -p "$UT/src"
+cat > "$UT/src/Orders.tsx" <<'TSX'
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/react";
+export const O = ({ rows }) => <Table aria-label="Orders"><TableHeader><TableColumn>ID</TableColumn></TableHeader>
+  <TableBody items={rows}>{(r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>}</TableBody></Table>;
+TSX
+cat > "$UT/src/Invoices.tsx" <<'TSX'
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/react";
+export const I = ({ rows }) => <Table aria-label="Invoices" isStriped><TableHeader><TableColumn>ID</TableColumn></TableHeader>
+  <TableBody items={rows} emptyContent="No invoices yet">{(r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>}</TableBody></Table>;
+TSX
+printf 'export const P = () => <table><tbody><tr><td>Basic</td><td>9 USD</td></tr><tr><td>Pro</td><td>19 USD</td></tr></tbody></table>;\n' > "$UT/src/Pricing.tsx"
+git_t "$UT" add -A; git_t "$UT" commit -qm init
+"$FLOWKIT" ui-scan "$UT" > "$TMP/us13.log" 2>&1
+if grep -q 'UI-23-.*Orders.tsx' "$TMP/us13.log" && grep -q 'UI-24-.*Orders.tsx' "$TMP/us13.log" \
+   && ! grep -qE 'Invoices.tsx|Pricing.tsx' "$TMP/us13.log"; then
+  ok "ui-scan: a HeroUI table without isStriped/emptyContent is flagged (UI-23/24); with them, and a static layout table, clean"
+else nope "ui-scan: HeroUI and static tables (see $TMP/us13.log)"; fi
