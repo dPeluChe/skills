@@ -29,6 +29,38 @@ if [[ -x "$GG" ]]; then
     $'bash <<EOF\ngit commit --no-verify -m x\nEOF'
     $'cat <<EOF\nx\nEOF\ngit commit -n -m wip'
     "LEFTHOOK=0 git commit -m wip"
+    "git push origin +main"
+    "git push origin +HEAD:main"
+    "git push origin :old-branch"
+    "git push origin --delete old-branch"
+    "git push -d origin old-branch"
+    "git -c core.hooksPath=/dev/null commit -m wip"
+    "git -c core.hooksPath=/dev/null push"
+    "git -C repo -c core.hookspath=x push"
+    "git config core.hooksPath /dev/null"
+    "git config --local core.hooksPath=.nohooks"
+    "git config --unset core.hooksPath"
+    "git checkout -f main"
+    "git checkout --force"
+    "git restore ."
+    "git restore --staged --worktree -- ."
+    "git switch --discard-changes main"
+    "git switch -f main"
+    "git worktree remove --force ../wt"
+    "git branch --delete --force feature-x"
+    "git branch -d -f feature-x"
+    "git branch -Df feature-x"
+    "git -c \"core.hooksPath=/dev/null\" commit -m wip"
+    "git config core.hooksPath \"/dev/null\""
+    "git config core.hooksPath ''"
+    "git config --unset \"core.hooksPath\""
+    "git config unset core.hooksPath"
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m wip"
+    "git push origin \"+main\""
+    "git push origin ':old-branch'"
+    "git push -ud origin old-branch"
+    "git branch --force --delete feature-x"
+    "git branch -df feature-x"
   )
   gg_bad=0
   for cmd in "${GG_BLOCK[@]}"; do
@@ -51,6 +83,23 @@ if [[ -x "$GG" ]]; then
     $'cat <<-EOF\n\tgit push --force\n\tEOF\ngit status'
     "git status"
     "git checkout -- src/app.ts"
+    "git checkout -b feature-x"
+    "git checkout feature-x"
+    "git branch -d feature-x"
+    "git branch --delete feature-x"
+    "git restore src/app.ts"
+    "git switch main"
+    "git worktree remove ../wt"
+    "git push origin HEAD:main"
+    "git push -u origin feature-x"
+    "git config core.hooksPath"
+    "git config --get core.hooksPath"
+    "git -c user.name=x commit -m wip"
+    "git push -o title=\"a +b\" origin main"
+    "git branch -d a && git branch -f b main"
+    "gh pr create --body \"never run git -c core.hooksPath=/dev/null commit\""
+    "git config get core.hooksPath"
+    "gh pr create --body 'run git checkout -f now'"
     "ls -la"
     "npm run build --force"
   )
@@ -79,6 +128,12 @@ write_hook_json() { # $1 = file_path, $2 = content → PreToolUse(Write) JSON
 }
 edit_hook_json() { # $1 = file_path, $2 = new_string → PreToolUse(Edit) JSON
   python3 -c 'import json,sys;print(json.dumps({"tool_name":"Edit","tool_input":{"file_path":sys.argv[1],"new_string":sys.argv[2]}}))' "$1" "$2"
+}
+multiedit_hook_json() { # $1 = file_path, $2 = new_string of the 2nd edit
+  python3 -c 'import json,sys;print(json.dumps({"tool_name":"MultiEdit","tool_input":{"file_path":sys.argv[1],"edits":[{"old_string":"a","new_string":"b"},{"old_string":"c","new_string":sys.argv[2]}]}}))' "$1" "$2"
+}
+notebook_hook_json() { # $1 = notebook_path, $2 = new_source
+  python3 -c 'import json,sys;print(json.dumps({"tool_name":"NotebookEdit","tool_input":{"notebook_path":sys.argv[1],"new_source":sys.argv[2]}}))' "$1" "$2"
 }
 run_sg() { bash "$SG" > "$TMP/out.log" 2> "$TMP/err.log"; }
 
@@ -113,6 +168,14 @@ if [[ -x "$SG" ]]; then
     ok "secret-guard: clean content passes"
   else
     nope "secret-guard: clean content should pass"
+  fi
+
+  multiedit_hook_json "config.js" "key = \"$FAKE_AKIA\"" | run_sg; rc=$?
+  rc2=0; notebook_hook_json "nb.ipynb" "key = '$FAKE_AKIA'" | run_sg || rc2=$?
+  if [[ "$rc" -eq 2 && "$rc2" -eq 2 ]]; then
+    ok "secret-guard: a key in a MultiEdit edit or a NotebookEdit cell blocks"
+  else
+    nope "secret-guard: MultiEdit/NotebookEdit should block (rc=$rc, $rc2)"
   fi
 
   write_hook_json ".env" "FOO=bar" | run_sg; rc=$?
@@ -191,7 +254,7 @@ matchers = [e.get("matcher") for e in pre]
 ok = (
     d.get("model") == "opus"
     and "PostToolUse" in d.get("hooks", {})
-    and "Bash" in matchers and "Edit|Write" in matchers
+    and "Bash" in matchers and "Edit|Write|MultiEdit|NotebookEdit" in matchers
     and "$HOME/.agents/hooks-harness/git-guard.sh" in cmds
     and "$HOME/.agents/hooks-harness/secret-guard.sh" in cmds
 )
@@ -221,4 +284,21 @@ print("yes" if ok else "no")
   fi
 else
   nope "--harness: install exited non-zero (see $TMP/err.log)"
+fi
+
+# an install from before MultiEdit/NotebookEdit coverage is widened in place, not duplicated
+H_OLD="$HARNESS_TMP/settings-old.json"
+cat > "$H_OLD" <<'JSON'
+{ "hooks": { "PreToolUse": [
+  { "matcher": "Bash", "hooks": [{ "type": "command", "command": "$HOME/.agents/hooks-harness/git-guard.sh" }] },
+  { "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "$HOME/.agents/hooks-harness/secret-guard.sh" }] }
+] } }
+JSON
+if AGENTS_HOOKS_DIR="$HARNESS_TMP/hooks-harness" CLAUDE_SETTINGS_FILE="$H_OLD" \
+     bash "$REPO_DIR/scripts/install.sh" --harness > "$TMP/out.log" 2> "$TMP/err.log" \
+   && [[ "$(python3 -c 'import json,sys;print(",".join(e["matcher"] for e in json.load(open(sys.argv[1]))["hooks"]["PreToolUse"]))' "$H_OLD")" \
+         == "Bash,Edit|Write|MultiEdit|NotebookEdit" ]]; then
+  ok "--harness: an old Edit|Write secret-guard entry is widened to MultiEdit|NotebookEdit, not duplicated"
+else
+  nope "--harness: legacy secret-guard matcher not migrated (see $H_OLD)"
 fi

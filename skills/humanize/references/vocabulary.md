@@ -14,8 +14,8 @@ each quarter and move words between tiers as their signal changes.
 **Words are the rotating layer; structure is the durable one.** The word lists expire because
 vocabulary follows whatever model is in fashion. The structural patterns (binary contrast,
 additive escalation, rule of three, false agency, fake-profound kicker) do NOT expire, because
-they come from how models are trained, not from trendy words. Treat the patterns table in
-`SKILL.md` as the primary signal and these lists as the secondary layer. If you ever build a
+they come from how models are trained, not from trendy words. Treat the patterns (SKILL.md's
+table and `references/patterns.md`) as the primary signal and these lists as the secondary layer. If you ever build a
 linter, invest in the structures first; a single structural rule ("no rule-of-three") does more
 work than any ten words.
 

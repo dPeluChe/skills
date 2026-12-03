@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse hook (Edit|Write): blocks writing secrets via gitleaks (central config)
+# PreToolUse hook (Edit|Write|MultiEdit|NotebookEdit): blocks writing secrets via gitleaks (central config)
 # or a regex fallback, and .env* targets except templates. exit 2 + stderr = block.
 set -uo pipefail
 
@@ -25,18 +25,12 @@ try:
 except Exception:
     sys.exit(0)
 ti = d.get("tool_input", {})
-parts = [ti[k] for k in ("content", "new_string") if isinstance(ti.get(k), str) and ti[k]]
+parts = [ti[k] for k in ("content", "new_string", "new_source") if isinstance(ti.get(k), str) and ti[k]]
+parts += [e["new_string"] for e in ti.get("edits") or [] if isinstance(e, dict) and isinstance(e.get("new_string"), str)]
 with open(sys.argv[1], "w") as f:
     f.write("\n".join(parts))
-print(ti.get("file_path", ""))
+print(ti.get("file_path") or ti.get("notebook_path") or "")
 ' "$TMP_CONTENT" 2>/dev/null || true)"
-
-if [[ -z "$FILE_PATH" && ! -s "$TMP_CONTENT" ]] && command -v jq >/dev/null 2>&1; then
-  FILE_PATH="$(printf '%s' "$RAW" | jq -r '.tool_input.file_path // empty' 2>/dev/null || true)"
-  printf '%s' "$RAW" \
-    | jq -r '[.tool_input.content // empty, .tool_input.new_string // empty] | map(select(. != "")) | join("\n")' \
-    > "$TMP_CONTENT" 2>/dev/null || true
-fi
 
 # ── .env* targets: never written by agents ─────────────────────────────────
 base="$(basename "${FILE_PATH:-x}")"

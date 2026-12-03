@@ -36,6 +36,23 @@ else nope "text-scan: Spanish slop not caught (rc=$rc, missing:$m, see $TMP/ts1.
 if [[ "$rc" -eq 0 ]] && grep -q 'score: 100/100' "$TMP/ts2.log"; then ok "text-scan: plain human Spanish is clean and scores 100"
 else nope "text-scan: human text flagged (rc=$rc, see $TMP/ts2.log)"; fi
 
+# slop inside ~~~ and four-backtick fences is code, not prose; a nested ```bash must not close the outer fence
+cp "$TS/human.md" "$TS/fenced.md"
+cat >> "$TS/fenced.md" <<'MD'
+
+~~~
+No es solo una herramienta, es un aliado — sin duda.
+~~~
+
+````markdown
+```bash
+No es solo una herramienta, es un aliado — sin duda.
+````
+MD
+"$FLOWKIT" text-scan "$TS/fenced.md" > "$TMP/ts2f.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'score: 100/100' "$TMP/ts2f.log"; then ok "text-scan: ~~~ and four-backtick fences are skipped, nested \`\`\`bash included"
+else nope "text-scan: fenced slop counted as prose (rc=$rc, see $TMP/ts2f.log)"; fi
+
 sed 's/precio/pr\xe2\x80\x8becio/; s/clientes pequeños/clientes p\xd0\xb5queños/' "$TS/human.md" > "$TS/evasion.md"
 "$FLOWKIT" text-scan "$TS/evasion.md" > "$TMP/ts3.log" 2>&1; rc=$?
 if [[ "$rc" -eq 1 ]] && grep -q 'invisible character U+200B' "$TMP/ts3.log" && grep -q 'look-alike letter' "$TMP/ts3.log"; then
@@ -107,8 +124,8 @@ if [[ "$rc" -eq 0 && "$rc2" -eq 1 && "$rc3" -eq 1 ]] && grep -q 'x tier-1 word.*
   ok "text-scan: a lone Tier 1 word prints and exits 0; two distinct tells or one em dash exit 1 (humanize precision)"
 else nope "text-scan: precision rule (rc $rc/$rc2/$rc3, see $TMP/ts7.log $TMP/ts8.log $TMP/ts9.log)"; fi
 
-# the frames the scanner counts are read from the references, named after the pattern tables
-names_en="$(awk '/^## Patterns to cut/,0' "$REPO_DIR/skills/humanize/SKILL.md" | grep '^| ' | cut -d'|' -f2 | sed 's/^ *//; s/ *$//' | tr '[:upper:]' '[:lower:]')"
+# the frames the scanner counts are read from the references, named after the pattern tables (SKILL.md + patterns.md)
+names_en="$({ awk '/^## Patterns to cut/,0' "$REPO_DIR/skills/humanize/SKILL.md"; cat "$REPO_DIR/skills/humanize/references/patterns.md"; } | grep '^| ' | cut -d'|' -f2 | sed 's/^ *//; s/ *$//' | tr '[:upper:]' '[:lower:]')"
 names_es="$(grep '^| ' "$REPO_DIR/skills/humanize/references/spanish.md" | cut -d'|' -f2 | sed 's/^ *//; s/ *$//' | tr '[:upper:]' '[:lower:]')"
 st_bad=""
 for pair in "vocabulary:$names_en" "spanish:$names_es"; do

@@ -17,7 +17,6 @@
 
 - [ ] **`flowkit about`: remedio de orphan-stubs es de un solo camino**: en un repo sin `lefthook.yml` sugirió `flowkit unhook` (correcto si no se quieren hooks), pero para un repo que SÍ debe tenerlos el remedio es "commitea un lefthook.yml" o "corre flowkit hooks". Ofrecer ambos caminos según contexto (p. ej. si el repo tiene ship config o viene de un blueprint). Origen: mismo field-test - el workspace raíz se resolvió commiteando el lefthook del contenedor, no con unhook. Prioridad: baja, es UX de diagnóstico. `added: 2026-11-21`
 
-- [ ] **Scope note de `docs/` en `--verify`**: el verify avisa "scope: NOT scanned at all - `(^|/)docs/` allowlisted by file TYPE: a REAL key pasted there commits clean". Correcto como transparencia, pero en workspaces índice cuya `docs/` guarda análisis, una llave real pegada ahí pasa limpio. Decidir si el allowlist debe ser más estrecho (solo patrones `*.example`/`sample`) o si basta la nota. Menor: considerar repetir el scope note también en `flowkit about`, no solo en `--verify`. Origen: mismo field-test. Prioridad: baja - ya está surfedeado en verify. `added: 2026-11-21`
 
 - [ ] **`default-branch-nudge` dispara en commits iniciales legítimos**: "committing directly to 'main'" sonó en el commit inicial del scaffold de cada app recién clonada (sin remote, sin PR posible). Ruido no bloqueante; sugerencia: suprimir cuando el repo no tiene remote o tiene <2 commits, o respetar `default_branch_ok: true` desde el primer commit. Origen: mismo field-test. Prioridad: baja. `added: 2026-11-21`
 
@@ -31,7 +30,7 @@
 
 - [ ] **Benchmark firme por modelo**: la suite completa a `--runs 3` por brazo en Haiku, Sonnet y Opus (unos $15 a $20), publicado en el journal como la referencia. Hoy Haiku tiene 2 corridas y Opus 1 sobre 8 casos (`docs/JOURNAL/STANDUP_261125.md`). `added: 2026-11-25`
 - [ ] **Set de triggers por skill**: 8 a 10 frases que deben activarla y otras tantas que casi la activan, al estilo skill-creator. Origen: en Haiku, pm-tasks no se activó con "que hay pendiente en este proyecto?" en 1 de 2 corridas. `added: 2026-11-25`
-- [ ] **doctos y pm-tasks bajo 5000 tokens**: quedan cerca de 5500 tras el split a references; el siguiente corte es la prosa de AUDIT. `added: 2026-11-25`
+- [x] **doctos y pm-tasks bajo 5000 tokens**: AUDIT a `references/audit.md` en ambos; cuerpos ~4,700 y ~4,800 (con humanize y preship, issues #159 y #166). `added: 2026-11-25`
 
 ## Research en pausa
 

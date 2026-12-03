@@ -37,6 +37,19 @@ if command -v gitleaks >/dev/null 2>&1; then
   else
     nope "gate: secret in the range not caught (rc=$rc, see $TMP/gate2.log)"
   fi
+  # docs/ is scanned too: the central allowlist covers placeholders, not the folder
+  mkdir -p "$GT/docs"
+  printf 'aws_access_key_id = %s%s\n' "AKIA" "Q3RZ7PLMN2XKV5TW" > "$GT/docs/runbook.md"
+  git -C "$GT" add docs/runbook.md
+  git -C "$GT" -c core.hooksPath=/dev/null -c user.email=t@t.t -c user.name=t commit -qm docs-leak
+  ( bash "$GATE" --secrets-only "$GT" ) > "$TMP/gate2d.log" 2>&1; rc=$?
+  if [[ "$rc" -eq 1 ]] && grep -q 'File: *docs/runbook.md' "$TMP/gate2d.log"; then
+    ok "gate: a real-shaped key in docs/ is caught (no folder-wide allowlist)"
+  else
+    nope "gate: key in docs/ not caught (rc=$rc, see $TMP/gate2d.log)"
+  fi
+  git -C "$GT" reset -q HEAD~1 2>/dev/null; rm -rf "$GT/docs"
+
   if [[ -f "$PP_HOOK" ]]; then
     z=0000000000000000000000000000000000000000
     ( cd "$GT" && printf 'refs/heads/main %s refs/heads/main %s\n' "$leak_sha" "$base_sha" | sh "$PP_HOOK" ) \

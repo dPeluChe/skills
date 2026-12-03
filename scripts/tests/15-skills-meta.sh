@@ -23,8 +23,9 @@ mkdir -p "$SM"
 } > "$SM/SKILL.md"
 probs="$(skill_meta_problems "$SM")"
 if grep -q 'chars > 1024' <<<"$probs" && grep -q 'name must match' <<<"$probs" \
-   && grep -q 'no allowed-tools' <<<"$probs" && grep -q 'has < or >' <<<"$probs"; then
-  ok "skill meta: a bad skill is reported (length, name, allowed-tools, angle brackets)"
+   && grep -q 'no allowed-tools' <<<"$probs" && grep -q 'has < or >' <<<"$probs" \
+   && grep -q "no 'Not <sibling>" <<<"$probs"; then
+  ok "skill meta: a bad skill is reported (length, name, allowed-tools, angle brackets, Not clause)"
 else
   nope "skill meta: rules did not fire on the bad fixture: $probs"
 fi
@@ -50,6 +51,17 @@ if grep -q 'gone.md, which does not exist' <<<"$probs" && grep -q 'orphan.md is 
   ok "skill meta: dangling and orphan references are reported"
 else
   nope "skill meta: reference checks did not fire: $probs"
+fi
+
+# the template passes as is once copied under its own name, and carries both eval kinds
+TP="$TMP/skills-meta/my-skill-name"
+cp -R "$REPO_DIR/template" "$TP"
+probs="$(skill_meta_problems "$TP")"
+ttags="$(cat "$TP"/evals/*/case.yaml 2>/dev/null)"
+if [[ -z "$probs" ]] && grep -qF 'tags: [my-skill-name]' <<<"$ttags" && grep -qF 'tags: [my-skill-name, negative]' <<<"$ttags"; then
+  ok "skill meta: template passes as is, with a behavior and a negative eval"
+else
+  nope "skill meta: template: ${probs:-eval skeleton missing}"
 fi
 
 # every skill has a behavior case and a negative-trigger case, and is in the suite-wide
