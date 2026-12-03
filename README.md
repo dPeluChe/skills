@@ -115,12 +115,15 @@ What it sets up and why: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
 
 `FLOW_CLAUDE.md` is a short set of session and PR rules that `flowkit hooks` imports into each
 wired repo's `CLAUDE.md`: changes go through a PR with evidence, files stay small, existing code
-is reused before new code is written, and a few UI rules. Each rule points to the skill that
-holds the detail (`coding-standards` rule ids CS-xx, `ui-review` ids UI-xx).
+is reused before new code is written. It loads in every session of every wired repo, so each
+rule is one line that points to the skill holding the detail (`coding-standards` rule ids CS-xx,
+`ui-review` ids UI-xx); the suite caps the file at 1,500 bytes.
 
 ## Documentation
 
 Structure declared in [`.doctos.yml`](./.doctos.yml), index in [docs/README.md](./docs/README.md).
+Guides and design notes are in English; the task files (`TASK_TODO.md`, `TASK_COMPLETED/`) and
+the journal (`JOURNAL/`) are in the owner's language, Spanish here.
 
 | Where | What |
 |---|---|
@@ -153,7 +156,7 @@ Patterns, not copied content.
 
 ## Writing your own
 
-Start from [`template/SKILL.md`](./template/SKILL.md) and the
+Start from [`template/`](./template/) (a `SKILL.md`, a reference and an eval skeleton) and the
 [authoring checklist](./docs/GUIDES/SKILL_AUTHORING.md). What has held up in practice:
 
 - The `description` says what the skill does and **when it fires**, with the exact phrases a user would type, typos included.

@@ -115,14 +115,16 @@ Qué instala y por qué: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
 
 `FLOW_CLAUDE.md` es un juego corto de reglas de sesión y de PR que `flowkit hooks` importa en el
 `CLAUDE.md` de cada repo conectado: los cambios van por PR con evidencia, los archivos se quedan
-chicos, se reusa el código que existe antes de escribir uno nuevo, y unas cuantas reglas de UI.
-Cada regla apunta al skill que tiene el detalle (ids CS-xx de `coding-standards`, UI-xx de
-`ui-review`).
+chicos, se reusa el código que existe antes de escribir uno nuevo. Se carga en cada sesión de
+cada repo conectado, así que cada regla es una línea que apunta al skill que tiene el detalle
+(ids CS-xx de `coding-standards`, UI-xx de `ui-review`); la suite limita el archivo a 1,500 bytes.
 
 ## Documentación
 
 La estructura se declara en [`.doctos.yml`](./.doctos.yml) y el índice está en
-[docs/README.md](./docs/README.md). La documentación de `docs/` está en inglés.
+[docs/README.md](./docs/README.md). Las guías y notas de diseño están en inglés; las tareas
+(`TASK_TODO.md`, `TASK_COMPLETED/`) y el journal (`JOURNAL/`) van en el idioma del dueño, aquí
+español.
 
 | Dónde | Qué |
 |---|---|
@@ -155,7 +157,7 @@ Patrones, no contenido copiado.
 
 ## Escribir los tuyos
 
-Empieza con [`template/SKILL.md`](./template/SKILL.md) y el
+Empieza con [`template/`](./template/) (un `SKILL.md`, una referencia y el esqueleto de evals) y el
 [checklist de autoría](./docs/GUIDES/SKILL_AUTHORING.md). Lo que me ha funcionado:
 
 - La `description` dice qué hace el skill y **cuándo se activa**, con las frases exactas que escribiría un usuario, typos incluidos.

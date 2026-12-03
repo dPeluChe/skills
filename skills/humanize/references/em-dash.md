@@ -4,6 +4,16 @@ The em-dash ban is simple on one paragraph and dangerous across a repo. Every ru
 from a field run that broke real files. For a single draft you do not need this; for a sweep,
 follow it exactly.
 
+## Contents
+
+- Carve-out: an em dash is not always prose
+- Context-to-replacement map (field-tested over ~90 conversions)
+- At-scale mechanics (the part that breaks repos)
+- Invariant checks (mandatory, not a suggestion)
+- Audit the emitted output, not the source
+- Git verification traps
+- Order of operations for a repo sweep
+
 ## Carve-out: an em dash is not always prose
 
 Replace an em dash ONLY when it is punctuation inside a human-readable sentence. Leave it alone,

@@ -6,16 +6,9 @@ keeps detect honest.
 
 ## Clusters, not isolated tells
 
-One signal means nothing; a **cluster** is a confession. Perfect grammar is just clean writing;
-perfect grammar plus rule-of-three plus "vibrant tapestry" plus a "Conclusion" heading is AI.
-Before calling a passage slop, require **2 or more distinct tells**, or one Tier-1 word
-co-occurring with one structural pattern. A lone Tier-3 word or clean punctuation is not a finding.
-
-Two exceptions that ARE a finding on their own:
-- **Any em dash.** Cut on sight, always report in detect. Almost no human writes with them, so a
-  single em dash is enough. See Formatting slop in `SKILL.md`. This is a universal rule, not a
-  per-author preference.
-- **Forensic residue** (below): mechanical copy-paste leftovers, not style.
+The rule and its two standing exceptions (any em dash, forensic residue below) are in SKILL.md §
+Precision. Where the line falls: perfect grammar is just clean writing; perfect grammar plus
+rule-of-three plus "vibrant tapestry" plus a "Conclusion" heading is AI.
 
 ## What NOT to flag (leave it alone)
 
@@ -55,22 +48,6 @@ ban list misses:
   number, named entity, decision, tradeoff, mechanism, consequence, change of stance. A sentence
   that carries none is connective scaffolding: cut it or load it.
 
-## Structural tells worth naming (beyond the core table)
-
-These extend the patterns table in `SKILL.md`; each comes with the fix:
-
-| Pattern | Smells like | Fix |
-|---|---|---|
-| False agency | "the data tells us", "the market rewards", "the decision emerges" | Name the human actor: who decided, who found |
-| Diff-anchored writing | docs that narrate the change ("was added to replace", "now uses") instead of the thing | Describe the current state; the diff belongs in the commit |
-| False ranges | "from startups to enterprises", "from X to Y" with no real scale between | State the actual span or drop it |
-| Abstract-metaphor nouns | substrate, wedge, flywheel, north star, "API surface", primitive (figurative) | The concrete noun for what it is |
-| Stacked historical analogies | "Apple didn't build Uber. Facebook didn't build Spotify..." for borrowed authority | Make the argument on its own merits |
-| Aphorism / pull-quote formula | "X is the Y of Z", "the architecture of trust" | Say the literal claim |
-| Wh-opener crutch | paragraphs that open "What makes this hard is...", "Why this matters is..." | Start on the claim itself |
-| Copula avoidance | "serves as / stands as / boasts" instead of is/has | "is" or "has", or the concrete verb (also in the core table as fake-strong verbs) |
-| No parataxis | staccato chains of short declaratives faking punch | Weave with subordinate clauses, or a semicolon where the thought is one thought |
-
 ## Forensic residue (always a finding, mechanical not stylistic)
 
 Copy-paste leftovers from an LLM UI. No cluster needed, report on sight:
@@ -89,3 +66,13 @@ The soul and personality checks apply **only in expressive genres**: posts, essa
 personal writing. In technical, reference, or legal text, plain and neutral IS the correct human
 voice, and injecting stance or humor there is its own kind of slop. Gate before you flag flatness:
 ask what genre this is first.
+
+## Repo-wide detect
+
+A detect job over a whole repo or site adds four steps (learned in the field, all found real bugs
+on day one):
+
+- **Prose surface mapping first.** Before auditing, locate ALL surfaces with user-facing text: i18n files, data catalogs, canned bot responses, special pages, meta descriptions, not just the obvious ones. Grep for user-facing strings; auditing 3 files when prose lives in 5 produces a false "clean". **Site metadata is a bio, not a footnote:** the browser `<title>`, the OG title, and the Twitter title (usually in `layout`/`head`) are the highest-leverage prose in the repo. They show in Google and in every share preview, so a slop tell or an em dash there ("Name — CEO & Builder") outranks anything in a buried doc. Map them first, not as an afterthought under "meta descriptions".
+- **Source before derived.** Order the surface map by the source-to-derived relationship, and fix the source first. `docs/profile/` (or wherever CV, LinkedIn, bios, and landing copy are generated from) is the source; a README, a landing page, or a bio that quotes it is derived. Cleaning the derived surface while leaving the source dirty just makes the tell regenerate on the next pass. Fix the source, then let the derived surfaces re-derive (or fix them in the same sweep).
+- **Count in the emitted output, not the source.** To audit a tell, grep the artifact a reader actually gets (the rendered page, the generated report, the installed prompt), not the source files. Source over-counts (tells in comments, dead code, or examples that never render) and under-counts (tells that enter by interpolation, e.g. a `package.json`/`Cargo.toml` `description` spliced into a header). Details in `references/em-dash.md`.
+- **Claims consistency sweep.** The same fact must carry the same value on every surface: metrics ("60% here, 60-90% there"), product names, package names, dates. Cross-check each hard claim across all surfaces found in the mapping; a claim that disagrees with itself is a finding even when no sentence is slop.

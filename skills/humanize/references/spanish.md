@@ -1,13 +1,21 @@
 # Writer, Spanish reference (load for any Spanish or Spanglish draft)
 
 All Spanish-specific material lives here so it stays complete: the tiered ban-list, the pattern
-examples that mirror the English patterns table in `SKILL.md`, the spoken hedges to keep, and the
-detect fixture. The skill body stays English; this file carries the Spanish. Keep it at parity
+examples that mirror the English patterns (SKILL.md and `patterns.md`), the spoken hedges to
+keep, and the detect fixture. The skill body stays English; this file carries the Spanish. Keep it at parity
 with the English lists, not at half their weight, since Spanish is the most-used language here.
 
 The rules are the same as the English body: apply the clusters rule, cut every em dash, and never
 translate or switch the draft's language. Mixed Spanish and English (Spanglish technical writing)
 is the voice, not a tell.
+
+## Contents
+
+- Ban-list por tiers
+- Spoken hedges to keep when they carry real uncertainty
+- Pattern examples (mirror of the English patterns table)
+- Before/after (galería en español)
+- Detect fixture, español
 
 ## Ban-list por tiers
 
@@ -61,7 +69,7 @@ empty: cabe destacar, es importante mencionar, hoy en día, en la actualidad, en
 "creo que", "la verdad", "capaz", "medio", "más o menos". Keep them when they carry genuine
 uncertainty or spoken rhythm, cut them when they are filler. (English equivalents: just, maybe.)
 
-## Pattern examples (mirror of the SKILL.md patterns table)
+## Pattern examples (mirror of the English patterns table)
 
 Each maps to a row of the English table. Same fix applies.
 

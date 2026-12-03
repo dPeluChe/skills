@@ -52,6 +52,18 @@ else
   nope "skill meta: reference checks did not fire: $probs"
 fi
 
+# the template passes as is once copied under its own name, and carries both eval kinds
+TP="$TMP/skills-meta/my-skill-name"
+cp -R "$REPO_DIR/template" "$TP"
+probs="$(skill_meta_problems "$TP")"
+ttags="$(grep -hE '^tags:' "$TP"/evals/*/case.yaml 2>/dev/null)" || true
+if [[ -z "$probs" ]] && grep -q 'tags: \[my-skill-name\]' <<<"$ttags" \
+   && grep -q 'tags: \[my-skill-name, negative\]' <<<"$ttags" && grep -q '^Not \|, not \| Not ' "$TP/SKILL.md"; then
+  ok "skill meta: template passes as is, with a Not clause and a behavior plus negative eval"
+else
+  nope "skill meta: template: ${probs:-missing eval skeleton or Not clause}"
+fi
+
 # every skill has a behavior case and a negative-trigger case, and is in the suite-wide
 # no-skill guard
 tags="$(grep -hE '^tags:' "$REPO_DIR"/evals/*/case.yaml 2>/dev/null)"

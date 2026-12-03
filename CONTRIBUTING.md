@@ -31,7 +31,8 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
 
 - **No em dashes**, in files or in PR text. `flowkit text-scan <file>` counts them.
 - **English** for code, docs and skill bodies. Spanish trigger phrases belong in the
-  description, because users trigger skills in their own language.
+  description, because users trigger skills in their own language. The task files and the
+  journal in `docs/` stay in the owner's language (Spanish here).
 - **Shell runs on macOS bash 3.2** and passes shellcheck: no `mapfile`, no associative arrays.
 - **Comments explain why**, in three lines at most. Most code needs none.
 - **No personal data, client names or secrets.** The public repo is the deliverable.
@@ -54,8 +55,9 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
 
 ## Adding a skill
 
-Start from [`template/SKILL.md`](./template/SKILL.md). The suite (`scripts/tests/15-skills-meta.sh`)
-fails until the skill has all of these:
+Start from [`template/`](./template/): `SKILL.md`, a reference and `evals/` with a behavior and a
+negative case to copy into `evals/`. The suite (`scripts/tests/15-skills-meta.sh`) fails until the
+skill has all of these:
 
 - `name` equal to the folder, a `description` under 1024 characters with the phrases users
   really say, and `allowed-tools`.

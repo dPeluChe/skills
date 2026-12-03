@@ -20,12 +20,13 @@ else
   nope "docs: lint-health section missing from docs/GUIDES/HOOKS.md, or the README no longer links it"
 fi
 
-# ship SKILL.md: quality pass runs lint-health on the DIFF
-if grep -q "Lint health on the diff" "$REPO_DIR/skills/preship/SKILL.md" \
-   && grep -q "flowkit lint-health" "$REPO_DIR/skills/preship/SKILL.md"; then
-  ok "preship SKILL.md: Step 2 runs lint-health on the diff (new blanket/off = finding)"
+# preship: Step 2 routes to the quality-pass reference, which runs lint-health on the DIFF
+if grep -q "references/quality-pass.md" "$REPO_DIR/skills/preship/SKILL.md" \
+   && grep -q "flowkit lint-health" "$REPO_DIR/skills/preship/SKILL.md" \
+   && grep -q "Lint health on the diff" "$REPO_DIR/skills/preship/references/quality-pass.md"; then
+  ok "preship: Step 2 runs lint-health on the diff (new blanket/off = finding)"
 else
-  nope "preship SKILL.md: lint-health-on-diff step missing"
+  nope "preship: lint-health-on-diff step missing from SKILL.md or references/quality-pass.md"
 fi
 
 # flowkit help lists the subcommand

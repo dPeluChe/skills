@@ -20,6 +20,7 @@ Manages the flow of tasks from code TODOs to TASK_TODO.md to monthly completion 
 
 | Load | When |
 |---|---|
+| `references/audit.md` | AUDIT step 5: structural checks, staleness, mergeable tasks |
 | `references/report-formats.md` | Writing any report or plan (AUDIT, SCAN, merge groups, INIT plan) |
 | `references/templates.md` | Writing a file: scaffolds, archive entries, the `added:` date format |
 | `references/init.md` | Running INIT: its three branches step by step |
@@ -71,8 +72,8 @@ Not every `- [ ]` is a project task. Two kinds share the checkbox syntax and mus
 | `/pm-tasks scan` | Scan | Find TODO/FIXME in code, detect non-standard task files |
 | `/pm-tasks init` | Init | Create structure from scratch OR standardize existing one |
 
-**Picking the mode from prose.** The user almost never types the slash, so the request itself
-decides. Read the verb, not the topic:
+**Mode from prose.** Users rarely type the slash; the verb in the request picks the mode, not
+the topic:
 
 | The user says | Mode |
 |---|---|
@@ -88,7 +89,10 @@ is a good guess.
 
 ## Scoped invocation (routed findings)
 
-When pm-tasks is invoked right after `/kickoff` or `/standup` handed it routed findings ("these 2 tasks were completed by this change", "TODO.md at root"), don't run the full audit. **Verify the routed list and act on it only**: confirm each finding against TASK_TODO.md and the code (the router saw a diff-scoped partial picture), execute the confirmed ones (archive, add, rename) with the usual confirmations, and report with the standard status line. The full audit remains the periodic health check.
+Routed findings from `/kickoff` or `/standup` ("these 2 tasks were completed by this change",
+"TODO.md at root") follow the same contract as doctos' Scoped invocation: verify each one
+yourself, here against TASK_TODO.md and the code, act on the confirmed ones only (archive, add,
+rename, with the usual confirmations), no full audit.
 
 ---
 
@@ -147,7 +151,7 @@ titles is reported in the same reply as a collision (see AUDIT).
 
 ### Detect language
 
-Check if existing task files are in Spanish or English. Match the language when writing new content.
+Check if existing task files are in Spanish or English. Match the language when writing new content; never mix within a file.
 
 ---
 
@@ -165,75 +169,15 @@ Full health check of the task backlog and project structure. This should surface
    - `✅` emoji or `**Status:** ✅` badges
 3. **Count** pending (`- [ ]`) and completed tasks
 4. **Check archive folder**: which monthly files exist, date range, naming format
-5. **Run structural diagnostics**. This is the reinforced part. Check ALL of these:
+5. **Run structural diagnostics, staleness and overlap.** This is the reinforced part.
 
-#### Structural checks (report every issue found)
-
-| Check | Problem | Suggestion |
-|-------|---------|------------|
-| **Location** | TASK_TODO.md at root instead of docs/ | "Move to docs/TASK_TODO.md" |
-| **Naming** | File named TODO.md, BACKLOG.md, etc. | "Rename to TASK_TODO.md" |
-| **Scattered backlogs** | Multiple task files (MIGRATION_TASKS.md, TODO.md + TASK_TODO.md) | "Consolidate into single TASK_TODO.md" |
-| **Missing archive** | No TASK_COMPLETED/ folder | "Create docs/TASK_COMPLETED/ with README.md" |
-| **Archive naming** | Files named 2026_04.md or 2026-04.md | "Rename to YYMM.md format (2604.md)" |
-| **Archive location** | TASK_COMPLETED/ at root or lowercase | "Move to docs/TASK_COMPLETED/" |
-| **Code blocks in archive** | Archive files contain ``` code fences | "Remove code blocks, use file/function references" |
-| **Empty sections** | Priority groups in TASK_TODO.md with no tasks | "Clean up empty sections" |
-| **Stale completed tasks** | Tasks marked [x] sitting in TASK_TODO.md | "Archive with /pm-tasks archive" |
-| **Unevidenced completion** | A task marked done that no commit or journal entry backs (checked only for tasks about to be archived) | "Confirm it shipped before archiving: YYMM.md is a permanent record" |
-| **No cross-reference** | TASK_TODO.md doesn't link to TASK_COMPLETED/ | "Add reference header" |
-| **Missing README** | TASK_COMPLETED/ exists but no README.md | "Create README.md with format rules" |
-| **README contamination** | README.md contains task checklists or progress tracking | "Extract tasks, clean README, add reference link" |
-| **CHANGELOG contamination** | CHANGELOG.md has pending/completed task lists | "Extract tasks, keep CHANGELOG for release notes only" |
-| **Agent-file contamination** | CLAUDE.md / AGENTS.md carry task checklists or progress logs | "Extract tasks: agent files are instructions, not backlogs" |
-| **Markdown contamination** | Other .md files have `- [ ]`/`- [x]` task lists | "Run `/pm-tasks scan` for full sweep and centralization" |
-| **Missing dates** | Tasks without `added:` tag | "Add `added: YYYY-MM-DD` to enable staleness tracking" |
-| **Process activities mixed in** | Items that are real-world errands, not repo work (see "Project task vs process activity") | "N of M items look like process activities, not project tasks: separate into a checklist next to their record" |
-
-#### Staleness detection
-
-After identifying pending tasks, check their `added:` dates. Flag tasks based on age:
-
-| Age | Status | Action |
-|-----|--------|--------|
-| < 30 days | Fresh | No action |
-| 30-60 days | Aging | Mention in report, still normal |
-| 60-90 days | Stale | Flag with ⚠️. Ask user if still relevant |
-| 90+ days | Dormant | Flag with 🔴. Suggest reviewing: still needed? re-scope? remove? |
-
-Tasks without `added:` dates can't be age-checked. Report them separately and suggest adding dates.
-
-For dormant tasks, the question isn't just "is this still needed?" Sometimes a task has been sitting because it's too vague, too big, or depends on something that changed. Suggest the user consider:
-- Is this still relevant given how the project evolved?
-- Should it be broken into smaller tasks?
-- Should it be moved to a "Research & Ideas" section instead of active backlog?
-- Should it just be removed?
-
-#### Duplicate and mergeable task detection
-
-Read all pending tasks and analyze them for overlap. This is about finding tasks that touch the same area and would be better as one unified task. Look for:
-
-**Exact or near duplicates:**
-- Same component/file mentioned in different tasks
-- Same feature described with different wording
-
-**Mergeable tasks** (this is the high-value detection):
-- Tasks that touch the same UI component: "change the login button style" + "add validation to login form" + "add loading state to login" → these could be one task: "Login form improvements"
-- Tasks that touch the same module/service: "add rate limiting to auth" + "add retry logic to auth" → "Auth service hardening"
-- Sequential tasks that make more sense together: "create user table" + "add user API endpoints" + "build user settings page" → might stay separate but should be noted as a sequence
+   Load `references/audit.md`: the structural checks table (report every issue found), the
+   staleness ages and the duplicate and mergeable detection with its merge rules.
 
 **Key collisions** (structural, not judgment): the same key on two different titles across
 `TASK_TODO.md` and every `TASK_COMPLETED/*.md`. A key cited in a PR, a commit or another repo's
 `Related:` line now points at two tasks. Report each with both locations; the fix renumbers the
 newer one, never the archived one.
-
-**How to report:** group the overlapping tasks and name a suggested merged task (example: `references/report-formats.md`).
-
-Ask the user which groups they want to merge. When merging:
-- Keep the oldest task key (it may already be referenced elsewhere)
-- Combine the sub-items from all merged tasks under the surviving header
-- Update the `added:` date to the oldest date in the group
-- Note in the surviving task that it absorbed others: `> Merged from UI-007, UI-012 on 2026-04-05`
 
 6. **Report** everything found. Sections: header (location/archive/keys/language), task counts, ready-to-archive, stale tasks, duplicate/mergeable groups, structural issues, recommendations, status line. Full example: `references/report-formats.md` § AUDIT. Read it before writing the report to match its structure.
 
@@ -333,18 +277,16 @@ Every task carries its creation date as `` `added: YYYY-MM-DD` `` at the end of 
 
 - **Ask before destructive changes.** Never remove tasks from TASK_TODO.md, rename files, or consolidate without showing the user what will happen and getting confirmation. The cost of accidentally losing task context is high.
 
-- **One source of truth.** TASK_TODO.md is the only place for pending tasks. Scattered backlogs (TODO.md at root, MIGRATION_TASKS.md, separate BACKLOG.md) should be surfaced and consolidated. Every audit and scan should check for this.
+- **One source of truth.** TASK_TODO.md is the only place for pending tasks. Scattered backlogs (TODO.md at root, MIGRATION_TASKS.md, separate BACKLOG.md) are surfaced and consolidated.
 
 - **Standardize the container, preserve the content.** The folder structure, file names, and archive format should be standard (`docs/TASK_TODO.md`, `docs/TASK_COMPLETED/YYMM.md`). But the content inside (task keys, priority systems, language) belongs to the project. Don't rewrite how a team names their tasks.
 
-- **Keep archives lean.** Monthly files should be scannable. Reference files and functions, not code blocks. Someone reading `2604.md` should understand what shipped without opening a single source file.
+- **Keep archives lean.** Someone reading `2604.md` should understand what shipped without opening a single source file.
 
-- **Date everything.** Every new task gets an `added: YYYY-MM-DD` tag. When archiving, preserve the original `added:` date alongside the completion date. This creates a full lifecycle record: when the task was conceived and when it shipped.
-
-- **Language matching.** If existing docs are in Spanish, write in Spanish. If English, use English. Don't mix within a file.
+- **Date everything.** When archiving, keep the original `added:` date next to the completion date: when the task was conceived and when it shipped.
 
 - **Surface problems proactively.** Every mode should check for structural issues, not just AUDIT. If you're running ARCHIVE and notice the archive folder uses wrong naming, mention it. If you're running SCAN and find a stale TODO.md at root, flag it.
 
 - **End every report with a status line.** `**Status: DONE**` when the mode completed cleanly; `DONE_WITH_CONCERNS` (+ one line why) when something was skipped or ambiguous; `BLOCKED` when a precondition failed; `NEEDS_CONTEXT` when only the user can resolve it. A standard terminal vocabulary lets other skills and scripts consume the result.
 
-- **Merge, don't accumulate.** A backlog with 50 small overlapping tasks is harder to manage than 20 well-scoped ones. When audit detects related tasks touching the same component or feature, suggest merging them. A unified task with clear sub-items is always better than scattered micro-tasks that each need individual tracking.
+- **Merge, don't accumulate.** A backlog with 50 small overlapping tasks is harder to manage than 20 well-scoped ones. When audit detects related tasks touching the same component or feature, suggest merging them.
