@@ -47,7 +47,7 @@ El `SKILL.md` de cada skill es su especificación completa. Funcionan por separa
 Skills chicos que se pasan el trabajo entre sí, no un solo skill gigante:
 
 ```mermaid
-flowchart LR
+flowchart TB
   classDef skill fill:#eef4ff,stroke:#3b6fd8,color:#0b1f44
   classDef file fill:#fff6e0,stroke:#c79a2b,color:#3d2c00
   classDef ext fill:#f2f2f2,stroke:#888,color:#222,stroke-dasharray:4 3
@@ -60,8 +60,7 @@ flowchart LR
 
   subgraph S2["2 · Construir"]
     direction TB
-    design["<b>design-guide</b><br/>design-health"]
-    ui["<b>ui-review</b><br/>ui-scan"]
+    design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> ui["<b>ui-review</b><br/>ui-scan"]
     cs["<b>coding-standards</b><br/>floor-guard"]
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
@@ -69,46 +68,28 @@ flowchart LR
   end
 
   subgraph S3["3 · Entregar"]
-    direction TB
-    pre["<b>preship</b><br/>compuertas + evidencia"]
-    cl["<b>changelog</b><br/>fragmento por PR"]
-    ship(["/ship · merge"])
-    dd["<b>deploy-doctor</b><br/>cuando falla el deploy"]
+    direction LR
+    pre["<b>preship</b><br/>compuertas + evidencia"] -- pide --> cl["<b>changelog</b><br/>fragmento por PR"] --> FRAG[("changelog.d/")]
+    pre --> ship(["/ship · merge"]) -. falla el deploy .-> dd["<b>deploy-doctor</b><br/>estado antes de arreglar"]
   end
 
   subgraph S4["4 · Cerrar la sesión"]
-    direction TB
-    su["<b>standup</b><br/>avance + impacto"]
-    doc["<b>doctos</b><br/>higiene de docs"]
-    pm["<b>pm-tasks</b><br/>ciclo de tareas"]
+    direction LR
+    su["<b>standup</b><br/>avance + impacto"] -- agrega --> JOURNAL[("docs/JOURNAL/")]
+    su -- hallazgos enviados --> doc["<b>doctos</b><br/>higiene de docs"]
+    su -- hallazgos enviados --> pm["<b>pm-tasks</b><br/>ciclo de tareas"]
   end
 
-  DESIGN[("DESIGN.md")]
-  FRAG[("changelog.d/")]
-  JOURNAL[("docs/JOURNAL/")]
-
-  grill -- registro de decisiones --> S2
-  kickoff -- qué trabajar --> S2
-  design -- escribe --> DESIGN
-  DESIGN -- revisa contra --> ui
-  S2 -- PR listo --> pre
-  pre -- pide --> cl
-  cl --> FRAG
-  pre --> ship
-  ship -. falla el deploy .-> dd
-  ship --> su
-  su -- hallazgos enviados --> doc
-  su -- hallazgos enviados --> pm
-  kickoff -- hallazgos enviados --> doc
-  su -- agrega --> JOURNAL
-  JOURNAL -- se lee al retomar --> kickoff
+  S1 -- decisiones, estado --> S2
+  S2 -- PR listo --> S3
+  S3 -- mergeado --> S4
 
   class grill,kickoff,design,ui,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
-  class DESIGN,FRAG,JOURNAL file
+  class FRAG,JOURNAL file
   class ship ext
 ```
 
-Las cajas azules son skills; la segunda línea dice qué hace cada uno o el comando de `flowkit` que lo mide. Los cilindros amarillos son los archivos que se pasan entre sí. `/ship` es el comando que trae Claude Code.
+Las cajas azules son skills; la segunda línea dice qué hace cada uno o el comando de `flowkit` que lo mide. Los cilindros amarillos son archivos que los skills dejan para después: `changelog.d/` para el release y `docs/JOURNAL/` para el `kickoff` de la siguiente sesión. `/ship` es el comando que trae Claude Code.
 
 - `grill` define qué construir; `kickoff` te dice cómo está un proyecto que ya existe.
 - Mientras construyes, `design-guide` escribe el `DESIGN.md` contra el que `ui-review` revisa
