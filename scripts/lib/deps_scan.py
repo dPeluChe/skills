@@ -11,6 +11,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsutil import read, walk as walk_dirs  # noqa: E402
+
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "out", "target", "coverage", "__pycache__",
              "venv", "storybook-static", "playwright-report", "test-results"}
 NPM_LOCKS_READ = ("package-lock.json", "npm-shrinkwrap.json")
@@ -53,20 +56,9 @@ def packages(md):
 
 
 def walk(root):
-    for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in SKIP_DIRS and (not x.startswith(".") or x == ".github")]
+    for d, files in walk_dirs(root, lambda x: x in SKIP_DIRS or (x.startswith(".") and x != ".github")):
         for f in files:
             yield os.path.join(d, f)
-
-
-def read(p, limit=2_000_000):
-    try:
-        if os.path.getsize(p) > limit:
-            return ""
-        with open(p, encoding="utf-8", errors="replace") as fh:
-            return fh.read()
-    except OSError:
-        return ""
 
 
 def npm_deps(pkg):

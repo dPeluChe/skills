@@ -27,10 +27,15 @@ SV="$TMP/seo-vite"; mkdir -p "$SV/node_modules/x"
 printf '{ "name": "v" }\n' > "$SV/package.json"; printf '<!doctype html><div id="root"></div>\n' > "$SV/index.html"
 printf '<html></html>\n' > "$SV/node_modules/x/a.html"
 rc=0; "$FLOWKIT" seo-scan "$SV" > "$TMP/ss3.log" 2>&1 || rc=$?
-SE="$TMP/seo-edge"; mkdir -p "$SE/dist/es"; S=https://e.example
-h() { printf '<!doctype html><html lang="%s"><head><title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">%s<meta property="og:title" content="t"><meta property="og:image" content="%s/og.png"></head><body><h1>x</h1></body></html>\n' "$@"; }
-h en "Home E" "d1" "$S/" '<link rel="alternate" hreflang="en" href="'$S'/"><link rel="alternate" hreflang="es" href="https://es.other.example/">' "$S" > "$SE/dist/index.html"
-h es "Inicio E" "d2" "$S/es" '<meta name="robots" content="index, follow"><meta name="robots" content="noindex">' "$S" > "$SE/dist/es/index.html"
+S=https://e.example
+pg() { # $1 file, $2 lang, $3 canonical url, $4 extra head, $5 title; one page with a correct head
+  mkdir -p "$(dirname "$1")"
+  printf '<!doctype html><html lang="%s"><head><title>%s</title><meta name="description" content="d %s"><link rel="canonical" href="%s"><meta property="og:title" content="t"><meta property="og:image" content="%s/og.png">%s</head><body><h1>x</h1></body></html>\n' \
+    "$2" "${5:-T $1}" "$1" "$3" "$S" "${4:-}" > "$1"
+}
+SE="$TMP/seo-edge"
+pg "$SE/dist/index.html" en "$S/" '<link rel="alternate" hreflang="en" href="'$S'/"><link rel="alternate" hreflang="es" href="https://es.other.example/">'
+pg "$SE/dist/es/index.html" es "$S/es" '<meta name="robots" content="index, follow"><meta name="robots" content="noindex">'
 printf 'User-agent: OAI-SearchBot\nUser-agent: PerplexityBot\nDisallow: / # no AI search\n\nSitemap: %s/maps/sitemap.xml\n' "$S" > "$SE/dist/robots.txt"
 mkdir -p "$SE/dist/maps"; printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/es</loc></url></urlset>\n' "$S" "$S" > "$SE/dist/maps/sitemap.xml"
 printf '# E\n\n- [Home](/#top)\n- [Start](/?ref=llms)\n' > "$SE/dist/llms.txt"
@@ -61,14 +66,9 @@ if [[ -z "$m" ]] && ! grep -q 'x SEO-04' "$TMP/ss6.log"; then
   ok "seo-scan: an empty SPA shell is one finding (SEO-04 noted under SEO-13) and its routes are not assessed"
 else nope "seo-scan: SPA shell (missing:$m, see $TMP/ss6.log)"; fi
 
-# field round 2 (#179 #180 #182 #183 #184 #200); pg writes one page with a correct head under $1
-pg() { # $1 file, $2 lang, $3 canonical url, $4 extra head, $5 title
-  mkdir -p "$(dirname "$1")"
-  printf '<!doctype html><html lang="%s"><head><title>%s</title><meta name="description" content="d %s"><link rel="canonical" href="%s"><meta property="og:title" content="t"><meta property="og:image" content="%s/og.png">%s</head><body><h1>x</h1></body></html>\n' \
-    "$2" "${5:-T $1}" "$1" "$3" "$S" "${4:-}" > "$1"
-}
+# field round 2 (#179 #180 #182 #183 #184 #200)
 seo_py() { # $1 dir, $2 python patch applied before run(); for cases no fixture can reach
-  python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; $2; sys.argv = ['seo_scan', '$1']; sys.exit(s.run())"
+  python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; $2; sys.argv = ['seo_scan', '$1']; sys.exit(s.run(s.main, 'seo-scan'))"
 }
 
 SJ="$TMP/seo-ld"; mkdir -p "$SJ/dist"
@@ -137,7 +137,7 @@ pg "$SM/dist/c.html" en "$S/a" '' 'C'; pg "$SM/dist/bing.html" en "$S/bing" '<me
 printf 'User-agent: *\nDisallow: /a\nDisallow: /private\n\nSitemap: %s/sitemap.xml\n' "$S" > "$SM/dist/robots.txt"
 printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://e.example/</loc></url><url><loc>%s/a</loc></url><url><loc>%s/n</loc></url><url><loc>%s/c</loc></url><url><loc>%s/bing</loc></url></urlset>\n' "$S" "$S" "$S" "$S" > "$SM/dist/sitemap.xml"
 "$FLOWKIT" seo-scan "$SM" > "$TMP/ss14.log" 2>&1
-m="$(missing_lines "$TMP/ss14.log" 'n.html: noindex page listed in the sitemap' 'lists /a, which robots.txt blocks for Googlebot, *' \
+m="$(missing_lines "$TMP/ss14.log" 'n.html: noindex page listed in the sitemap' 'lists /a, which robots.txt blocks for *' \
   'lists http://e.example/, but the canonical URLs are on https://e.example' "lists $S/c, whose canonical is $S/a" \
   'bing.html: <meta name="bingbot"> noindex')"
 if [[ -z "$m" ]] && ! grep -q 'private' "$TMP/ss14.log"; then

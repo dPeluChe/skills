@@ -14,10 +14,14 @@ from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsutil import read, run, walk as walk_dirs  # noqa: E402
+
 BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output/static", "public"]
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
+ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 ERROR_PAGES = re.compile(r"(^|/)(404|500)(\.html|/index\.html)$")
 # the crawler table in skills/seo-review/references/aeo.md
 SEARCH_BOTS = ("Googlebot", "Bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "Applebot")
@@ -89,24 +93,11 @@ class Page(HTMLParser):
             self.words += len(WORD.findall(data))
 
 
-def walk(base):
-    for d, dirs, fs in os.walk(base):
-        dirs[:] = [x for x in dirs if x not in ("node_modules", ".git")]
-        yield d, fs
-
-
-def read(p, limit=2_000_000):
-    # past the limit the head of the file is enough: RFC 9309 asks crawlers to parse 500 KiB of robots.txt
-    try:
-        with open(p, encoding="utf-8", errors="replace") as fh:
-            return fh.read(limit)
-    except OSError:
-        return ""
-
-
 def html_files(p):
-    files = (os.path.join(d, f) for d, fs in walk(p) for f in fs if f.endswith(".html")) if os.path.isdir(p) else ()
-    return [f for f in files if os.path.isfile(f)]
+    if not os.path.isdir(p):
+        return []
+    files = (os.path.join(d, f) for d, fs in walk_dirs(p, lambda x: x in ("node_modules", ".git")) for f in sorted(fs))
+    return [f for f in files if f.endswith(".html") and os.path.isfile(f)]
 
 
 def public_is_build(root):
@@ -116,24 +107,24 @@ def public_is_build(root):
 
 
 def build_dirs(root):
-    """Build dirs with HTML, newest first, as (newest HTML mtime, path)."""
+    """Build dirs with HTML, newest first, as (newest HTML mtime, path, HTML files)."""
     found = []
     for d in BUILD_DIRS:
-        files = html_files(os.path.join(root, d))
-        if files and (d != "public" or public_is_build(root)):
-            found.append((max(os.path.getmtime(f) for f in files), os.path.join(root, d)))
+        files = html_files(os.path.join(root, d)) if d != "public" or public_is_build(root) else []
+        if files:
+            found.append((max(os.path.getmtime(f) for f in files), os.path.join(root, d), files))
     # a root index.html next to package.json is a Vite source template, not a build
     if not found and not os.path.exists(os.path.join(root, "package.json")) and any(f.endswith(".html") for f in os.listdir(root)):
-        found.append((0, root))
-    return sorted(found, reverse=True)
+        found.append((0, root, html_files(root)))
+    return sorted(found, key=lambda t: t[:2], reverse=True)
 
 
-def directives(robots):
-    return {t.strip() for t in robots.lower().split(",")}
+def noindex(robots):
+    return bool({t.strip() for t in robots.lower().split(",")} & {"noindex", "none"})
 
 
 def robots_groups(text):
-    """RFC 9309 groups as ([agents], [(allow, pattern)]); stacked user-agent lines share one group."""
+    """RFC 9309 groups as ([agents], [(allow, pattern length, regex)]); stacked user-agent lines share one group."""
     groups, rules = [], False
     for line in text.splitlines():
         k, _, v = line.split("#", 1)[0].strip().partition(":")
@@ -146,20 +137,22 @@ def robots_groups(text):
         elif k in ("allow", "disallow") and groups:
             rules = True
             if v:
-                groups[-1][1].append((k == "allow", v))
+                rx = re.escape(v).replace(r"\*", ".*")
+                groups[-1][1].append((k == "allow", len(v), re.compile(rx[:-2] + "$" if rx.endswith(r"\$") else rx)))
     return groups
+
+
+def has_group(groups, agent):
+    return any(agent.lower() in agents for agents, _ in groups)
 
 
 def can_fetch(groups, agent, path):
     """RFC 9309: every group naming the agent, else every `*` group; longest match wins, a tie goes to allow."""
-    a = agent.lower()
-    if not any(a in agents for agents, _ in groups):
-        a = "*"
+    a = agent.lower() if has_group(groups, agent) else "*"
     best = (-1, True)
-    for allow, pat in (r for agents, rs in groups if a in agents for r in rs):
-        rx = re.escape(pat).replace(r"\*", ".*")
-        if re.match(rx[:-2] + "$" if rx.endswith(r"\$") else rx, path):
-            best = max(best, (len(pat), allow))
+    for allow, n, rx in (r for agents, rs in groups if a in agents for r in rs):
+        if rx.match(path):
+            best = max(best, (n, allow))
     return best[1]
 
 
@@ -196,8 +189,8 @@ def types(node):
 
 
 class Scan:
-    def __init__(self, base, ignore=""):
-        self.base, self.pages, self.by_route, self.rgroups = base, {}, {}, []
+    def __init__(self, base, files, ignore=""):
+        self.base, self.files, self.pages, self.by_route, self.closed = base, files, {}, {}, set()
         self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, 0
 
     def x(self, rule, where, text, basis):
@@ -212,26 +205,22 @@ class Scan:
             self.found.append((fid, where, text))
 
     def load(self):
-        for d, fs in walk(self.base):
-            for f in sorted(fs):
-                if not f.endswith(".html"):
-                    continue
-                rel = os.path.relpath(os.path.join(d, f), self.base)
-                size = os.path.getsize(os.path.join(d, f)) if os.path.isfile(os.path.join(d, f)) else 0
-                html = read(os.path.join(d, f), MAX_HTML) if size <= MAX_HTML else ""
-                pg = Page()
-                pg.feed(html)
-                pg.shell = bool(EMPTY_ROOT.search(html)) and pg.words < 50
-                pg.route = route(rel)
-                pg.alt_routes = {url_route(h) for _, h in pg.alts}
-                pg.robots = ", ".join(v for v in (pg.meta.get("robots"), pg.meta.get("googlebot")) if v).lower()
-                pg.kind = ("skipped" if size > MAX_HTML else "stub" if pg.refresh else "error" if ERROR_PAGES.search("/" + rel)
-                           else "noindex" if directives(pg.robots) & {"noindex", "none"} else "page")
-                if pg.kind == "skipped":
-                    self.gaps.append("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)"
-                                     % (rel, size / 1e6, MAX_HTML / 1e6))
-                self.pages[rel] = pg
-                self.by_route[pg.route] = rel
+        for p in self.files:
+            rel, size = os.path.relpath(p, self.base), os.path.getsize(p)
+            html = read(p, MAX_HTML)
+            pg = Page()
+            pg.feed(html)
+            pg.shell = bool(EMPTY_ROOT.search(html)) and pg.words < 50
+            pg.route = route(rel)
+            pg.alt_routes = {url_route(h) for _, h in pg.alts}
+            pg.robots = ", ".join(v for v in (pg.meta.get("robots"), pg.meta.get("googlebot")) if v).lower()
+            pg.kind = ("skipped" if size > MAX_HTML else "stub" if pg.refresh else "error" if ERROR_PAGES.search("/" + rel)
+                       else "noindex" if noindex(pg.robots) else "page")
+            if pg.kind == "skipped":
+                self.gaps.append("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)"
+                                 % (rel, size / 1e6, MAX_HTML / 1e6))
+            self.pages[rel] = pg
+            self.by_route[pg.route] = rel
 
     def origin(self):
         """(scheme, host) most canonicals use, or None."""
@@ -257,7 +246,7 @@ class Scan:
                 continue
             if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
                 self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
-            if directives(pg.meta.get("bingbot", "")) & {"noindex", "none"}:
+            if noindex(pg.meta.get("bingbot", "")):
                 self.x("SEO-01", rel, "<meta name=\"bingbot\"> noindex: the page leaves Bing's results", "bingbot")
             if "unavailable_after" in pg.robots:
                 self.notes.append("SEO-01 %s: robots unavailable_after: Google stops showing the page after that date" % rel)
@@ -313,9 +302,11 @@ class Scan:
         if pg.route not in pg.alt_routes:
             self.x("SEO-07", rel, "hreflang set does not list this page itself", "self")
         for code, href in pg.alts:
-            if code.lower() != "x-default" and not BCP47.match(code):
+            if code.lower() == "x-default":
+                pass
+            elif not BCP47.match(code):
                 self.x("SEO-07", rel, "hreflang '%s' is not a language(-region) code" % code, code)
-            elif code.lower() != "x-default" and not GOOGLE_HREFLANG.match(code):
+            elif not GOOGLE_HREFLANG.match(code):
                 self.gaps.append("SEO-07 hreflang '%s' is valid BCP 47 but outside the ISO 639-1 / ISO 3166-1 alpha-2"
                                  " form Google documents; whether Google uses it" % code)
             r, host = url_route(href), urlsplit(href).netloc
@@ -372,28 +363,29 @@ class Scan:
                 self.x("SEO-08", rel, "WebSite needs name and url (it sets the site name in results)", "website")
 
     def robots(self):
-        """Each bot of the aeo.md table resolved per RFC 9309; returns the Sitemap: URLs."""
+        """Each bot of the aeo.md table resolved per RFC 9309; returns (Sitemap: URLs, groups)."""
         p = os.path.join(self.base, "robots.txt")
         if not os.path.exists(p):
             self.notes.append("SEO-09 no robots.txt (everything is crawlable; add one with a Sitemap: line)")
-            return []
-        text = read(p, 500 * 1024)
-        g = self.rgroups = robots_groups(text)
-        blocked = [b for b in SEARCH_BOTS if not can_fetch(g, b, "/")]
-        if not can_fetch(g, "*", "/") and len(blocked) == len(SEARCH_BOTS):
+            return [], []
+        text = read(p, ROBOTS_MAX, truncate=True)
+        g = robots_groups(text)
+        self.closed = {a for a in SEARCH_BOTS + ("*",) if not can_fetch(g, a, "/")}
+        blocked = [b for b in SEARCH_BOTS if b in self.closed]
+        if "*" in self.closed and len(blocked) == len(SEARCH_BOTS):
             self.x("SEO-09", "robots.txt", "Disallow: / for every crawler (fine on staging only)", "all")
             blocked = []
-        elif not can_fetch(g, "*", "/"):
+        elif "*" in self.closed:
             self.notes.append("SEO-09 robots.txt closes / to `*`: crawlers without a group of their own stay out")
         for b in blocked:
             self.x("SEO-09", "robots.txt", "%s is blocked: the site cannot appear in its answers" % b, b)
         for b in TRAINING_BOTS:
-            if any(b.lower() in agents for agents, _ in g) and not can_fetch(g, b, "/"):
+            if has_group(g, b) and not can_fetch(g, b, "/"):
                 self.notes.append("SEO-09 robots.txt blocks %s (training only; search visibility unaffected)" % b)
         sm = re.findall(r"(?im)^sitemap:\s*(\S+)", text)
         if not sm:
             self.notes.append("SEO-09 robots.txt has no Sitemap: line")
-        return sm
+        return sm, g
 
     def sitemap_locs(self, files):
         """Page URLs from the sitemaps, following sitemap indexes; None when no sitemap exists."""
@@ -421,42 +413,47 @@ class Scan:
         return locs if parsed else None
 
     def robots_sitemap(self):
-        sm = self.robots()
+        sm, g = self.robots()
         files = [f for f in ("sitemap-index.xml", "sitemap.xml") if os.path.exists(os.path.join(self.base, f))]
         locs = self.sitemap_locs(files + [urlsplit(u).path.lstrip("/") for u in sm])
         if locs is None:
             self.x("SEO-09", "sitemap", "no sitemap in the build", "missing")
             return
-        listed, origin, g = set(), self.origin(), self.rgroups
-        if not origin:
-            self.gaps.append("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)")
-        closed = {a for a in ("Googlebot", "*") if not can_fetch(g, a, "/")}
-        for u in locs:
-            lu, r = urlsplit(u), url_route(u)
-            listed.add(r)
-            rel = self.by_route.get(r)
-            other = origin and (lu.scheme, lu.netloc) != origin
-            if other:
-                self.x("SEO-09", "sitemap", "lists %s, but the canonical URLs are on %s://%s" % (u, origin[0], origin[1]), "origin" + u)
-            path = (lu.path or "/") + ("?" + lu.query if lu.query else "")
-            # agents closed at / are reported once by robots(), not once per URL
-            stops = [a for a in ("Googlebot", "*") if a not in closed and not can_fetch(g, a, path)]
-            if stops:
-                self.x("SEO-09", "sitemap", "lists %s, which robots.txt blocks for %s" % (r, ", ".join(stops)), "blocked" + r)
-            if rel is None:
-                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % r, r)
-            elif self.pages[rel].kind == "noindex":
-                self.x("SEO-01", rel, "noindex page listed in the sitemap", "sitemap")
-            elif self.pages[rel].kind == "page" and self.pages[rel].canon:
-                c = urlsplit(self.pages[rel].canon[0])
-                if url_route(self.pages[rel].canon[0]) != r or (c.netloc and not other and c.netloc != lu.netloc):
-                    self.x("SEO-09", "sitemap", "lists %s, whose canonical is %s (list the canonical URL)"
-                           % (u, self.pages[rel].canon[0]), "canon" + r)
+        listed = self.sitemap_vs_pages(locs, self.origin(), g)
         for r, rel in sorted(self.by_route.items()):
             pg = self.pages[rel]
             moved = pg.canon and url_route(pg.canon[0]) != r
             if pg.kind == "page" and r not in listed and not moved:
                 self.notes.append("SEO-09 %s is indexable but not in the sitemap" % r)
+
+    def sitemap_vs_pages(self, locs, origin, g):
+        """Each sitemap URL against robots.txt, the canonical origin and its page; returns the routes listed."""
+        listed = set()
+        if not origin:
+            self.gaps.append("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)")
+        # bots without a group of their own follow `*`, which speaks for them; closed at / is reported by robots()
+        agents = [a for a in SEARCH_BOTS if has_group(g, a)] + ["*"]
+        for u in locs:
+            lu, r = urlsplit(u), url_route(u)
+            listed.add(r)
+            pg = self.pages.get(self.by_route.get(r))
+            other = origin and (lu.scheme, lu.netloc) != origin
+            if other:
+                self.x("SEO-09", "sitemap", "lists %s, but the canonical URLs are on %s://%s" % (u, origin[0], origin[1]), "origin" + u)
+            path = (lu.path or "/") + ("?" + lu.query if lu.query else "")
+            stops = [a for a in agents if a not in self.closed and not can_fetch(g, a, path)]
+            if stops:
+                self.x("SEO-09", "sitemap", "lists %s, which robots.txt blocks for %s" % (r, ", ".join(stops)), "blocked" + r)
+            if pg is None:
+                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % r, r)
+            elif pg.kind == "noindex":
+                self.x("SEO-01", self.by_route[r], "noindex page listed in the sitemap", "sitemap")
+            elif pg.kind == "page" and pg.canon:
+                c = pg.canon[0]
+                host = urlsplit(c).netloc
+                if url_route(c) != r or (host and not other and host != lu.netloc):
+                    self.x("SEO-09", "sitemap", "lists %s, whose canonical is %s (list the canonical URL)" % (u, c), "canon" + r)
+        return listed
 
     def llms(self):
         p = os.path.join(self.base, "llms.txt")
@@ -487,17 +484,17 @@ def main():
     dirs = build_dirs(root)
     if not dirs:
         why = (" (public/ holds static assets here: package.json and no Hugo or Gatsby config)"
-               if html_files(os.path.join(root, "public")) else "")
+               if os.path.isdir(os.path.join(root, "public")) else "")
         print("-- seo-scan: not run: no built HTML in %s (%s)%s; build the site first, the scan never reads templates"
               % (root, ", ".join(BUILD_DIRS), why))
         return 2
     base = dirs[0][1]
     ignore_path = os.path.join(root, ".seo-review", "ignore.md")
-    s = Scan(base, read(ignore_path) if os.path.exists(ignore_path) else "")
+    s = Scan(base, dirs[0][2], read(ignore_path) if os.path.exists(ignore_path) else "")
     stamp = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
     if len(dirs) > 1:
         s.notes.append("%d build dirs: scanned %s (newest HTML %s), ignored %s" % (len(dirs), base, stamp(dirs[0][0]),
-                       ", ".join("%s (%s)" % (p, stamp(t)) for t, p in dirs[1:])))
+                       ", ".join("%s (%s)" % (p, stamp(t)) for t, p, _ in dirs[1:])))
     s.load()
     s.per_page()
     s.robots_sitemap()
@@ -523,13 +520,5 @@ def main():
     return 0
 
 
-def run():
-    try:
-        return main()
-    except Exception as e:  # exit 1 means findings; a crash must not read as one
-        print("-- seo-scan: not run: %s: %s" % (type(e).__name__, e))
-        return 2
-
-
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(run(main, "seo-scan"))
