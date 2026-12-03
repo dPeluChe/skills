@@ -12,6 +12,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsutil import run  # noqa: E402
 from mdparse import Fences  # noqa: E402
 
 SPREAD_MIN = 0.35          # sentence-length coefficient of variation; human prose is usually > 0.45
@@ -234,4 +235,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(main, "text-scan"))
