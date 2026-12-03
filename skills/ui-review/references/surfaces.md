@@ -32,7 +32,7 @@ work done. The same sign weighs differently on each, and some checks only belong
 | States (UI-23, UI-24, skeletons) | rare: a form's success and error | required on every data view |
 | Cards and strips (UI-28, UI-29) | friction | stat cards are fine when each shows a real number |
 | Copy | specifics a buyer needs, run through humanize | labels and verbs; no marketing tone inside the product |
-| Touch targets | 24 px floor (WCAG 2.2 AA) | 44 px: people use it all day |
+| Touch targets | 24 px floor (WCAG 2.2 AA); `rendered.md`'s 44 px stays the goal on primary actions | 44 px: people use it all day |
 
 ## Landing: measured scores
 
@@ -41,6 +41,8 @@ repo's own scripts when they exist (`npm run audit`, `npm run doctor`, `orbital-
 their budgets win over the targets here.
 
 - Lighthouse: `npx --yes lighthouse@13.6.0 <url> --form-factor=mobile --quiet --chrome-flags="--headless=new" --output=json`.
+  For desktop, replace `--form-factor=mobile` with `--preset=desktop`: the form factor alone
+  keeps the phone screen and throttling, and desktop performance reads falsely low.
   Targets: performance 80 or more on mobile (90 on desktop); accessibility, best practices and
   SEO 90 or more. Under target is friction; under 50 in any category is broken. Report each
   failing audit by its Lighthouse id with the element it names.

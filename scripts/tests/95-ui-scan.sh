@@ -238,3 +238,17 @@ if grep -q 'UI-23-.*Orders.tsx' "$TMP/us13.log" && grep -q 'UI-24-.*Orders.tsx' 
    && ! grep -qE 'Invoices.tsx|Pricing.tsx' "$TMP/us13.log"; then
   ok "ui-scan: a HeroUI table without isStriped/emptyContent is flagged (UI-23/24); with them, and a static layout table, clean"
 else nope "ui-scan: HeroUI and static tables (see $TMP/us13.log)"; fi
+
+# shadcn: the page that feeds <Table> owns the empty state; the ui/table primitive owns zebra
+US="$TMP/ui-shadcn"; make_repo "$US"; mkdir -p "$US/src/components/ui" "$US/src/app"
+printf 'export const Table = (p) => <table className="w-full" {...p} />;\nexport const TableRow = (p) => <tr className="border-b" {...p} />;\n' > "$US/src/components/ui/table.tsx"
+cat > "$US/src/app/Orders.tsx" <<'TSX'
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+export const O = ({ rows }) => <Table><TableBody>{rows.map((r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>)}</TableBody></Table>;
+TSX
+git_t "$US" add -A; git_t "$US" commit -qm init
+"$FLOWKIT" ui-scan "$US" > "$TMP/us14.log" 2>&1
+if grep -q 'UI-23-.*ui/table.tsx' "$TMP/us14.log" && grep -q 'UI-24-.*Orders.tsx' "$TMP/us14.log" \
+   && ! grep -q 'UI-23-.*Orders.tsx' "$TMP/us14.log" && ! grep -q 'UI-24-.*table.tsx' "$TMP/us14.log"; then
+  ok "ui-scan: shadcn tables: zebra checked in ui/table.tsx (UI-23), empty state in the page that maps rows (UI-24)"
+else nope "ui-scan: shadcn table split (see $TMP/us14.log)"; fi
