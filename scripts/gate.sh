@@ -6,7 +6,7 @@ set -uo pipefail
 
 usage() {
   cat <<'EOF'
-usage: flowkit gate [--range <rev-range>] [--full] [--proofs] [--secrets-only] [repo-dir]
+usage: flowkit gate [--range <rev-range>] [--base <rev>] [--full] [--proofs] [--secrets-only] [repo-dir]
 
   Scans the commits in <rev-range> for secrets (gitleaks) and runs, from the repo's
   '## preship config' block of CLAUDE.md: lint, typecheck, then each `checks:` entry.
@@ -15,15 +15,18 @@ usage: flowkit gate [--range <rev-range>] [--full] [--proofs] [--secrets-only] [
   --proofs        run the required_proofs whose `when` glob matches a changed file
                   (the range plus the working tree); implied by --full
   --secrets-only  skip the config commands (CI jobs without the toolchain)
+  --base          CI on a PR: config and gitleaks baseline come from <rev>, the PR base
+                  (docs/GUIDES/HOOKS.md, "The CI gate does not take its config...")
 Every step runs even after a failure, so one run shows every red.
 Exit 0 = every gate green; 1 = a gate failed; 2 = usage error.
 EOF
 }
 
-RANGE="" FULL=0 PROOFS=0 SECRETS_ONLY=0 TARGET="."
+RANGE="" BASE_REV="" FULL=0 PROOFS=0 SECRETS_ONLY=0 TARGET="."
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --range) RANGE="${2:?--range needs a value}"; shift 2 ;;
+    --base) BASE_REV="${2:?--base needs a value}"; shift 2 ;;
     --full) FULL=1; PROOFS=1; shift ;;
     --proofs) PROOFS=1; shift ;;
     --secrets-only) SECRETS_ONLY=1; shift ;;
@@ -42,6 +45,8 @@ cd "$ROOT" || exit 2
 FK_LIB_DIR="$SELF_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
+# shellcheck source=scripts/lib/gate-config.sh
+. "$SELF_DIR/lib/gate-config.sh"
 
 default_range() {
   local def base
@@ -61,6 +66,18 @@ report() { # $1 = ok|x|-, rest = message
 
 if [[ -z "$RANGE" ]]; then
   RANGE="$(default_range)" || RANGE=""
+fi
+
+if [[ -n "$BASE_REV" ]]; then
+  git rev-parse --verify --quiet "$BASE_REV^{commit}" >/dev/null \
+    || { echo "x gate: --base $BASE_REV is not a commit in this clone (fetch-depth: 0?)" >&2; exit 2; }
+  GATE_TMP="$(mktemp -d)"; trap 'rm -rf "$GATE_TMP"' EXIT
+  # a PR must not grandfather its own leak: baseline and ignore file from the base
+  export FK_GITLEAKS_BASELINE="$GATE_TMP/baseline.json" FK_GITLEAKS_IGNORE="$GATE_TMP/ignore"
+  mkdir -p "$FK_GITLEAKS_IGNORE"
+  git show "$BASE_REV:.gitleaks-baseline.json" > "$FK_GITLEAKS_BASELINE" 2>/dev/null || rm -f "$FK_GITLEAKS_BASELINE"
+  git show "$BASE_REV:.gitleaksignore" > "$FK_GITLEAKS_IGNORE/.gitleaksignore" 2>/dev/null \
+    || rm -f "$FK_GITLEAKS_IGNORE/.gitleaksignore"
 fi
 echo "-- flowkit gate ($(basename "$ROOT"))${RANGE:+ range $RANGE}"
 
@@ -87,41 +104,14 @@ run_cmd() { # $1 = label, $2 = command
   fi
 }
 
+CFG=""
+cfg() { printf '%s\n' "$CFG"; }
+
 run_key() { # $1 = config key
   local cmd
-  cmd="$(fk_config_get "$1")"
+  cmd="$(cfg | fk_yaml_get "$1")"
   if [[ -z "$cmd" ]]; then report - "$1: not declared in the preship config"
   else run_cmd "$1" "$cmd"; fi
-}
-
-yaml_unquote() { # a quoted value ends at its closing quote; only an unquoted one loses " # comment"
-  awk -v sq="'" '{
-    s = $0; sub(/^[ \t]+/, "", s); q = substr(s, 1, 1)
-    if ((q == "\"" || q == sq) && (e = index(substr(s, 2), q))) { print substr(s, 2, e - 1); next }
-    sub(/[ \t]#.*$/, "", s); sub(/[ \t]+$/, "", s); print s }'
-}
-
-config_list() { # $1 = key; items of a "key:\n  - item" list, one per line
-  fk_config_block . | awk -v k="$1" '
-    $0 ~ "^" k ":[ \t]*(#.*)?$" { inb = 1; next }
-    inb && /^[^ \t#-]/ { inb = 0 }
-    inb && /^[ \t]*-[ \t]+/ { sub(/^[ \t]*-[ \t]+/, ""); print }' | yaml_unquote
-}
-
-config_proofs() { # required_proofs items -> "when<US>run" (a missing when = always)
-  # US (\037), not TAB: read collapses a leading whitespace IFS, losing an empty when
-  fk_config_block . | awk '
-    function flush() { if (run != "" || when != "") printf "%s\037%s\n", when, run; when = ""; run = "" }
-    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); return s }
-    /^required_proofs:[ \t]*(#.*)?$/ { inb = 1; next }
-    inb && /^[^ \t#-]/ { inb = 0; flush() }
-    !inb { next }
-    /^[ \t]*-[ \t]/ { flush(); sub(/-[ \t]+/, "") }
-    /^[ \t]*when:/ { when = val($0) }
-    /^[ \t]*run:/ { run = val($0) }
-    END { flush() }' | while IFS=$'\037' read -r w r; do
-      printf '%s\037%s\n' "$(printf '%s' "$w" | yaml_unquote)" "$(printf '%s' "$r" | yaml_unquote)"
-    done
 }
 
 expand_braces() { # $1 = glob; one alternative per line ("a/{b*,c}" -> a/b*, a/c), nesting ok
@@ -172,7 +162,7 @@ changed_files() { # the range plus staged, unstaged and untracked (a ship commit
 
 run_proofs() {
   local proofs files w r hit
-  proofs="$(config_proofs)"
+  proofs="$(cfg | config_proofs)"
   [[ -z "$proofs" ]] && { report - "proofs: no required_proofs declared"; return 0; }
   files="$(changed_files)"
   while IFS=$'\037' read -r w r; do
@@ -185,15 +175,36 @@ run_proofs() {
   done <<<"$proofs"
 }
 
+pick_config() { # sets CFG and CFG_TEXT; under --base, the PR may add entries, never edit or drop one
+  local base_txt base_cfg base_e head_e gone added
+  CFG_TEXT="$(cat CLAUDE.md 2>/dev/null)"; CFG="$(printf '%s\n' "$CFG_TEXT" | fk_config_filter)"
+  [[ -z "$BASE_REV" ]] && return 0
+  base_txt="$(git show "$BASE_REV:CLAUDE.md" 2>/dev/null)"
+  base_cfg="$(printf '%s\n' "$base_txt" | fk_config_filter)"
+  base_e="$(printf '%s\n' "$base_cfg" | gate_entries)"
+  head_e="$(cfg | gate_entries)"
+  gone="$(gate_entries_dropped "$base_e" "$head_e")"
+  added="$(gate_entries_dropped "$head_e" "$base_e")"
+  if [[ -n "$gone" ]]; then
+    printf '%s\n' "$gone" | sed 's/^/    - base:    /'
+    [[ -n "$added" ]] && printf '%s\n' "$added" | sed 's/^/    + this PR: /'
+    report x "config: this change edits or drops the gate's own entries in CLAUDE.md; the base's config ran instead. A human reviews it (docs/GUIDES/HOOKS.md)"
+    CFG_TEXT="$base_txt"; CFG="$base_cfg"
+  elif [[ -n "$added" ]]; then
+    report - "config: this change only adds gate entries (they run below): $(printf '%s\n' "$added" | tr '\n' ';' | sed 's/;$//')"
+  fi
+}
+
 if [[ "$SECRETS_ONLY" == 0 ]]; then
-  if ! tr -d '\r' < CLAUDE.md 2>/dev/null | grep -qE '^## (pre)?ship config$'; then
+  pick_config
+  if ! printf '%s\n' "$CFG_TEXT" | tr -d '\r' | grep -qE '^## (pre)?ship config$'; then
     report - "config: no '## preship config' block in CLAUDE.md -- only the secret scan ran"
   else
     run_key lint
     run_key typecheck
     while IFS= read -r c; do
       [[ -n "$c" ]] && run_cmd check "$c"
-    done < <(config_list checks)
+    done < <(cfg | config_list checks)
     if [[ "$FULL" == 1 ]]; then
       run_key build
       run_key test

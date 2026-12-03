@@ -18,11 +18,11 @@ print(len(hook.get("jobs") or []) + len(hook.get("commands") or {}))
 ' "$2" 2>/dev/null || echo 0
 }
 
-gitleaks_allowlist_paths() { # $1 = target; prints the path patterns the ACTIVE gitleaks config never scans.
+gitleaks_allowlist_paths() { # $1 = target; prints the path patterns the central pass never scans.
   # The allowlist is by FILE TYPE, not by whether a value is an example: a real key
   # in an allowlisted path commits clean, so verify says it out loud.
   local cfg
-  cfg="$(fk_gitleaks_cfg "$1")"
+  cfg="$(fk_gitleaks_central)"
   [[ -n "$cfg" && -f "$cfg" ]] || return 0
   awk '/^\[allowlist\]/{f=1} f && /^paths[[:space:]]*=/{p=1; next} p && /^\]/{exit} p{print}' "$cfg" 2>/dev/null \
     | tr -d "'" | sed 's/^[[:space:]]*//; s/,[[:space:]]*$//' \
@@ -212,7 +212,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
   if command -v gitleaks >/dev/null 2>&1; then
     echo "ok gitleaks: $(tool_version gitleaks) accessible"
     if [[ -f "$target/.gitleaks.toml" ]]; then
-      echo "ok gitleaks config: repo-local .gitleaks.toml (replaces the central rules -- keep '[extend] useDefault = true' inside it)"
+      echo "ok gitleaks config: repo-local .gitleaks.toml (runs after the central rules, never instead of them)"
     else
       echo "ok gitleaks config: central (hooks/.gitleaks.toml via lefthook remotes)"
     fi
@@ -227,7 +227,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
            printf '%s' "$CANARY_REPORT"
            canary_scope="$(gitleaks_allowlist_paths "$target")"
            [[ -n "$canary_scope" ]] && echo "  scope: NOT scanned at all -- $canary_scope(allowlisted by file TYPE, not by whether the value is an example: a REAL key pasted there commits clean)" ;;
-        1) echo "x canary: shape(s) passed the effective pre-commit hook UNSEEN: $CANARY_UNSEEN ($(gitleaks_config_label "$target")) -- these central rules stopped blocking (dropped rules -- a repo-local .gitleaks.toml must keep [extend] useDefault = true AND re-declare the central rules -- inert config merging 0 jobs, or a hook crash without a leak verdict)"
+        1) echo "x canary: shape(s) passed the effective pre-commit hook UNSEEN: $CANARY_UNSEEN ($(gitleaks_config_label "$target")) -- these central rules stopped blocking (central config missing from the hooks clone, inert config merging 0 jobs, or a hook crash without a leak verdict)"
            printf '%s' "$CANARY_REPORT"
            rc=1 ;;
         3) echo "x canary: no effective pre-commit hook -- git would run NOTHING at commit time (expected at $ehp/pre-commit)"

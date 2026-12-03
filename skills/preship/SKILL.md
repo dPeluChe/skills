@@ -223,4 +223,5 @@ micro-standup journal entry.
 - A failed gate produces a report, not a workaround. Secrets found = hard stop.
 - Preship orchestrates; git hooks catch most pushes but not ones made with hooks off (the
   /ship watch). The layer that holds for every push is a required CI check (`flowkit ci`);
-  recommend it once per repo where merges matter.
+  recommend it once per repo where merges matter. It reads the gate's config from the PR
+  base (docs/GUIDES/HOOKS.md in the skills repo).

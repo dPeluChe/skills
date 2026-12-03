@@ -3,11 +3,14 @@
 # floor-guard: does THIS branch lower the bar? Scans the diff against the default
 # branch (working tree included) for the quiet ways a gate gets weaker: new
 # suppressions, skipped or focused tests, deleted tests, lost assertions, lowered
-# thresholds, softened CI. Exit 0 clean, 1 findings, 2 could not run.
+# thresholds, softened CI, a ship-config gate entry edited or dropped. Exit 0 clean, 1 findings, 2 could not run.
 # Untracked files are not in the diff until `git add`ed; the report counts them.
 # Exceptions: .floor-guard-allow, one per line: <path-glob> <kind|*> <YYYY-MM-DD> <reason>.
 # An expired or reasonless exception does not apply (an exception without an end
 # date is a rule nobody decided).
+
+# shellcheck source=scripts/lib/gate-config.sh
+source "${BASH_SOURCE[0]%/*}/gate-config.sh"
 
 FG_TEST_PATH='(^|/)(__tests__|tests?|spec|e2e)/|\.(test|spec)\.[a-z]+$|_test\.(go|py|rs)$|(^|/)test_[^/]*\.py$'
 FG_DOC_PATH='\.(md|mdx|markdown|rst|adoc|txt)$'
@@ -131,6 +134,13 @@ run_floor_guard() {
     _fg_allowed test-deleted "$f:0" .floor-guard-allow && { allowed=$((allowed + 1)); continue; }
     findings+="test-deleted	$f	whole test file removed"$'\n'
   done < <(git -c core.quotePath=false diff --name-only --diff-filter=D "$mb" -- . 2>/dev/null)
+  local e
+  while IFS= read -r e; do
+    [[ -z "$e" ]] && continue
+    _fg_allowed gate-config "CLAUDE.md:0" .floor-guard-allow && { allowed=$((allowed + 1)); continue; }
+    findings+="gate-config	CLAUDE.md	$e (edited or dropped)"$'\n'
+  done < <(gate_entries_dropped "$(git show "$mb:CLAUDE.md" 2>/dev/null | fk_config_filter | gate_entries)" \
+             "$(fk_config_block . | gate_entries)")
 
   local strict info note="" untracked expired
   strict="$(printf '%s' "$findings" | grep -cv '^suppression-reasoned' || true)"

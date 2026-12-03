@@ -35,10 +35,11 @@ Skills chain: `~/.claude/skills/<name> -> ~/.agents/skills/<name> -> <repo>/skil
 
 ## Canary panel (verify)
 
-- **A panel, not one shape.** A repo-local `.gitleaks.toml` that keeps
-  `[extend] useDefault = true` but drops a central custom rule still blocks an AWS key (a
-  default rule) while it silently stopped catching the dropped shape. One shape per central
-  custom rule, plus one default-ruleset shape that proves `useDefault` is still on.
+- **A panel, not one shape.** A repo-local `.gitleaks.toml` runs after the central config,
+  never instead of it, so it cannot drop a central rule. What can: a central config missing
+  from the hooks clone, one that lost a custom rule or `useDefault`, or a hook that stopped
+  running. Each of those keeps blocking some shapes while silently missing others, so the
+  panel has one shape per central custom rule plus one default-ruleset shape.
 - **The github-pat rule has no shape.** A `ghp_` value also matches gitleaks' own default
   rule, so it cannot tell the custom rule from the default one.
 - **Fragments, never literals.** This repo scans its own source; a secret-shaped literal would

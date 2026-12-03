@@ -29,7 +29,8 @@ flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pen
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed
-                   # file (--proofs alone runs just those; --range A..B, --secrets-only)
+                   # file (--proofs alone runs just those; --range A..B, --secrets-only;
+                   # --base <rev>: CI reads the config from the PR base, see HOOKS.md)
 flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets that do not
                      # exist (exit 0/1/2; history folders skipped; prose paths are notes)
 flowkit deps-scan [path]  # offline: lockfiles, install scripts, non-registry sources, client-bundle
@@ -47,7 +48,8 @@ flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-10
                      # both (--visibility high|medium|low overrides)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
-                     # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
+                     # tests, lost assertions, lowered thresholds, softened CI, an edited or
+                     # dropped lint:/typecheck:/build:/test: in CLAUDE.md (exit 0/1/2);
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
 flowkit ui-scan    # ui-review layer 1: signs in UI source, stable ids, .ui-review/ignore.md;
                    # --since <report.md> says what a past review's ids are now (fixed/open/new)

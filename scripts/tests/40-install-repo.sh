@@ -110,28 +110,13 @@ EOF
   CLEANDOC="$TMP/cleandoc"
   make_repo "$CLEANDOC"
   # a repo-local .gitleaks.toml so the project-formats nudge (0.1.4) does not
-  # fire either -- this fixture asserts the NOTHING-actionable case. It must
-  # keep [extend] useDefault = true AND re-declare the central custom rules,
-  # otherwise the 0.1.15 canary panel (correctly) flags the dropped shapes.
+  # fire either -- this fixture asserts the NOTHING-actionable case. The central
+  # pass still runs, so the local file needs only its own rule.
   cat > "$CLEANDOC/.gitleaks.toml" <<'EOF'
-[extend]
-useDefault = true
 [[rules]]
-id = "dpeluche-dpat"
-regex = '''dpat_[a-f0-9]{64}'''
-keywords = ["dpat_"]
-[[rules]]
-id = "dpeluche-sentry-dsn"
-regex = '''https://[a-f0-9]{8,64}@[A-Za-z0-9.-]*sentry\.io/[0-9]+'''
-keywords = ["sentry.io"]
-[[rules]]
-id = "dpeluche-postgres-uri"
-regex = '''postgres(?:ql)?://[A-Za-z0-9_.-]+:[^@/\s'"]+@[A-Za-z0-9.-]+'''
-keywords = ["postgres"]
-[[rules]]
-id = "dpeluche-iteris-sync-token"
-regex = '''ITERIS_SYNC_TOKEN\s*[=:]\s*['"]?[A-Za-z0-9_\-]{8,}'''
-keywords = ["ITERIS_SYNC_TOKEN"]
+id = "cleandoc-token"
+regex = '''cleandoc_[a-f0-9]{40}'''
+keywords = ["cleandoc_"]
 EOF
   cat > "$CLEANDOC/CLAUDE.md" <<'EOF'
 # Test repo
