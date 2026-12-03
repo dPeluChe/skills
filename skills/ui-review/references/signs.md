@@ -131,8 +131,8 @@ Each needs a location and a reason in the finding.
   with the full value in the tooltip.
 - **Loading.** Views load with skeletons shaped like the content, built and checked with
   the view, not added later.
-- **Landing pages.** SEO, `llms.txt`, measured scores and motion worth suggesting live in
-  `surfaces.md`; an app needs none of them.
+- **Landing pages.** Measured scores and motion worth suggesting live in `surfaces.md`;
+  whether the page can be found and quoted is the seo-review skill. An app needs neither.
 - **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
   An icon next to a label adds meaning or goes; one icon set, no emoji.

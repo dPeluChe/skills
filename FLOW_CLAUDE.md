@@ -26,6 +26,6 @@
   inline styles (project classes); lazy images under 500 KB; landings have one h1; only the
   page scrolls, vertically (no X scrollbars, no scroll boxes inside it); landings never use
   the fonts every agent picks (Inter, Geist, Space Grotesk...): a Google font with a reason.
-  Landings also get llms.txt, motion with a job and measured Lighthouse/react-doctor scores;
+  Landings also get motion with a job, measured Lighthouse/react-doctor scores and `/seo-review`;
   apps put density and states first. Catalog: `/ui-review` (signs.md, surfaces.md).
 - No tool default ports (moved ones stay; new ones: block of 100 from 7100); compose sets `name:`; stop by recorded PID.
