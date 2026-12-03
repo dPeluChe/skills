@@ -67,7 +67,9 @@ honored via `hooks/.gitleaks.toml`. Do NOT weaken a rule to document one string.
 ### Repo-local gitleaks rules (`.gitleaks.toml`)
 
 The central `hooks/.gitleaks.toml` covers the token shapes that circulate across these repos
-(dpat_/GitHub-PAT/AWS/Sentry/Postgres/ITERIS) plus the gitleaks defaults and a docs allowlist.
+(dpat_/GitHub-PAT/AWS/Sentry/Postgres/ITERIS) plus the gitleaks defaults. Only lockfiles are skipped by path; `docs/` is scanned like
+any other folder, and documented placeholders (`dpat_<...>`, `<your-token>`, a JWT cut short
+with `...`) pass by value. A one-off example goes through with `gitleaks:allow` on its line.
 **Most repos need no repo-local config**: if yours only consumes standard tokens (JWT, BYO
 keys the user types and never commits), the central rules already cover it; adding a local
 file would only *remove* coverage. Add one **only** when your project mints its OWN format
@@ -309,13 +311,16 @@ flowkit loc-health                  # audit $PWD against loc_limit (or a path)
 Git hooks catch bad commits; these two PreToolUse guards catch the agent's tool call
 before it runs. `git-guard.sh` (matcher `Bash`) blocks destructive git, `push --force`
 (`--force-with-lease` passes), `reset --hard`, `clean -f`, `branch -D`, `filter-branch`,
-`stash drop/clear`, `checkout -- .`, `update-ref -d`: plus our own bypasses `--no-verify`
-and `LEFTHOOK=0` (detected only in ASSIGNMENT position on the command, a prose mention in
+`stash drop/clear`, `checkout -- .`, `update-ref -d`, `push +ref` and remote deletion
+(`push :branch`, `push --delete`), `checkout -f`, `switch --discard-changes`, `restore .`,
+`worktree remove --force`, `branch --delete --force`: plus our own bypasses `--no-verify`,
+`LEFTHOOK=0` and pointing hooks away (`git -c core.hooksPath=...`, `git config core.hooksPath ...`) (detected only in ASSIGNMENT position on the command, a prose mention in
 a PR body or echo is data, never a trigger); escape hatch for a human-approved case:
 `FLOWKIT_GIT_GUARD=off` (from the environment or assigned on the command itself).
-`secret-guard.sh` (matcher `Edit|Write`) runs the content through gitleaks with
+`secret-guard.sh` (matcher `Edit|Write|MultiEdit|NotebookEdit`) runs the content through gitleaks with
 `hooks/.gitleaks.toml` (regex fallback when gitleaks is absent) and refuses `.env*`
-targets outright. `make harness` symlinks `~/.agents/hooks-harness` and merges both
+targets outright. An older install registered it on `Edit|Write`; `make harness` widens that
+entry in place. `make harness` symlinks `~/.agents/hooks-harness` and merges both
 entries into `~/.claude/settings.json` (idempotent; backup to `settings.json.bak` first);
 `make check` validates them once installed.
 
