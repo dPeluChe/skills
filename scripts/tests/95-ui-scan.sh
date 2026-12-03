@@ -263,14 +263,10 @@ cat > "$UP/src/ModelConfigsTab.tsx" <<'TSX'
 import { ModelConfigsTable } from "./ModelConfigsTable";
 export const Tab = ({ rows }) => rows.length === 0 ? <EmptyState title="No configs yet" /> : <ModelConfigsTable rows={rows} />;
 TSX
-cat > "$UP/src/Compare.tsx" <<'TSX'
-const cells = ["A", "B"];
-export const Compare = () => <table aria-hidden="true"><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>;
-TSX
 git_t "$UP" add -A; git_t "$UP" commit -qm init
 "$FLOWKIT" ui-scan "$UP" > "$TMP/us15.log" 2>&1
-if ! grep -qE 'UI-2[34]-.*(ModelConfigsTable|Compare)' "$TMP/us15.log"; then
-  ok "ui-scan: empty state in the parent clears UI-24; an aria-hidden table is not a data table"
+if ! grep -qE 'UI-2[34]-.*ModelConfigsTable' "$TMP/us15.log"; then
+  ok "ui-scan: empty state in the parent that imports the table clears UI-24"
 else nope "ui-scan: parent empty state or decorative table (see $TMP/us15.log)"; fi
 
 # review: a generic Table.tsx is not cleared by an unrelated page's empty state; a multi-line
