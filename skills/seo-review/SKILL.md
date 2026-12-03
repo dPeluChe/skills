@@ -49,7 +49,8 @@ to what the evidence supports.
   a bigger brand changes the goal: the bare name is not winnable, name plus descriptor is.
 - Build with the production site URL set. A preview build with `example.com` or `localhost`
   canonicals is a finding in itself: say which env var sets it.
-- Read the newest `.seo-review/*.md` for "Since last run".
+- Read the newest `.seo-review/*.md` for "Since last run", and `.seo-review/ignore.md` if it
+  exists (finding ids the owner accepted, each with a reason).
 
 ## Step 1: scan the build (deterministic)
 
@@ -74,8 +75,6 @@ The scan cannot see headers or redirects. With `curl -sI` (and `-L` to follow):
 - `/robots.txt`, `/sitemap.xml` (or the index the robots file names) and `/llms.txt` answer
   with their own type (`text/plain`, `application/xml`), not the app's HTML: an SPA fallback
   serves `index.html` with a 200 for every path, and Lighthouse still scores SEO 100.
-- Lighthouse and Core Web Vitals come from ui-review (its surfaces reference); do not run
-  them twice.
 
 No URL: list these under Not assessed.
 
@@ -89,8 +88,10 @@ saying the same thing. Quote the text you judge.
 
 ## Step 4: report
 
-Save to `.seo-review/<YYMMDD>-<target-slug>-<NN>.md` (`NN` the next free two-digit number) and
-show the same report in the reply:
+Save to `.seo-review/<YYMMDD>-<target-slug>-<NN>.md` and show the same report in the reply.
+Naming, writing with the Write tool, "no cambies nada" vs "no escribas nada", which earlier
+report is newest and the ignore file follow ui-review's report rules (its SKILL.md, Step 4)
+with `.seo-review/` in place of `.ui-review/`.
 
 ```
 ## SEO review: <site> (<date>)

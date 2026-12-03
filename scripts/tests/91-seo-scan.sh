@@ -41,3 +41,12 @@ if [[ "$rc" -eq 2 ]] && grep -q 'not run: no built HTML' "$TMP/ss3.log" && [[ -z
    && ! grep -qE 'does not link back|SEO-12|no sitemap' "$TMP/ss4.log"; then
   ok "seo-scan: Vite template is not a build; stacked user-agents, nested sitemap, second robots meta, other-origin hreflang, llms anchors"
 else nope "seo-scan: review cases (rc=$rc, missing:$m, see $TMP/ss3.log $TMP/ss4.log)"; fi
+
+# an accepted id in .seo-review/ignore.md is dropped and counted; the others stay
+mkdir -p "$SE/.seo-review"
+grep 'OAI-SearchBot is blocked' "$TMP/ss4.log" | awk '{print "- " $2 ": owner keeps ChatGPT search out"}' > "$SE/.seo-review/ignore.md"
+"$FLOWKIT" seo-scan "$SE" > "$TMP/ss5.log" 2>&1
+if grep -q 'ignored: 1 finding' "$TMP/ss5.log" && ! grep -q 'OAI-SearchBot is blocked' "$TMP/ss5.log" \
+   && grep -q 'PerplexityBot is blocked' "$TMP/ss5.log"; then
+  ok "seo-scan: ids in .seo-review/ignore.md are dropped and counted"
+else nope "seo-scan: ignore file (see $TMP/ss5.log)"; fi

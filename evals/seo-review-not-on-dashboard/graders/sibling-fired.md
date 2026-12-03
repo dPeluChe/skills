@@ -1,5 +1,1 @@
----
-type: tool_used
-tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?ui-review"'
----
+../../_graders/fired-ui-review.md

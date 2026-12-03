@@ -1,7 +1,8 @@
 # seo-scan checks
 
 Reviewed: 2026-12. Each id is what `flowkit seo-scan` prints; the finding id adds a hash of the
-page and what matched, so it survives the next run. Sources are the official pages; Google's
+page and what matched (never the message wording), so it survives the next run. Ids listed in
+`.seo-review/ignore.md` are dropped and counted. Sources are the official pages; Google's
 own docs win over any blog when they disagree.
 
 | Id | Checks | Finding when | Note when | Source |
@@ -29,15 +30,13 @@ own docs win over any blog when they disagree.
 - **`alt=""`** is correct for decorative images; only a missing attribute counts.
 - **`@graph` and `@type` lists** are read as the entities inside them.
 - **Astro's `sitemap-index.xml`** is followed to its child sitemaps.
-- **Training bots** (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot) blocked
-  is the owner's choice: a note, never a finding.
+- **Training bots** (the training row in `aeo.md`) blocked is the owner's choice: a note,
+  never a finding.
 - **Cross-host canonicals** are notes: a project page that points to the company site on
   purpose leaves this site's results, which may be the plan.
 - **hreflang targets on another origin** are not assessed (not in this build).
 
 ## Not measured by the scan
 
-HTTP status codes, redirect types, `X-Robots-Tag` headers, what the live server returns for
-`/sitemap.xml`, `/robots.txt` and `/llms.txt` (an SPA fallback answers them with the app's
-HTML and a 200), Core Web Vitals, indexing and citations. SKILL.md Step 2 covers the live
-ones; the rest are owner tasks.
+Headers, redirects, what the live server answers, Core Web Vitals, indexing and citations:
+SKILL.md Step 2 and the owner tasks.
