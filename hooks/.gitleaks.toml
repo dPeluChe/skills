@@ -1,6 +1,6 @@
 # dPeluChe hooks -- gitleaks config. Extends the default ruleset with the
 # token shapes that actually circulate in these repos, plus an allowlist for
-# lockfiles, docs and documented placeholders.
+# lockfiles and documented placeholders (docs/ is scanned like any other path).
 
 title = "dPeluChe hooks"
 
@@ -44,17 +44,18 @@ regex = '''ITERIS_SYNC_TOKEN\s*[=:]\s*['"]?[A-Za-z0-9_\-]{8,}'''
 keywords = ["ITERIS_SYNC_TOKEN"]
 
 [allowlist]
-description = "Lockfiles, docs paths, and documented placeholder examples"
+description = "Lockfiles and documented placeholder examples"
 paths = [
   '''(^|/)package-lock\.json$''',
   '''(^|/)pnpm-lock\.yaml$''',
   '''(^|/)Cargo\.lock$''',
-  '''(^|/)docs/''',
 ]
 regexes = [
   # docs/*.md style examples: dpat_<your-token-here> and friends
   '''dpat_<[A-Za-z0-9_.\-]+>''',
   '''<[A-Za-z0-9_.\-]*(token|secret|password|key)[A-Za-z0-9_.\-]*>''',
+  # a JWT cut short with an ellipsis in API docs: "eyJhbGci..."
+  '''eyJ[A-Za-z0-9_\-]*\.{3}''',
   # obvious placeholders
   '''(?i)(placeholder|example|changeme|your[_-]?(token|secret|password|key)|xxxx+)''',
 ]

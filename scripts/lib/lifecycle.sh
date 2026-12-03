@@ -169,7 +169,7 @@ EOF
 }
 
 # ── Claude Code harness hooks (--harness): PreToolUse guards ───────────────
-# git-guard.sh (matcher Bash) + secret-guard.sh (matcher Edit|Write) served
+# git-guard.sh (matcher Bash) + secret-guard.sh (matcher Edit|Write|MultiEdit|NotebookEdit) served
 # through ~/.agents/hooks-harness and registered in ~/.claude/settings.json.
 
 ensure_harness_link() {
@@ -195,8 +195,10 @@ import json, os, shutil, sys
 path, mode = sys.argv[1], sys.argv[2]
 wanted = [
     ("Bash", "$HOME/.agents/hooks-harness/git-guard.sh"),
-    ("Edit|Write", "$HOME/.agents/hooks-harness/secret-guard.sh"),
+    ("Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh"),
 ]
+# older installs registered secret-guard on a narrower matcher: widen that entry in place
+LEGACY = {"Edit|Write"}
 
 data = {}
 if os.path.exists(path):
@@ -211,6 +213,13 @@ pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
 added, present = [], []
 for matcher, cmd in wanted:
     entry = next((e for e in pre if e.get("matcher") == matcher), None)
+    old = next((e for e in pre if e.get("matcher") in LEGACY
+                and any(h.get("command") == cmd for h in e.get("hooks", []))), None)
+    if entry is None and old is not None and "secret-guard" in cmd:
+        added.append(f"{matcher} -> {cmd} (was {old['matcher']})")
+        if mode != "check":
+            old["matcher"] = matcher
+        continue
     if entry is not None and any(
         h.get("command") == cmd for h in entry.get("hooks", [])
     ):

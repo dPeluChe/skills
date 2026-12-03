@@ -457,15 +457,13 @@ if command -v gitleaks >/dev/null 2>&1; then
 fi
 
 
-# ── the canary must disclose what it does NOT cover. gitleaks' allowlist is by
-# file TYPE, not by whether the value is an example, so a REAL key pasted into an
-# allowlisted path (docs/ by default) commits clean. Field feedback: "ok aws:
-# caught" reads as blanket coverage. Keep the allowlist, say it out loud.
+# ── the canary discloses any path the ACTIVE config never scans. The central config
+# allowlists lockfiles only (docs/ is scanned: a real key in a runbook must not commit
+# clean), so the central-config verify run prints no scope line.
 if command -v gitleaks >/dev/null 2>&1 && command -v lefthook >/dev/null 2>&1; then
-  if grep -q "scope: NOT scanned at all" "$TMP/out.log" 2>/dev/null \
-     && grep -q "docs/" "$TMP/out.log" 2>/dev/null; then
-    ok "canary scope: names the allowlisted paths it never scans (docs/), read from the ACTIVE config"
+  if ! grep -q "scope: NOT scanned at all" "$TMP/out.log" 2>/dev/null; then
+    ok "canary scope: the central config leaves no path unscanned but lockfiles (docs/ included)"
   else
-    nope "canary scope: 'ALL blocked' shown without naming the unscanned paths (see $TMP/out.log)"
+    nope "canary scope: the central config still skips a path (see $TMP/out.log)"
   fi
 fi

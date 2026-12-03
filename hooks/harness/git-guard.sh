@@ -90,6 +90,15 @@ re_no_verify=${G}'[^;&|]*--no-verify'
 [[ "$CMD_NOQ" =~ $re_no_verify ]] && block "--no-verify (hook bypass)" \
   "Do not skip commit/push hooks; let them run and fix what they flag. If you genuinely need to proceed (e.g. legitimate index maintenance), make the hook DECIDE via a condition it reads -- an env flag it honors, or the '## preship config' hooks_skip -- don't bypass it. A bypassed hook protects nothing."
 
+# core.hooksPath pointed elsewhere (or unset) silences every hook as surely as --no-verify
+re_hookspath_c='(^|[;&|[:space:]()])git[[:space:]]([^;&|]*[[:space:]])?-c[[:space:]]*[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]='
+[[ "$CMD_NOQ" =~ $re_hookspath_c ]] && block "git -c core.hooksPath=... (hook bypass)" \
+  "Do not point hooks elsewhere for one command; let them run and fix what they flag."
+re_hookspath_cfg=${G}'config[^;&|]*[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]([[:space:]]+[^;&|[:space:]-]|[[:space:]]*=)'
+re_hookspath_unset=${G}'config[^;&|]*--unset(-all)?[[:space:]]+[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]'
+[[ "$CMD_NOQ" =~ $re_hookspath_cfg || "$CMD_NOQ" =~ $re_hookspath_unset ]] && block "git config core.hooksPath (hook bypass)" \
+  "Hook wiring is flowkit's job ('flowkit hooks'); reading it with 'git config core.hooksPath' is fine."
+
 # -n is commit's short --no-verify (push -n is --dry-run, so commit only)
 re_commit_n=${G}'commit([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+-[[:alnum:]]*n[[:alnum:]]*([[:space:]]|$)'
 [[ "$CMD_NOQ" =~ $re_commit_n ]] && block "git commit -n (short --no-verify, hook bypass)" \
@@ -102,6 +111,14 @@ re_force_push=${G}'push[^;&|]*[[:space:]](-[[:alnum:]]*f|--force)([[:space:]]|$)
 [[ "$PROBE" =~ $re_force_push ]] && block "git push --force" \
   "Use --force-with-lease if the remote truly needs rewriting."
 
+# a leading + on a refspec forces that ref; ':branch' or --delete removes it on the remote
+re_force_ref=${G}'push[^;&|]*[[:space:]]\+[^[:space:]]'
+[[ "$PROBE" =~ $re_force_ref ]] && block "git push +refspec (force push)" \
+  "Use --force-with-lease if the remote truly needs rewriting."
+re_push_delete=${G}'push[^;&|]*[[:space:]](:[^[:space:]]|-d([[:space:]]|$)|--delete([[:space:]]|$))'
+[[ "$CMD" =~ $re_push_delete ]] && block "git push --delete / :branch (remote branch deletion)" \
+  "Deleting a remote branch is the owner's call; ask, or let the PR merge delete it."
+
 re_reset_hard=${G}'reset[^;&|]*--hard'
 [[ "$CMD" =~ $re_reset_hard ]] && block "git reset --hard" \
   "Use 'git stash' or 'git restore' on specific paths instead of nuking the tree."
@@ -110,8 +127,10 @@ re_clean=${G}'clean[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:spa
 [[ "$CMD" =~ $re_clean ]] && block "git clean -f" \
   "Untracked files would be deleted irreversibly. List them first with 'git clean -n'."
 
-re_branch_D=${G}'branch[^;&|]*[[:space:]]-D([[:space:]]|$)'
-[[ "$CMD" =~ $re_branch_D ]] && block "git branch -D" \
+re_branch_D=${G}'branch[^;&|]*[[:space:]]-[[:alnum:]]*D[[:alnum:]]*([[:space:]]|$)'
+re_branch_del=${G}'branch[^;&|]*[[:space:]](-[[:alnum:]]*d[[:alnum:]]*|--delete)([[:space:]]|$)'
+re_branch_force=${G}'branch[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
+[[ "$CMD" =~ $re_branch_D || ( "$CMD" =~ $re_branch_del && "$CMD" =~ $re_branch_force ) ]] && block "git branch -D (or --delete --force)" \
   "Use 'git branch -d' so unmerged work is never dropped silently."
 
 re_filter_branch=${G}'filter-branch([[:space:]]|$)'
@@ -125,6 +144,18 @@ re_stash_drop=${G}'stash[[:space:]]+(drop|clear)([[:space:]]|$)'
 re_checkout_dot=${G}'checkout[[:space:]]+(--[[:space:]]+)?\.([[:space:]]*$|[[:space:]]*[;&|])'
 [[ "$CMD" =~ $re_checkout_dot ]] && block "git checkout -- . (whole tree discard)" \
   "Discard specific paths instead: 'git restore <file>'."
+
+re_checkout_f=${G}'(checkout|switch)[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force|--discard-changes)([[:space:]]|$)'
+[[ "$CMD" =~ $re_checkout_f ]] && block "git checkout/switch --force or --discard-changes" \
+  "Local changes would be thrown away. Commit or stash them first."
+
+re_restore_dot=${G}'restore([[:space:]]+-[^;&|[:space:]]+)*[[:space:]]+(--[[:space:]]+)?(\.|:/)([[:space:]]*$|[[:space:]]*[;&|])'
+[[ "$CMD" =~ $re_restore_dot ]] && block "git restore . (whole tree discard)" \
+  "Discard specific paths instead: 'git restore <file>'."
+
+re_worktree_force=${G}'worktree[[:space:]]+remove[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
+[[ "$CMD" =~ $re_worktree_force ]] && block "git worktree remove --force" \
+  "Uncommitted work in that worktree would be lost. Remove it without --force, or commit first."
 
 re_update_ref=${G}'update-ref[[:space:]]+(-d|--delete)([[:space:]]|$)'
 [[ "$CMD" =~ $re_update_ref ]] && block "git update-ref -d" \

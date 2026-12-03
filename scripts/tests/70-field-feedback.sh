@@ -343,9 +343,6 @@ EOF
   else
     nope "flowkit help: unhook/--verify missing (see $TMP/ff-help.log)"
   fi
-else
-  echo "· lefthook/gitleaks not installed -- field-feedback fixtures skipped (non-fatal)"
-fi
 
   # ── stderr hygiene: a wiring run must emit NO shell errors. This whole class
   # was invisible because every assertion greps stdout: a `grep -c` that prints 0
@@ -398,3 +395,6 @@ fi
   else
     nope "husky indirection: false 'hooks NOT active' on a repo that DOES run lefthook"
   fi
+else
+  echo "· lefthook/gitleaks not installed -- field-feedback fixtures skipped (non-fatal)"
+fi
