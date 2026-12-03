@@ -39,9 +39,8 @@ flowkit workspace-health  # a root repo that indexes sub-repos: root ignores the
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)
 flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-100 score to
                      # compare a draft before and after; evasion residue is a finding (0/1/2).
-                     # A note costs 4 to 12 by how far past its threshold; deductions scale by
-                     # who reads the file: high x1 (READMEs, pages, posts), medium x0.75 (docs),
-                     # low x0.5 (llms.txt, AGENTS/CLAUDE.md, changelog, journal). --visibility sets it
+                     # Notes weigh by strength, deductions by who reads the file; the scan prints
+                     # both (--visibility high|medium|low overrides)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);

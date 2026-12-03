@@ -110,9 +110,8 @@ Each needs a location and a reason in the finding.
   the most popular page of the catalog, pair one display face with one text face that are
   clearly different, and check the weights you use, Spanish glyphs (accents, ñ, ¿ ¡) and
   `tabular-nums` before choosing. A serif italic for one accent word in the hero is its own
-  tell. An app's UI can keep Inter or the system stack: there the font should disappear, so
-  it is polish, not friction. Never propose a fixed replacement list: it becomes the next
-  default.
+  tell. Never propose a fixed replacement list: it becomes the next default. How much it
+  weighs on a landing vs an app: `surfaces.md`.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty
@@ -132,13 +131,8 @@ Each needs a location and a reason in the finding.
   with the full value in the tooltip.
 - **Loading.** Views load with skeletons shaped like the content, built and checked with
   the view, not added later.
-- **Landing pages (SEO).** Exactly one `h1` per page with the page's subject, headings in
-  order, a title and meta description per page, `alt` on content images, an Open Graph image,
-  and a `/llms.txt` that tells AI assistants what the site offers and where its key pages are.
-  Landings only: an app's pages are `noindex` and need none of this (`surfaces.md`).
-- **Motion on a landing.** None at all reads as template as much as the same fade-up on every
-  section. Suggest one or two moves with a job from `surfaces.md`; in an app, motion only
-  answers an action.
+- **Landing pages.** SEO, `llms.txt`, measured scores and motion worth suggesting live in
+  `surfaces.md`; an app needs none of them.
 - **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
   An icon next to a label adds meaning or goes; one icon set, no emoji.

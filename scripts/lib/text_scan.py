@@ -15,25 +15,42 @@ FINDING_WEIGHT = 6         # points per finding per 1000 words, capped
 FINDING_CAP = 60
 NOTE_MIN, NOTE_MAX = 4, 12  # a note costs more the further past its threshold, capped
 NOTE_CAP = 25
+# metric value where each note fires, and where it reaches full cost
+NOTE_SCALE = {
+    "uniform sentence length": (SPREAD_MIN, SPREAD_MIN / 2),  # sentence spread
+    "rule of three": (1.0, 4.0),                              # triads per 400 words
+    "repeated opener": (0.2, 0.6),                            # share of sentences
+}
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}
-LOW_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md", "changelog.md"}
+AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
+HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
 
 
 def visibility(path, forced):
-    if forced in VISIBILITY:
+    if forced:
         return forced, "set by --visibility"
     p = path.replace("\\", "/").lower()
     name = p.rsplit("/", 1)[-1]
-    if name in LOW_NAMES or "/journal/" in "/" + p or "/archived/" in "/" + p:
-        return "low", "%s is read by agents or kept as a record" % name
-    if name.startswith("readme") or path == "-" or not name.endswith((".md", ".txt")):
-        return "high", "people read it first" if name.startswith("readme") else "page or post copy"
+    if name.startswith("readme"):
+        return "high", "people read it first"
+    if path == "-" or not name.endswith((".md", ".txt")):
+        return "high", "page or post copy"
+    if name in AGENT_NAMES:
+        return "low", "read by agents"
+    if HISTORY.search(p):
+        return "low", "kept as a record"
     return "medium", "reference doc"
 
 
-def strength(x):
-    return max(0.0, min(1.0, x))
+def note(kind, txt, value):
+    """(kind, txt, points, label) when value is past the note's threshold, else None."""
+    fire, full = NOTE_SCALE[kind]
+    s = (value - fire) / (full - fire)
+    if s < 0:
+        return None
+    s = min(1.0, s)
+    return kind, txt, round(NOTE_MIN + (NOTE_MAX - NOTE_MIN) * s), "strong" if s >= 0.66 else "clear" if s >= 0.33 else "mild"
 ASCII_LOOKALIKES = "аеорсхуіјԁһӏАВЕКМНОРСТХІЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧονκ"
 
 STRUCTURE = {
@@ -146,23 +163,21 @@ def main():
     sents = [s for s in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[-*] )", body) if len(re.findall(r"\w+", s)) >= 3]
     lens = [len(re.findall(r"\w+", s)) for s in sents]
     spread = statistics.pstdev(lens) / statistics.mean(lens) if len(lens) >= 8 else None
-    if spread is not None and spread < SPREAD_MIN:
-        notes.append(("uniform sentence length", "%d sentences, spread %.2f (human prose usually > 0.45)" % (len(lens), spread),
-                      strength((SPREAD_MIN - spread) / SPREAD_MIN * 2)))
+    if spread is not None:
+        notes.append(note("uniform sentence length", "%d sentences, spread %.2f (human prose usually > 0.45)" % (len(lens), spread), spread))
     for m in re.finditer("—", prose):
         findings.append(("em dash", lineno(m.start()), prose[max(0, m.start() - 30):m.start() + 30]))
     for kind, rx in STRUCTURE[lang]:
         for m in re.finditer(rx, prose, flags=re.I | re.M):
             findings.append((kind, lineno(m.start()), m.group()))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
-    if len(triads) >= 3 and len(triads) * 400 >= len(words):
-        notes.append(("rule of three", "%d triads in %d words" % (len(triads), len(words)),
-                      strength((len(triads) * 400 / len(words) - 1) / 3)))
+    if len(triads) >= 3:
+        notes.append(note("rule of three", "%d triads in %d words" % (len(triads), len(words)), len(triads) * 400 / len(words)))
     openers = Counter(f[0] for f in (re.findall(r"[^\W\d_]{2,}", s.lower())[:1] for s in sents) if f)
     for w, c in openers.items():
-        if c >= 4 and c * 5 >= len(sents):
-            notes.append(("repeated opener", "%d of %d sentences open with '%s'" % (c, len(sents), w),
-                          strength((c / len(sents) - 0.2) / 0.4)))
+        if c >= 4:
+            notes.append(note("repeated opener", "%d of %d sentences open with '%s'" % (c, len(sents), w), c / len(sents)))
+    notes = [n for n in notes if n]
 
     # words: Tier 1 alone; empty phrases when they open a sentence; Tier 2 by paragraph
     t1 = alternation(vt["tier1"])
@@ -186,15 +201,14 @@ def main():
 
     per_k = len(words) / 1000.0
     vis, why = visibility(path, forced)
-    note_pts = [round(NOTE_MIN + (NOTE_MAX - NOTE_MIN) * s) for _, _, s in notes]
-    lost = min(FINDING_CAP, round(len(findings) * FINDING_WEIGHT / per_k)) + min(NOTE_CAP, sum(note_pts))
+    lost = min(FINDING_CAP, round(len(findings) * FINDING_WEIGHT / per_k)) + min(NOTE_CAP, sum(n[2] for n in notes))
     score = 100 - round(lost * VISIBILITY[vis])
     name = path if path != "-" else "stdin"
     print("-- text-scan (%s, %d words, %d sentences, lang %s)" % (name, len(words), len(lens), lang))
     for kind, ln, txt in evasion + sorted(findings, key=lambda f: f[1]):
         print("  x %-28s line %-4d %s" % (kind, ln, txt.strip().replace("\n", " ")[:70]))
-    for (kind, txt, s), pts in zip(notes, note_pts):
-        print("   note: %-24s %s (%s, -%d)" % (kind, txt, "strong" if s >= 0.66 else "clear" if s >= 0.33 else "mild", pts))
+    for kind, txt, pts, label in notes:
+        print("   note: %-24s %s (%s, -%d)" % (kind, txt, label, pts))
     print("   visibility: %s (%s; deductions x%s)" % (vis, why, VISIBILITY[vis]))
     print("   score: %d/100 (sentence spread %s, %d finding(s), %d note(s))"
           % (max(0, score), "%.2f" % spread if spread is not None else "n/a", len(findings), len(notes)))

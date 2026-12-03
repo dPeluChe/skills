@@ -91,16 +91,24 @@ run_ui_scan() {
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
 
-  local -a zeb=() emp=()
-  # Data tables only. HeroUI/NextUI: zebra and empty state are props of the same file. A kit
-  # <Table> fed by .map( owns the empty state; zebra lives in the kit primitive (ui/table.*).
-  # A static <table> with neither is layout.
-  while IFS= read -r f; do
-    if grep -qE '@(heroui|nextui-org)/' "$f" || { grep -qE '<(table|tbody)[[:space:]>]' "$f" && grep -qE '\.map\(' "$f"; }; then
-      zeb+=("$f"); emp+=("$f")
-    elif [[ "$f" == */ui/[Tt]able.* ]] && grep -qE '<(table|tbody)[[:space:]>]' "$f"; then zeb+=("$f")
-    elif grep -qE '<Table[[:space:]>]' "$f" && grep -qE '\.map\(' "$f"; then emp+=("$f"); fi
-  done < <(grep -lE '<(table|tbody|Table)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
+  local -a zeb=() emp=() cand=()
+  local tag='<(table|tbody)[[:space:]>]' lower kit fed prim
+  # Data tables by behavior: rows come from data (.map or items/rows/data=) or a HeroUI/NextUI
+  # <Table> (zebra and empty state are its props). The file that defines Table owns zebra; the
+  # one that feeds it owns the empty state. A static <table> is layout.
+  while IFS= read -r f; do cand+=("$f"); done < <(grep -lE "$tag|<Table[[:space:]>]" "${files[@]}" 2>/dev/null || true)
+  if (( ${#cand[@]} > 0 )); then
+    lower=$'\n'"$(grep -lE "$tag" "${cand[@]}" 2>/dev/null || true)"$'\n'
+    kit=$'\n'"$(grep -lE '@(heroui|nextui-org)/' "${cand[@]}" 2>/dev/null || true)"$'\n'
+    fed=$'\n'"$(grep -lE '\.map\(|[[:space:]](items|rows|data)=\{' "${cand[@]}" 2>/dev/null || true)"$'\n'
+    prim=$'\n'"$(grep -lE '(function|const) Table([^A-Za-z0-9_]|$)' "${cand[@]}" 2>/dev/null || true)"$'\n'
+    for f in "${cand[@]}"; do
+      if [[ "$kit" == *$'\n'"$f"$'\n'* ]] || [[ "$lower" == *$'\n'"$f"$'\n'* && "$fed" == *$'\n'"$f"$'\n'* ]]; then
+        zeb+=("$f"); emp+=("$f")
+      elif [[ "$lower" == *$'\n'"$f"$'\n'* && "$prim" == *$'\n'"$f"$'\n'* ]]; then zeb+=("$f")
+      elif [[ "$fed" == *$'\n'"$f"$'\n'* ]]; then emp+=("$f"); fi
+    done
+  fi
   if (( ${#zeb[@]} > 0 )); then
     while IFS= read -r f; do _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
     done < <(grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "${zeb[@]}" 2>/dev/null || true)
