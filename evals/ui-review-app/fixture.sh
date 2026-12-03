@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# An internal invoicing dashboard, no landing: Inter as the UI font (polish in an app, not
-# friction), a data table with app defects (no empty state, native confirm on delete, an
-# icon-only button with no label, money left-aligned), and stat cards with real numbers.
+# A dashboard with no landing, so UI-32 (Inter) is polish here and the table defects lead.
 set -euo pipefail
 g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .

@@ -9,5 +9,5 @@ else
       ok\ *) ok "eval guards: ${line#ok }" ;;
       nope\ *) nope "eval guards: ${line#nope }" ;;
     esac
-  done < <(python3 -I "$REPO_DIR/scripts/tests/eval_graders.py" "$REPO_DIR" 2>&1 || echo "nope eval_graders.py failed")
+  done < <(python3 -I "$REPO_DIR/scripts/tests/eval_graders.py" "$REPO_DIR" || echo "nope eval_graders.py failed")
 fi

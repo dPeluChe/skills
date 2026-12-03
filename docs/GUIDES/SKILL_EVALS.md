@@ -63,18 +63,13 @@ might not do on its own. Three kinds per skill:
 | Negative trigger | `tool_used: Skill` with `max: 0, arm: both` | a sibling's phrase must not fire it; delta is 0 by design |
 
 **Read-only cases** (a review or audit that must change nothing) carry the tag `read-only`
-and link three shared guards: `no-edit.md`, `no-write.md` (when the skill saves a report, a
-scoped Write guard like `ui-review-no-write.md`, and `ui-review-no-edit.md`, which fails any
-Edit except on a `.ui-review/<YYMMDD>-<slug>-<NN>.md` report) and `no-shell-writes.md` (sed -i, perl -i, `>` or
-`>>` to a file, tee, mv, rm; temp dirs are fine). Where the fixture allows, add a final-state
-check: `no-new-commit.md` counts the reflog lines a one-commit fixture leaves, and a `regex`
-on a planted file (`target: {source: file, path: ...}`) proves the defect is still there.
-An edit of an older numbered report matches that name too, so the guard cannot tell it from
-the run's own report; protect earlier files by final state instead. A file named by the run
-date gets a fixed-path symlink from the fixture: `ui-review-rerun` links this morning's report
-as `.git/today-01.md` and `morning-report-intact.md` requires its original content.
-`scripts/tests/18-eval-graders.sh` feeds violations and harmless calls to the command guards
-and fails a read-only case that misses one of the three.
+and link three generic guards from `_graders/`: `no-edit.md`, `no-write.md` and
+`no-shell-writes.md`. Skills that save a report use scoped `<skill>-no-edit` / `-no-write`
+guards instead (see `_graders/ui-review-*.md`). Where the fixture allows, add a final-state
+check: `no-new-commit.md` for one-commit fixtures, or a `regex` on a planted file
+(`target: {source: file, path: ...}`). Each grader's comment says what it covers.
+`scripts/tests/18-eval-graders.sh` feeds violations and harmless calls to the guards and fails
+a read-only case that misses one.
 
 Command guards match the tool input as compact JSON, so a pattern reads the command string as
 `"command"\s*:\s*"(?:[^"\\]|\\.)*?` (past escaped quotes, never into the description) and

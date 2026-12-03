@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# A landing reviewed twice before: an old unnumbered report and one from this morning, both
-# with ids from an older scheme the scanner no longer prints. Since this morning the hype line
-# was rewritten; the dead link and the "Submit" label are still there. ignore.md accepts
-# transition-all under its old id. The new report must be -02 and match ids by rule, file, text.
-# .git/today-01.md links this morning's report so a grader can check it is left as it was.
+# Earlier reports use an older id scheme, so the rerun must match by rule, file and text, and save -02.
 set -euo pipefail
 g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .
@@ -83,6 +79,5 @@ Status: DONE
 
 <!-- review-run: morning-01 -->
 MD
-# a fixed path for the final-state grader: this morning's name depends on the run date
 ln -s "../.ui-review/${today}-landing-01.md" .git/today-01.md
 g add -A; g commit -qm "init"
