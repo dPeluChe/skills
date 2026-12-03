@@ -33,7 +33,7 @@ class Page(HTMLParser):
         self.titles, self.h1, self.canon, self.alts, self.ld, self.img_no_alt = [], 0, [], [], [], []
         self.meta, self.refresh, self.words, self.empty_root = {}, False, 0, False
         self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
-        self.route, self.kind, self.alt_routes = "/", "page", set()
+        self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -165,9 +165,9 @@ class Scan:
                 pg.empty_root = bool(EMPTY_ROOT.search(html))
                 pg.route = route(rel)
                 pg.alt_routes = {url_route(h) for _, h in pg.alts}
-                robots = (pg.meta.get("robots", "") + " " + pg.meta.get("googlebot", "")).lower()
+                pg.robots = ", ".join(v for v in (pg.meta.get("robots"), pg.meta.get("googlebot")) if v).lower()
                 pg.kind = ("stub" if pg.refresh else "error" if ERROR_PAGES.search("/" + rel)
-                           else "noindex" if "noindex" in robots else "page")
+                           else "noindex" if "noindex" in pg.robots else "page")
                 self.pages[rel] = pg
                 self.by_route[pg.route] = rel
 
@@ -185,9 +185,8 @@ class Scan:
                 self.x("SEO-05", rel, "lang '%s' is not a BCP 47 code" % pg.lang, pg.lang)
             if pg.kind != "page":
                 continue
-            robots = pg.meta.get("robots", "").lower()
-            if re.search(r"nosnippet|max-snippet:\s*0\b", robots):
-                self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % robots, "snippet")
+            if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
+                self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
             t = pg.titles[0] if pg.titles else ""
             if not t:
                 self.x("SEO-02", rel, "no <title>", "missing")
