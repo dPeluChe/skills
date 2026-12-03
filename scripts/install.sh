@@ -15,7 +15,7 @@ HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
 VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
-TS_ARGS=(); UI_ARGS=(); SL_ARGS=()
+PASS_ARGS=()
 
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
@@ -45,13 +45,9 @@ case "${1:-}" in
       esac
     done
     ;;
-  --ui-scan)
-    MODE="ui-scan"; shift
-    UI_ARGS=("$@"); set --
-    ;;
-  --seo-live)
-    MODE="seo-live"; shift
-    SL_ARGS=("$@"); set --
+  --ui-scan|--seo-live|--text-scan)
+    MODE="${1#--}"; shift
+    PASS_ARGS=("$@"); set --
     ;;
   --lint-health)
     MODE="lint-health"; shift
@@ -72,10 +68,6 @@ case "${1:-}" in
         *) TARGET_REPO="$1"; shift ;;
       esac
     done
-    ;;
-  --text-scan)
-    MODE="text-scan"; shift
-    TS_ARGS=("$@"); set --
     ;;
   --floor-guard)
     MODE="floor-guard"; shift
@@ -137,11 +129,11 @@ case "$MODE" in
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;
   deps-scan) run_deps_scan "${TARGET_REPO:-.}" ;;
   seo-scan) run_seo_scan "${TARGET_REPO:-.}" ;;
-  seo-live) run_seo_live ${SL_ARGS[@]+"${SL_ARGS[@]}"} ;;
+  seo-live) run_seo_live ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
-  text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
+  text-scan) run_text_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
-  ui-scan) run_ui_scan ${UI_ARGS[@]+"${UI_ARGS[@]}"} ;;
+  ui-scan) run_ui_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   *)       run_sync "$@" ;;
 esac

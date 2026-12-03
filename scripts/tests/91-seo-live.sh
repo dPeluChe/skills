@@ -49,6 +49,13 @@ live "$PC" "$TMP/sl2.log"
 if [[ "$rc" -eq 0 ]] && grep -q 'ok seo-live: no findings among what was assessed' "$TMP/sl2.log" && ! grep -q ' x L-' "$TMP/sl2.log"; then
   ok "seo-live: a clean fixture exits 0 (301 and 308 redirects, 404, text/plain, X-Robots-Tag, image types)"
 else nope "seo-live: clean fixture (rc=$rc, see $TMP/sl2.log)"; fi
+rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PC" --from "http://127.0.0.1:$PC/evil" --also=-K/etc/passwd \
+  --page about > "$TMP/sl5.log" 2>&1 || rc=$?
+m="$(missing_lines "$TMP/sl5.log" "note: L-01 http://127.0.0.1:$PC/evil: no answer (refused: file:///etc/passwd is not an http(s) URL)" \
+  'note: L-04 -K/etc/passwd: no answer (refused: -K/etc/passwd is not an http(s) URL)')"
+if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -qE 'root:|Traceback' "$TMP/sl5.log"; then
+  ok "seo-live: a redirect to file:// and a value starting with - are refused before curl, nothing read"
+else nope "seo-live: untrusted URLs (rc=$rc, missing:$m, see $TMP/sl5.log)"; fi
 kill "$(cat "$TMP/sl-broken.pid")" "$(cat "$TMP/sl-clean.pid")" 2>/dev/null
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?
 rc2=0; "$FLOWKIT" seo-live notaurl > "$TMP/sl4.log" 2>&1 || rc2=$?

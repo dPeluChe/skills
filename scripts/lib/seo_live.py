@@ -4,21 +4,18 @@ Run by scripts/lib/seo-scan.sh as `python3 -I seo_live.py <url> [options]`. GET 
 capped in time and size, redirects followed by hand up to a hop cap. Exit 0 clean, 1 findings, 2 not run.
 """
 import argparse
-import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
-from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fsutil import read, run  # noqa: E402
+from fsutil import run  # noqa: E402
 from seo_checks import Report, ignore_file  # noqa: E402
-from seo_scan import SEARCH_BOTS, noindex  # noqa: E402
+from seo_parse import SEARCH_BOTS, SITEMAP_LINE, Page, as_list, image_urls, ld_nodes, noindex  # noqa: E402
 
 TIMEOUT, MAX_HOPS, BUDGET, BODY_MAX = 10, 5, 180, 5_000_000
 BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
@@ -28,81 +25,66 @@ WAF_CAVEAT = ("L-10 a WAF can refuse a spoofed user-agent from this machine whil
               " a refusal here is 'refused to this user-agent'; the zone's bot rules and logs confirm it (owner task)")
 
 
-class Head(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.meta, self.urls, self.links, self.ld, self._ld, self._buf = {}, [], [], [], False, []
 
-    def handle_starttag(self, tag, attrs):
-        a = {k.lower(): (v or "") for k, v in attrs}
-        rel = a.get("rel", "").lower().split()
-        if tag == "meta":
-            key = (a.get("name") or a.get("property") or "").lower()
-            if key:
-                self.meta[key] = (self.meta.get(key, "") + ", " + a.get("content", "")).strip(", ")
-        elif tag == "link" and ("canonical" in rel or ("alternate" in rel and a.get("hreflang"))):
-            self.urls.append(("canonical" if "canonical" in rel else "hreflang", a.get("href", "")))
-        elif tag == "a" and a.get("href"):
-            self.links.append(a["href"])
-        elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
-            self._ld, self._buf = True, []
-
-    def handle_endtag(self, tag):
-        if tag == "script" and self._ld:
-            self.ld.append("".join(self._buf))
-            self._ld = False
-
-    def handle_data(self, data):
-        if self._ld:
-            self._buf.append(data)
+class NotRun(Exception):
+    pass
 
 
-def ld_urls(raw):
-    """(key, url) for url, @id, logo and sameAs anywhere in a JSON-LD block."""
-    out, stack = [], [json.loads(raw)]
-    while stack:
-        n = stack.pop()
-        if isinstance(n, list):
-            stack.extend(n)
-        elif isinstance(n, dict):
-            for k, v in n.items():
-                if k in ("url", "@id", "logo", "sameAs") and isinstance(v, str):
-                    out.append(("JSON-LD " + k, v))
-                elif isinstance(v, (dict, list)):
-                    stack.append(v)
+def page(body):
+    pg = Page()
+    pg.feed(body)
+    return pg
+
+
+def indexable(headers, body):
+    """(no noindex in X-Robots-Tag or meta robots, the parsed page)."""
+    pg = page(body)
+    return not (noindex(headers.get("x-robots-tag", "")) or noindex(pg.meta.get("robots", ""))), pg
+
+
+def ld_hosts(raw):
+    """(key, url) for url, @id, sameAs and logo in the entities of a JSON-LD block."""
+    out = []
+    for n in ld_nodes(raw):
+        out += [("JSON-LD " + k, v) for k in ("url", "@id", "sameAs") for v in as_list(n.get(k, [])) if isinstance(v, str)]
+        out += [("JSON-LD logo", v) for v in image_urls(n.get("logo"))]
     return out
-
 
 class Live(Report):
     def __init__(self, url, opts, ignore):
         super().__init__(ignore)
-        self.opts, self.deadline, self.tmp = opts, time.monotonic() + BUDGET, tempfile.mkdtemp(prefix="seo-live.")
+        self.opts, self.deadline = opts, time.monotonic() + BUDGET
         self.base = url.rstrip("/")
 
-    def get(self, url, ua=BROWSER, body=False):
+    def get(self, url, ua=BROWSER):
         """One GET without following redirects: (status, {header: value}, body, error)."""
+        u = urlsplit(url)
+        if u.scheme not in ("http", "https") or not u.netloc:
+            return None, {}, "", "refused: %s is not an http(s) URL" % url[:80]
         if time.monotonic() > self.deadline:
             return None, {}, "", "skipped, the %d s budget ran out" % BUDGET
-        hf, bf = os.path.join(self.tmp, "h"), os.path.join(self.tmp, "b")
-        for f in (hf, bf):
-            open(f, "w").close()
-        p = subprocess.run(["curl", "-sS", "--max-time", str(TIMEOUT), "--max-filesize", str(BODY_MAX), "-A", ua,
-                            "-D", hf, "-o", bf if body else os.devnull, "-w", "%{http_code}", url],
-                           capture_output=True, text=True, timeout=TIMEOUT + 5)
+        try:
+            p = subprocess.run(["curl", "-sS", "--max-time", str(TIMEOUT), "--max-filesize", str(BODY_MAX), "--proto", "=http,https",
+                                "--proto-redir", "=http,https", "-A", ua, "-D", "-", "-o", "-", "-w", "\n%{http_code}", "--", url],
+                               capture_output=True, encoding="utf-8", errors="replace", timeout=TIMEOUT + 5)
+        except subprocess.TimeoutExpired:
+            return None, {}, "", "timed out"
         if p.returncode:
             return None, {}, "", (p.stderr.strip().splitlines() or ["curl exit %d" % p.returncode])[-1]
+        out, _, code = p.stdout.rpartition("\n")
+        head, _, body = out.replace("\r\n", "\n").partition("\n\n")
         heads = {}
-        for line in read(hf).splitlines()[1:]:
+        for line in head.splitlines()[1:]:
             k, _, v = line.partition(":")
             if v:
                 heads[k.strip().lower()] = (heads.get(k.strip().lower(), "") + ", " + v.strip()).strip(", ")
-        return int(p.stdout.strip() or 0), heads, read(bf, BODY_MAX, truncate=True) if body else "", None
+        return int(code.strip() or 0), heads, body, None
 
-    def chain(self, url, ua=BROWSER, body=False):
+    def chain(self, url, ua=BROWSER):
         """[(url, status)] following Location by hand, the last entry's headers and body, and an error."""
         hops = []
         while True:
-            st, h, b, err = self.get(url, ua, body)
+            st, h, b, err = self.get(url, ua)
             hops.append((url, st))
             if err or st not in (301, 302, 303, 307, 308) or not h.get("location") or len(hops) > MAX_HOPS:
                 return hops, h, b, err
@@ -138,16 +120,15 @@ class Live(Report):
         return list(dict.fromkeys(self.opts.redirect_from + out))
 
     def home(self):
-        hops, h, b, err = self.chain(self.base + "/", body=True)
+        """(headers, page) of the home page; NotRun when it does not answer 200."""
+        hops, h, b, err = self.chain(self.base + "/")
         if err or hops[-1][1] != 200:
-            return err or "status %s at %s" % (hops[-1][1], hops[-1][0])
+            raise NotRun("%s/ did not answer 200 (%s)" % (self.base, err or "status %s at %s" % (hops[-1][1], hops[-1][0])))
         if len(hops) > 1:
             fu = urlsplit(hops[-1][0])
             self.notes.append("L-01 %s/ redirects to %s: the checks ran on %s://%s" % (self.base, hops[-1][0], fu.scheme, fu.netloc))
             self.base = "%s://%s" % (fu.scheme, fu.netloc)
-        pg = Head()
-        pg.feed(b)
-        return h, pg
+        return h, page(b)
 
     def status(self, pg):
         own = [urlsplit(urljoin(self.base + "/", a)) for a in pg.links]
@@ -158,8 +139,7 @@ class Live(Report):
             if err or hops[-1][1] != 200:
                 self.x("L-02", inner, "inner page answers %s" % (err or hops[-1][1]), "inner")
             other = inner.rstrip("/") if inner.endswith("/") else inner + "/"
-            a, b = self.get(self.base + inner)[0], self.get(self.base + other)[0]
-            if a == 200 and b == 200:
+            if hops[0][1] == 200 and self.get(self.base + other)[0] == 200:
                 self.x("L-07", inner, "%s and %s both answer 200; one should 301/308 to the other" % (inner, other), "both")
         else:
             self.gaps.append("L-02 and L-07 an inner page (none linked from the home page; pass --page /path)")
@@ -172,11 +152,11 @@ class Live(Report):
     def files(self):
         sitemaps = []
         for path, variant in (("/robots.txt", "*"), ("/llms.txt", "llms")):
-            st, h, body, err = self.get(self.base + path, body=True)
+            st, h, body, err = self.get(self.base + path)
             if st == 200 and "html" in h.get("content-type", ""):
                 self.x("L-05", path, "answers 200 with %s, not text/plain (the app's HTML?)" % h["content-type"], path, variant)
             elif st == 200 and path == "/robots.txt":
-                sitemaps = re.findall(r"(?im)^sitemap:\s*(\S+)", body)
+                sitemaps = SITEMAP_LINE.findall(body)
             elif path == "/robots.txt":
                 self.notes.append("L-05 /robots.txt answers %s" % (err or st))
         for sm in sitemaps[:3] or [self.base + "/sitemap.xml"]:
@@ -192,13 +172,10 @@ class Live(Report):
         if noindex(xr) or noindex(pg.meta.get("robots", "")):
             self.x("L-03", "/", "the production home carries noindex (%s)" % ("X-Robots-Tag: " + xr if xr else "meta robots"), "home", "noindex")
         for path in self.opts.noindex:
-            hops, ph, b, err = self.chain(self.base + path, body=True)
+            hops, ph, b, err = self.chain(self.base + path)
             if err or hops[-1][1] != 200:
                 self.notes.append("L-03 %s answers %s; nothing to index" % (path, err or hops[-1][1]))
-                continue
-            p = Head()
-            p.feed(b)
-            if not (noindex(ph.get("x-robots-tag", "")) or noindex(p.meta.get("robots", ""))):
+            elif indexable(ph, b)[0]:
                 self.x("L-03", path, "answers 200 with neither X-Robots-Tag nor meta robots noindex", path)
         if not self.opts.noindex:
             self.gaps.append("L-03 a path that should carry noindex (pass --noindex /path)")
@@ -209,12 +186,10 @@ class Live(Report):
 
     def other_hosts(self):
         for u in self.opts.also:
-            st, h, b, err = self.get(u, body=True)
-            p = Head()
-            p.feed(b)
+            st, h, b, err = self.get(u)
             if err:
                 self.notes.append("L-04 %s: no answer (%s)" % (u, err))
-            elif st == 200 and not (noindex(h.get("x-robots-tag", "")) or noindex(p.meta.get("robots", ""))):
+            elif st == 200 and indexable(h, b)[0]:
                 self.x("L-04", u, "serves the site with 200, no noindex and no redirect to %s" % self.base, u)
         if not self.opts.also:
             self.gaps.append("L-04 other hosts (staging, previews, old domains: pass --also <url>)")
@@ -235,27 +210,27 @@ class Live(Report):
     def one_host(self, pg):
         bu = urlsplit(self.base)
         bare = bu.netloc.removeprefix("www.")
-        found = list(pg.urls)
+        found = [("canonical", c) for c in pg.canon] + [("hreflang", href) for _, href in pg.alts]
         for raw in pg.ld:
             try:
-                found += ld_urls(raw)
-            except ValueError:
+                found += ld_hosts(raw)
+            except (ValueError, RecursionError):
                 self.notes.append("L-09 a JSON-LD block does not parse (seo-scan SEO-08)")
         for k, u in found:
             su = urlsplit(urljoin(self.base + "/", u))
             if su.netloc.removeprefix("www.") == bare and (su.netloc, su.scheme) != (bu.netloc, bu.scheme):
                 self.x("L-09", k, "%s uses %s://%s; the site settles on %s://%s" % (u, su.scheme, su.netloc, bu.scheme, bu.netloc), k + u)
 
-    def bots(self, base_status):
+    def bots(self):
         for bot in SEARCH_BOTS:
-            st, _, b, err = self.get(self.base + "/", "Mozilla/5.0 (compatible; %s)" % bot, body=True)
+            st, _, b, err = self.get(self.base + "/", "Mozilla/5.0 (compatible; %s)" % bot)
+            challenge = bool(CHALLENGE.search(b[:20000]))
             if err:
                 self.gaps.append("L-10 %s (%s)" % (bot, err))
-            elif base_status == 200 and (st in (403, 429, 503) or CHALLENGE.search(b[:20000])):
+            elif st in (403, 429, 503) or challenge:
                 self.x("L-10", bot, "refused to this user-agent (%s%s) where the browser gets 200"
-                       % (st, ", challenge page" if CHALLENGE.search(b[:20000]) else ""), bot)
+                       % (st, ", challenge page" if challenge else ""), bot)
         self.notes.append(WAF_CAVEAT)
-
 
 def main():
     ap = argparse.ArgumentParser(prog="flowkit seo-live", description="live checks L-01..L-10 of seo-review's live.md")
@@ -265,6 +240,8 @@ def main():
     ap.add_argument("--also", action="append", default=[], help="another host serving the build: staging, preview, old domain (L-04)")
     ap.add_argument("--from", dest="redirect_from", action="append", default=[], help="an extra URL that should redirect to the canonical one (L-01)")
     opts = ap.parse_args()
+    opts.page = opts.page and "/" + opts.page.lstrip("/")
+    opts.noindex = ["/" + p.lstrip("/") for p in opts.noindex]
     u = urlsplit(opts.url)
     if u.scheme not in ("http", "https") or not u.netloc:
         print("-- seo-live: not run: '%s' is not an http(s) URL" % opts.url)
@@ -275,25 +252,21 @@ def main():
     ignore_path, ignore = ignore_file(".")
     lv = Live("%s://%s" % (u.scheme, u.netloc), opts, ignore)
     try:
-        got = lv.home()
-        if isinstance(got, str):
-            print("-- seo-live: not run: %s/ did not answer 200 (%s)" % (lv.base, got))
-            return 2
-        h, pg = got
-        print("-- seo-live (%s, GET only, %d s per request, at most %d redirects, %d s in all)" % (lv.base, TIMEOUT, MAX_HOPS, BUDGET))
-        for entry in lv.variants():
-            lv.redirects(entry)
-        lv.status(pg)
-        lv.files()
-        lv.robots_tags(h, pg)
-        lv.other_hosts()
-        lv.images(pg)
-        lv.one_host(pg)
-        lv.bots(200)
-        return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"])
-    finally:
-        shutil.rmtree(lv.tmp, ignore_errors=True)
-
+        h, pg = lv.home()
+    except NotRun as e:
+        print("-- seo-live: not run: %s" % e)
+        return 2
+    print("-- seo-live (%s, GET only, %d s per request, at most %d redirects, %d s in all)" % (lv.base, TIMEOUT, MAX_HOPS, BUDGET))
+    for entry in lv.variants():
+        lv.redirects(entry)
+    lv.status(pg)
+    lv.files()
+    lv.robots_tags(h, pg)
+    lv.other_hosts()
+    lv.images(pg)
+    lv.one_host(pg)
+    lv.bots()
+    return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"])
 
 if __name__ == "__main__":
     sys.exit(run(main, "seo-live"))

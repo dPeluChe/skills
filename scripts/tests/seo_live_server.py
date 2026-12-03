@@ -44,6 +44,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, body=home(port))
         if path == "/old":
             return self.send(302, headers=[("Location", "/mid")]) if BROKEN else self.send(301, headers=[("Location", "/")])
+        if path == "/evil":
+            return self.send(302, headers=[("Location", "file:///etc/passwd")])
         if path == "/mid":
             return self.send(301, headers=[("Location", "/")])
         if path == "/about":
