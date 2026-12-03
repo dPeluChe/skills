@@ -80,10 +80,8 @@ else
 fi
 
 # #169: the fragment table must not need `column` (absent on minimal Linux)
-mkdir -p "$TMP/no-column"
-printf '#!/bin/sh\necho "column: command not found" >&2\nexit 127\n' > "$TMP/no-column/column"; chmod +x "$TMP/no-column/column"
 rm -f "$CL/changelog.d/bad.md"; printf '{ "name": "x", "version": "0.3.0" }\n' > "$CL/package.json"
-rc=0; PATH="$TMP/no-column:$PATH" "$FLOWKIT" changelog "$CL" > "$TMP/cl9.log" 2>&1 || rc=$?
+rc=0; PATH="$(stub_missing column):$PATH" "$FLOWKIT" changelog "$CL" > "$TMP/cl9.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 0 ]] && ! grep -q 'command not found' "$TMP/cl9.log" && grep -E 'csv.md' "$TMP/cl9.log" | grep -q '#41 *minor' \
    && grep -q 'next version: 0.4.0' "$TMP/cl9.log"; then
   ok "changelog: the fragment table prints without the column command"

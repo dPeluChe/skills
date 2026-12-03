@@ -2,8 +2,7 @@
 
 Run by scripts/lib/text-scan.sh as `python3 -I text_scan.py <file|-> <vocab.md> <spanish.md> <lang>`.
 Word tiers and structure patterns come from the ```tiers and ```structures blocks in the humanize
-references, read as written. Exit 1 follows humanize's precision rule: evasion residue, any em dash,
-a tier-2 cluster, or 2+ distinct tells with at least one finding; a lone tell or notes alone exit 0.
+references, read as written. Exit 0/1/2; 1 follows humanize's precision rule (TELL_WEIGHT).
 """
 import bisect
 import re
@@ -52,6 +51,9 @@ def note(kind, txt, value):
         return None
     s = min(1.0, s)
     return kind, txt, round(NOTE_MIN + (NOTE_MAX - NOTE_MIN) * s), "strong" if s >= 0.66 else "clear" if s >= 0.33 else "mild"
+# humanize's precision rule: a finding exits 1 once its distinct tells, plus notes, weigh 2;
+# kinds listed here count double (they flag alone), every other kind weighs 1
+TELL_WEIGHT = {"em dash": 2, "tier-2 cluster": 2}
 ASCII_LOOKALIKES = "аеорсхуіјԁһӏАВЕКМНОРСТХІЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧονκ"
 
 STOPWORDS = {
@@ -60,10 +62,14 @@ STOPWORDS = {
 }
 
 
+def blocks(text, name):
+    return re.findall(r"```" + name + r"\n(.*?)```", text, flags=re.S)
+
+
 def tiers(text):
     """{'tier1': [regex...], 'tier2': [...], 'tier3': [...], 'empty': [...], 'cluster': N} from ```tiers blocks."""
     out = {"tier1": [], "tier2": [], "tier3": [], "empty": [], "cluster": 2}
-    for block in re.findall(r"```tiers\n(.*?)```", text, flags=re.S):
+    for block in blocks(text, "tiers"):
         key = None
         for line in block.split("\n"):
             m = re.match(r"(\w+):\s*(.*)", line)
@@ -86,7 +92,7 @@ def tiers(text):
 def structures(text):
     """[(kind, compiled regex)] from ```structures blocks: one `kind: regex` per line."""
     out = []
-    for block in re.findall(r"```structures\n(.*?)```", text, flags=re.S):
+    for block in blocks(text, "structures"):
         for line in block.split("\n"):
             m = re.match(r"([^:]+?):\s(.+)$", line)
             if m:
@@ -213,14 +219,12 @@ def main():
     if evasion:
         print("x text-scan: evasion residue: remove it; it is never a way to read as human")
         return 1
-    # humanize precision: one tell is noise, a cluster is a finding; an em dash or a tier-2
-    # cluster counts alone; notes only add to a finding, never stand in for one
-    tells = len({(f[0], f[2].strip().lower()) for f in findings if f[0] != "em dash"})
-    alone = any(f[0] in ("em dash", "tier-2 cluster") for f in findings)
-    if alone or (tells and tells + len(notes) >= 2):
+    tells = {(f[0], f[2].strip().lower()) for f in findings}
+    weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + len(notes)
+    if findings and weight >= 2:
         print("x text-scan: findings above; fix by rewriting, never with invisible characters or misspellings")
         return 1
-    if tells == 1:
+    if findings:
         print("ok text-scan: one isolated tell, under humanize's 2-tell rule; rewrite it only if the sentence is weak")
         return 0
     print("ok text-scan: no findings")

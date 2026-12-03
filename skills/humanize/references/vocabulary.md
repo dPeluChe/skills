@@ -58,8 +58,10 @@ empty: it's worth noting, it's important to note, at the end of the day, at its 
   the truth is, in order to, going forward, let's dive in
 ```
 
-**Structure patterns** text-scan counts, named after rows of the SKILL.md patterns table (one
-`kind: regex` per line, Python syntax, case-insensitive). The rest of the table is judgment only.
+**Structure patterns** text-scan counts. The `structures` block format, here and in
+`spanish.md`: one `kind: regex` per line, the kind named after a row of the patterns table
+(SKILL.md here, the mirror table in `spanish.md`), the regex in Python syntax, case-insensitive.
+Rows without a regex are judgment only.
 ```structures
 binary contrast: \b(it|this|that)(?:'s| is) not (?:just |only |merely |simply )?[^.!?\n]{1,50}[.;,]\s*(?:it|this|that)(?:'s| is)\b
 binary contrast: \bnot (?:just|only|merely|simply) (?:a |an )?\w+[^.!?\n]{0,30}\.\s+(?:a|an|it's) \w+

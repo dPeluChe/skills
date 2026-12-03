@@ -94,8 +94,7 @@ Each maps to a row of the English table. Same fix applies.
 | Pila de hedges | "podría llegar a considerarse" | Un hedge máximo, o comprometerse |
 | Artefacto de chatbot | "En este artículo veremos..." | Borrar |
 
-The patterns text-scan counts in Spanish, named after rows of the table above (one `kind: regex`
-per line, Python syntax, case-insensitive):
+The patterns text-scan counts in Spanish (block format in `vocabulary.md`):
 ```structures
 contraste binario: \bno es (?:solo|sólo|solamente|simplemente) [^.!?\n]{1,50}[,.;]\s*es\b
 contraste binario: \bno es [^.!?\n,]{1,40}, es (?:un|una|el|la)\b

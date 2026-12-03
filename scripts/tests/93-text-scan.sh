@@ -113,7 +113,9 @@ names_es="$(grep '^| ' "$REPO_DIR/skills/humanize/references/spanish.md" | cut -
 st_bad=""
 for pair in "vocabulary:$names_en" "spanish:$names_es"; do
   f="${pair%%:*}"; names="${pair#*:}"
-  kinds="$(awk '/^```structures$/{on=1; next} /^```$/{on=0} on' "$REPO_DIR/skills/humanize/references/$f.md" | sed 's/:.*//' | sort -u)"
+  kinds="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[2]); import text_scan as t
+print("\n".join(sorted({k for k, _ in t.structures(open(sys.argv[1], encoding="utf-8").read())})))' \
+    "$REPO_DIR/skills/humanize/references/$f.md" "$REPO_DIR/scripts/lib")"
   [[ -n "$kinds" ]] || st_bad+=" $f:no-block"
   while IFS= read -r k; do
     [[ -z "$k" ]] && continue

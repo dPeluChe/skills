@@ -1,10 +1,8 @@
 name: ci
 
-# Runs the hook suite on macOS -- the platform flowkit actually targets (agents
-# and devs are on macOS/BSD). It also passes on Ubuntu; a Linux job is pending
-# (docs/TASK_TODO.md). The
-# suite is network-free (00-helpers.sh points lefthook `remotes` at a local
-# git_url), so CI never clones from github and never hits a rate limit.
+# Runs the hook suite on macOS, the platform flowkit targets; it also passes on Ubuntu
+# (Linux job pending, docs/TASK_TODO.md). Network-free: 00-helpers.sh points lefthook
+# `remotes` at a local git_url, so CI never clones from github or hits a rate limit.
 on:
   push:
     branches: [main]
