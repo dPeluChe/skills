@@ -2,7 +2,10 @@
 # shellcheck disable=SC2154  # REPO_DIR/TMP come from the runner
 # ── ui-review's contrast snippet, run in headless Chrome against known ratios ──
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-if [[ ! -x "$CHROME" ]] || ! command -v python3 >/dev/null 2>&1; then
+if [[ ! -x "$CHROME" ]]; then
+  CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+fi
+if [[ -z "$CHROME" ]] || [[ ! -x "$CHROME" ]] || ! command -v python3 >/dev/null 2>&1; then
   echo "· Google Chrome or python3 not found -- contrast snippet test skipped (non-fatal)"
 else
   UC="$TMP/ui-contrast"; mkdir -p "$UC"
