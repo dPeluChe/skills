@@ -27,6 +27,8 @@ Investigation, analysis, benchmarks, competitor research, technology evaluations
 ## JOURNAL/
 The project's dated logbook: state-in-time reports, append-only, never edited after the fact. `KICKOFF_<YYMMDD>.md` (how the project was found when resuming, written by /kickoff) and `STANDUP_<YYMMDD>.md` (what happened, written by /standup, which may append several timestamped sections to the same day's file as work sessions close). One file per day per type; past days are closed records. Unlike RESEARCH/ (timeless investigations) or ARCHIVED/ (obsolete docs), JOURNAL/ entries are *born historical*: they describe a moment and stay valid as a record of it. Doctos never archives JOURNAL/ files by age; their age is the point.
 
+**Appending to today's file**: create a new file with Write; add a same-day section with Edit, anchored on the last entry's closing lines (enough of them to be unique) and replaced by themselves plus the new section. Never rewrite an existing journal file with Write or `cat >>`: a rewrite from memory drops or alters the earlier entries.
+
 **Examples:** `KICKOFF_260718.md`, `STANDUP_260725.md`
 
 ## ARCHIVED/

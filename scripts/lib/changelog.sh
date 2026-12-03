@@ -139,7 +139,7 @@ run_changelog() {
     pr="$(_cl_frag_pr "$f")"
     rows+="$pr"$'\t'"$b"$'\t'"${i:--}"$'\t'"$f"$'\t'"$s"$'\n'
   done
-  printf '%s' "$rows" | column -t -s$'\t' | sed 's/^/     /'
+  printf '%s' "$rows" | fk_table '     '
   [[ -n "$last" ]] && echo "   next version: $(_cl_next "$last" "$top") (highest bump: $top)"
   [[ "$last" =~ ^0\. && "$top" == major ]] && echo "   note: 0.x with a major fragment: going to 1.0.0 is the owner's call"
   if [[ "$findings" == 0 ]]; then echo "ok changelog: ${#frags[@]} fragment(s) ready to fold"

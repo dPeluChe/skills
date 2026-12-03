@@ -30,9 +30,8 @@ Run on the deployed URL when there is one: a local server has no network latency
 performance reads high and is only a proxy (say so in the report). Without a deploy, use the
 built site, not the dev server. Mobile and desktop, median of three runs. Use the repo's own
 scripts when they exist (`npm run audit`, `npm run doctor`, a Lighthouse wrapper): their
-budgets win over the targets here. The `npx --yes` lines below download a package: run one
-only after the user says yes to it (SKILL.md Step 2); with a local install, drop `npx --yes`
-and the version.
+budgets win over the targets here. Downloads follow SKILL.md Step 2; with a local install,
+drop `npx --yes` and the version.
 
 - Lighthouse: `npx --yes lighthouse@13.6.0 <url> --form-factor=mobile --quiet --chrome-flags="--headless=new" --output=json`.
   For desktop, replace `--form-factor=mobile` with `--preset=desktop`: the form factor alone

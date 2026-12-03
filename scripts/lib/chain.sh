@@ -81,11 +81,10 @@ sync_one() {
 
 # ── orphans: dead links that were meant for this chain ─────────────────────
 scan_orphans() {
-  local dir="$1" link target raw
+  local dir="$1" link raw
   for link in "$dir"/*; do
-    [[ -L "$link" ]] || continue
-    target="$(readlink -f "$link" 2>/dev/null || true)"
-    if [[ -z "$target" || ! -e "$target" ]]; then
+    # -e follows the whole chain itself; readlink -f is missing on older macOS and BusyBox
+    if [[ -L "$link" && ! -e "$link" ]]; then
       raw="$(readlink "$link")"
       if [[ "$raw" == *"$REPO_DIR"* || "$raw" == *".agents/skills"* ]]; then
         if [[ "$MODE" == "prune" ]]; then

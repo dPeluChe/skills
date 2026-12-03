@@ -4,22 +4,8 @@
 # docs/GUIDES/FLOWKIT.md (or `flowkit help`); module map: docs/ARCHITECTURE/FLOWKIT_INTERNALS.md
 set -euo pipefail
 
-resolve_self() { # portable readlink -f: follow symlinks to the real script path
-  local src="$1" dir target
-  while [[ -L "$src" ]]; do
-    dir="$(cd "$(dirname "$src")" && pwd)"
-    target="$(readlink "$src")"
-    case "$target" in
-      /*) src="$target" ;;
-      *)  src="$dir/$target" ;;
-    esac
-  done
-  dir="$(cd "$(dirname "$src")" && pwd)"
-  printf '%s/%s\n' "$dir" "$(basename "$src")"
-}
-
-SELF="$(resolve_self "${BASH_SOURCE[0]}")"
-SCRIPT_DIR="$(dirname "$SELF")"
+# bin/flowkit resolves its own symlink (resolve_self) and runs this file by its real path
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 AGENTS_DIR="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"
@@ -29,7 +15,7 @@ HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
 VERIFY_ONLY=0; VERIFY_FAILED=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
-TS_ARGS=()
+TS_ARGS=(); UI_ARGS=()
 
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
@@ -44,15 +30,7 @@ case "${1:-}" in
     ;;
   --ui-scan)
     MODE="ui-scan"; shift
-    while [[ $# -gt 0 ]]; do
-      case "$1" in
-        --since)
-          [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { echo "x ui-scan: --since needs a report path" >&2; exit 2; }
-          UI_SINCE="$2"; shift 2 ;;
-        -*) echo "x ui-scan: unknown option: $1 (usage: flowkit ui-scan [--since <report.md>] [path])" >&2; exit 2 ;;
-        *) TARGET_REPO="$1"; shift ;;
-      esac
-    done
+    UI_ARGS=("$@"); set --
     ;;
   --lint-health)
     MODE="lint-health"; shift
@@ -114,7 +92,7 @@ FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
 for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
-  # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
+  # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
 
@@ -142,6 +120,6 @@ case "$MODE" in
   text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
-  ui-scan) run_ui_scan "${TARGET_REPO:-.}" "${UI_SINCE:-}" ;;
+  ui-scan) run_ui_scan ${UI_ARGS[@]+"${UI_ARGS[@]}"} ;;
   *)       run_sync "$@" ;;
 esac

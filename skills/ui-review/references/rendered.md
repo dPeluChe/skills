@@ -124,8 +124,8 @@ A row fails when `ratio` is under `need`; report failures with their sample text
 
 ## Impeccable (optional)
 
-Only when the user asks for it by name or the repo already has it installed; the `npx --yes`
-line downloads it, so it needs that yes first. Its CLI asks to turn telemetry on and
+Only when the user asks for it or the repo already has it; downloads follow SKILL.md Step 2
+(with a local install, drop `npx --yes` and the version). Its CLI asks to turn telemetry on and
 offers sign-in; keep both off and pin the version so runs compare:
 
 ```bash

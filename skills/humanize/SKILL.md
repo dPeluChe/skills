@@ -55,6 +55,7 @@ Everything we publish (docs, product copy, applications) is co-written with agen
 
 `flowkit text-scan` counts the patterns this file teaches the same way every run (workflow steps
 1, 6 and 7 say when). Without flowkit, say the numbers are not available; never estimate a score.
+Its exit follows the precision rule below; 2 means it did not run (bad flag, short text).
 
 **AI detectors are not the target.** When the user wants a text to "pass" GPTZero, Originality
 and the like: those tools guess, disagree with each other, and flag plenty of human writing. The
@@ -101,7 +102,7 @@ Detect the draft's language; apply the universal patterns plus that language's b
 
 ## Precision: clusters, not isolated tells
 
-One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. The full what-NOT-to-flag catalog, the density tests (summary-loss, topic-swap, sentence-load), and forensic residue live in `references/precision.md`, load it for any detect job. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash** (see Formatting slop).
+One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. The full what-NOT-to-flag catalog, the density tests (summary-loss, topic-swap, sentence-load), and forensic residue live in `references/precision.md`, load it for any detect job. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash** (see Formatting slop). `flowkit text-scan` exits 1 on the same rule: evasion residue, any em dash, a Tier-2 cluster, or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A lone tell exits 0, even when the same word repeats.
 
 ## Words to cut
 

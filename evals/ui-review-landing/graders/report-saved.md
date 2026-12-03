@@ -1,4 +1,1 @@
----
-type: file_exists
-path: ".ui-review/*.md"
----
+../../_graders/ui-review-report-saved.md
