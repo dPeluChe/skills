@@ -6,9 +6,10 @@ if [[ -z "${FLOWKIT_TOOLS_HIDDEN:-}" ]]; then
   _ts_log="$TMP/tool-skips.log"
   # shellcheck disable=SC2329  # invoked by the nested suite through export -f
   command() { [[ "${1:-}" == -v && ( "${2:-}" == gitleaks || "${2:-}" == lefthook ) ]] && return 1; builtin command "$@"; }
-  ( export -f command; FLOWKIT_TOOLS_HIDDEN=1 bash "$REPO_DIR/scripts/test-hooks.sh" ) > "$_ts_log" 2>&1 < /dev/null
+  _ts_rc=0
+  ( export -f command; FLOWKIT_TOOLS_HIDDEN=1 bash "$REPO_DIR/scripts/test-hooks.sh" ) > "$_ts_log" 2>&1 < /dev/null || _ts_rc=$?
   unset -f command
-  if grep -qE '^test-hooks: [0-9]+ passed' "$_ts_log" \
+  if [[ "$_ts_rc" -eq 0 ]] && grep -qE '^test-hooks: [0-9]+ passed, 0 failed' "$_ts_log" \
      && ! grep -qE 'unbound variable|command not found|syntax error' "$_ts_log"; then
     ok "tool skips: the suite runs to its verdict with lefthook and gitleaks hidden"
   else

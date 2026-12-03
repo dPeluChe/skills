@@ -51,6 +51,29 @@ strip_quotes() {
 }
 CMD_NOQ="$(strip_quotes "$CMD")"
 
+# Flag and refspec checks read quoted single tokens as bare ("+main", "core.hooksPath=x") but
+# blank quoted text with spaces (a PR body, a push option); an empty '' becomes a value.
+unquote_tokens() {
+  local s="$1" out="" seg="" i c q=""
+  for (( i = 0; i < ${#s}; i++ )); do
+    c="${s:i:1}"
+    if [[ -n "$q" ]]; then
+      if [[ "$c" == "$q" ]]; then
+        q=""
+        if [[ -z "$seg" ]]; then out+="_"; elif [[ "$seg" =~ [[:space:]] ]]; then out+=" "; else out+="$seg"; fi
+        seg=""
+      else seg+="$c"; fi
+      continue
+    fi
+    case "$c" in
+      \'|\") q="$c" ;;
+      *)     out+="$c" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+CMD_TOK="$(unquote_tokens "$CMD")"
+
 # Bypass vars count only in assignment position: command start, after env/export or
 # other VAR=val words, or after do/then/else/{ (the escape hatch must work in loops).
 re_assign_pre='(^|[;&|({]|[[:space:]](do|then|else)[[:space:]])[[:space:]]*((env|export)[[:space:]]+)?([A-Za-z_][A-Za-z_0-9]*=[^[:space:]]*[[:space:]]+)*'
@@ -91,12 +114,14 @@ re_no_verify=${G}'[^;&|]*--no-verify'
   "Do not skip commit/push hooks; let them run and fix what they flag. If you genuinely need to proceed (e.g. legitimate index maintenance), make the hook DECIDE via a condition it reads -- an env flag it honors, or the '## preship config' hooks_skip -- don't bypass it. A bypassed hook protects nothing."
 
 # core.hooksPath pointed elsewhere (or unset) silences every hook as surely as --no-verify
-re_hookspath_c='(^|[;&|[:space:]()])git[[:space:]]([^;&|]*[[:space:]])?-c[[:space:]]*[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]='
-[[ "$CMD_NOQ" =~ $re_hookspath_c ]] && block "git -c core.hooksPath=... (hook bypass)" \
+HP='[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]'
+re_hookspath_c='(^|[;&|[:space:]()])git[[:space:]]([^;&|]*[[:space:]])?-c[[:space:]]*'${HP}'='
+re_hookspath_env=${re_assign_pre}'GIT_CONFIG_(PARAMETERS|COUNT|KEY_[0-9]+)=[^;&|]*'${HP}
+[[ "$CMD_TOK" =~ $re_hookspath_c || "$CMD_TOK" =~ $re_hookspath_env ]] && block "git -c core.hooksPath=... (hook bypass)" \
   "Do not point hooks elsewhere for one command; let them run and fix what they flag."
-re_hookspath_cfg=${G}'config[^;&|]*[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]([[:space:]]+[^;&|[:space:]-]|[[:space:]]*=)'
-re_hookspath_unset=${G}'config[^;&|]*--unset(-all)?[[:space:]]+[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]'
-[[ "$CMD_NOQ" =~ $re_hookspath_cfg || "$CMD_NOQ" =~ $re_hookspath_unset ]] && block "git config core.hooksPath (hook bypass)" \
+re_hookspath_cfg=${G}'config[^;&|]*'${HP}'([[:space:]]+[^;&|[:space:]-]|[[:space:]]*=)'
+re_hookspath_unset=${G}'config[^;&|]*(--unset(-all)?|[[:space:]]unset)[[:space:]]+'${HP}
+[[ "$CMD_TOK" =~ $re_hookspath_cfg || "$CMD_TOK" =~ $re_hookspath_unset ]] && block "git config core.hooksPath (hook bypass)" \
   "Hook wiring is flowkit's job ('flowkit hooks'); reading it with 'git config core.hooksPath' is fine."
 
 # -n is commit's short --no-verify (push -n is --dry-run, so commit only)
@@ -113,10 +138,10 @@ re_force_push=${G}'push[^;&|]*[[:space:]](-[[:alnum:]]*f|--force)([[:space:]]|$)
 
 # a leading + on a refspec forces that ref; ':branch' or --delete removes it on the remote
 re_force_ref=${G}'push[^;&|]*[[:space:]]\+[^[:space:]]'
-[[ "$PROBE" =~ $re_force_ref ]] && block "git push +refspec (force push)" \
+[[ "${CMD_TOK//--force-with-lease/}" =~ $re_force_ref ]] && block "git push +refspec (force push)" \
   "Use --force-with-lease if the remote truly needs rewriting."
-re_push_delete=${G}'push[^;&|]*[[:space:]](:[^[:space:]]|-d([[:space:]]|$)|--delete([[:space:]]|$))'
-[[ "$CMD" =~ $re_push_delete ]] && block "git push --delete / :branch (remote branch deletion)" \
+re_push_delete=${G}'push[^;&|]*[[:space:]](:[^[:space:]]|-[[:alnum:]]*d[[:alnum:]]*([[:space:]]|$)|--delete([[:space:]]|$))'
+[[ "$CMD_TOK" =~ $re_push_delete ]] && block "git push --delete / :branch (remote branch deletion)" \
   "Deleting a remote branch is the owner's call; ask, or let the PR merge delete it."
 
 re_reset_hard=${G}'reset[^;&|]*--hard'
@@ -128,9 +153,10 @@ re_clean=${G}'clean[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:spa
   "Untracked files would be deleted irreversibly. List them first with 'git clean -n'."
 
 re_branch_D=${G}'branch[^;&|]*[[:space:]]-[[:alnum:]]*D[[:alnum:]]*([[:space:]]|$)'
-re_branch_del=${G}'branch[^;&|]*[[:space:]](-[[:alnum:]]*d[[:alnum:]]*|--delete)([[:space:]]|$)'
-re_branch_force=${G}'branch[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
-[[ "$CMD" =~ $re_branch_D || ( "$CMD" =~ $re_branch_del && "$CMD" =~ $re_branch_force ) ]] && block "git branch -D (or --delete --force)" \
+# delete and force in the SAME branch command, either order
+bd='(-[[:alnum:]]*d[[:alnum:]]*|--delete)' bf='(-[[:alnum:]]*f[[:alnum:]]*|--force)'
+re_branch_df=${G}'branch([^;&|]*[[:space:]])?('${bd}'[[:space:]]([^;&|]*[[:space:]])?'${bf}'|'${bf}'[[:space:]]([^;&|]*[[:space:]])?'${bd}')([[:space:]]|$)'
+[[ "$CMD" =~ $re_branch_D || "$CMD" =~ $re_branch_df ]] && block "git branch -D (or --delete --force)" \
   "Use 'git branch -d' so unmerged work is never dropped silently."
 
 re_filter_branch=${G}'filter-branch([[:space:]]|$)'

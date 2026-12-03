@@ -50,6 +50,16 @@ if [[ -x "$GG" ]]; then
     "git branch --delete --force feature-x"
     "git branch -d -f feature-x"
     "git branch -Df feature-x"
+    "git -c \"core.hooksPath=/dev/null\" commit -m wip"
+    "git config core.hooksPath \"/dev/null\""
+    "git config core.hooksPath ''"
+    "git config --unset \"core.hooksPath\""
+    "git config unset core.hooksPath"
+    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m wip"
+    "git push origin \"+main\""
+    "git push origin ':old-branch'"
+    "git push -ud origin old-branch"
+    "git branch --force --delete feature-x"
   )
   gg_bad=0
   for cmd in "${GG_BLOCK[@]}"; do
@@ -84,6 +94,10 @@ if [[ -x "$GG" ]]; then
     "git config core.hooksPath"
     "git config --get core.hooksPath"
     "git -c user.name=x commit -m wip"
+    "git push -o title=\"a +b\" origin main"
+    "git branch -d a && git branch -f b main"
+    "gh pr create --body \"never run git -c core.hooksPath=/dev/null commit\""
+    "git config get core.hooksPath"
     "ls -la"
     "npm run build --force"
   )
