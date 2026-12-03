@@ -91,13 +91,23 @@ run_ui_scan() {
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
 
-  local -a tbl=()
-  while IFS= read -r f; do tbl+=("$f"); done < <(grep -lE '<(table|tbody)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
-  if (( ${#tbl[@]} > 0 )); then
+  local -a zeb=() emp=()
+  # Data tables only. HeroUI/NextUI: zebra and empty state are props of the same file. A kit
+  # <Table> fed by .map( owns the empty state; zebra lives in the kit primitive (ui/table.*).
+  # A static <table> with neither is layout.
+  while IFS= read -r f; do
+    if grep -qE '@(heroui|nextui-org)/' "$f" || { grep -qE '<(table|tbody)[[:space:]>]' "$f" && grep -qE '\.map\(' "$f"; }; then
+      zeb+=("$f"); emp+=("$f")
+    elif [[ "$f" == */ui/[Tt]able.* ]] && grep -qE '<(table|tbody)[[:space:]>]' "$f"; then zeb+=("$f")
+    elif grep -qE '<Table[[:space:]>]' "$f" && grep -qE '\.map\(' "$f"; then emp+=("$f"); fi
+  done < <(grep -lE '<(table|tbody|Table)[[:space:]>]' "${files[@]}" 2>/dev/null || true)
+  if (( ${#zeb[@]} > 0 )); then
     while IFS= read -r f; do _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
-    done < <(grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "${tbl[@]}" 2>/dev/null || true)
+    done < <(grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' "${zeb[@]}" 2>/dev/null || true)
+  fi
+  if (( ${#emp[@]} > 0 )); then
     while IFS= read -r f; do _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results"
-    done < <(grep -LiE 'EmptyState|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${tbl[@]}" 2>/dev/null || true)
+    done < <(grep -LiE 'EmptyState|emptyContent|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)' "${emp[@]}" 2>/dev/null || true)
   fi
 
   local -a grids=()

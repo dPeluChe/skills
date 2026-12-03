@@ -218,3 +218,37 @@ if grep -q 'UI-32-.*fonts.ts' "$TMP/us12.log" && grep -q 'UI-32-.*main.ts' "$TMP
    && grep -q 'UI-32-.*tailwind.config.ts' "$TMP/us12.log" && ! grep -qE 'base.css|Copy.tsx' "$TMP/us12.log"; then
   ok "ui-scan: default fonts flagged in next/font, geist/font, @fontsource, CSS and a multi-line Tailwind fontFamily (UI-32); a chosen face, inherit and prose are clean"
 else nope "ui-scan: UI-32 (see $TMP/us12.log)"; fi
+
+# tables: a HeroUI <Table> is checked through its props; a static <table> is layout
+UT="$TMP/ui-tables"; make_repo "$UT"; mkdir -p "$UT/src"
+cat > "$UT/src/Orders.tsx" <<'TSX'
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/react";
+export const O = ({ rows }) => <Table aria-label="Orders"><TableHeader><TableColumn>ID</TableColumn></TableHeader>
+  <TableBody items={rows}>{(r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>}</TableBody></Table>;
+TSX
+cat > "$UT/src/Invoices.tsx" <<'TSX'
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/react";
+export const I = ({ rows }) => <Table aria-label="Invoices" isStriped><TableHeader><TableColumn>ID</TableColumn></TableHeader>
+  <TableBody items={rows} emptyContent="No invoices yet">{(r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>}</TableBody></Table>;
+TSX
+printf 'export const P = () => <table><tbody><tr><td>Basic</td><td>9 USD</td></tr><tr><td>Pro</td><td>19 USD</td></tr></tbody></table>;\n' > "$UT/src/Pricing.tsx"
+git_t "$UT" add -A; git_t "$UT" commit -qm init
+"$FLOWKIT" ui-scan "$UT" > "$TMP/us13.log" 2>&1
+if grep -q 'UI-23-.*Orders.tsx' "$TMP/us13.log" && grep -q 'UI-24-.*Orders.tsx' "$TMP/us13.log" \
+   && ! grep -qE 'Invoices.tsx|Pricing.tsx' "$TMP/us13.log"; then
+  ok "ui-scan: a HeroUI table without isStriped/emptyContent is flagged (UI-23/24); with them, and a static layout table, clean"
+else nope "ui-scan: HeroUI and static tables (see $TMP/us13.log)"; fi
+
+# shadcn: the page that feeds <Table> owns the empty state; the ui/table primitive owns zebra
+US="$TMP/ui-shadcn"; make_repo "$US"; mkdir -p "$US/src/components/ui" "$US/src/app"
+printf 'export const Table = (p) => <table className="w-full" {...p} />;\nexport const TableRow = (p) => <tr className="border-b" {...p} />;\n' > "$US/src/components/ui/table.tsx"
+cat > "$US/src/app/Orders.tsx" <<'TSX'
+import { Table, TableBody, TableRow, TableCell } from "@/components/ui/table";
+export const O = ({ rows }) => <Table><TableBody>{rows.map((r) => <TableRow key={r.id}><TableCell>{r.id}</TableCell></TableRow>)}</TableBody></Table>;
+TSX
+git_t "$US" add -A; git_t "$US" commit -qm init
+"$FLOWKIT" ui-scan "$US" > "$TMP/us14.log" 2>&1
+if grep -q 'UI-23-.*ui/table.tsx' "$TMP/us14.log" && grep -q 'UI-24-.*Orders.tsx' "$TMP/us14.log" \
+   && ! grep -q 'UI-23-.*Orders.tsx' "$TMP/us14.log" && ! grep -q 'UI-24-.*table.tsx' "$TMP/us14.log"; then
+  ok "ui-scan: shadcn tables: zebra checked in ui/table.tsx (UI-23), empty state in the page that maps rows (UI-24)"
+else nope "ui-scan: shadcn table split (see $TMP/us14.log)"; fi

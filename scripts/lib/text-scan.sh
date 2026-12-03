@@ -14,6 +14,7 @@ run_text_scan() { # $1 = file or "-", optional --lang en|es
     esac
   done
   [[ -z "$file" ]] && { echo "x text-scan: usage: flowkit text-scan <file|-> [--lang en|es] [--visibility high|medium|low]" >&2; return 2; }
+  [[ -z "$vis" || "$vis" =~ ^(high|medium|low)$ ]] || { echo "x text-scan: --visibility takes high, medium or low, not '$vis'" >&2; return 2; }
   [[ "$file" == "-" || -f "$file" ]] || { echo "x text-scan: no such file: $file" >&2; return 2; }
   command -v python3 >/dev/null 2>&1 || { echo "-- text-scan: not run: needs python3"; return 2; }
   local refs="$REPO_DIR/skills/humanize/references"

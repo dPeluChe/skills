@@ -24,6 +24,9 @@ run, so a re-review says what got fixed instead of starting over.
 ## Step 0: scope and inputs
 
 - Target: a route or URL, a component folder, or the branch diff. Say which in the report.
+- Surface: landing (public pages that sell) or app (dashboards, admin, internal flows). Load
+  `references/surfaces.md`: it sets which checks run and how much each sign weighs. A repo
+  with both gets each route classified; ask when it is not clear.
 - Read `DESIGN.md` if it exists: its tokens, `### Stop using` (extra rules) and
   `### Preferences` (waivers). No DESIGN.md: generic rules only, and say so; offer design-guide.
 - Read `.ui-review/ignore.md` if it exists: finding ids the owner accepted, each with a reason.
@@ -56,6 +59,9 @@ repo or the user says the owner runs it; ask for a URL instead.
 
 Impeccable's detector is optional and runs only as `references/rendered.md` says.
 
+On a landing, also run the measured scores in `references/surfaces.md` (Lighthouse, and
+react-doctor when the repo uses React) and report each score with its target.
+
 ## Step 3: judgment (layer 3)
 
 Load `references/signs.md` § Judgment and walk the screen against it, swap test last.
@@ -75,7 +81,9 @@ designer notices). Broken outranks everything, including the most obvious slop.
 
 ```
 ## UI review: <target> (<date>)
+Surface: landing | app | both (<which routes are which>)
 Ran: ui-scan (exit N) · rendered at 390/1280 light/dark | not run: <why> · judgment
+Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
 DESIGN.md: <used: N stop-using rules, N preferences> | none
 Verdict: clean | clean but template | slop (<N> sign categories)
 
@@ -105,7 +113,9 @@ compare. The file is new in the working tree: mention it once, and leave committ
 adding `.ui-review/*.md` to .gitignore (keeping `ignore.md` tracked) to the owner. The reply shows the same report,
 table included, plus the path: a summary without ids and locations cannot be acted on. "Since last run" reads the newest (latest date, then highest `NN`; an older name without `NN` counts as `00`)
 earlier report for the same target and checks each of its ids against this run, without
-changing this run's verdict.
+changing this run's verdict. An old id with no match is not "fixed" yet: look for the same
+rule in the same file with the same matched text (the id scheme can change between flowkit
+versions); a match there is "still open" under its new id. Only when that fails too is it fixed.
 
 ## Step 5: fixes only on request
 

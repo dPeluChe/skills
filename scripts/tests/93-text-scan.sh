@@ -84,3 +84,6 @@ if grep -q 'strong, -12' "$TMP/tv1.log" && grep -q 'score: 88/100' "$TMP/tv1.log
    && grep -q 'visibility: low' "$TMP/tv2.log" && grep -q 'score: 94/100' "$TMP/tv2.log" && grep -q 'score: 88/100' "$TMP/tv3.log"; then
   ok "text-scan: a strong note costs 12; the same text scores 88 as a README, 94 as llms.txt, 88 with --visibility high"
 else nope "text-scan: graded notes or visibility (see $TMP/tv1.log $TMP/tv2.log $TMP/tv3.log)"; fi
+rc=0; "$FLOWKIT" text-scan "$TV/README.md" --visibility hgih > "$TMP/tv4.log" 2>&1 || rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q "takes high, medium or low" "$TMP/tv4.log"; then ok "text-scan: a mistyped --visibility exits 2 instead of falling back"
+else nope "text-scan: --visibility typo (rc $rc, see $TMP/tv4.log)"; fi
