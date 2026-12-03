@@ -15,7 +15,7 @@ HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
 VERIFY_ONLY=0; VERIFY_FAILED=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
-TS_ARGS=()
+TS_ARGS=(); UI_ARGS=()
 
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
@@ -24,9 +24,13 @@ case "${1:-}" in
   --upgrade) MODE="upgrade"; shift ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--changelog|--ui-scan|--workspace-health|--deps-scan|--seo-scan)
+  --loc-health|--docs-health|--design-health|--changelog|--workspace-health|--deps-scan|--seo-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
+  --ui-scan)
+    MODE="ui-scan"; shift
+    UI_ARGS=("$@"); set --
     ;;
   --lint-health)
     MODE="lint-health"; shift
@@ -116,6 +120,6 @@ case "$MODE" in
   text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
-  ui-scan) run_ui_scan "${TARGET_REPO:-.}" ;;
+  ui-scan) run_ui_scan ${UI_ARGS[@]+"${UI_ARGS[@]}"} ;;
   *)       run_sync "$@" ;;
 esac

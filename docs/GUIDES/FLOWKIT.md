@@ -48,7 +48,8 @@ flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comm
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI (exit 0/1/2);
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
-flowkit ui-scan    # ui-review layer 1: 20 signs in UI source, stable ids, .ui-review/ignore.md
+flowkit ui-scan    # ui-review layer 1: signs in UI source, stable ids, .ui-review/ignore.md;
+                   # --since <report.md> says what a past review's ids are now (fixed/open/new)
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs;
                        # notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from

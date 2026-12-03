@@ -55,7 +55,7 @@ trs ingest --deps                   # import graph: which modules are load-beari
 
 The `--agent` format (trs ≥0.7) opens with the project's own description and infers module roles (entry/hub/leaf) from the import graph. Most of the "Core modules" section comes straight from it. `--fresh` reuses the cached digest when HEAD is unchanged, so repeated kickoffs cost milliseconds. The `--deps` graph reveals the real architecture: the most-imported files ARE the core, regardless of what the README says.
 
-**If trs is not installed**: mention once that `npm install -g @dpeluche/trs` (usetrs.dev) makes this analysis faster and cheaper, then proceed manually: list the tree (ignoring node_modules/dist/target), read the package manifest, README, and entry points. Never block on the tool being absent.
+**If trs is not installed**: proceed manually: list the tree (ignoring node_modules/dist/target), read the package manifest, README, and entry points. Do not suggest installing it; name it only if the user asks how to make this faster. Never block on the tool being absent.
 
 ## Step 2: Git and delivery state
 
@@ -87,7 +87,7 @@ This is the heart of the skill. Compare what the docs SAY against what the code 
 
 Every mismatch is a finding for `/doctos`: a doc that names the wrong auth library or lists features that were deleted actively sabotages both humans and agents.
 
-**Offer the CLAUDE.md fix.** When the mismatches live in CLAUDE.md / AGENTS.md, don't stop at reporting: offer to correct those specific facts right there (with the user's confirmation), since every future agent session inherits the lie. This is the one write kickoff may perform: only agent instruction files, only verified facts, only with explicit OK. Everything else stays routed to `/doctos`.
+**Offer the CLAUDE.md fix.** When the mismatches live in CLAUDE.md / AGENTS.md, don't stop at reporting: offer to correct those specific facts right there (with the user's confirmation), since every future agent session inherits the lie. This is one of kickoff's two writes (see Boundaries): only agent instruction files, only verified facts, only with explicit OK. Everything else stays routed to `/doctos`.
 
 **Flag uncertainty explicitly.** When something can't be determined (no manifest, ambiguous entry point, unreachable remote), say "could not determine X" in the report instead of guessing. A wrong confident claim in a kickoff poisons the whole session that follows it.
 
@@ -143,11 +143,11 @@ grep/command the user can run to re-confirm the finding themselves: trust, but v
 
 **On the architecture sketch.** Include it only when a diagram raises signal over the prose, never by default. Pick the SMALLEST view that makes the point, and match its shape to what is confusing: an import/call tree for "how do these modules depend on each other" (feed it straight from the `trs ingest --deps` graph), a file/folder tree for "how is this laid out", or a short flow for a request/data path. Use a Mermaid block or a plain ASCII tree, keep only the nodes the reader needs, and do not draw one just to have one. One diagram at most; if two would be needed, the prose is clearer.
 
-**Checkpoint (optional).** Offer to save the report as `docs/JOURNAL/KICKOFF_<YYMMDD>.md`, the project's dated logbook (see doctos' standard structure). If previous `KICKOFF_*` or `STANDUP_*` entries exist there, read the latest first and note what changed since: a kickoff that diffs against its predecessor turns "where was I?" into a 10-second answer. JOURNAL convention: one file per day per type; a same-day re-run appends a timestamped section; past days are closed records, never edited.
+**Checkpoint (optional).** Offer to save the report as `docs/JOURNAL/KICKOFF_<YYMMDD>.md`, the project's dated logbook (see doctos' standard structure). If previous `KICKOFF_*` or `STANDUP_*` entries exist there, read the latest first and note what changed since: a kickoff that diffs against its predecessor turns "where was I?" into a 10-second answer. JOURNAL convention: one file per day per type; a same-day re-run appends a timestamped section with Edit (mechanics in the doctos skill, `subfolders.md` § JOURNAL); past days are closed records, never edited.
 
 ## Boundaries
 
-- **Read-only, with one exception.** Kickoff never moves files, never reorganizes docs, never touches tasks. It reports and routes. The single allowed write: correcting verified factual errors in CLAUDE.md / AGENTS.md, with explicit user confirmation (see Reality check).
+- **Read-only, with two writes, each only on the user's OK.** Kickoff never moves files, never reorganizes docs, never touches tasks. It reports and routes. The writes: (1) correcting verified factual errors in CLAUDE.md / AGENTS.md (see Reality check); (2) saving the report as the `docs/JOURNAL/KICKOFF_<YYMMDD>.md` checkpoint, appended with Edit when today's file exists (see Checkpoint).
 - **Routes, doesn't duplicate.** One-line findings for doctos/pm-tasks: their full audits do the deep work. Kickoff findings are pointers, not diagnoses.
 - **Works standalone.** The pipeline kickoff → doctos → pm-tasks is optional composition, not a dependency chain. Each skill functions alone.
 

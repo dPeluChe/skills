@@ -11,7 +11,7 @@
 
 - Widths 390 and 1280; light and dark when the app has both. Same URL and state each run so
   "since last run" compares like with like.
-- **When the browser cannot resize** (an embedded pane such as Exegol's has a fixed width),
+- **When the browser cannot resize** (an embedded browser pane often has a fixed width),
   load the page in same-origin iframes at the target widths and measure inside them: in the
   page's console, `const f = document.createElement('iframe'); f.src = location.href;
   f.style.cssText = 'width:390px;height:844px'; document.body.append(f)` (and one at
@@ -124,7 +124,8 @@ A row fails when `ratio` is under `need`; report failures with their sample text
 
 ## Impeccable (optional)
 
-Only when the user asks or the repo already uses it. Its CLI asks to turn telemetry on and
+Only when the user asks for it or the repo already has it; downloads follow SKILL.md Step 2
+(with a local install, drop `npx --yes` and the version). Its CLI asks to turn telemetry on and
 offers sign-in; keep both off and pin the version so runs compare:
 
 ```bash

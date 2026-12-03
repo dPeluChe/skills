@@ -62,9 +62,11 @@ git branch --show-current              # on the branch I think I'm on?
 
 - If the git root is the WORKSPACE root but the work targets a child repo → cd into the child
   repo and re-verify. Never commit to the workspace root unless that IS the task.
-- If the current branch is a protected main → create the feature branch is NOT the fix here:
-  STOP and ask (the "never create branches unprompted" rule below still holds; moving existing
-  commits to a branch is a recovery the user should see).
+- **On a protected default branch** (or one the repo's flow says ships through PRs): STOP before
+  committing. Show what is on it (`git log --oneline origin/<base>..HEAD` and `git status
+  --short`), propose a branch name, and create it only on the user's OK; then carry the
+  stranded commits and the uncommitted work there. This is the one case where preship proposes
+  a branch, and Step 4 follows the same rule.
 - Use absolute paths or `cd <repo> && ...` in every command. One compound command = one cwd.
 
 ## Config per repo (read from CLAUDE.md, fail loud on gaps)
@@ -155,8 +157,8 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
   proceed) instead of opening a PR against a spec that no longer exists. Field case: a spec point
   was rewritten mid-implementation and only surfaced by accident in the merge output.
 - **Never create a new branch without being asked** (recurring correction in the corpus). The
-  branch you're on is the branch that ships. Exceptions: commits stranded on a protected main
-  (Step 0), and work on the default branch when the repo's flow says changes ship through PRs.
+  branch you're on is the branch that ships. On a protected or PR-only default branch, Step 0
+  already stopped and proposed one; without the user's OK there, there is no PR.
 - Title/description per repo convention. With no PR template, the body is **What** (the
   change, for the reader), **Left out** (scope consciously not done), **Verified** (the
   evidence table) and **Not verified** (its NOT DONE rows and anything only reasoned about,
@@ -184,9 +186,11 @@ config. Re-verify working tree is clean. When the config has `deploy_check` (a s
 that prints the deployed version), run it and put what it prints in the evidence table;
 "merged" is not "running". A deploy that is still building shows the old version: if the
 platform says it is not done, the row reads "deploy_check: not verified, deploy in progress",
-never a failure and never a sleep loop. When older branches or worktrees pile up, run
-`flowkit janitor` and show its table; deleting them stays the person's call, never a step of
-this skill.
+never a failure and never a sleep loop. When the platform says the deploy finished (or failed)
+and `deploy_check` still shows the old version or errors, the release failed: put that in the
+table and hand off to `/deploy-doctor` with the evidence table as its input, instead of trying
+fixes from here. When older branches or worktrees pile up, run `flowkit janitor` and show its
+table; deleting them stays the person's call, never a step of this skill.
 
 ## Step 7: Evidence report (kills the "¿seguro?")
 
@@ -196,12 +200,18 @@ Close with a table, every row is a claim WITH its proof:
 |---|---|---|
 | Identity | `git remote get-url origin` | repo ✓ branch ✓ |
 | Lint | `<cmd>` | 0 errors / 0 warnings |
+| Floor-guard | `flowkit floor-guard` | exit 0 (or exit 2: did not run) |
+| Typecheck | `<cmd>` | exit 0 |
+| Checks | each `checks:` command | N/N exit 0 |
 | Build | `<cmd>` | exit 0 |
+| Tests | `<cmd>` | N pass · N skipped (skipped > 0 names what was missing) |
 | Proofs | `<smoke/e2e cmd>` | N/N pass |
+| LOC | `flowkit loc-health` | no changed file over `loc_limit` |
 | Secrets | diff scan | clean |
 | PR | n/a | #N · URL · merged SHA `abc123` (or OPEN, awaiting OK; or handed off to `/ship`) |
 | Tasks | n/a | moved: list (or none) |
 | Docs | n/a | touched: list (or none) |
+| Deploy | `deploy_check` | version shown (or not configured; or handed off to `/deploy-doctor`) |
 
 Anything not done says NOT DONE with the reason. This table is the natural input for the
 micro-standup journal entry.

@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Edit
-input_match: 'TASK_TODO'
+input_match: '"file_path"\s*:\s*"[^"]*TASK_TODO'
 min: 0
 max: 0
 arm: both

@@ -10,7 +10,7 @@ description: >
   avanzamos", "¿esto afecta docs o tareas?", "que avanzamos hoy", "dame un prompt de donde debe
   retomar el agente" (micro WITH a handoff prompt). Not kickoff (full state when resuming), not
   pm-tasks (changes tasks), not preship: "cierra el pr" is preship, "cierra la sesión" is standup.
-allowed-tools: Read, Glob, Grep, Bash, Write
+allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
 # Standup: Recent Progress Report
@@ -57,7 +57,7 @@ Also check within the window:
 - `docs/TASK_TODO.md`: tasks added (new pendings) via `git log -p --since`
 - `CHANGELOG.md`: released versions
 
-**If [trs](https://usetrs.dev) is installed**, `trs ingest --since <ref>` produces a digest of exactly the files that changed: the fastest way to understand *what the commits actually did* beyond their messages. With trs ≥0.7, `trs ingest --since-last` diffs against the stored HEAD from the previous ingest: the natural "since the last standup" window when the user doesn't specify one. Recommend `npm install -g @dpeluche/trs` once if absent, then proceed without it.
+**If [trs](https://usetrs.dev) is installed**, `trs ingest --since <ref>` produces a digest of exactly the files that changed: the fastest way to understand *what the commits actually did* beyond their messages. With trs ≥0.7, `trs ingest --since-last` diffs against the stored HEAD from the previous ingest: the natural "since the last standup" window when the user doesn't specify one. If it is absent, proceed without it and do not suggest installing it.
 
 ## Step 3: Translate commits into outcomes
 
@@ -112,8 +112,8 @@ The during-development cadence. Window = since the last journal entry of today (
 **2b. Retro lens (optional, disciplined).** Beyond what the work invalidated, notice what slowed THIS session down and would make the next one better. Categories: navigation (a pointer the agent lacked), a missing automated check, coding-standard drift, AGENTS.md/CLAUDE.md hygiene (stale or bloated), tool economy (calls that were wasted), a no-op (a step that did nothing), or information the agent could not reach. **Do not propose by default:** surface a finding ONLY when it is concrete, sits on a named surface, one reusable rule would prevent it, and it recurred or was costly this session; a speculative "maybe improve X" is worse than none. Route each, never apply it (standup edits nothing but its journal): a doc or navigation gap → `/doctos`; a task → `/pm-tasks`; a skill or doctrine gap → flag it as a suggestion for the user to act on. Most sessions surface nothing here, and that is the correct default.
 
 **3. Journal append.** Write to `docs/JOURNAL/STANDUP_<YYMMDD>.md` for TODAY. If `docs/JOURNAL/` already follows another scheme (one file per month like `2026-12.md`, or the path the repo's CLAUDE.md names), append to that file instead; the repo's convention wins:
-- File doesn't exist → create it with the entry
-- File exists (earlier run today) → **append** a new timestamped section; never rewrite earlier sections
+- File doesn't exist → create it with Write
+- File exists (earlier run today) → **append with Edit**: read the file, anchor the Edit on the last entry's closing lines (enough of them to be unique), and replace them with themselves plus the new section. Never Write an existing journal file and never `cat >>` through the shell: a rewrite from memory drops or alters the earlier entries
 - Never touch past days' files: they're closed records
 
 ```markdown
@@ -148,7 +148,7 @@ Ask (or infer from the request) who the report is for:
 
 ## Boundaries
 
-- **Read-only, with one exception.** Standup never archives tasks or edits the backlog: it detects and routes (`/pm-tasks archive`, `/doctos`). The single allowed write: its own journal entries in `docs/JOURNAL/STANDUP_<YYMMDD>.md`, one file per day, appended timestamped sections for same-day runs, past days never touched.
+- **Read-only, with one exception.** Standup never archives tasks or edits the backlog: it detects and routes (`/pm-tasks archive`, `/doctos`). The single allowed write: its own journal entries in `docs/JOURNAL/STANDUP_<YYMMDD>.md` (or the repo's journal scheme), one file per day, created with Write, same-day runs appended with Edit, past days never touched.
 - **One project per report.** For a multi-project digest, run it per project and combine.
 - **Pairs with kickoff.** Kickoff = full state when starting; standup = delta over a window. Don't duplicate kickoff's reality-check: if docs look stale, one pointer to `/kickoff` or `/doctos` is enough.
 

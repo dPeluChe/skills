@@ -10,7 +10,7 @@ description: >
   "/deploy-doctor". The user almost never types the slash: trigger from informal prose and
   typos, and from raw logs pasted with frustration. For INFRA/runtime only (deploys, ports,
   env, services, stale builds). Not plain code bugs (normal debugging); preship
-  invokes deploy-doctor when a post-merge release fails its verification.
+  hands off here when a post-merge release fails its deploy_check.
 allowed-tools: Read, Glob, Grep, Bash, Edit
 ---
 
@@ -29,7 +29,7 @@ consistently lands the fix in one attempt where ad-hoc iteration burns hours).
 | What version actually runs | `deploy_check` from the preship config when set; else deployed SHA/timestamp vs expected HEAD (build info endpoint, binary mtime, image tag, `git log -1`) | the stale-binary trap: validating fixes against an old build |
 | Port ownership | `lsof -i :<port>`: report WHO owns it; **never kill the user's processes, tell them** | "address already in use" loops |
 | Env vars | diff required (from code/README) vs present (shell, Coolify/Vercel panel), names only, NEVER print secret values | silent missing-config failures |
-| Logs, filtered | last relevant lines via `trs` or grep on error patterns, never paste raw walls | re-reading identical logs for hours |
+| Logs, filtered | last relevant lines via grep on error patterns (or a log filter the machine already has), never paste raw walls | re-reading identical logs for hours |
 | External services | is Neon/Coolify/WhatsApp/API actually up? (curl healthcheck, status page) | debugging your code for their outage |
 | Recent change | what changed last: deploy config, env, dependency, DNS/certs | "it worked yesterday" archaeology |
 
@@ -66,9 +66,10 @@ Every resolved incident ends with:
 2. **Persistent rule** appended to the repo's CLAUDE.md (and the agent's memory when available):
    the one-line lesson that prevents the recurrence, e.g. "builds validate with
    NEXT_BUILD_DIR=.next-ci or they kill the dev server". The user already does this by hand;
-   make it automatic. Append under a dedicated `## Reglas de incidentes` section so they don't
-   scatter; when that section grows past ~10 rules, route to `/doctos` to consolidate them into
-   a proper guide instead of letting CLAUDE.md bloat.
+   make it automatic. Append under one dedicated section so they don't scatter: reuse the one
+   that exists (`## Incident rules`, `## Reglas de incidentes`), else create it in the language
+   CLAUDE.md is written in. When that section grows past ~10 rules, route to `/doctos` to
+   consolidate them into a proper guide instead of letting CLAUDE.md bloat.
 3. **The cheap signal** (one proposal, not a project): if the decisive fact took a long dig,
    propose the permanent signal that would have shown it first. "Which version is running?"
    gets a build indicator (version + timestamp visible in the app, once per project) plus a

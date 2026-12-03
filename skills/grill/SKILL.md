@@ -35,8 +35,10 @@ user can correct a wrong one.
 
 ## 3. Ask in rounds
 
-The frontier is every decision whose prerequisites are settled. Ask the whole frontier in one
-round, nothing that depends on an answer still open:
+The frontier is every decision whose prerequisites are settled. A round asks up to seven of
+them, nothing that depends on an answer still open. When the frontier holds more than seven,
+ask the seven that unblock the most decisions after them and carry the rest to the next round;
+say how many are waiting.
 
 ```
 Found: <fact> (<file>), <fact> (<file>)
@@ -49,12 +51,17 @@ Recommended: <your answer and the reason in one line>
 
 - Word each question so "yes" accepts the recommendation.
 - Recommend from the facts found and the repo's patterns, not from taste.
-- Three to seven questions per round; more means the tree was not cut by dependency.
 - Then wait. The answers move the frontier: recompute it and ask the next round.
+- **Delegated answers.** "Lo que recomiendes", "decide tu", "you pick", or "ya empecemos" means
+  the user accepts the recommendations: take this round's, settle every remaining decision
+  with your own recommendation the same way (facts first), and go straight to the decision
+  record, each delegated item marked "(recommended)". Do not ask another round; the record is
+  where the user corrects you.
 
 ## 4. Done when the frontier is empty
 
-Every branch visited and nothing silently assumed. Then show the decision record:
+Every branch visited and nothing silently assumed (a delegated recommendation is not silent:
+the record names it). Then show the decision record:
 
 ```
 Idea: <one line>

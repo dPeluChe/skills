@@ -25,6 +25,9 @@ MIN_LEFTHOOK="${MIN_LEFTHOOK:-2.0.5}"
 MIN_GITLEAKS="8.19"   # 'gitleaks git' needs it
 
 die() { echo "x $*" >&2; exit 1; }
+_need_val() { # $1 tool, $2 flag, $3 its value: a missing value or another flag is a usage error
+  [[ $# -ge 3 && "$3" != -?* ]] || { echo "x $1: $2 needs a value" >&2; return 2; }
+}
 
 fk_table() { # TSV on stdin -> aligned columns, $1 = left margin; `column` is missing on minimal Linux
   awk -F'\t' -v pad="${1:-}" '

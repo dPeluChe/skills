@@ -4,14 +4,12 @@
 # run with python3 -I so a stray re.py or statistics.py in the user's repo is never imported.
 # Exit 0/1/2; 1 follows humanize's precision rule (skills/humanize/SKILL.md).
 
-_need_val() { [[ $# -ge 2 && "$2" != -?* ]] || { echo "x text-scan: $1 needs a value" >&2; return 2; }; }
-
 run_text_scan() { # $1 = file or "-", optional --lang en|es
   local file="" lang="auto" vis=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --lang) _need_val "$@" || return 2; lang="$2"; shift 2 ;;
-      --visibility) _need_val "$@" || return 2; vis="$2"; shift 2 ;;
+      --lang) _need_val text-scan "$@" || return 2; lang="$2"; shift 2 ;;
+      --visibility) _need_val text-scan "$@" || return 2; vis="$2"; shift 2 ;;
       -?*) echo "x text-scan: unknown flag: $1" >&2; return 2 ;;
       *) file="$1"; shift ;;
     esac

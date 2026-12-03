@@ -48,9 +48,9 @@ know is searched for and reported with its own `DG-` id.
 
 ## Step 2: rendered page (layer 2, when a browser is available)
 
-Open the target at 390px and 1280px, in light and dark when both exist (Chrome, the Exegol
-browser, or Playwright if the repo has it). Load `references/rendered.md` and run its checks
-and contrast snippet. If the browser cannot resize, use the iframe method there; load the
+Open the target at 390px and 1280px, in light and dark when both exist (Chrome, an embedded
+browser pane, or Playwright if the repo has it). Load `references/rendered.md` and run its
+checks and contrast snippet. If the browser cannot resize, use the iframe method there; load the
 page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
@@ -61,6 +61,12 @@ Impeccable's detector is optional and runs only as `references/rendered.md` says
 
 On a landing, also run the measured scores in `references/surfaces.md` (Lighthouse, and
 react-doctor when the repo uses React) and report each score with its target.
+
+**No downloads without asking.** A tool the repo already has (a script in `package.json`, a
+binary in `node_modules/.bin`) runs as is. A tool `npx` would download (Lighthouse,
+react-doctor, Impeccable) runs only after the user says yes to that tool by name: downloading
+and running a package is not a read-only step. Without that yes, list the score under "Not
+verified" with the command the user can run.
 
 ## Step 3: judgment (layer 3)
 
@@ -99,8 +105,8 @@ Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 
 No cap on findings and no grouping that hides one: every row is one defect in one place. Sort by
 severity, then by how much of the screen it touches. Verdict by sign categories, not raw hits:
-0 to 1 categories clean, 2 to 3 mild (still "clean but template" if the swap test fails), 4 or
-more slop.
+0 to 1 categories is clean, 2 to 3 is clean but template, 4 or more is slop. A failed swap test
+turns clean into clean but template; nothing else changes the bucket.
 
 Save the report as `.ui-review/<YYMMDD>-<target-slug>-<NN>.md`, `NN` the next free two-digit
 number for that day and target (`01`, `02`): a second review the same day never overwrites the
@@ -111,13 +117,18 @@ is still saved so the next run can say what got fixed. "No escribas nada" / "don
 files" is different: then the report goes only in the reply, and say the next run cannot
 compare. The file is new in the working tree: mention it once, and leave committing it or
 adding `.ui-review/*.md` to .gitignore (keeping `ignore.md` tracked) to the owner. The reply shows the same report,
-table included, plus the path: a summary without ids and locations cannot be acted on. "Since last run" reads the newest (latest date, then highest `NN`; an older name without `NN` counts as `00`)
-earlier report for the same target and checks each of its ids against this run, without
-changing this run's verdict. An old id with no match is not "fixed" yet: look for the same
-rule in the same file with the same matched text (the id scheme can change between flowkit
-versions); a match there is "still open" under its new id. Only when that fails too is it fixed.
-The same matching applies to `.ui-review/ignore.md`: an accepted id that no longer appears
-stays accepted under its new id; say so, so the owner can update the file.
+table included, plus the path: a summary without ids and locations cannot be acted on.
+
+**Since last run** compares with the newest earlier report for the same target (latest date,
+then highest `NN`; an older name without `NN` counts as `00`), without changing this run's
+verdict. Run `flowkit ui-scan --since <that report> [path]`: it sorts every old `UI-` id into
+fixed, still open, accepted (in the ignore file) and new, and marks `renamed?` an old id whose
+rule still fires in the same file under another id (the id scheme can change between flowkit
+versions): read that line, and when it is the same defect report it still open under its new
+id. `R-`, `J-` and `DG-` ids come back as "check by hand": match them against this run's
+rendered and judgment findings. Copy the command's verdicts into the line; do not re-derive
+them. An id in `.ui-review/ignore.md` that no longer appears may be the same finding under a
+new id: say so, so the owner can update the file.
 
 ## Step 5: fixes only on request
 
