@@ -46,7 +46,7 @@ run_unhook() {
     [[ -f "$f" ]] || continue
     if git -C "$target" ls-files --error-unmatch "$base" >/dev/null 2>&1; then
       note "! $base is tracked (project-owned) -- left in place"
-    elif grep -qF "$REMOTE_URL" "$f"; then
+    elif grep -qF "$(remote_key)" "$f"; then
       rm -f "$f"
       removed+=("our config|$f")
     else
@@ -320,7 +320,8 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
   name="$(basename "$root")"
   cur="$(cfg_pinned_ref "$root/$cfg")"
   [[ -n "$cur" ]] || return 0
-  latest="$(latest_hooks_tag)"
+  load_hooks_tags
+  latest="$HOOKS_LATEST"
   if [[ -z "$latest" ]]; then
     echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
   elif [[ "$cur" == "$latest" ]]; then
@@ -368,12 +369,12 @@ run_upgrade() {
 
   # standing inside a WIRED repo: report the hooks pin, then refresh the remotes
   # cache so a repin (or a just-merged change on a main pin) lands now, not in 24h
-  local cwd_root="" cwd_gitdir
+  local cwd_root="" cwd_gitdir cwd_cfg=""
   cwd_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
-     && lefthook_cfg_file "$cwd_root" >/dev/null; then
-    report_hooks_pin "$cwd_root" "$(lefthook_cfg_file "$cwd_root")"
+     && cwd_cfg="$(lefthook_cfg_file "$cwd_root")"; then
+    report_hooks_pin "$cwd_root" "$cwd_cfg"
     cwd_gitdir="$(git -C "$cwd_root" rev-parse --absolute-git-dir)"
     # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
     # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin

@@ -105,7 +105,7 @@ As a Claude Code plugin instead:
 
 `flowkit hooks` wires centralized pre-commit and pre-push checks into any repo, served from
 this one through lefthook `remotes`, so no config is copied. Each repo pins a `hooks-v*` release
-tag and moves to a newer one with `flowkit upgrade --repin`.
+tag ([pinning and promotion](./docs/GUIDES/HOOKS.md#pinning-and-promotion)).
 A repo's own jobs in its `lefthook.yml` keep running next to the central ones. The checks
 cover secret scanning (gitleaks, with a canary that proves the hook really blocks), lint
 health, file size and the Claude Code harness guards.

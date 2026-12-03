@@ -1,6 +1,3 @@
-# This repo IS the hooks source (https://github.com/dPeluChe/skills), so it
-# runs hooks/lefthook-base.yml and .lefthook/ from its own tree: a PR that
-# changes a hook runs the changed hook on its own commits. Consumer repos pin
-# a hooks-v* tag instead (docs/GUIDES/HOOKS.md).
+# Hooks source (https://github.com/dPeluChe/skills): runs its own tree so a hook PR tests itself; see docs/GUIDES/HOOKS.md (Pinning and promotion).
 extends:
   - hooks/lefthook-base.yml

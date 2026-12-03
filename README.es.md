@@ -105,7 +105,7 @@ O como plugin de Claude Code:
 
 `flowkit hooks` conecta revisiones centrales de pre-commit y pre-push a cualquier repo. Se sirven
 desde este repo con los `remotes` de lefthook, así que no se copia configuración. Cada repo fija un
-tag `hooks-v*` y pasa al siguiente con `flowkit upgrade --repin`. Los jobs propios del `lefthook.yml` de cada repo siguen corriendo junto
+tag `hooks-v*` ([fijado y promoción](./docs/GUIDES/HOOKS.md#pinning-and-promotion)). Los jobs propios del `lefthook.yml` de cada repo siguen corriendo junto
 a los centrales. Cubren escaneo de secretos (gitleaks, con un canario que prueba que el hook sí
 bloquea), salud del lint, tamaño de archivos y los guards del harness de Claude Code.
 

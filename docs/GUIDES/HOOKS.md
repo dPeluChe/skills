@@ -162,9 +162,9 @@ where the chain picks them up. Missing wrappers fail the install with the culpri
 `flowkit hooks` writes `ref:` as the newest `hooks-v*` tag on the remote
 (`git ls-remote --tags --refs --sort=-v:refname`), never a moving branch. A tag that exists only
 in your local clone is never pinned; the local clone's tags are used only when the remote cannot
-be reached. Before the first tag
-exists it writes `ref: main` and prints one line saying so; `flowkit upgrade --repin` moves it
-once a tag lands.
+be reached. Before the first tag exists it writes `ref: main` and prints one line saying so;
+`flowkit upgrade --repin` moves it once a tag lands. Our remotes item is the one whose `git_url`
+is this repo, with or without a trailing `/` or `.git`.
 
 Promoting a hooks change:
 

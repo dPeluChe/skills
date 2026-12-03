@@ -21,64 +21,66 @@ check_tool_versions() {
 }
 
 # The remote decides: a tag only in the local clone would pin a ref consumers
-# cannot fetch. The local clone answers only when the remote is unreachable.
-latest_hooks_tag() { # newest hooks-v* tag; empty before the first release
+# cannot fetch. Loaded once per run (a workspace wires many repos).
+load_hooks_tags() { # sets HOOKS_TAGS (newest first) and HOOKS_LATEST; local clone only offline
+  [[ -n "${HOOKS_TAGS_LOADED:-}" ]] && return 0
   local out
   if out="$(git ls-remote --tags --refs --sort=-v:refname "$REMOTE_URL" 'hooks-v*' 2>/dev/null)"; then
-    printf '%s\n' "$out" | head -1 | sed 's|.*refs/tags/||'
+    HOOKS_TAGS="$(printf '%s\n' "$out" | sed -n 's|.*refs/tags/||p')"
   else
-    git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null | head -1
+    HOOKS_TAGS="$(git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null)"
   fi
+  HOOKS_LATEST="$(printf '%s\n' "$HOOKS_TAGS" | head -1)"
+  HOOKS_TAGS_LOADED=1
 }
 
-hooks_tag_exists() { # $1 = tag; same source order as latest_hooks_tag
-  local out
-  if out="$(git ls-remote --tags --refs "$REMOTE_URL" "refs/tags/$1" 2>/dev/null)"; then
-    [[ -n "$out" ]]
-  else
-    [[ -n "$(git -C "$HOOKS_TAG_SRC" tag -l "$1" 2>/dev/null)" ]]
-  fi
+hooks_tag_exists() { # $1 = tag
+  load_hooks_tags
+  printf '%s\n' "$HOOKS_TAGS" | grep -qxF -- "$1"
 }
 
-hooks_pin_ref() { # the ref new wiring pins: latest hooks-v* tag, else main
-  local t
-  t="$(latest_hooks_tag)"
-  printf '%s\n' "${t:-main}"
+# One definition of "our remotes item": git_url equal to $REMOTE_URL once a
+# trailing / or .git is dropped on both sides.
+FK_AWK_NORM='function norm(u) { sub(/\/+$/, "", u); sub(/\.git$/, "", u); sub(/\/+$/, "", u); return u }'
+
+remote_key() { # $REMOTE_URL normalized; a substring of any spelling of it
+  printf '%s\n' "$REMOTE_URL" | awk "$FK_AWK_NORM"' { print norm($0) }'
 }
 
-# Prints the ref: of the remotes item whose git_url is $REMOTE_URL, "(default)"
-# when that item has no ref, nothing when no such item exists.
-cfg_pinned_ref() { # $1 = config file
-  awk -v url="$REMOTE_URL" '
+pinned_ref_awk() { # $1 = get|set, $2 = config file, $3 = new ref (set)
+  awk -v mode="$1" -v url="$REMOTE_URL" -v ref="${3:-}" "$FK_AWK_NORM"'
     function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); sub(/[ \t]+$/, "", s); gsub(/["\047]/, "", s); return s }
-    /^[^ \t#-]/ { if (inside) exit; next }
-    /^[ \t]*-?[ \t]*git_url:/ { if (inside) exit; inside = (val($0) == url); if (inside) found = 1; next }
-    inside && /^[ \t]*ref:/ { print val($0); done = 1; exit }
-    END { if (found && !done) print "(default)" }
-  ' "$1"
+    BEGIN { url = norm(url) }
+    /^[^ \t#-]/ { if (inside && mode == "get") exit; inside = 0 }
+    /^[ \t]*-?[ \t]*git_url:/ { if (inside && mode == "get") exit; inside = (norm(val($0)) == url); if (inside) found = 1 }
+    inside && !done && /^[ \t]*ref:/ {
+      done = 1
+      if (mode == "get") { print val($0); exit }
+      match($0, /^[ \t]*/); print substr($0, 1, RLENGTH) "ref: " ref; next
+    }
+    mode == "set" { print }
+    END { if (mode == "get") { if (found && !done) print "(default)" } else exit done ? 0 : 1 }
+  ' "$2"
 }
+
+# Prints the ref: of our remotes item, "(default)" when it has none, nothing
+# when the file has no such item.
+cfg_pinned_ref() { pinned_ref_awk get "$1"; }
 
 set_pinned_ref() { # $1 = config file, $2 = new ref; rewrites only our item's ref: line
-  local f="$1" tmp
+  local tmp
   tmp="$(mktemp)"
-  awk -v url="$REMOTE_URL" -v ref="$2" '
-    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); sub(/[ \t]+$/, "", s); gsub(/["\047]/, "", s); return s }
-    /^[^ \t#-]/ { inside = 0 }
-    /^[ \t]*-?[ \t]*git_url:/ { inside = (val($0) == url) }
-    inside && !done && /^[ \t]*ref:/ { match($0, /^[ \t]*/); print substr($0, 1, RLENGTH) "ref: " ref; done = 1; next }
-    { print }
-    END { exit done ? 0 : 1 }
-  ' "$f" > "$tmp" || { rm -f "$tmp"; return 1; }
-  cat "$tmp" > "$f"; rm -f "$tmp"
+  pinned_ref_awk set "$1" "$2" > "$tmp" || { rm -f "$tmp"; return 1; }
+  cat "$tmp" > "$1"; rm -f "$tmp"
 }
 
 write_remotes_config() { # $1 = destination yml path
   local ref
-  ref="$(hooks_pin_ref)"
+  load_hooks_tags
+  ref="${HOOKS_LATEST:-main}"
   cat > "$1" <<EOF
 # Managed by dPeluChe/skills scripts/install.sh --repo.
-# Central hooks live in that repo (hooks/lefthook-base.yml), pinned to a
-# hooks-v* release tag; move the pin with: flowkit upgrade --repin
+# ref is a hooks-v* tag so a merge reaches no repo until promoted: docs/GUIDES/HOOKS.md there.
 remotes:
   - git_url: $REMOTE_URL
     ref: $ref
@@ -228,21 +230,20 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
   else
     cfg_file="$target/lefthook.yml"
   fi
-  if [[ -f "$cfg_file" ]] && ! grep -qF "$REMOTE_URL" "$cfg_file"; then
+  if [[ -f "$cfg_file" ]] && ! grep -qF "$(remote_key)" "$cfg_file"; then
     bad "$(basename "$cfg_file") exists and does not reference $REMOTE_URL -- merge this snippet manually:"
     echo "  remotes:"
     echo "    - git_url: $REMOTE_URL"
-    echo "      ref: $(hooks_pin_ref)"
+    load_hooks_tags
+    echo "      ref: ${HOOKS_LATEST:-main}"
     echo "      refetch_frequency: 24h"
     echo "      configs: [hooks/lefthook-base.yml]"
   elif [[ -f "$cfg_file" ]]; then
     # already wired: keep the file, it may hold the repo's own migrated jobs
     note "-> $(basename "$cfg_file") already references the central hooks -- left as is"
-    local cur latest
-    cur="$(cfg_pinned_ref "$cfg_file")"; latest="$(latest_hooks_tag)"
-    if [[ -n "$cur" && -n "$latest" && "$cur" != "$latest" ]]; then
-      note "-> hooks pinned to $cur, latest is $latest -- move it with: flowkit upgrade --repin"
-    fi
+    # report only: these locals shadow the upgrade globals for this one call
+    local REPIN=0 UPGRADE_PENDING=0
+    report_hooks_pin "$target" "$(basename "$cfg_file")"
   else
     write_remotes_config "$cfg_file"
   fi

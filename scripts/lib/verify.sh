@@ -121,9 +121,10 @@ hookspath_pin_stale() { # $1 = target. 0 when wired before the local hooksPath p
 }
 
 lefthook_cfg_file() { # $1 = target; prints the config file referencing our remote
-  local target="$1" f
+  local target="$1" f key
+  key="$(remote_key)"
   for f in lefthook.yml lefthook-local.yml; do
-    if [[ -f "$target/$f" ]] && grep -qF "$REMOTE_URL" "$target/$f"; then
+    if [[ -f "$target/$f" ]] && grep -qF "$key" "$target/$f"; then
       printf '%s\n' "$f"; return 0
     fi
   done

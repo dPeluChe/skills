@@ -5,14 +5,12 @@
 #
 #   remotes:
 #     - git_url: https://github.com/dPeluChe/skills
-#       ref: hooks-v0.1.0        # newest hooks-v* tag; main until the first one
+#       ref: hooks-v0.1.0
 #       refetch_frequency: 24h
 #       configs:
 #         - hooks/lefthook-base.yml
 #
-# A merge to main reaches no consumer until the owner tags hooks-vX.Y.Z on it;
-# each repo then moves with `flowkit upgrade --repin`. This repo runs its own
-# tree instead (lefthook.yml extends this file), so a hook PR tests itself.
+# ref is a hooks-v* tag so a merge reaches no repo until promoted: docs/GUIDES/HOOKS.md (Pinning and promotion).
 # Every job is a POSIX sh script in .lefthook/<hook>/ of this repo, served from
 # the same remote clone; .lefthook/lib/common.sh holds the shared parsing.
 # Script `args` need lefthook >= 2.0.5: older versions would run the pre-push

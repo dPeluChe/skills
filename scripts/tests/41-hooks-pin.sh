@@ -7,9 +7,9 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   PIN_SRC="$TMP/pin-remote"
   git clone -q "$FF_REMOTE" "$PIN_SRC"
 
-  run_pin() { # $1 = cwd, rest = install.sh args; tags and remote are $PIN_SRC
+  run_pin() { # $1 = cwd, rest = install.sh args; PIN_REMOTE / PIN_TAGS override $PIN_SRC
     local cwd="$1"; shift
-    ( cd "$cwd" && REMOTE_URL="$PIN_SRC" HOOKS_TAG_SRC="$PIN_SRC" \
+    ( cd "$cwd" && REMOTE_URL="${PIN_REMOTE:-$PIN_SRC}" HOOKS_TAG_SRC="${PIN_TAGS:-$PIN_SRC}" \
       AGENTS_SKILLS_DIR="$TMP/pin-agents" CLAUDE_SKILLS_DIR="$TMP/pin-claude" \
       GIT_CONFIG_GLOBAL="$PIN_GCFG" bash "$INSTALL" "$@" ) \
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
@@ -56,7 +56,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     nope "upgrade: drift not reported or config rewritten (see $TMP/out.log)"
   fi
   run_pin "$PIN_A" --repo "$PIN_A"
-  if grep -q "hooks pinned to main, latest is hooks-v0.2.0 -- move it with: flowkit upgrade --repin" "$TMP/out.log" \
+  if grep -q "hooks pinned to main, latest is hooks-v0.2.0 -- run: flowkit upgrade --repin" "$TMP/out.log" \
      && [[ "$(pin_of "$PIN_A")" == "main" ]]; then
     ok "hooks rerun: already-wired repo keeps its pin and is told how to move it"
   else
@@ -98,10 +98,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   git -C "$PIN_SRC" tag hooks-v0.3.0
   git -C "$PIN_LOCAL" tag hooks-v9.9.9
   PIN_C="$TMP/pin-localonly"; make_repo "$PIN_C"
-  ( cd "$PIN_C" && REMOTE_URL="$PIN_SRC" HOOKS_TAG_SRC="$PIN_LOCAL" \
-    AGENTS_SKILLS_DIR="$TMP/pin-agents" CLAUDE_SKILLS_DIR="$TMP/pin-claude" \
-    GIT_CONFIG_GLOBAL="$PIN_GCFG" bash "$INSTALL" --repo "$PIN_C" ) \
-    > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
+  PIN_TAGS="$PIN_LOCAL" run_pin "$PIN_C" --repo "$PIN_C"
   if [[ "$(pin_of "$PIN_C")" == "hooks-v0.3.0" ]]; then
     ok "hooks pin: a tag only in the local clone is not pinned while the remote answers"
   else
@@ -109,15 +106,25 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   # offline: an unreachable remote falls back to the local clone's tags
   PIN_D="$TMP/pin-offline"; make_repo "$PIN_D"
-  ( cd "$PIN_D" && REMOTE_URL="$TMP/no-such-remote" HOOKS_TAG_SRC="$PIN_LOCAL" \
-    AGENTS_SKILLS_DIR="$TMP/pin-agents" CLAUDE_SKILLS_DIR="$TMP/pin-claude" \
-    GIT_CONFIG_GLOBAL="$PIN_GCFG" bash "$INSTALL" --repo "$PIN_D" ) \
-    > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
+  PIN_REMOTE="$TMP/no-such-remote" PIN_TAGS="$PIN_LOCAL" run_pin "$PIN_D" --repo "$PIN_D"
   if [[ "$(pin_of "$PIN_D")" == "hooks-v9.9.9" ]]; then
     ok "hooks pin: unreachable remote falls back to the local clone's tags"
   else
     nope "hooks pin: offline fallback pinned '$(pin_of "$PIN_D")' (see $TMP/out.log)"
   fi
+
+  # one definition of our remotes item: a trailing / or .git still counts
+  for pin_sfx in / .git; do
+    PIN_E="$TMP/pin-url$pin_sfx"; PIN_E="${PIN_E%/}-sfx"; make_repo "$PIN_E"
+    printf 'remotes:\n  - git_url: %s%s\n    ref: hooks-v0.1.9\n    configs:\n      - hooks/lefthook-base.yml\n' \
+      "$PIN_SRC" "$pin_sfx" > "$PIN_E/lefthook.yml"
+    run_pin "$PIN_E" --upgrade
+    if grep -q "hooks pinned to hooks-v0.1.9, latest is hooks-v0.3.0" "$TMP/out.log"; then
+      ok "upgrade: git_url spelled with '$pin_sfx' is still our remotes item"
+    else
+      nope "upgrade: git_url with '$pin_sfx' not recognized (see $TMP/out.log)"
+    fi
+  done
 
   run_pin "$TMP" --upgrade --repin
   if grep -q "x --repin: not inside a repo wired" "$TMP/out.log"; then

@@ -24,8 +24,8 @@ flowkit hooks --verify   # check the EFFECTIVE hook state: config + hooksPath + 
                          # + gitleaks config in use + canary secret probe, exit 0/1
 flowkit unhook     # clean removal from the current repo: stubs, OUR configs, OUR exclude entries
 flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pending);
-                   # inside a wired repo it also reports its hooks pin vs the latest hooks-v*
-                   # tag and refreshes its lefthook remotes cache; --repin moves the pin
+                   # inside a wired repo it also refreshes that repo's lefthook remotes cache
+                   # and reports its hooks pin; --repin moves it (GUIDES/HOOKS.md)
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed
