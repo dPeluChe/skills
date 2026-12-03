@@ -1,0 +1,130 @@
+"""seo_checks: severity per id, finding ids and the report shared by seo-scan and seo-live (stdlib only)."""
+import json
+import os
+import re
+import time
+import zlib
+from collections import Counter
+
+from fsutil import read
+
+# One table for both commands. It mirrors skills/seo-review/references/checks.md § Severity by
+# id and the L- table in live.md; scripts/tests/91-seo-live.sh fails when they disagree.
+# A dict picks by the variant a check passes; "*" is every other variant.
+SEVERITY = {
+    "SEO-01": "blocks",
+    "SEO-02": "weakens",
+    "SEO-03": "weakens",
+    "SEO-04": "polish: structure",
+    "SEO-05": "polish",
+    "SEO-06": {"missing": "blocks", "*": "weakens"},
+    "SEO-07": "weakens",
+    "SEO-08": "weakens",
+    "SEO-09": {"blocked": "blocks", "sitemap": "blocks", "*": "weakens"},
+    "SEO-10": "polish: sharing",
+    "SEO-11": "polish: accessibility",
+    "SEO-12": "polish",
+    "SEO-13": "blocks for AI search bots, weakens for Google",
+    "L-01": "weakens",
+    "L-02": "weakens",
+    "L-03": {"noindex": "blocks", "*": "weakens"},
+    "L-04": "weakens",
+    "L-05": {"llms": "polish", "*": "blocks"},
+    "L-06": "polish",
+    "L-07": "weakens",
+    "L-08": {"favicon": "polish", "*": "weakens"},
+    "L-09": "weakens",
+    "L-10": "blocks for that engine",
+}
+RANK = {"blocks": 0, "weakens": 1, "polish": 2}
+
+
+def severity(rule, variant="*"):
+    s = SEVERITY[rule]
+    return s.get(variant, s["*"]) if isinstance(s, dict) else s
+
+
+class Report:
+    def __init__(self, ignore=""):
+        self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, 0
+
+    def x(self, rule, where, text, basis, variant="*"):
+        # same contract as ui-scan: hash of place + whitespace-free basis, ordinal for repeats
+        key = "%s|%s" % (where, re.sub(r"\s+", "", basis))
+        self.keys[(rule, key)] += 1
+        n = self.keys[(rule, key)]
+        fid = "%s-%06x" % (rule, zlib.crc32((key if n == 1 else "%s|%d" % (key, n)).encode()) % 16777216)
+        if fid in self.ignore:
+            self.ignored += 1
+        else:
+            self.found.append((fid, severity(rule, variant), where, text))
+
+    def emit(self, name, ignore_path, not_assessed=()):
+        """Prints findings (worst first), notes and gaps; returns the exit code."""
+        for fid, sev, where, text in sorted(self.found, key=lambda f: (RANK[f[1].split()[0].rstrip(":")], f[0].split("-")[:2], f[2])):
+            print("  x %-14s [%s] %s: %s" % (fid, sev, where, text))
+        for n in dict.fromkeys(self.notes):
+            print("   note: %s" % n)
+        for g in dict.fromkeys(self.gaps + list(not_assessed)):
+            print("   -- not assessed: %s" % g)
+        if self.ignored:
+            print("   ignored: %d finding(s) listed in %s" % (self.ignored, ignore_path))
+        if self.found:
+            print("x %s: %d finding(s)" % (name, len(self.found)))
+            return 1
+        print("ok %s: no findings among what was assessed" % name)
+        return 0
+
+
+def ignore_file(root):
+    p = os.path.join(root, ".seo-review", "ignore.md")
+    return p, (read(p) if os.path.exists(p) else "")
+
+
+# Lab Core Web Vitals from a Lighthouse JSON the repo already has (live.md § Owner-only data)
+LH_DIRS = ("", ".lighthouseci", ".seo-review", ".ui-review")
+LH_NAME = re.compile(r"(lighthouse.*|lhr-.*|.*\.report)\.json$", re.I)
+CWV = (("largest-contentful-paint", "LCP", 2500, lambda v: "%.1f s" % (v / 1000), "2.5 s"),
+       ("cumulative-layout-shift", "CLS", 0.1, lambda v: "%.2f" % v, "0.1"))
+
+
+def lighthouse(root):
+    """(relative path, report) of the newest Lighthouse JSON, or None."""
+    found = []
+    for d in LH_DIRS:
+        p = os.path.join(root, d)
+        if os.path.isdir(p):
+            found += [os.path.join(p, f) for f in os.listdir(p) if LH_NAME.match(f) and os.path.isfile(os.path.join(p, f))]
+    for f in sorted(found, key=os.path.getmtime, reverse=True):
+        try:
+            r = json.loads(read(f, 20_000_000))
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("lighthouseVersion") and isinstance(r.get("audits"), dict):
+            return os.path.relpath(f, root), r
+    return None
+
+
+def vitals(root, rep):
+    """Lab LCP/CLS against the good thresholds and TBT as the INP proxy, as notes; else a gap."""
+    lh = lighthouse(root)
+    field = "INP and field Core Web Vitals (owner-only: references/live.md § Owner-only data)"
+    if not lh:
+        rep.gaps.append("Core Web Vitals (no Lighthouse JSON in the repo; thresholds and sources in references/live.md"
+                        " § Owner-only data)")
+        return
+    rel, r = lh
+    a, parts = r["audits"], []
+    for aid, label, good, fmt, shown in CWV:
+        v = (a.get(aid) or {}).get("numericValue")
+        if not isinstance(v, (int, float)):
+            parts.append("%s not in the report" % label)
+        else:
+            parts.append("%s %s (%s)" % (label, fmt(v), "good, at or under %s" % shown if v <= good else "over the %s good threshold" % shown))
+    tbt = (a.get("total-blocking-time") or {}).get("numericValue")
+    if isinstance(tbt, (int, float)):
+        parts.append("TBT %d ms (lab proxy for INP)" % tbt)
+    when = r.get("fetchTime") or time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(os.path.join(root, rel))))
+    rep.notes.append("Core Web Vitals, lab numbers from %s (Lighthouse %s, %s, %s): %s"
+                     % (rel, r["lighthouseVersion"], r.get("finalDisplayedUrl") or r.get("finalUrl") or "url unknown", when, ", ".join(parts)))
+    rep.gaps.append(field)

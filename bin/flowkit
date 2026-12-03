@@ -71,6 +71,11 @@ Usage: flowkit <subcommand>
              the seo-review skill: titles, descriptions, h1, lang, canonical, hreflang, JSON-LD,
              robots and sitemap, AI search bots, Open Graph, alt, empty JS shells, llms.txt.
              No build, exit 2: it never reads templates. Exit 0/1/2
+  seo-live <url> [--page /p] [--noindex /p] [--also <url>] [--from <url>]  the bounded live checks
+             of the seo-review skill (L-01..L-10): redirects with a hop cap, status of / and a
+             missing path, robots/sitemap/llms content types, X-Robots-Tag, other hosts, HSTS,
+             trailing slash, og:image and favicon, one host everywhere, one pass per search-bot
+             user agent. curl, GET only, 10 s per request. Exit 0/1/2
   text-scan <file|-> [--lang en|es]  tells of generated prose, for the humanize skill: sentence
              spread, em dashes, contrast/escalation frames, triads, repeated openers, tiered
              words (from skills/humanize/references), invisible characters and homoglyphs.
@@ -131,6 +136,7 @@ case "$cmd" in
   workspace-health) exec bash "$INSTALL" --workspace-health "$@" ;;
   deps-scan) exec bash "$INSTALL" --deps-scan "$@" ;;
   seo-scan) exec bash "$INSTALL" --seo-scan "$@" ;;
+  seo-live) exec bash "$INSTALL" --seo-live "$@" ;;
   janitor) exec bash "$INSTALL" --janitor "$@" ;;
   text-scan) exec bash "$INSTALL" --text-scan "$@" ;;
   changelog) exec bash "$INSTALL" --changelog "$@" ;;

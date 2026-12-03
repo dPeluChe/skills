@@ -58,7 +58,7 @@ to what the evidence supports.
 ## Step 1: scan the build (deterministic)
 
 Run `flowkit seo-scan [path]`. Each line is `x` (finding, with an id that survives the next
-run), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
+run and its severity in brackets), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
 what each id means. Exit 1 findings, 0 none among what was assessed, 2 not run (say so).
 Without flowkit, check the same list by hand and say the ids are not stable.
 
@@ -67,9 +67,9 @@ purpose; refuted ones go under Dropped.
 
 ## Step 2: the live site (when there is a URL)
 
-The scan cannot see headers, redirects or what a bot is served. Run the commands in
-`references/live.md` and judge their output against its `L-` table. No URL: those checks go
-under Not assessed.
+The scan cannot see headers, redirects or what a bot is served. Run `flowkit seo-live <url>`;
+if flowkit is missing, run the commands in `references/live.md`. Judge the output against
+its `L-` table. No URL: those checks go under Not assessed.
 
 ## Step 3: judgment (what a scan cannot read)
 

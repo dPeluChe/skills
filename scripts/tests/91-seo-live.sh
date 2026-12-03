@@ -1,0 +1,63 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # TMP/FLOWKIT/REPO_DIR come from 00-helpers.sh via the runner
+# ── flowkit seo-live against a local fixture server (offline); severity table vs the docs ──
+
+if python3 -I - "$REPO_DIR" > "$TMP/sev.log" 2>&1 <<'PY'
+import re, sys
+root = sys.argv[1]
+sys.path.insert(0, root + "/scripts/lib")
+from seo_checks import SEVERITY
+lv = lambda t: set(re.findall(r"blocks|weakens|polish", t))
+docs = {}
+checks = open(root + "/skills/seo-review/references/checks.md").read().split("## Severity by id")[1]
+for row in re.findall(r"^\| (blocks|weakens|polish) \|([^|]+)\|", checks, re.M):
+    for i in re.findall(r"SEO-\d\d", row[1]):
+        docs.setdefault(i, set()).add(row[0])
+for row in re.findall(r"^\| (L-\d\d) \|.*\|([^|]+)\|\s*$", open(root + "/skills/seo-review/references/live.md").read(), re.M):
+    docs[row[0]] = lv(row[1])
+code = {k: set().union(*(lv(x) for x in (v.values() if isinstance(v, dict) else [v]))) for k, v in SEVERITY.items()}
+bad = sorted(k for k in set(docs) | set(code) if docs.get(k) != code.get(k))
+print("disagree:", ", ".join("%s docs=%s code=%s" % (k, sorted(docs.get(k, ())), sorted(code.get(k, ()))) for k in bad) or "none")
+sys.exit(1 if bad or len(docs) < 23 else 0)
+PY
+then ok "seo severity: SEVERITY in seo_checks.py matches checks.md § Severity by id and live.md's L- table"
+else nope "seo severity: table and docs disagree ($(cat "$TMP/sev.log"))"; fi
+
+seo_server() { # $1 mode; returns once the server listens; port and PID in $TMP/sl-$1.port, output in $TMP/sl-$1.err
+  rm -f "$TMP/sl-$1.port"
+  python3 -u -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > "$TMP/sl-$1.err" 2>&1 \
+    || nope "seo-live: the $1 fixture server did not start: $(cat "$TMP/sl-$1.err")"
+}
+seo_server broken; seo_server clean
+PB="$(cut -d' ' -f1 "$TMP/sl-broken.port" 2>/dev/null)"; PC="$(cut -d' ' -f1 "$TMP/sl-clean.port" 2>/dev/null)"
+live() { # $1 port, $2 log; the fixture serves 127.0.0.1 and localhost as two hosts
+  rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$1" --noindex /admin --also "http://localhost:$1/" \
+    --from "http://127.0.0.1:$1/old" > "$2" 2>&1 || rc=$?
+}
+live "$PB" "$TMP/sl1.log"
+m="$(missing_lines "$TMP/sl1.log" '/old: 2 hops to' 'temporary redirect (302)' '[weakens] /seo-live-missing-page-check: a path that does not exist answers 200' \
+  '[blocks] /robots.txt: answers 200 with text/html' '[polish] /llms.txt: answers 200 with text/html' '/admin: answers 200 with neither X-Robots-Tag' \
+  "http://localhost:$PB/: serves the site with 200, no noindex" 'not assessed: L-06 HSTS (the canonical URL is not https)' \
+  '/about and /about/ both answer 200' 'og:image: /og-missing.png answers 200, text/html' 'canonical: http://www.127.0.0.1' \
+  '[blocks for that engine] PerplexityBot: refused to this user-agent (403' 'note: L-10 a WAF can refuse a spoofed user-agent')"
+if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x L-10-[0-9a-f]+ .*(Googlebot|Bingbot)|JSON-LD (url|logo)' "$TMP/sl1.log"; then
+  ok "seo-live: one planted defect per L- id is found with its severity; the other bots and same-host JSON-LD pass"
+else nope "seo-live: broken fixture (rc=$rc, port '$PB', missing:$m, see $TMP/sl1.log; server: $(cat "$TMP/sl-broken.err"))"; fi
+live "$PC" "$TMP/sl2.log"
+if [[ "$rc" -eq 0 ]] && grep -q 'ok seo-live: no findings among what was assessed' "$TMP/sl2.log" && ! grep -q ' x L-' "$TMP/sl2.log"; then
+  ok "seo-live: a clean fixture exits 0 (301 and 308 redirects, 404, text/plain, X-Robots-Tag, image types)"
+else nope "seo-live: clean fixture (rc=$rc, port '$PC', see $TMP/sl2.log; server: $(cat "$TMP/sl-clean.err"))"; fi
+rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PC" --from "http://127.0.0.1:$PC/evil" --also=-K/etc/passwd \
+  --page about > "$TMP/sl5.log" 2>&1 || rc=$?
+m="$(missing_lines "$TMP/sl5.log" "note: L-01 http://127.0.0.1:$PC/evil: no answer (refused: file:///etc/passwd is not an http(s) URL)" \
+  'note: L-04 -K/etc/passwd: no answer (refused: -K/etc/passwd is not an http(s) URL)')"
+if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -qE 'root:|Traceback' "$TMP/sl5.log"; then
+  ok "seo-live: a redirect to file:// and a value starting with - are refused before curl, nothing read"
+else nope "seo-live: untrusted URLs (rc=$rc, port '$PC', missing:$m, see $TMP/sl5.log; server: $(cat "$TMP/sl-clean.err"))"; fi
+kill "$(cut -d' ' -f2 "$TMP/sl-broken.port")" "$(cut -d' ' -f2 "$TMP/sl-clean.port")" 2>/dev/null
+rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?
+rc2=0; "$FLOWKIT" seo-live notaurl > "$TMP/sl4.log" 2>&1 || rc2=$?
+if [[ "$rc" -eq 2 && "$rc2" -eq 2 ]] && grep -q 'seo-live: not run: .* did not answer 200' "$TMP/sl3.log" \
+   && grep -q 'not an http(s) URL' "$TMP/sl4.log" && ! grep -q Traceback "$TMP/sl3.log"; then
+  ok "seo-live: a host that does not answer and a non-URL exit 2 (not run), never 0 or 1"
+else nope "seo-live: not run (rc=$rc/$rc2, see $TMP/sl3.log $TMP/sl4.log)"; fi
