@@ -1,0 +1,1 @@
+Releases come with a CHANGELOG.md section and a `vX.Y.Z` tag. Pull requests add a fragment in `changelog.d/` instead of bumping VERSION, and the suite checks the skill count written in the READMEs and plugin manifests.

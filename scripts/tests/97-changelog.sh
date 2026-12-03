@@ -86,3 +86,25 @@ if [[ "$rc" -eq 0 ]] && ! grep -q 'command not found' "$TMP/cl9.log" && grep -E 
    && grep -q 'next version: 0.4.0' "$TMP/cl9.log"; then
   ok "changelog: the fragment table prints without the column command"
 else nope "changelog: needs column (rc=$rc, see $TMP/cl9.log)"; fi
+
+# #170: this repo's gate wants a fragment from a branch that changes what users install
+FC="$TMP/fragment-check"
+make_repo "$FC"; git -C "$FC" branch -M main
+git_t "$FC" checkout -qb feat/x
+fc() { local rc=0; bash "$REPO_DIR/scripts/fragment-check.sh" "$FC" > "$TMP/fc.log" 2>&1 || rc=$?; echo "$rc"; }
+mkdir -p "$FC/docs" "$FC/scripts/tests" "$FC/skills/s" "$FC/changelog.d"
+printf 'x\n' > "$FC/docs/A.md"; printf 'x\n' > "$FC/scripts/tests/t.sh"
+r_docs="$(fc)"
+printf 'x\n' > "$FC/skills/s/SKILL.md"; git_t "$FC" add -A; git_t "$FC" commit -qm "feat: s"
+r_miss="$(fc)"; miss_log="$(cat "$TMP/fc.log")"
+printf 'Not a fragment.\n' > "$FC/changelog.d/README.md"
+r_readme="$(fc)"
+printf 'S does a thing.\n' > "$FC/changelog.d/feat-x.md"
+r_frag="$(fc)"
+rm "$FC/changelog.d/feat-x.md"; git_t "$FC" commit -q --allow-empty -m "test: s" -m "Changelog: none"
+r_none="$(fc)"
+if [[ "$r_docs/$r_miss/$r_readme/$r_frag/$r_none" == 0/1/1/0/0 ]] && grep -q 'skills/s/SKILL.md' <<<"$miss_log"; then
+  ok "fragment-check: docs and tests pass, skills/ without a fragment fails, untracked fragment or 'Changelog: none' passes"
+else
+  nope "fragment-check: docs/miss/readme/frag/none = $r_docs/$r_miss/$r_readme/$r_frag/$r_none, want 0/1/1/0/0 ($miss_log)"
+fi

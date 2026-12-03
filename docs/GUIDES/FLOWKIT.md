@@ -70,8 +70,8 @@ flowkit version    # flowkit 0.1.x (<short sha>), also --version / -v
 installer (see [HOOKS.md](./HOOKS.md)). The CLI is pure dispatch:
 all logic lives in `scripts/install.sh`, so the alternatives below stay equivalent.
 
-Versioning: the root `VERSION` file follows a `0.1.x` scheme, bumped manually per PR
-that touches the tooling, PRs touching `bin/` `scripts/` `hooks/` bump VERSION patch.
+Versioning: the root `VERSION` file (what `flowkit version` prints) is cut at release time,
+never in a feature PR; PRs add a `changelog.d/` fragment instead. See [RELEASE.md](./RELEASE.md).
 
 ### Claude Code (plugin)
 
