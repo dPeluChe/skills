@@ -5,16 +5,17 @@
 # Exit 0 no findings, 1 findings (evasion residue always counts), 2 not run.
 
 run_text_scan() { # $1 = file or "-", optional --lang en|es
-  local file="" lang="auto"
+  local file="" lang="auto" vis=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --lang) lang="${2:-auto}"; shift 2 ;;
+      --visibility) vis="${2:-}"; shift 2 ;;
       *) file="$1"; shift ;;
     esac
   done
-  [[ -z "$file" ]] && { echo "x text-scan: usage: flowkit text-scan <file|-> [--lang en|es]" >&2; return 2; }
+  [[ -z "$file" ]] && { echo "x text-scan: usage: flowkit text-scan <file|-> [--lang en|es] [--visibility high|medium|low]" >&2; return 2; }
   [[ "$file" == "-" || -f "$file" ]] || { echo "x text-scan: no such file: $file" >&2; return 2; }
   command -v python3 >/dev/null 2>&1 || { echo "-- text-scan: not run: needs python3"; return 2; }
   local refs="$REPO_DIR/skills/humanize/references"
-  python3 -I "$SCRIPT_DIR/lib/text_scan.py" "$file" "$refs/vocabulary.md" "$refs/spanish.md" "$lang"
+  python3 -I "$SCRIPT_DIR/lib/text_scan.py" "$file" "$refs/vocabulary.md" "$refs/spanish.md" "$lang" "$vis"
 }

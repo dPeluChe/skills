@@ -72,3 +72,15 @@ n="$(grep -c '^  x ' "$TMP/ts6.log")"
 if [[ "$n" -eq 1 ]] && grep -q 'x empty phrase.*The truth is' "$TMP/ts6.log"; then
   ok "text-scan: Greek units, 'Note:' labels and plain negations are not findings; an empty phrase counts once"
 else nope "text-scan: false positives ($n findings, see $TMP/ts6.log)"; fi
+
+# a note costs by how marked it is, and the file's readers scale the deductions
+TV="$TMP/text-vis"; mkdir -p "$TV"
+heavy='We build tools that are fast, secure, and scalable. Our platform is simple, reliable, and modern. Teams get speed, focus, and clarity every day. Docs stay short, clear, and current. Support is quick, kind, and direct. Pricing is fair, open, and flexible. Setup is easy, guided, and fast for everyone.'
+printf '%s\n' "$heavy" > "$TV/README.md"; printf '%s\n' "$heavy" > "$TV/llms.txt"
+"$FLOWKIT" text-scan "$TV/README.md" --lang en > "$TMP/tv1.log" 2>&1
+"$FLOWKIT" text-scan "$TV/llms.txt" --lang en > "$TMP/tv2.log" 2>&1
+"$FLOWKIT" text-scan "$TV/llms.txt" --lang en --visibility high > "$TMP/tv3.log" 2>&1
+if grep -q 'strong, -12' "$TMP/tv1.log" && grep -q 'score: 88/100' "$TMP/tv1.log" && grep -q 'visibility: high' "$TMP/tv1.log" \
+   && grep -q 'visibility: low' "$TMP/tv2.log" && grep -q 'score: 94/100' "$TMP/tv2.log" && grep -q 'score: 88/100' "$TMP/tv3.log"; then
+  ok "text-scan: a strong note costs 12; the same text scores 88 as a README, 94 as llms.txt, 88 with --visibility high"
+else nope "text-scan: graded notes or visibility (see $TMP/tv1.log $TMP/tv2.log $TMP/tv3.log)"; fi

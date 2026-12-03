@@ -69,6 +69,7 @@ Usage: flowkit <subcommand>
   text-scan <file|-> [--lang en|es]  tells of generated prose, for the humanize skill: sentence
              spread, em dashes, contrast/escalation frames, triads, repeated openers, tiered
              words (from skills/humanize/references), invisible characters and homoglyphs.
+             Score weighs notes by strength and the file's readers (--visibility high|medium|low).
              Prints a 0-100 score to compare a draft before and after. Exit 0/1/2
   janitor [--base <ref>] [path]  read-only audit of extra worktrees and local branches:
              age, merged into the base, tracked edits, remote, PR state, recent agent
