@@ -21,7 +21,7 @@ UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[
 UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:(ring|border|outline-[1-9]|shadow|bg-)|:focus
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
-UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress
+UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor
 UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)|join[[:space:]]+[0-9,]+\+?[[:space:]]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
@@ -29,10 +29,10 @@ UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|9
 UI-21	native title tooltip	<(button|a|span|div|img|td|th|label)[[:space:]]([^>]*[[:space:]])?title=
 UI-22	icon and label say the same thing	<(Icon|Fi|fa)?(Plus|PlusCircle|Trash2?|Pencil|Edit|Download)(Icon)?\b[^<>]*/>[[:space:]]*(\{?["'`])?(Add|Agregar|Añadir|New|Nuevo|Nueva|Create|Crear|Delete|Eliminar|Borrar|Remove|Quitar|Edit|Editar|Download|Descargar)\b
 UI-25	image without lazy loading	<img[[:space:]]	loading=|priority|fetchpriority
-UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]
+UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]	calc\([^)]*[0-9](d|s|l)?v[hw]|env\(safe-area
 UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
 UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none
-UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role="(menu|listbox)"|combobox|popover|dropdown|command|<pre|<code
+UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
 RULES
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files
@@ -54,10 +54,16 @@ run_ui_scan() {
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
-  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n'
+  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
   [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
-  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 matched text
-    local fid; fid="$1-$(_ui_hash "$2|$5")"
+  # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
+  # a repeat of the same match in the same file gets its ordinal.
+  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
+    local basis="${6:-$5}" k=1 fid key
+    basis="${basis//[[:space:]]/}"; key="$1|$2|$basis"
+    while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
+    keys+="$key#$k"$'\n'
+    if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
     [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
     [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); return; }
     local t="${5#"${5%%[![:space:]]*}"}"
@@ -71,14 +77,14 @@ run_ui_scan() {
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
-      _ui_emit "$id" "$f" "$ln" "$label" "$text"
+      _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done < <(grep -nEiH -- "$re" "${files[@]}" 2>/dev/null || true)
   done <<<"$_UI_RULES"
   shopt -u nocasematch
 
   local radii
   radii="$( { grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
-  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)"
+  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)" radii
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
      && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
@@ -99,17 +105,21 @@ run_ui_scan() {
     # a colored tint only: gray/slate placeholders are avatars, not icon tiles
     local n='[^"'"'"'`]*' r='rounded-(full|xl|2xl|lg)' sz='\b(size|[hw])-(8|9|10|11|12|14|16)\b'
     local bg='bg-(red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(50|100)'
-    local tile="($r$n$bg|$bg$n$r)"
+    # the tint can also come from data: `${f.bg}` over items holding "bg-blue-100"
+    local ip='\$\{[^}]*\}'
+    local tile="($r$n$bg|$bg$n$r)" dyn="($r$n$ip|$ip$n$r)"
     while IFS= read -r f; do
       _ui_emit UI-28 "$f" "" "icon tile card grid" "tinted icon tile + title + description repeated in a grid; see the Cards note in signs.md"
-    done < <(grep -lE "$tile$n$sz|$sz$n$tile" "${grids[@]}" 2>/dev/null || true)
+    done < <({ grep -lE "$tile$n$sz|$sz$n$tile" "${grids[@]}"
+               grep -lE "$dyn$n$sz|$sz$n$dyn" "${grids[@]}" | while IFS= read -r g; do grep -lE "$bg" "$g"; done
+             } 2>/dev/null | sort -u || true)
   fi
 
   local big
   while IFS= read -r f; do
     [[ -f "$f" ]] || continue
     big="$(wc -c < "$f" | tr -d ' ')"
-    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)"
+    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
   done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
 
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \

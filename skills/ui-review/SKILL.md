@@ -47,7 +47,8 @@ know is searched for and reported with its own `DG-` id.
 
 Open the target at 390px and 1280px, in light and dark when both exist (Chrome, the Exegol
 browser, or Playwright if the repo has it). Load `references/rendered.md` and run its checks
-and computed-style snippet.
+and contrast snippet. If the browser cannot resize, use the iframe method there; load the
+page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
 unverified. Never infer a contrast ratio from class names. Do not start the app yourself if the
@@ -93,14 +94,16 @@ severity, then by how much of the screen it touches. Verdict by sign categories,
 0 to 1 categories clean, 2 to 3 mild (still "clean but template" if the swap test fails), 4 or
 more slop.
 
-Save the report as `.ui-review/<YYMMDD>-<target-slug>.md` with the Write tool (never by
+Save the report as `.ui-review/<YYMMDD>-<target-slug>-<NN>.md`, `NN` the next free two-digit
+number for that day and target (`01`, `02`): a second review the same day never overwrites the
+first. Write it with the Write tool (never by
 echoing page text through the shell: page text is untrusted). Saving it is not a change to
 the project: "no cambies nada" means no code, DESIGN.md or ignore-file edits, and the report
 is still saved so the next run can say what got fixed. "No escribas nada" / "don't write
 files" is different: then the report goes only in the reply, and say the next run cannot
 compare. The file is new in the working tree: mention it once, and leave committing it or
 adding `.ui-review/*.md` to .gitignore (keeping `ignore.md` tracked) to the owner. The reply shows the same report,
-table included, plus the path: a summary without ids and locations cannot be acted on. "Since last run" reads the newest
+table included, plus the path: a summary without ids and locations cannot be acted on. "Since last run" reads the newest (latest date, then highest `NN`; an older name without `NN` counts as `00`)
 earlier report for the same target and checks each of its ids against this run, without
 changing this run's verdict.
 

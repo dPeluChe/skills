@@ -156,10 +156,48 @@ printf 'export const C = () => <div className="flex overflow-x-auto snap-x scrol
 printf 'export const A = () => <aside className="w-64 h-screen overflow-y-auto">menu</aside>;\n' > "$US/src/Sidebar.tsx"
 printf 'export const P = () => <div className="max-h-96 overflow-y-auto">rows</div>;\n' > "$US/src/Panel.tsx"
 printf 'export const L = () => <main className="flex-1 overflow-y-auto">page</main>;\n' > "$US/src/Layout.tsx"
+printf 'export const M = () => <main className="h-[calc(100vh-4rem)] overflow-y-auto">page</main>;\n' > "$US/src/Shell.tsx"
 printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-auto">opts</ul>;\n' > "$US/src/Select.tsx"
 git_t "$US" add -A; git_t "$US" commit -qm init
 "$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
 if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
-   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Select.tsx' "$TMP/us8.log"; then
-  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main area and listbox are clean"
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Shell.tsx|Select.tsx' "$TMP/us8.log"; then
+  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas (flex-1 or calc height) and listbox are clean"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
+
+# field feedback: a tint from data still makes an icon tile; a typing indicator and a
+# viewport calc are not findings
+UF="$TMP/ui-field"; make_repo "$UF"; mkdir -p "$UF/src"
+cat > "$UF/src/Features.tsx" <<'TSX'
+const items = [{ bg: "bg-blue-100", t: "Fast" }, { bg: "bg-rose-100", t: "Safe" }];
+export const F = () => <div className="grid grid-cols-3 gap-6">{items.map((f) => (
+  <div><div className={`${f.bg} rounded-xl size-12 grid place-items-center`}><Icon /></div><h3>{f.t}</h3></div>))}</div>;
+TSX
+cat > "$UF/src/Avatars.tsx" <<'TSX'
+export const A = ({ users }) => <div className="grid grid-cols-4">{users.map((u) => (
+  <div className={`${u.tone} rounded-full size-10`} />))}</div>;
+TSX
+printf '.typing-dot { animation: blink 1.4s infinite; }\n' > "$UF/src/chat.css"
+printf 'export const S = () => <main style={{ height: "calc(100dvh - 64px)" }}>x</main>;\n' > "$UF/src/Shell.tsx"
+git_t "$UF" add -A; git_t "$UF" commit -qm init
+"$FLOWKIT" ui-scan "$UF" > "$TMP/us9.log" 2>&1
+if grep -q 'UI-28-.*Features.tsx' "$TMP/us9.log" && ! grep -qE 'Avatars.tsx|chat.css|Shell.tsx' "$TMP/us9.log"; then
+  ok "ui-scan: data-driven icon tile flagged (UI-28); untinted avatars, typing dots and a dvh calc are clean"
+else nope "ui-scan: field feedback cases (see $TMP/us9.log)"; fi
+
+# the id hashes the match, so editing the rest of the line keeps it; a repeat gets its own id
+UI5="$TMP/ui-stable"; make_repo "$UI5"; mkdir -p "$UI5/src"
+printf 'export const B = () => <div className="absolute blur-3xl dark:bg-primary-900/20" />;\nexport const C = () => <div className="blur-3xl" />;\n' > "$UI5/src/Blob.tsx"
+printf 'export const D = () => <p style={{ color: "#333" }}>a</p>;\nexport const E = () => <p style={{color:"#333"}}>b</p>;\n' > "$UI5/src/Ink.tsx"
+git_t "$UI5" add -A; git_t "$UI5" commit -qm init
+"$FLOWKIT" ui-scan "$UI5" > "$TMP/us10.log" 2>&1
+sed -i.bak 's| dark:bg-primary-900/20||' "$UI5/src/Blob.tsx" && rm -f "$UI5/src/Blob.tsx.bak"
+git_t "$UI5" commit -qam edit
+"$FLOWKIT" ui-scan "$UI5" > "$TMP/us11.log" 2>&1
+a="$(grep -oE 'UI-05-[0-9a-f]{6}' "$TMP/us10.log" | sort | tr '\n' ' ')"; b="$(grep -oE 'UI-05-[0-9a-f]{6}' "$TMP/us11.log" | sort | tr '\n' ' ')"
+if [[ -n "$a" && "$a" == "$b" && "$(wc -w <<<"$a")" -eq 2 ]]; then
+  ok "ui-scan: ids survive an edit elsewhere on the line; two identical matches keep two ids"
+else nope "ui-scan: unstable ids (before: $a, after: $b)"; fi
+if [[ "$(grep -c 'UI-26-.*Ink.tsx' "$TMP/us10.log")" -eq 2 ]]; then
+  ok "ui-scan: matches that differ only in spaces keep two ids"
+else nope "ui-scan: whitespace twins collapsed (see $TMP/us10.log)"; fi
