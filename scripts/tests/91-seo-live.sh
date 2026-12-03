@@ -23,15 +23,21 @@ PY
 then ok "seo severity: SEVERITY in seo_checks.py matches checks.md § Severity by id and live.md's L- table"
 else nope "seo severity: table and docs disagree ($(cat "$TMP/sev.log"))"; fi
 
-seo_server() { # $1 mode -> prints the port; the PID goes to $TMP/sl-$1.pid
+seo_server_start() { # $1 mode; PID in $TMP/sl-$1.pid, stdout and stderr in $TMP/sl-$1.err
   rm -f "$TMP/sl-$1.port"
-  python3 -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > /dev/null 2>&1 &
+  python3 -u -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > "$TMP/sl-$1.err" 2>&1 &
   echo $! > "$TMP/sl-$1.pid"
+}
+seo_server_port() { # $1 mode -> the port, waiting up to 10 s; empty when the server never wrote it
   local i=0
-  while [[ ! -s "$TMP/sl-$1.port" && $i -lt 50 ]]; do sleep 0.1; i=$((i + 1)); done
+  while [[ ! -s "$TMP/sl-$1.port" && $i -lt 100 ]]; do sleep 0.1; i=$((i + 1)); done
   cat "$TMP/sl-$1.port" 2>/dev/null
 }
-PB="$(seo_server broken)"; PC="$(seo_server clean)"
+seo_server_start broken; seo_server_start clean
+PB="$(seo_server_port broken)"; PC="$(seo_server_port clean)"
+for _m in broken clean; do
+  [[ -s "$TMP/sl-$_m.port" ]] || nope "seo-live: the $_m fixture server wrote no port in 10 s; its output: $(cat "$TMP/sl-$_m.err" 2>/dev/null)"
+done
 live() { # $1 port, $2 log; the fixture serves 127.0.0.1 and localhost as two hosts
   rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$1" --noindex /admin --also "http://localhost:$1/" \
     --from "http://127.0.0.1:$1/old" > "$2" 2>&1 || rc=$?
@@ -44,18 +50,18 @@ m="$(missing_lines "$TMP/sl1.log" '/old: 2 hops to' 'temporary redirect (302)' '
   '[blocks for that engine] PerplexityBot: refused to this user-agent (403' 'note: L-10 a WAF can refuse a spoofed user-agent')"
 if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x L-10-[0-9a-f]+ .*(Googlebot|Bingbot)|JSON-LD (url|logo)' "$TMP/sl1.log"; then
   ok "seo-live: one planted defect per L- id is found with its severity; the other bots and same-host JSON-LD pass"
-else nope "seo-live: broken fixture (rc=$rc, missing:$m, see $TMP/sl1.log)"; fi
+else nope "seo-live: broken fixture (rc=$rc, port '$PB', missing:$m, see $TMP/sl1.log; server: $(cat "$TMP/sl-broken.err"))"; fi
 live "$PC" "$TMP/sl2.log"
 if [[ "$rc" -eq 0 ]] && grep -q 'ok seo-live: no findings among what was assessed' "$TMP/sl2.log" && ! grep -q ' x L-' "$TMP/sl2.log"; then
   ok "seo-live: a clean fixture exits 0 (301 and 308 redirects, 404, text/plain, X-Robots-Tag, image types)"
-else nope "seo-live: clean fixture (rc=$rc, see $TMP/sl2.log)"; fi
+else nope "seo-live: clean fixture (rc=$rc, port '$PC', see $TMP/sl2.log; server: $(cat "$TMP/sl-clean.err"))"; fi
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PC" --from "http://127.0.0.1:$PC/evil" --also=-K/etc/passwd \
   --page about > "$TMP/sl5.log" 2>&1 || rc=$?
 m="$(missing_lines "$TMP/sl5.log" "note: L-01 http://127.0.0.1:$PC/evil: no answer (refused: file:///etc/passwd is not an http(s) URL)" \
   'note: L-04 -K/etc/passwd: no answer (refused: -K/etc/passwd is not an http(s) URL)')"
 if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -qE 'root:|Traceback' "$TMP/sl5.log"; then
   ok "seo-live: a redirect to file:// and a value starting with - are refused before curl, nothing read"
-else nope "seo-live: untrusted URLs (rc=$rc, missing:$m, see $TMP/sl5.log)"; fi
+else nope "seo-live: untrusted URLs (rc=$rc, port '$PC', missing:$m, see $TMP/sl5.log; server: $(cat "$TMP/sl-clean.err"))"; fi
 kill "$(cat "$TMP/sl-broken.pid")" "$(cat "$TMP/sl-clean.pid")" 2>/dev/null
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?
 rc2=0; "$FLOWKIT" seo-live notaurl > "$TMP/sl4.log" 2>&1 || rc2=$?

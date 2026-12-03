@@ -3,6 +3,7 @@
 Binds 127.0.0.1 on a free port, writes the port to <port-file> and serves until killed.
 `broken` plants one defect per L- id the offline test can reach; `clean` answers every check right.
 """
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -65,6 +66,10 @@ class H(BaseHTTPRequestHandler):
 
 
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-with open(PORT_FILE, "w") as fh:
+# written whole and renamed, so the test never reads an empty or partial port
+with open(PORT_FILE + ".tmp", "w") as fh:
     fh.write(str(srv.server_address[1]))
+    fh.flush()
+os.replace(PORT_FILE + ".tmp", PORT_FILE)
+print("serving on %d" % srv.server_address[1], flush=True)
 srv.serve_forever()
