@@ -252,3 +252,23 @@ if grep -q 'UI-23-.*ui/table.tsx' "$TMP/us14.log" && grep -q 'UI-24-.*Orders.tsx
    && ! grep -q 'UI-23-.*Orders.tsx' "$TMP/us14.log" && ! grep -q 'UI-24-.*table.tsx' "$TMP/us14.log"; then
   ok "ui-scan: shadcn tables: zebra checked in ui/table.tsx (UI-23), empty state in the page that maps rows (UI-24)"
 else nope "ui-scan: shadcn table split (see $TMP/us14.log)"; fi
+
+# UI-24 looks in the parent that renders the table; a table hidden from assistive tech is a picture
+UP="$TMP/ui-parent"; make_repo "$UP"; mkdir -p "$UP/src"
+cat > "$UP/src/ModelConfigsTable.tsx" <<'TSX'
+import { Table, TableBody, TableRow } from "@/components/ui/table";
+export const ModelConfigsTable = ({ rows }) => <Table><TableBody>{rows.map((r) => <TableRow key={r.id}>{r.name}</TableRow>)}</TableBody></Table>;
+TSX
+cat > "$UP/src/ModelConfigsTab.tsx" <<'TSX'
+import { ModelConfigsTable } from "./ModelConfigsTable";
+export const Tab = ({ rows }) => rows.length === 0 ? <EmptyState title="No configs yet" /> : <ModelConfigsTable rows={rows} />;
+TSX
+cat > "$UP/src/Compare.tsx" <<'TSX'
+const cells = ["A", "B"];
+export const Compare = () => <table aria-hidden="true"><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>;
+TSX
+git_t "$UP" add -A; git_t "$UP" commit -qm init
+"$FLOWKIT" ui-scan "$UP" > "$TMP/us15.log" 2>&1
+if ! grep -qE 'UI-2[34]-.*(ModelConfigsTable|Compare)' "$TMP/us15.log"; then
+  ok "ui-scan: empty state in the parent clears UI-24; an aria-hidden table is not a data table"
+else nope "ui-scan: parent empty state or decorative table (see $TMP/us15.log)"; fi

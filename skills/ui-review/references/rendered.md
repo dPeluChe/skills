@@ -38,7 +38,7 @@
 | Keyboard focus | every interactive element shows a visible ring when tabbed to | broken |
 | Horizontal overflow | `scrollWidth <= innerWidth` at 390 | broken |
 | Inner scrollers | no element besides the page scrolls (`scrollWidth > clientWidth` or `scrollHeight > clientHeight` with `overflow` auto or scroll), at 390 and 1280 | friction |
-| Tap targets | at least 40px desktop, 44px touch (a landing's secondary links may go to the 24px WCAG 2.2 AA floor) | friction |
+| Tap targets | 44px where the pointer is coarse (touch: `@media (pointer: coarse)` or a phone width); with a mouse, 24px is the floor (WCAG 2.2 AA), so a 40px kit control passes. Measure at the width you are in | friction |
 | Body line length | 45 to 75 characters, never over 80 | friction |
 | Type steps | at most 5 sizes on a screen, neighbours at least 1.25 apart | polish |
 | Centered body | paragraphs over 2 lines left-aligned | friction |
