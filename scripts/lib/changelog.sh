@@ -4,6 +4,57 @@
 # that added each one (read from git, never from the fragment's text), the last release in
 # CHANGELOG.md, the manifest version, and the next version. Read-only.
 # Exit 0 clean, 1 findings (bad front matter, manifest version with no entry), 2 not run.
+# --branch: does this branch need a fragment (changelog_paths in the preship config)?
+
+# shellcheck source=scripts/lib/gate-config.sh
+source "${BASH_SOURCE[0]%/*}/gate-config.sh"
+
+_cl_is_fragment() { # $1 = repo-relative path -> 0 for a fragment the release folds
+  case "$1" in
+    changelog.d/README.md|changelog.d/_*|changelog.d/*/*) return 1 ;;
+    changelog.d/*.md) return 0 ;;
+  esac
+  return 1
+}
+
+_cl_watched() { # $1 = path, $2 = changelog_paths, one prefix per line ("!" excludes)
+  local p hit=1
+  while IFS= read -r p; do
+    [[ -z "$p" ]] && continue
+    if [[ "$p" == !* ]]; then [[ "$1" == "${p#!}"* ]] && return 1
+    elif [[ "$1" == "$p"* ]]; then hit=0; fi
+  done <<<"$2"
+  return "$hit"
+}
+
+_cl_branch() { # cwd = repo root; exit 0 ok, 1 fragment missing, 2 not run
+  local paths def base files f touched="" n=0
+  echo "-- changelog --branch ($PWD)"
+  paths="$(fk_config_block . | config_list changelog_paths)"
+  if [[ -z "$paths" ]]; then
+    echo "   note: no changelog_paths: in the preship config, so no fragment is required"
+    echo "ok changelog --branch: nothing to check"
+    return 0
+  fi
+  def="$(fk_default_branch)" || def=""
+  base="$(git merge-base HEAD "${def:-HEAD}" 2>/dev/null)" || base=""
+  [[ -n "$def" && -n "$base" ]] || { echo "x changelog --branch: no default branch to compare with" >&2; return 2; }
+  # committed, staged, unstaged and untracked: a ship commits those too
+  files="$( { git -c core.quotePath=false diff --name-only "$base" 2>/dev/null
+              git -c core.quotePath=false ls-files --others --exclude-standard 2>/dev/null; } | sort -u)"
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    if _cl_is_fragment "$f" && [[ -f "$f" ]]; then echo "ok changelog --branch: $f"; return 0; fi
+    _cl_watched "$f" "$paths" && { n=$((n + 1)); [[ -z "$touched" ]] && touched="$f"; }
+  done <<<"$files"
+  if [[ "$n" == 0 ]]; then echo "ok changelog --branch: no file under changelog_paths changed"; return 0; fi
+  local optout
+  optout="$(git log --format=%B "$base..HEAD" | grep -iE '^changelog:[[:space:]]*none([[:space:]:(-]|$)' | head -1)" || true
+  if [[ -n "$optout" ]]; then echo "ok changelog --branch: $optout"; return 0; fi
+  echo "x changelog --branch: $n file(s) under changelog_paths changed (first: $touched) and no changelog.d/ fragment"
+  echo "  add changelog.d/<branch-slug>.md, or a 'Changelog: none' commit line when no user sees the change"
+  return 1
+}
 
 _cl_frag_meta() { # $1 = fragment -> "bump<US>important<US>first sentence"
   awk -v us=$'\037' '
@@ -96,6 +147,7 @@ run_changelog() {
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x changelog: not a git repo: $target" >&2; return 2; }
   cd "$root" || return 2
+  [[ -n "${CL_BRANCH:-}" ]] && { _cl_branch; return; }
   echo "-- changelog ($root)"
 
   local log="" last="" ldate="" mf="" mv="" findings=0
@@ -119,9 +171,7 @@ run_changelog() {
   local -a frags=()
   local f
   for f in changelog.d/*.md; do
-    [[ -f "$f" ]] || continue
-    case "$(basename "$f")" in README.md|_*) continue ;; esac
-    frags+=("$f")
+    [[ -f "$f" ]] && _cl_is_fragment "$f" && frags+=("$f")
   done
   if [[ ${#frags[@]} -eq 0 ]]; then
     echo "   fragments: none in changelog.d/"

@@ -80,9 +80,11 @@ Usage: flowkit <subcommand>
              age, merged into the base, tracked edits, remote, PR state, recent agent
              session; buckets hold-wip / hold-open-pr / verify-recent / safe / review /
              unanalyzed. Deletes nothing: prints the commands for the safe rows
-  changelog [path]  read-only release status: changelog.d/ fragments with the PR that added
-             each (from git), bump and important flags, last release, manifest version, the
-             next version. Exit 0/1/2; the changelog skill folds them
+  changelog [--branch] [path]  read-only release status: changelog.d/ fragments with the PR
+             that added each (from git), bump and important flags, last release, manifest
+             version, the next version. Exit 0/1/2; the changelog skill folds them.
+             --branch: fails when the branch changed a path under changelog_paths (preship
+             config) with no fragment and no 'Changelog: none' commit line; no key, no check
   design-health [path]  does DESIGN.md still tell the truth: frontmatter, spec section
              order, token refs, @-file refs; notes for colors no style file has. Exit 0/1/2
   ui-scan [--since <report.md>] [path]  layer 1 of the ui-review skill: greps tracked UI

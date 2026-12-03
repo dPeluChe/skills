@@ -27,7 +27,7 @@
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
 #   97-changelog.sh        changelog status: PR from git, flags, next version, drift;
-#                          fragment-check (this repo's gate wants a changelog.d fragment)
+#                          --branch (a fragment for changes under changelog_paths)
 #   94-workspace-health.sh workspace root vs sub-repos: clean, climb from a sub-repo, drift
 #   91-seo-scan.sh         built-site SEO: eval fixture found, traps skipped, no build exits 2
 #   92-deps-scan.sh        deps/app-cost: eval fixture found, clean only 'among assessed', unread lock, empty

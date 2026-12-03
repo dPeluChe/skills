@@ -56,7 +56,9 @@ flowkit ui-scan    # ui-review layer 1: signs in UI source, stable ids, .ui-revi
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs;
                        # notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
-                   # git), bump/important flags, last release, manifest version, next version
+                   # git), bump/important flags, last release, manifest version, next version;
+                   # --branch fails when a path under changelog_paths: changed with no fragment
+                   # and no 'Changelog: none' commit line (no key: passes with a note)
 flowkit janitor    # read-only: extra worktrees and local branches in buckets (hold-wip,
                    # hold-open-pr, verify-recent, safe, review, unanalyzed); prints the
                    # delete commands for safe rows, runs none (--base <ref>)
@@ -70,8 +72,7 @@ flowkit version    # flowkit 0.1.x (<short sha>), also --version / -v
 installer (see [HOOKS.md](./HOOKS.md)). The CLI is pure dispatch:
 all logic lives in `scripts/install.sh`, so the alternatives below stay equivalent.
 
-Versioning: the root `VERSION` file (what `flowkit version` prints) is cut at release time,
-never in a feature PR; PRs add a `changelog.d/` fragment instead. See [RELEASE.md](./RELEASE.md).
+Versioning: PRs never edit VERSION; user-facing changes add a changelog.d/ fragment ([RELEASE.md](./RELEASE.md)).
 
 ### Claude Code (plugin)
 

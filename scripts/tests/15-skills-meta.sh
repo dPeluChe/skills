@@ -87,25 +87,18 @@ done
 
 # #170: the skill count written in prose and manifests is the number of skills/*, and each
 # manifest names every skill; the count goes stale whenever a skill lands and one place is missed
-NUMW="one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12
-thirteen:13 fourteen:14 fifteen:15 sixteen:16 seventeen:17 eighteen:18 nineteen:19 twenty:20
-uno:1 dos:2 tres:3 cuatro:4 cinco:5 seis:6 siete:7 ocho:8 nueve:9 diez:10 once:11 doce:12
-trece:13 catorce:14 quince:15 dieciseis:16 dieciséis:16 diecisiete:17 dieciocho:18
-diecinueve:19 veinte:20"
+EN_N=(zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty)
+ES_N=(cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte)
 skill_count_problems() { # $1 = repo dir -> one line per stale count or unnamed skill
-  local root="$1" n=0 d s f hit w num words
+  local root="$1" n=0 d s f hit any
   for d in "$root"/skills/*/; do [[ -d "$d" ]] && n=$((n + 1)); done
-  words="$(for w in $NUMW; do printf '%s|' "${w%%:*}"; done)[0-9]+"
+  any="$(IFS='|'; echo "${EN_N[*]}|${ES_N[*]}|dieciseis|[0-9]+")"
   for f in README.md README.es.md docs/GUIDES/FLOWKIT.md .claude-plugin/marketplace.json .claude-plugin/plugin.json; do
     [[ -f "$root/$f" ]] || continue
     while IFS= read -r hit; do
-      hit="$(sed -E 's/^[^[:alnum:]]+//' <<<"$hit")"
-      [[ -z "$hit" ]] && continue
-      w="$(awk '{print tolower($1)}' <<<"$hit")"
-      num=""; for s in $NUMW; do [[ "${s%%:*}" == "$w" ]] && num="${s#*:}"; done
-      [[ "$w" =~ ^[0-9]+$ ]] && num="$w"
-      [[ "$num" == "$n" ]] || echo "$f says '$hit', skills/ has $n"
-    done < <(grep -oiE "(^|[^[:alpha:]])($words)( agent)? [*]*skills" "$root/$f")
+      hit="${hit#"${hit%%[[:alnum:]]*}"}"
+      case "${hit%% *}" in "$n"|"${EN_N[$n]:-}"|"${ES_N[$n]:-}") ;; *) echo "$f says '$hit', skills/ has $n" ;; esac
+    done < <(grep -oiE "(^|[^[:alpha:]])($any)( agent)? [*]*skills" "$root/$f" | tr '[:upper:]' '[:lower:]')
   done
   for f in .claude-plugin/marketplace.json .claude-plugin/plugin.json; do
     [[ -f "$root/$f" ]] || continue

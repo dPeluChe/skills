@@ -46,3 +46,22 @@ It is read by someone who uses the product and did not see the PR.
 Only when the release must reach users fast: `security`, `regression` (worked in the last
 release, broken now), `data-loss`, `blocker`. It puts the line first in the release and tells
 the owner not to wait for the next batch.
+
+## Enforcing it: `flowkit changelog --branch`
+
+A repo opts in with a `changelog_paths:` list in its `## preship config` block, one path prefix
+per item, `"!prefix"` (quoted) to exclude, and `flowkit changelog --branch` in `checks:`:
+
+```yaml
+checks:
+  - flowkit changelog --branch
+changelog_paths:
+  - src/
+  - "!src/tests/"
+```
+
+The check compares the branch with the default branch (committed, staged and untracked
+files). It fails when a file under those paths changed and no fragment did, unless a commit on
+the branch carries a line `Changelog: none`, optionally with a reason (`Changelog: none (internal
+refactor)`), for a change no user sees; the gate log echoes that line.
+Without the key it passes with a note: nothing is required.

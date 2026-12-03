@@ -7,16 +7,15 @@ is cut once, at release time.
 ## In every pull request
 
 - A PR that changes what users install (`bin/`, `scripts/`, `hooks/`, `.lefthook/`, `skills/`;
-  `scripts/tests/` excepted) adds one fragment: `changelog.d/<branch-slug>.md`. The format is in
+  `scripts/tests/` excepted; the `changelog_paths:` key in `CLAUDE.md`) adds one fragment: `changelog.d/<branch-slug>.md`. The format is in
   [`changelog.d/README.md`](../../changelog.d/README.md) and the skill's
   `references/fragments.md`: the first sentence is the release note, `bump: minor` for a new
   capability, nothing for a patch.
 - A change nobody outside the repo notices (a refactor, a test, CI) gets no fragment; one of
   its commits carries a line `Changelog: none` instead.
-- The gate enforces it: `bash scripts/fragment-check.sh` is a `checks:` entry in the preship
+- The gate enforces it: `bin/flowkit changelog --branch` is a `checks:` entry in the preship
   config of `CLAUDE.md`, so `flowkit gate` and the CI gate fail a PR that touches those paths
   with neither a fragment nor the opt-out line.
-- `VERSION`, `CHANGELOG.md` and released sections stay as they are.
 
 ## Cutting a release (owner)
 

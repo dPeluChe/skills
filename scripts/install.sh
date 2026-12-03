@@ -32,9 +32,18 @@ case "${1:-}" in
     ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--changelog|--workspace-health|--deps-scan|--seo-scan)
+  --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan|--seo-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
+  --changelog)
+    MODE="changelog"; shift
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --branch) CL_BRANCH=1; shift ;;
+        *) TARGET_REPO="$1"; shift ;;
+      esac
+    done
     ;;
   --ui-scan)
     MODE="ui-scan"; shift

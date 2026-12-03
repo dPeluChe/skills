@@ -38,11 +38,7 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
 - **Comments explain why**, in three lines at most. Most code needs none.
 - **No personal data, client names or secrets.** The public repo is the deliverable.
 - **Files stay under 500 code lines.** Split by responsibility before one gets there.
-- **Leave `VERSION` alone.** A PR that changes `bin/`, `scripts/`, `hooks/`, `.lefthook/` or
-  `skills/` adds a short fragment in `changelog.d/` saying what changed for the people who use
-  it; the release folds the fragments into `CHANGELOG.md` and cuts the version
-  ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)). Tests, refactors and CI changes get a
-  `Changelog: none` line in a commit instead.
+- PRs never edit VERSION; user-facing changes add a changelog.d/ fragment ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
 ## Changing a skill
 

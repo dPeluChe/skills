@@ -38,9 +38,7 @@ other repos. The README has the list of skills and what each one does.
 - **Comments say why, not what**: at most three lines, none by default.
 - **No personal identity, client names or secrets** hardcoded anywhere: this repo is public.
 - **Files under 500 code lines**; split by responsibility before a file crosses.
-- **PRs never edit `VERSION`.** A PR that changes `bin/`, `scripts/`, `hooks/`, `.lefthook/` or
-  `skills/` adds a fragment in `changelog.d/` (changelog skill); the release bumps `VERSION`
-  and the owner tags it (`docs/GUIDES/RELEASE.md`).
+- PRs never edit VERSION; user-facing changes add a changelog.d/ fragment (`docs/GUIDES/RELEASE.md`).
 
 ## Before a PR
 
