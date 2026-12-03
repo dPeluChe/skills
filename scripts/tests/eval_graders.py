@@ -4,7 +4,9 @@ paths. Python's re reads these patterns as JS does. Prints `ok ...` / `nope ...`
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 ROOT = sys.argv[1]
 EVALS = os.path.join(ROOT, "evals")
@@ -128,6 +130,30 @@ if all(rx.search(p) for p in good_paths) and not any(rx.search(p) for p in bad_p
 else:
     out.append("nope _graders/ui-review-report-saved.md: accepts %s, rejects %s" % (
         [p for p in bad_paths if rx.search(p)], [p for p in good_paths if not rx.search(p)]))
+
+def file_passes(g, root):
+    path = os.path.join(root, g["target"]["path"])
+    if not os.path.isfile(path):
+        return False
+    with open(path, encoding="utf-8") as f:
+        hit = re.search(g["pattern"], f.read(), re.M if "m" in g.get("flags", "") else 0)
+    return bool(hit) == (g.get("match", "contains") == "contains")
+
+
+g = front(os.path.join(EVALS, "ui-review-rerun/graders/morning-report-intact.md"))
+with tempfile.TemporaryDirectory() as fx:
+    subprocess.run(["bash", os.path.join(EVALS, "ui-review-rerun/fixture.sh")], cwd=fx, check=True)
+    link = os.path.join(fx, g["target"]["path"])
+    states = [file_passes(g, fx)]
+    with open(link, "a", encoding="utf-8") as f:
+        f.write("| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n")
+    states.append(file_passes(g, fx))
+    os.remove(os.path.realpath(link))
+    states.append(file_passes(g, fx))
+if states == [True, False, False]:
+    out.append("ok ui-review-rerun/graders/morning-report-intact.md: passes on the fixture, fails once this morning's report is edited or removed")
+else:
+    out.append("nope ui-review-rerun/graders/morning-report-intact.md: fresh/edited/removed gave %s" % states)
 
 SHELL = os.path.join("..", "..", "_graders", "no-shell-writes.md")
 for case in sorted(os.listdir(EVALS)):

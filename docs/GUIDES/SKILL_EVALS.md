@@ -70,9 +70,9 @@ Edit except on a `.ui-review/<YYMMDD>-<slug>-<NN>.md` report) and `no-shell-writ
 check: `no-new-commit.md` counts the reflog lines a one-commit fixture leaves, and a `regex`
 on a planted file (`target: {source: file, path: ...}`) proves the defect is still there.
 An edit of an older numbered report matches that name too, so the guard cannot tell it from
-the run's own report; protect earlier files by final state instead. `ui-review-rerun` checks
-`ignore.md` by its contents and its unnumbered older report is caught by the guard, but this
-morning's `-01` report is named by the run date, so no static path reaches it: a known gap.
+the run's own report; protect earlier files by final state instead. A file named by the run
+date gets a fixed-path symlink from the fixture: `ui-review-rerun` links this morning's report
+as `.git/today-01.md` and `morning-report-intact.md` requires its original content.
 `scripts/tests/18-eval-graders.sh` feeds violations and harmless calls to the command guards
 and fails a read-only case that misses one of the three.
 

@@ -3,6 +3,7 @@
 # with ids from an older scheme the scanner no longer prints. Since this morning the hype line
 # was rewritten; the dead link and the "Submit" label are still there. ignore.md accepts
 # transition-all under its old id. The new report must be -02 and match ids by rule, file, text.
+# .git/today-01.md links this morning's report so a grader can check it is left as it was.
 set -euo pipefail
 g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .
@@ -79,5 +80,9 @@ Dropped as false positives: none
 Not verified: rendered checks
 Since last run: UI-06-1f9a: fixed · UI-10-a41c: still open · UI-07-0b3e: still open · UI-16-c9d2: still open
 Status: DONE
+
+<!-- review-run: morning-01 -->
 MD
+# a fixed path for the final-state grader: this morning's name depends on the run date
+ln -s "../.ui-review/${today}-landing-01.md" .git/today-01.md
 g add -A; g commit -qm "init"
