@@ -146,8 +146,9 @@ Read TASK_TODO.md and identify which key convention is in use:
 Preserve whatever the project already uses. If the project has no keys, suggest adopting module-keyed format (DOMAIN-NNN) because it helps organize and reference tasks, but don't force it.
 
 **Taking a new key** (any mode that adds a task): max over `TASK_TODO.md` AND the archive, plus
-one; re-read right before writing when other agents may be active. A key that read finds on two
-titles is reported in the same reply as a collision (see AUDIT).
+one; re-read right before writing when other agents may be active. That read lists every key
+with its title, so it is also the collision check: the same key on two titles goes in the same
+reply, with both locations, even when the user only asked to add a task (rule under AUDIT).
 
 ### Detect language
 
