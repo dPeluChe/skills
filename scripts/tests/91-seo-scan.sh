@@ -55,8 +55,8 @@ else nope "seo-scan: ignore file (see $TMP/ss5.log)"; fi
 SPA="$TMP/seo-spa"; mkdir -p "$SPA/dist"
 printf '<!doctype html><html lang="en"><head><title>App</title><meta name="description" content="d"></head><body><div id="root"></div></body></html>\n' > "$SPA/dist/index.html"
 "$FLOWKIT" seo-scan "$SPA" > "$TMP/ss6.log" 2>&1
-if grep -q 'x SEO-13' "$TMP/ss6.log" && ! grep -q 'x SEO-04' "$TMP/ss6.log" \
-   && grep -q 'note: SEO-04 index.html: 0 <h1>, a consequence of SEO-13' "$TMP/ss6.log" \
-   && grep -q "not assessed: SEO-13 routes of this single-page app" "$TMP/ss6.log"; then
+m="$(missing_lines "$TMP/ss6.log" 'x SEO-13' 'note: SEO-04 index.html: 0 <h1>, a consequence of SEO-13' \
+  'not assessed: SEO-13 routes of this single-page app')"
+if [[ -z "$m" ]] && ! grep -q 'x SEO-04' "$TMP/ss6.log"; then
   ok "seo-scan: an empty SPA shell is one finding (SEO-04 noted under SEO-13) and its routes are not assessed"
-else nope "seo-scan: SPA shell (see $TMP/ss6.log)"; fi
+else nope "seo-scan: SPA shell (missing:$m, see $TMP/ss6.log)"; fi

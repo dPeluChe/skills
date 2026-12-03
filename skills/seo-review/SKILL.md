@@ -72,16 +72,14 @@ The scan cannot see headers or redirects. With `curl -sI` (and `-L` to follow):
 - The home, one inner page and a removed URL answer 200, 200 and 404 or 410 (a soft 404 that
   answers 200 is a finding).
 - No `X-Robots-Tag: noindex` on production pages, and present where the site means it: curl
-  one path that should carry it (a preview, an admin route). In nginx an `add_header` inside a
-  `location` drops every header set outside it, and `try_files` hands the request to another
-  location, so the header can vanish with Lighthouse still at 100.
+  one path that should carry it (a preview, an admin route). In nginx a `location` with its own
+  `add_header` (or reached through `try_files`) drops the outer ones; Lighthouse stays at 100.
 - Every other host that serves the same build (staging, a preview or platform subdomain such
   as Coolify's or Vercel's, an old domain) answers `noindex` or redirects to the canonical
   host; a second indexable copy splits the site.
-- A single-page app has one HTML for every route, so the scan sees one page. Read the routes
-  from the router (`react-router`, `vue-router`, file routes) and curl a few: each must answer
-  its own status (an unknown path 404), and say under Not assessed which titles and
-  descriptions only the JS sets.
+- A single-page app gives the scan one page. Read the routes from the router (`react-router`,
+  `vue-router`, file routes), curl a few against the status checks above, and say under Not
+  assessed which titles and descriptions only the JS sets.
 - `/robots.txt`, `/sitemap.xml` (or the index the robots file names) and `/llms.txt` answer
   with their own type (`text/plain`, `application/xml`), not the app's HTML: an SPA fallback
   serves `index.html` with a 200 for every path, and Lighthouse still scores SEO 100.

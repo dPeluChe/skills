@@ -38,6 +38,6 @@ own docs win over any blog when they disagree.
 
 ## Not measured by the scan
 
-Headers, redirects, what the live server answers (including `X-Robots-Tag` on a path that
-should carry it, and other hosts serving the same build), the routes of a single-page app,
-Core Web Vitals, indexing and citations: SKILL.md Step 2 and the owner tasks.
+Headers, redirects, what the live server answers, other hosts of the same build, the routes
+of a single-page app, Core Web Vitals, indexing and citations: SKILL.md Step 2 and the owner
+tasks.
