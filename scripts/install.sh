@@ -46,7 +46,10 @@ case "${1:-}" in
     MODE="ui-scan"; shift
     while [[ $# -gt 0 ]]; do
       case "$1" in
-        --since) UI_SINCE="${2:?usage: install.sh --ui-scan [--since <report.md>] [path]}"; shift 2 ;;
+        --since)
+          [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { echo "x ui-scan: --since needs a report path" >&2; exit 2; }
+          UI_SINCE="$2"; shift 2 ;;
+        -*) echo "x ui-scan: unknown option: $1 (usage: flowkit ui-scan [--since <report.md>] [path])" >&2; exit 2 ;;
         *) TARGET_REPO="$1"; shift ;;
       esac
     done

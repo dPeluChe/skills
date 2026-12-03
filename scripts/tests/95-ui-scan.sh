@@ -76,6 +76,30 @@ else
   nope "ui-scan --since: wrong matching (rc=$rc, missing report rc=$rc2, missing:$m, see $TMP/us5b.log)"
 fi
 
+US6="$TMP/ui-since-pair"; make_repo "$US6"; mkdir -p "$US6/src" "$US6/.ui-review"
+printf 'export const Q = () => (\n  <form>\n    <button>Submit</button>\n  </form>\n);\n' > "$US6/src/Q.tsx"
+git_t "$US6" add -A; git_t "$US6" commit -qm init
+"$FLOWKIT" ui-scan "$US6" > "$TMP/us6a.log" 2>&1
+s16="$(grep -oE 'UI-16-[0-9a-f]{6}' "$TMP/us6a.log")"
+printf '| Id | Severity | Where | What | Fix |\n|---|---|---|---|---|\n| UI-16-000000 | friction | src/Q.tsx:2-4 | old label | name it |\n| %s | friction | src/Q.tsx:3 | label | name it |\n' "$s16" > "$US6/.ui-review/r.md"
+"$FLOWKIT" ui-scan --since "$US6/.ui-review/r.md" "$US6" > "$TMP/us6b.log" 2>&1
+m="$(missing_lines "$TMP/us6b.log" 'fixed          UI-16-000000 (src/Q.tsx)' "still open     $s16" 'since: 1 fixed, 1 still open, 0 new')"
+if [[ -n "$s16" && -z "$m" ]] && ! grep -q 'renamed?' "$TMP/us6b.log"; then
+  ok "ui-scan --since: an id the report already lists is never a rename target; a line range in Where is stripped"
+else
+  nope "ui-scan --since: same-rule pair or line range mismatched (missing:$m, see $TMP/us6b.log)"
+fi
+
+"$FLOWKIT" ui-scan "$US6" --since > "$TMP/us6c.log" 2>&1; rc1=$?
+"$FLOWKIT" ui-scan --since --bogus "$US6" > "$TMP/us6d.log" 2>&1; rc2=$?
+"$FLOWKIT" ui-scan --bogus "$US6" > "$TMP/us6e.log" 2>&1; rc3=$?
+if [[ "$rc1" -eq 2 && "$rc2" -eq 2 && "$rc3" -eq 2 ]] && grep -q 'x ui-scan: --since needs a report path' "$TMP/us6c.log" \
+   && grep -q 'x ui-scan: --since needs a report path' "$TMP/us6d.log" && grep -q 'x ui-scan: unknown option: --bogus' "$TMP/us6e.log"; then
+  ok "ui-scan: --since without a path, --since followed by a flag, and an unknown flag all exit 2 with a message"
+else
+  nope "ui-scan: bad flags (rc $rc1/$rc2/$rc3, see $TMP/us6c.log $TMP/us6d.log $TMP/us6e.log)"
+fi
+
 CLEAN="$TMP/ui-scan-clean"
 make_repo "$CLEAN"
 printf 'export const A = () => <button className="focus-visible:ring-2">Save changes</button>;\n' > "$CLEAN/A.tsx"

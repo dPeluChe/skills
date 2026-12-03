@@ -49,11 +49,16 @@ _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%0
 # A UI- id gone from this run but with the same rule in the same file is likely renamed (the
 # id scheme can change between versions); R-, J- and DG- ids need the rendered or judgment pass.
 _ui_since() { # $1 report, $2 current hits, $3 hits dropped by ignore.md
-  local rep="$1" cur="$2" ign="$3" id where rule alt a claimed=$'\n' old=$'\n'
+  local rep="$1" cur="$2" ign="$3" id where rule alt a rows claimed=$'\n' old=$'\n'
   local nf=0 no=0 nn=0 nh=0
   echo "-- since $rep"
+  rows="$(awk -F'|' '/^[[:space:]]*\|/ {
+      id = $2; w = $4; gsub(/[`[:space:]]/, "", id); gsub(/`/, "", w)
+      sub(/^[[:space:]]+/, "", w); sub(/[[:space:]].*$/, "", w); sub(/:[0-9]+(-[0-9]+)?$/, "", w)
+      if (id ~ /^(UI-[0-9][0-9]-[0-9a-f]+|R-|J-|DG-)/) print id "\t" w }' "$rep")"
+  while IFS=$'\t' read -r id _; do old+="$id"$'\n'; done <<<"$rows"
   while IFS=$'\t' read -r id where; do
-    old+="$id"$'\n'
+    [[ -z "$id" ]] && continue
     case "$id" in
       UI-[0-9][0-9]-*) ;;
       *) echo "  check by hand  $id ${where:+($where)}"; nh=$((nh + 1)); continue ;;
@@ -61,16 +66,16 @@ _ui_since() { # $1 report, $2 current hits, $3 hits dropped by ignore.md
     if [[ "$cur" == *$'\n'"$id"$'\t'* ]]; then echo "  still open     $id"; no=$((no + 1)); continue; fi
     if [[ "$ign" == *$'\n'"$id"$'\t'* ]]; then echo "  accepted       $id (listed in .ui-review/ignore.md)"; continue; fi
     rule="${id%-*}"
-    alt="$(printf '%s' "$cur" | awk -F'\t' -v r="$rule-" -v f="$where" 'index($1, r) == 1 && $2 == f { print $1 }' | tr '\n' ' ')"
+    # an id the report already lists, or one claimed by an earlier rename, is not a rename target
+    alt="$(printf '%s' "$cur" | UI_SKIP="$old$claimed" awk -F'\t' -v r="$rule-" -v f="$where" \
+      'BEGIN { n = split(ENVIRON["UI_SKIP"], s, "\n"); for (i = 1; i <= n; i++) if (s[i] != "") taken[s[i]] = 1 }
+       index($1, r) == 1 && $2 == f && !($1 in taken) { print $1 }' | tr '\n' ' ')"
     if [[ -n "$where" && -n "$alt" ]]; then
       echo "  renamed?       $id -> ${alt% } (same rule, same file: read the line to confirm)"
       for a in $alt; do claimed+="$a"$'\n'; done; no=$((no + 1)); continue
     fi
     echo "  fixed          $id ${where:+($where)}"; nf=$((nf + 1))
-  done < <(awk -F'|' '/^[[:space:]]*\|/ {
-      id = $2; w = $4; gsub(/[`[:space:]]/, "", id); gsub(/`/, "", w)
-      sub(/^[[:space:]]+/, "", w); sub(/[[:space:]].*$/, "", w); sub(/:[0-9]+$/, "", w)
-      if (id ~ /^(UI-[0-9][0-9]-[0-9a-f]+|R-|J-|DG-)/) print id "\t" w }' "$rep")
+  done <<<"$rows"
   while IFS=$'\t' read -r id where; do
     [[ -z "$id" || "$old" == *$'\n'"$id"$'\n'* || "$claimed" == *$'\n'"$id"$'\n'* ]] && continue
     echo "  new            $id ($where)"; nn=$((nn + 1))
