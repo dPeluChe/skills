@@ -20,6 +20,8 @@ flowkit_version() { # prints "flowkit <VERSION> (<short sha>)"
 }
 
 REMOTE_URL="${REMOTE_URL:-https://github.com/dPeluChe/skills}"
+# offline fallback for hooks-v* tags (the remote is asked first); the suite points it at its offline remote
+HOOKS_TAG_SRC="${HOOKS_TAG_SRC:-$REPO_DIR}"
 MIN_LEFTHOOK="$(sed -n 's/^min_version:[[:space:]]*//p' "$REPO_DIR/hooks/lefthook-base.yml" 2>/dev/null)"
 MIN_LEFTHOOK="${MIN_LEFTHOOK:-2.0.5}"
 MIN_GITLEAKS="8.19"   # 'gitleaks git' needs it

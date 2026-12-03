@@ -20,19 +20,77 @@ check_tool_versions() {
   [[ "$missing" == 0 ]] || die "missing/outdated tools -- install them and re-run"
 }
 
+# The remote decides: a tag only in the local clone would pin a ref consumers
+# cannot fetch. Loaded once per run (a workspace wires many repos).
+load_hooks_tags() { # sets HOOKS_TAGS (newest first) and HOOKS_LATEST; local clone only offline
+  [[ -n "${HOOKS_TAGS_LOADED:-}" ]] && return 0
+  local out
+  if out="$(git ls-remote --tags --refs --sort=-v:refname "$REMOTE_URL" 'hooks-v*' 2>/dev/null)"; then
+    HOOKS_TAGS="$(printf '%s\n' "$out" | sed -n 's|.*refs/tags/||p')"
+  else
+    HOOKS_TAGS="$(git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null)"
+  fi
+  HOOKS_LATEST="$(printf '%s\n' "$HOOKS_TAGS" | head -1)"
+  HOOKS_TAGS_LOADED=1
+}
+
+hooks_tag_exists() { # $1 = tag
+  load_hooks_tags
+  printf '%s\n' "$HOOKS_TAGS" | grep -qxF -- "$1"
+}
+
+# One definition of "our remotes item": git_url equal to $REMOTE_URL once a
+# trailing / or .git is dropped on both sides.
+FK_AWK_NORM='function norm(u) { sub(/\/+$/, "", u); sub(/\.git$/, "", u); sub(/\/+$/, "", u); return u }'
+
+remote_key() { # $REMOTE_URL normalized; a substring of any spelling of it
+  printf '%s\n' "$REMOTE_URL" | awk "$FK_AWK_NORM"' { print norm($0) }'
+}
+
+pinned_ref_awk() { # $1 = get|set, $2 = config file, $3 = new ref (set)
+  awk -v mode="$1" -v url="$REMOTE_URL" -v ref="${3:-}" "$FK_AWK_NORM"'
+    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); sub(/[ \t]+$/, "", s); gsub(/["\047]/, "", s); return s }
+    BEGIN { url = norm(url) }
+    /^[^ \t#-]/ { if (inside && mode == "get") exit; inside = 0 }
+    /^[ \t]*-?[ \t]*git_url:/ { if (inside && mode == "get") exit; inside = (norm(val($0)) == url); if (inside) found = 1 }
+    inside && !done && /^[ \t]*ref:/ {
+      done = 1
+      if (mode == "get") { print val($0); exit }
+      match($0, /^[ \t]*/); print substr($0, 1, RLENGTH) "ref: " ref; next
+    }
+    mode == "set" { print }
+    END { if (mode == "get") { if (found && !done) print "(default)" } else exit done ? 0 : 1 }
+  ' "$2"
+}
+
+# Prints the ref: of our remotes item, "(default)" when it has none, nothing
+# when the file has no such item.
+cfg_pinned_ref() { pinned_ref_awk get "$1"; }
+
+set_pinned_ref() { # $1 = config file, $2 = new ref; rewrites only our item's ref: line
+  local tmp
+  tmp="$(mktemp)"
+  pinned_ref_awk set "$1" "$2" > "$tmp" || { rm -f "$tmp"; return 1; }
+  cat "$tmp" > "$1"; rm -f "$tmp"
+}
+
 write_remotes_config() { # $1 = destination yml path
+  local ref
+  load_hooks_tags
+  ref="${HOOKS_LATEST:-main}"
   cat > "$1" <<EOF
 # Managed by dPeluChe/skills scripts/install.sh --repo.
-# Central hooks live in that repo (hooks/lefthook-base.yml); lefthook
-# refetches them at most once a day.
+# ref is a hooks-v* tag so a merge reaches no repo until promoted: docs/GUIDES/HOOKS.md there.
 remotes:
   - git_url: $REMOTE_URL
-    ref: main
+    ref: $ref
     refetch_frequency: 24h
     configs:
       - hooks/lefthook-base.yml
 EOF
-  note "-> wrote $(basename "$1")"
+  note "-> wrote $(basename "$1") (hooks pinned to $ref)"
+  [[ "$ref" == main ]] && note "-> no hooks-v* tag published yet: pinned to main until one exists (then: flowkit upgrade --repin)"
+  return 0
 }
 
 ensure_global_gitignore() { # team mode: lefthook-local.yml must be globally ignored
@@ -172,16 +230,20 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
   else
     cfg_file="$target/lefthook.yml"
   fi
-  if [[ -f "$cfg_file" ]] && ! grep -qF "$REMOTE_URL" "$cfg_file"; then
+  if [[ -f "$cfg_file" ]] && ! grep -qF "$(remote_key)" "$cfg_file"; then
     bad "$(basename "$cfg_file") exists and does not reference $REMOTE_URL -- merge this snippet manually:"
     echo "  remotes:"
     echo "    - git_url: $REMOTE_URL"
-    echo "      ref: main"
+    load_hooks_tags
+    echo "      ref: ${HOOKS_LATEST:-main}"
     echo "      refetch_frequency: 24h"
     echo "      configs: [hooks/lefthook-base.yml]"
   elif [[ -f "$cfg_file" ]]; then
     # already wired: keep the file, it may hold the repo's own migrated jobs
     note "-> $(basename "$cfg_file") already references the central hooks -- left as is"
+    # report only: these locals shadow the upgrade globals for this one call
+    local REPIN=0 UPGRADE_PENDING=0
+    report_hooks_pin "$target" "$(basename "$cfg_file")"
   else
     write_remotes_config "$cfg_file"
   fi

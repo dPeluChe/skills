@@ -4,8 +4,9 @@
 
 ## Hooks (lefthook + gitleaks)
 
-Centralized git hooks served FROM this repo via lefthook `remotes` (refetched at most every
-24h): every wired repo gets the same pre-commit/pre-push checks without copying config.
+Centralized git hooks served FROM this repo via lefthook `remotes`, pinned to a release tag:
+every wired repo gets the same pre-commit/pre-push checks without copying config, and a merge
+to `main` reaches nobody until it is promoted.
 
 ```bash
 flowkit hooks [--team] [--include-parent]   # from inside the target repo (wires $PWD)
@@ -156,13 +157,37 @@ delegate to `$(git rev-parse --git-dir)/hooks/<hook>`): the installer verifies p
 and pre-push wrappers and installs the lefthook stubs into the repo's local `.git/hooks`,
 where the chain picks them up. Missing wrappers fail the install with the culprit named.
 
+### Pinning and promotion
+
+`flowkit hooks` writes `ref:` as the newest `hooks-v*` tag on the remote
+(`git ls-remote --tags --refs --sort=-v:refname`), never a moving branch. A tag that exists only
+in your local clone is never pinned; the local clone's tags are used only when the remote cannot
+be reached. Before the first tag exists it writes `ref: main` and prints one line saying so;
+`flowkit upgrade --repin` moves it once a tag lands. Our remotes item is the one whose `git_url`
+is this repo, with or without a trailing `/` or `.git`.
+
+Promoting a hooks change:
+
+1. The PR that changes `hooks/` or `.lefthook/` merges to `main`. This repo's own
+   `lefthook.yml` extends `hooks/lefthook-base.yml` from its working tree, so that PR already
+   ran the changed hooks on its own commits.
+2. The owner tags the merge commit `hooks-vX.Y.Z` and pushes the tag. Nothing moves yet.
+3. In each consumer repo, `flowkit upgrade` fetches the tags and reports the pin
+   (`hooks pinned to hooks-v0.1.0, latest is hooks-v0.2.0`, exit 1). `flowkit upgrade --repin`
+   rewrites only the `ref:` line of our remotes item and refreshes the lefthook cache; commit
+   the file if it is tracked. A rerun at the latest tag changes nothing, and a pin newer than
+   the tag list does not have is never moved down.
+
+Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
+`flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
+
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many
 commits your clone sits behind `origin/main`: exit 0 all fresh, 1 something pending. It
 never pulls for you; when behind it suggests `git pull && make install`. Run from inside a
-**wired** repo, it additionally runs `lefthook install` there to refresh that repo's remotes
-cache ("remotes refreshed") so a just-merged hooks change lands now instead of after the 24h
-refetch window.
+**wired** repo, it additionally reports that repo's hooks pin against the latest `hooks-v*`
+tag (`--repin` moves it, see above) and runs `lefthook install` there to refresh the remotes
+cache ("remotes refreshed") so a new pin lands now instead of after the 24h refetch window.
 
 Four layers, increasing cost:
 

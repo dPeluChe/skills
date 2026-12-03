@@ -46,7 +46,7 @@ run_unhook() {
     [[ -f "$f" ]] || continue
     if git -C "$target" ls-files --error-unmatch "$base" >/dev/null 2>&1; then
       note "! $base is tracked (project-owned) -- left in place"
-    elif grep -qF "$REMOTE_URL" "$f"; then
+    elif grep -qF "$(remote_key)" "$f"; then
       rm -f "$f"
       removed+=("our config|$f")
     else
@@ -315,6 +315,34 @@ report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may l
   fi
 }
 
+report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the pin
+  local root="$1" cfg="$2" name cur latest
+  name="$(basename "$root")"
+  cur="$(cfg_pinned_ref "$root/$cfg")"
+  [[ -n "$cur" ]] || return 0
+  load_hooks_tags
+  latest="$HOOKS_LATEST"
+  if [[ -z "$latest" ]]; then
+    echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
+  elif [[ "$cur" == "$latest" ]]; then
+    echo "ok $name: hooks pinned to $latest (latest)"
+  elif [[ "$cur" == hooks-v* ]] && ! hooks_tag_exists "$cur"; then
+    # never repin downward on a tag list that does not know the current pin
+    echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
+    UPGRADE_PENDING=1
+  elif [[ "$REPIN" == 1 ]]; then
+    if set_pinned_ref "$root/$cfg" "$latest"; then
+      echo "ok $name: hooks repinned $cur -> $latest in $cfg (commit it if the file is tracked)"
+    else
+      echo "x $name: no ref: line under our remotes item in $cfg -- set ref: $latest by hand"
+      UPGRADE_PENDING=1
+    fi
+  else
+    echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
+    UPGRADE_PENDING=1
+  fi
+}
+
 run_upgrade() {
   BREW_OUTDATED=""
   if command -v brew >/dev/null 2>&1; then
@@ -323,13 +351,30 @@ run_upgrade() {
   report_tool_upgrade lefthook "$MIN_LEFTHOOK"
   report_tool_upgrade gitleaks "$MIN_GITLEAKS"
 
-  # standing inside a WIRED repo: refresh that repo's lefthook remotes cache so
-  # a just-merged hooks change lands now instead of after the 24h refetch window
-  local cwd_root="" cwd_gitdir
+  # this skills clone vs its public remote -- report only, never pull. It runs
+  # first: the fetch also brings the hooks-v* tags the pin report compares to
+  local behind
+  if git -C "$REPO_DIR" fetch --quiet --tags origin 2>/dev/null; then
+    behind="$(git -C "$REPO_DIR" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
+    if [[ "$behind" == "0" ]]; then
+      echo "ok skills repo: up to date with origin/main"
+    else
+      echo "! skills repo: $behind commit(s) behind origin/main -- run: git pull && make install"
+      UPGRADE_PENDING=1
+    fi
+  else
+    echo "x skills repo: could not fetch origin -- check network/remote"
+    UPGRADE_PENDING=1
+  fi
+
+  # standing inside a WIRED repo: report the hooks pin, then refresh the remotes
+  # cache so a repin (or a just-merged change on a main pin) lands now, not in 24h
+  local cwd_root="" cwd_gitdir cwd_cfg=""
   cwd_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
-     && lefthook_cfg_file "$cwd_root" >/dev/null; then
+     && cwd_cfg="$(lefthook_cfg_file "$cwd_root")"; then
+    report_hooks_pin "$cwd_root" "$cwd_cfg"
     cwd_gitdir="$(git -C "$cwd_root" rev-parse --absolute-git-dir)"
     # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
     # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin
@@ -346,20 +391,8 @@ run_upgrade() {
       echo "x $(basename "$cwd_root"): lefthook install failed -- remotes NOT refreshed"
       UPGRADE_PENDING=1
     fi
-  fi
-
-  # this skills clone vs its public remote -- report only, never pull
-  local behind
-  if git -C "$REPO_DIR" fetch --quiet origin 2>/dev/null; then
-    behind="$(git -C "$REPO_DIR" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
-    if [[ "$behind" == "0" ]]; then
-      echo "ok skills repo: up to date with origin/main"
-    else
-      echo "! skills repo: $behind commit(s) behind origin/main -- run: git pull && make install"
-      UPGRADE_PENDING=1
-    fi
-  else
-    echo "x skills repo: could not fetch origin -- check network/remote"
+  elif [[ "$REPIN" == 1 ]]; then
+    echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move"
     UPGRADE_PENDING=1
   fi
 

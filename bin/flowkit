@@ -41,6 +41,7 @@ Usage: flowkit <subcommand>
   unhook     clean removal from $PWD: lefthook stubs, OUR config files, OUR exclude entries
   upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 if pending);
              inside a wired repo it also refreshes that repo's lefthook remotes cache
+             and reports its hooks pin; --repin moves it (docs/GUIDES/HOOKS.md)
   lint-health [path]  audit a JS/TS/React repo's lint gate for false greens: blanket
              eslint-disable, rules turned off in config, unreasoned/ignored source (advisory, exit 0)
              --measure '<rule>' [--list]: force <rule> on (no config change) + count what
