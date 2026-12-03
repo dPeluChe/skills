@@ -193,12 +193,11 @@ merge_harness_settings() { # merge (or, in check mode, audit) the 2 guard entrie
 import json, os, shutil, sys
 
 path, mode = sys.argv[1], sys.argv[2]
+# (matcher, command, older matchers an install may still carry: migrated in place)
 wanted = [
-    ("Bash", "$HOME/.agents/hooks-harness/git-guard.sh"),
-    ("Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh"),
+    ("Bash", "$HOME/.agents/hooks-harness/git-guard.sh", set()),
+    ("Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh", {"Edit|Write"}),
 ]
-# older installs registered secret-guard on a narrower matcher: widen that entry in place
-LEGACY = {"Edit|Write"}
 
 data = {}
 if os.path.exists(path):
@@ -211,11 +210,11 @@ if os.path.exists(path):
 
 pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
 added, present = [], []
-for matcher, cmd in wanted:
+for matcher, cmd, olds in wanted:
     entry = next((e for e in pre if e.get("matcher") == matcher), None)
-    old = next((e for e in pre if e.get("matcher") in LEGACY
+    old = next((e for e in pre if e.get("matcher") in olds
                 and any(h.get("command") == cmd for h in e.get("hooks", []))), None)
-    if entry is None and old is not None and "secret-guard" in cmd:
+    if entry is None and old is not None:
         added.append(f"{matcher} -> {cmd} (was {old['matcher']})")
         if mode != "check":
             old["matcher"] = matcher

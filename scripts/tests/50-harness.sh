@@ -60,6 +60,7 @@ if [[ -x "$GG" ]]; then
     "git push origin ':old-branch'"
     "git push -ud origin old-branch"
     "git branch --force --delete feature-x"
+    "git branch -df feature-x"
   )
   gg_bad=0
   for cmd in "${GG_BLOCK[@]}"; do
@@ -98,6 +99,7 @@ if [[ -x "$GG" ]]; then
     "git branch -d a && git branch -f b main"
     "gh pr create --body \"never run git -c core.hooksPath=/dev/null commit\""
     "git config get core.hooksPath"
+    "gh pr create --body 'run git checkout -f now'"
     "ls -la"
     "npm run build --force"
   )

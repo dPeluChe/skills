@@ -32,13 +32,6 @@ with open(sys.argv[1], "w") as f:
 print(ti.get("file_path") or ti.get("notebook_path") or "")
 ' "$TMP_CONTENT" 2>/dev/null || true)"
 
-if [[ -z "$FILE_PATH" && ! -s "$TMP_CONTENT" ]] && command -v jq >/dev/null 2>&1; then
-  FILE_PATH="$(printf '%s' "$RAW" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null || true)"
-  printf '%s' "$RAW" \
-    | jq -r '[.tool_input.content // empty, .tool_input.new_string // empty, .tool_input.new_source // empty, ((.tool_input.edits // [])[] | .new_string // empty)] | map(select(. != "")) | join("\n")' \
-    > "$TMP_CONTENT" 2>/dev/null || true
-fi
-
 # ── .env* targets: never written by agents ─────────────────────────────────
 base="$(basename "${FILE_PATH:-x}")"
 case "$base" in

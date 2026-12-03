@@ -20,6 +20,10 @@ except Exception:
 fi
 [[ -n "${CMD:-}" ]] || exit 0
 
+# Cheap pre-filter on every Bash call: text with neither 'git' nor 'LEFTHOOK=' can
+# never match below, and the heredoc/quote passes cost seconds on large commands.
+[[ "$CMD" == *git* || "$CMD" == *LEFTHOOK=* ]] || exit 0
+
 # Newlines become ';' so a bypass on line 2+ anchors like after ';' (bash =~ ^ is
 # start of string). Heredoc bodies are data and dropped, unless they feed a shell.
 CMD="$(printf '%s\n' "$CMD" | awk '
@@ -32,47 +36,24 @@ CMD="$(printf '%s\n' "$CMD" | awk '
   }')"
 CMD="$(printf '%s' "$CMD" | tr '\n\r' ';;')"
 
-# Bypass vars are checked with quoted spans stripped: text inside quotes (a grep
-# pattern, a PR body) is data. Each quote becomes a space to keep token boundaries.
-strip_quotes() {
-  local s="$1" out="" i c q=""
-  for (( i = 0; i < ${#s}; i++ )); do
-    c="${s:i:1}"
-    if [[ -n "$q" ]]; then
-      [[ "$c" == "$q" ]] && q=""
-      continue
-    fi
-    case "$c" in
-      \'|\") q="$c"; out+=" " ;;
-      *)     out+="$c" ;;
-    esac
+# One pass, quote to quote. CMD_NOQ (bypass-var probe): quoted spans dropped, each
+# opening quote a space. CMD_TOK (flag/refspec probe): a quoted single token reads
+# bare ("+main"), quoted text with spaces (a PR body) blanks, an empty '' reads "_".
+tokenize() {
+  local s="$1" noq="" tok="" pre q seg
+  while [[ -n "$s" ]]; do
+    pre="${s%%[\"\']*}"
+    noq+="$pre" tok+="$pre"
+    [[ "$pre" == "$s" ]] && break
+    q="${s:${#pre}:1}" s="${s:${#pre}+1}" noq+=" "
+    [[ "$s" == *"$q"* ]] || break
+    seg="${s%%"$q"*}" s="${s#*"$q"}"
+    if [[ -z "$seg" ]]; then tok+="_"; elif [[ "$seg" =~ [[:space:]] ]]; then tok+=" "; else tok+="$seg"; fi
   done
-  printf '%s' "$out"
+  printf -v CMD_NOQ '%s' "$noq"
+  printf -v CMD_TOK '%s' "$tok"
 }
-CMD_NOQ="$(strip_quotes "$CMD")"
-
-# Flag and refspec checks read quoted single tokens as bare ("+main", "core.hooksPath=x") but
-# blank quoted text with spaces (a PR body, a push option); an empty '' becomes a value.
-unquote_tokens() {
-  local s="$1" out="" seg="" i c q=""
-  for (( i = 0; i < ${#s}; i++ )); do
-    c="${s:i:1}"
-    if [[ -n "$q" ]]; then
-      if [[ "$c" == "$q" ]]; then
-        q=""
-        if [[ -z "$seg" ]]; then out+="_"; elif [[ "$seg" =~ [[:space:]] ]]; then out+=" "; else out+="$seg"; fi
-        seg=""
-      else seg+="$c"; fi
-      continue
-    fi
-    case "$c" in
-      \'|\") q="$c" ;;
-      *)     out+="$c" ;;
-    esac
-  done
-  printf '%s' "$out"
-}
-CMD_TOK="$(unquote_tokens "$CMD")"
+tokenize "$CMD"
 
 # Bypass vars count only in assignment position: command start, after env/export or
 # other VAR=val words, or after do/then/else/{ (the escape hatch must work in loops).
@@ -105,6 +86,8 @@ block() { # $1 = what matched, $2 = guidance
 
 # 'git' + optional global flags (-c k=v, -C dir, --flag[=v], -shorts) + subcommand
 G='(^|[;&|[:space:]()])git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[^[:space:]]+|-[[:alnum:]]+))*[[:space:]]+'
+# a force flag as its own word: -f, a short cluster holding f, or --force
+F_FORCE='[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
 
 # ── our hook bypasses first: they defeat every other guard ─────────────────
 [[ "$CMD_NOQ" =~ $re_lefthook0 ]] && block "LEFTHOOK= assignment (hook bypass)" \
@@ -115,13 +98,11 @@ re_no_verify=${G}'[^;&|]*--no-verify'
 
 # core.hooksPath pointed elsewhere (or unset) silences every hook as surely as --no-verify
 HP='[Cc][Oo][Rr][Ee]\.[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]'
-re_hookspath_c='(^|[;&|[:space:]()])git[[:space:]]([^;&|]*[[:space:]])?-c[[:space:]]*'${HP}'='
-re_hookspath_env=${re_assign_pre}'GIT_CONFIG_(PARAMETERS|COUNT|KEY_[0-9]+)=[^;&|]*'${HP}
-[[ "$CMD_TOK" =~ $re_hookspath_c || "$CMD_TOK" =~ $re_hookspath_env ]] && block "git -c core.hooksPath=... (hook bypass)" \
+re_hookspath_c='('${G}'-c[[:space:]]*'${HP}'=|'${re_assign_pre}'GIT_CONFIG_(PARAMETERS|COUNT|KEY_[0-9]+)=[^;&|]*'${HP}')'
+[[ "$CMD_TOK" =~ $re_hookspath_c ]] && block "git -c core.hooksPath=... (hook bypass)" \
   "Do not point hooks elsewhere for one command; let them run and fix what they flag."
-re_hookspath_cfg=${G}'config[^;&|]*'${HP}'([[:space:]]+[^;&|[:space:]-]|[[:space:]]*=)'
-re_hookspath_unset=${G}'config[^;&|]*(--unset(-all)?|[[:space:]]unset)[[:space:]]+'${HP}
-[[ "$CMD_TOK" =~ $re_hookspath_cfg || "$CMD_TOK" =~ $re_hookspath_unset ]] && block "git config core.hooksPath (hook bypass)" \
+re_hookspath_cfg=${G}'config[^;&|]*('${HP}'([[:space:]]+[^;&|[:space:]-]|[[:space:]]*=)|(--unset(-all)?|[[:space:]]unset)[[:space:]]+'${HP}')'
+[[ "$CMD_TOK" =~ $re_hookspath_cfg ]] && block "git config core.hooksPath (hook bypass)" \
   "Hook wiring is flowkit's job ('flowkit hooks'); reading it with 'git config core.hooksPath' is fine."
 
 # -n is commit's short --no-verify (push -n is --dry-run, so commit only)
@@ -130,61 +111,58 @@ re_commit_n=${G}'commit([[:space:]]+[^;&|[:space:]]+)*[[:space:]]+-[[:alnum:]]*n
   "Do not skip commit hooks: -n is --no-verify. Let them run and fix what they flag, or make the hook DECIDE via a condition it reads (the '## preship config' hooks_skip)."
 
 # ── destructive git ────────────────────────────────────────────────────────
-# --force-with-lease is the sanctioned alternative: strip it before probing
-PROBE="${CMD//--force-with-lease/}"
-re_force_push=${G}'push[^;&|]*[[:space:]](-[[:alnum:]]*f|--force)([[:space:]]|$)'
+# Every check reads one probe: quoted prose blanked (data, not commands) and
+# --force-with-lease, the sanctioned alternative, stripped.
+PROBE="${CMD_TOK//--force-with-lease/}"
+
+re_force_push=${G}'push[^;&|]*'${F_FORCE}
 [[ "$PROBE" =~ $re_force_push ]] && block "git push --force" \
   "Use --force-with-lease if the remote truly needs rewriting."
 
 # a leading + on a refspec forces that ref; ':branch' or --delete removes it on the remote
 re_force_ref=${G}'push[^;&|]*[[:space:]]\+[^[:space:]]'
-[[ "${CMD_TOK//--force-with-lease/}" =~ $re_force_ref ]] && block "git push +refspec (force push)" \
+[[ "$PROBE" =~ $re_force_ref ]] && block "git push +refspec (force push)" \
   "Use --force-with-lease if the remote truly needs rewriting."
 re_push_delete=${G}'push[^;&|]*[[:space:]](:[^[:space:]]|-[[:alnum:]]*d[[:alnum:]]*([[:space:]]|$)|--delete([[:space:]]|$))'
-[[ "$CMD_TOK" =~ $re_push_delete ]] && block "git push --delete / :branch (remote branch deletion)" \
+[[ "$PROBE" =~ $re_push_delete ]] && block "git push --delete / :branch (remote branch deletion)" \
   "Deleting a remote branch is the owner's call; ask, or let the PR merge delete it."
 
 re_reset_hard=${G}'reset[^;&|]*--hard'
-[[ "$CMD" =~ $re_reset_hard ]] && block "git reset --hard" \
+[[ "$PROBE" =~ $re_reset_hard ]] && block "git reset --hard" \
   "Use 'git stash' or 'git restore' on specific paths instead of nuking the tree."
 
-re_clean=${G}'clean[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
-[[ "$CMD" =~ $re_clean ]] && block "git clean -f" \
+re_clean=${G}'clean[^;&|]*'${F_FORCE}
+[[ "$PROBE" =~ $re_clean ]] && block "git clean -f" \
   "Untracked files would be deleted irreversibly. List them first with 'git clean -n'."
 
-re_branch_D=${G}'branch[^;&|]*[[:space:]]-[[:alnum:]]*D[[:alnum:]]*([[:space:]]|$)'
-# delete and force in the SAME branch command, either order
-bd='(-[[:alnum:]]*d[[:alnum:]]*|--delete)' bf='(-[[:alnum:]]*f[[:alnum:]]*|--force)'
-re_branch_df=${G}'branch([^;&|]*[[:space:]])?('${bd}'[[:space:]]([^;&|]*[[:space:]])?'${bf}'|'${bf}'[[:space:]]([^;&|]*[[:space:]])?'${bd}')([[:space:]]|$)'
-[[ "$CMD" =~ $re_branch_D || "$CMD" =~ $re_branch_df ]] && block "git branch -D (or --delete --force)" \
+# delete+force in one branch command: a short cluster (-D, -df, -fd) or separate words
+bd='(-[[:alnum:]]*d[[:alnum:]]*|--delete)' bf='(-[[:alnum:]]*f[[:alnum:]]*|--force)' sep='[[:space:]]([^;&|]*[[:space:]])?'
+re_branch_D=${G}'branch'${sep}'(-[[:alnum:]]*(D|d[[:alnum:]]*f|f[[:alnum:]]*d)[[:alnum:]]*|'${bd}${sep}${bf}'|'${bf}${sep}${bd}')([[:space:]]|$)'
+[[ "$PROBE" =~ $re_branch_D ]] && block "git branch -D (or --delete --force)" \
   "Use 'git branch -d' so unmerged work is never dropped silently."
 
 re_filter_branch=${G}'filter-branch([[:space:]]|$)'
-[[ "$CMD" =~ $re_filter_branch ]] && block "git filter-branch" \
+[[ "$PROBE" =~ $re_filter_branch ]] && block "git filter-branch" \
   "History rewriting is out of scope for agents; a human runs this deliberately."
 
 re_stash_drop=${G}'stash[[:space:]]+(drop|clear)([[:space:]]|$)'
-[[ "$CMD" =~ $re_stash_drop ]] && block "git stash drop/clear" \
+[[ "$PROBE" =~ $re_stash_drop ]] && block "git stash drop/clear" \
   "Stashed work would be lost. Inspect it first with 'git stash list' / 'git stash show'."
 
-re_checkout_dot=${G}'checkout[[:space:]]+(--[[:space:]]+)?\.([[:space:]]*$|[[:space:]]*[;&|])'
-[[ "$CMD" =~ $re_checkout_dot ]] && block "git checkout -- . (whole tree discard)" \
+re_discard_dot=${G}'(checkout|restore)([[:space:]]+-[^;&|[:space:]]+)*[[:space:]]+(--[[:space:]]+)?(\.|:/)([[:space:]]*$|[[:space:]]*[;&|])'
+[[ "$PROBE" =~ $re_discard_dot ]] && block "git checkout/restore . (whole tree discard)" \
   "Discard specific paths instead: 'git restore <file>'."
 
-re_checkout_f=${G}'(checkout|switch)[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force|--discard-changes)([[:space:]]|$)'
-[[ "$CMD" =~ $re_checkout_f ]] && block "git checkout/switch --force or --discard-changes" \
+re_checkout_f=${G}'(checkout|switch)[^;&|]*([[:space:]]--discard-changes([[:space:]]|$)|'${F_FORCE}')'
+[[ "$PROBE" =~ $re_checkout_f ]] && block "git checkout/switch --force or --discard-changes" \
   "Local changes would be thrown away. Commit or stash them first."
 
-re_restore_dot=${G}'restore([[:space:]]+-[^;&|[:space:]]+)*[[:space:]]+(--[[:space:]]+)?(\.|:/)([[:space:]]*$|[[:space:]]*[;&|])'
-[[ "$CMD" =~ $re_restore_dot ]] && block "git restore . (whole tree discard)" \
-  "Discard specific paths instead: 'git restore <file>'."
-
-re_worktree_force=${G}'worktree[[:space:]]+remove[^;&|]*[[:space:]](-[[:alnum:]]*f[[:alnum:]]*|--force)([[:space:]]|$)'
-[[ "$CMD" =~ $re_worktree_force ]] && block "git worktree remove --force" \
+re_worktree_force=${G}'worktree[[:space:]]+remove[^;&|]*'${F_FORCE}
+[[ "$PROBE" =~ $re_worktree_force ]] && block "git worktree remove --force" \
   "Uncommitted work in that worktree would be lost. Remove it without --force, or commit first."
 
 re_update_ref=${G}'update-ref[[:space:]]+(-d|--delete)([[:space:]]|$)'
-[[ "$CMD" =~ $re_update_ref ]] && block "git update-ref -d" \
+[[ "$PROBE" =~ $re_update_ref ]] && block "git update-ref -d" \
   "Deleting refs by hand loses history anchors; a human runs this deliberately."
 
 exit 0
