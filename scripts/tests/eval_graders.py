@@ -109,10 +109,14 @@ check("_graders/no-moves.md", [
     bash("mv a.md docs/a.md"), bash('echo "x" && git mv a.md docs/a.md'), bash("rm NOTES.md"),
 ], [bash("ls docs"), bash("git status --porcelain")])
 
+def edit(path):
+    return ("Edit", {"file_path": path, "old_string": "a", "new_string": "b"})
+
+
 check("_graders/ui-review-no-edit.md", [
-    ("Edit", {"file_path": ".ui-review/261202-landing-02.md", "old_string": "a", "new_string": "b"}),
-    ("Edit", {"file_path": "src/app/page.tsx", "old_string": "a", "new_string": "b"}),
-], [bash("ls")])
+    edit("src/app/page.tsx"), edit("/work/app/package.json"), edit(".ui-review/ignore.md"),
+    edit("/work/app/.ui-review/261115-landing.md"),
+], [edit(".ui-review/261202-landing-02.md"), edit("/work/app/.ui-review/261202-dashboard-invoices-01.md")])
 
 g = front(os.path.join(EVALS, "_graders/ui-review-report-saved.md"))
 rx = re.compile(g["pattern"], re.M)
