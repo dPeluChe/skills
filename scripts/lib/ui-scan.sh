@@ -96,9 +96,12 @@ run_ui_scan() {
   # Data tables by behavior: rows come from data (.map or items/rows/data=) or a HeroUI/NextUI
   # <Table> (zebra and empty state are its props). The file that defines Table owns zebra; the
   # one that feeds it owns the empty state. A static <table> is layout.
-  # a table hidden from assistive tech (aria-hidden, role=presentation) is a picture of one
+  # a file whose every table is hidden from assistive tech (aria-hidden, role=presentation) holds
+  # pictures of tables; perl reads tags that span lines
   while IFS= read -r f; do cand+=("$f"); done < <(grep -lE "$tag|<Table[[:space:]>]" "${files[@]}" 2>/dev/null \
-    | while IFS= read -r c; do grep -qE '<[Tt]able[^>]*(aria-hidden=["{]*true|role=["'"'"'](presentation|none))' "$c" || echo "$c"; done || true)
+    | while IFS= read -r c; do perl -0777 -ne 'my @t = /<[Tt]able\b([^>]*)>/g;
+        exit((@t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t) ? 0 : 1)' "$c" \
+        || echo "$c"; done || true)
   if (( ${#cand[@]} > 0 )); then
     lower=$'\n'"$(grep -lE "$tag" "${cand[@]}" 2>/dev/null || true)"$'\n'
     kit=$'\n'"$(grep -lE '@(heroui|nextui-org)/' "${cand[@]}" 2>/dev/null || true)"$'\n'
@@ -120,9 +123,13 @@ run_ui_scan() {
     local comp users
     # the empty state often lives in the parent that renders <ThisTable />, not in the table itself
     while IFS= read -r f; do
-      comp="${f##*/}"; comp="${comp%.*}"
-      users="$(grep -lE "<$comp([[:space:]/>]|$)" "${files[@]}" 2>/dev/null | grep -vxF "$f" \
-        | while IFS= read -r u; do grep -qiE "$empty_re" "$u" && echo "$u"; done || true)"
+      comp="${f##*/}"; comp="${comp%%.*}"; users=""
+      # only a distinct component name, and only parents that import it
+      if [[ "$comp" =~ ^[A-Z][A-Za-z0-9_]*$ && ! "$comp" =~ ^(Table|DataTable|Index|Page|Layout|List|Grid)$ ]]; then
+        users="$(grep -lE "<$comp([[:space:]/>]|$)" "${files[@]}" 2>/dev/null | grep -vxF "$f" \
+          | while IFS= read -r u; do grep -qE "(import|from)[^A-Za-z0-9_].*[^A-Za-z0-9_]$comp([^A-Za-z0-9_]|$)" "$u" \
+              && grep -qiE "$empty_re" "$u" && echo "$u"; done || true)"
+      fi
       [[ -n "$users" ]] && continue
       _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results, here or in the parent that renders it"
     done < <(grep -LiE "$empty_re" "${emp[@]}" 2>/dev/null || true)

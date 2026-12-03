@@ -272,3 +272,29 @@ git_t "$UP" add -A; git_t "$UP" commit -qm init
 if ! grep -qE 'UI-2[34]-.*(ModelConfigsTable|Compare)' "$TMP/us15.log"; then
   ok "ui-scan: empty state in the parent clears UI-24; an aria-hidden table is not a data table"
 else nope "ui-scan: parent empty state or decorative table (see $TMP/us15.log)"; fi
+
+# review: a generic Table.tsx is not cleared by an unrelated page's empty state; a multi-line
+# aria-hidden table is decorative; a file with a decorative and a data table keeps the data one
+UG="$TMP/ui-generic"; make_repo "$UG"; mkdir -p "$UG/src/orders"
+printf 'export const Orders = ({ rows }) => <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table>;\n' > "$UG/src/orders/Table.tsx"
+cat > "$UG/src/Users.tsx" <<'TSX'
+import { Table } from "@/components/ui/table";
+export const U = ({ rows }) => rows.length === 0 ? <EmptyState /> : <Table>{rows.map((r) => r.id)}</Table>;
+TSX
+cat > "$UG/src/Pitch.tsx" <<'TSX'
+const cells = ["A", "B"];
+export const Pitch = () => <table
+  aria-hidden="true"
+  className="opacity-60"><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>;
+TSX
+cat > "$UG/src/Mixed.tsx" <<'TSX'
+const cells = ["A"];
+export const Mixed = ({ rows }) => <div><table aria-hidden><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>
+  <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table></div>;
+TSX
+git_t "$UG" add -A; git_t "$UG" commit -qm init
+"$FLOWKIT" ui-scan "$UG" > "$TMP/us16.log" 2>&1
+if grep -q 'UI-24-.*orders/Table.tsx' "$TMP/us16.log" && grep -q 'UI-24-.*Mixed.tsx' "$TMP/us16.log" \
+   && ! grep -q 'Pitch.tsx' "$TMP/us16.log"; then
+  ok "ui-scan: generic Table.tsx keeps UI-24; multi-line aria-hidden table skipped; a real table next to a decorative one is checked"
+else nope "ui-scan: review cases (see $TMP/us16.log)"; fi
