@@ -7,3 +7,8 @@ run_seo_scan() { # $1 = repo or build dir
   command -v python3 >/dev/null 2>&1 || { echo "-- seo-scan: not run: needs python3"; return 2; }
   python3 -I "$SCRIPT_DIR/lib/seo_scan.py" "${1:-.}"
 }
+
+run_seo_live() { # $@ = url and options (seo_live.py --help)
+  command -v python3 >/dev/null 2>&1 || { echo "-- seo-live: not run: needs python3"; return 2; }
+  python3 -I "$SCRIPT_DIR/lib/seo_live.py" "$@"
+}

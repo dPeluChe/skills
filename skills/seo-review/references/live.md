@@ -1,5 +1,14 @@
 # Live checks (Step 2)
 
+Run `flowkit seo-live <url>`; if flowkit is missing, run the commands below. It runs the
+`L-` table with curl: GET only, 10 s per request, at most 5 redirects, 180 s in all, and
+prints `x L-NN-<hash> [severity] where: what`, notes and `-- not assessed` lines in the same
+format as `flowkit seo-scan`. Exit 0 clean, 1 findings, 2 not run (the URL did not answer
+200). Options: `--page /path` (the inner page for L-02 and L-07, default the first one the
+home links), `--noindex /path` (L-03), `--also <url>` (another host serving the build, L-04),
+`--from <url>` (an old domain or path that should redirect, L-01). It reads
+`.seo-review/ignore.md` from the directory it runs in.
+
 Only `curl`, no keys and no paid APIs. Every call is bounded so a slow host cannot hang the
 review, uses GET (some servers answer 405 to HEAD) and writes nothing but `/dev/null`.
 
@@ -70,6 +79,7 @@ code rows.
 - **Core Web Vitals**: good is LCP at or under 2.5 s, INP at or under 200 ms and CLS at or
   under 0.1, at the 75th percentile of real visits (web.dev/articles/vitals). Lighthouse in a
   lab has no INP; Total Blocking Time is its proxy. INP is an owner task: the Core Web Vitals
-  report in Search Console, or PageSpeed Insights with a key. When a Lighthouse JSON exists
-  (ui-review's run), read `largest-contentful-paint`, `cumulative-layout-shift` and
-  `total-blocking-time` from its audits and say they are lab numbers.
+  report in Search Console, or PageSpeed Insights with a key. When a Lighthouse JSON is saved in the
+  repo (ui-review's run, Lighthouse CI), `flowkit seo-scan` reads `largest-contentful-paint`,
+  `cumulative-layout-shift` and `total-blocking-time` from its audits, grades LCP and CLS
+  against these thresholds and prints them as lab numbers; quote that note.

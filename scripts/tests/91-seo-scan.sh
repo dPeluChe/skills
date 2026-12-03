@@ -153,3 +153,27 @@ done
 if grep -q 'note: SEO-01 2 noindex SPA shell(s)' "$TMP/ss15.log" && ! grep -qE 'same (title|description)|x SEO-13' "$TMP/ss15.log"; then
   ok "seo-scan: a noindex SPA shell on deep routes is kind noindex, not a duplicate page"
 else nope "seo-scan: noindex SPA shell (see $TMP/ss15.log)"; fi
+
+# scanner follow-ups (#181 #186 #187 #191): severity per finding, Bing AI preferences, hreflang
+# without x-default or to a foreign host, hashed assets, lab vitals from a Lighthouse JSON
+SF="$TMP/seo-followups"; mkdir -p "$SF/dist/es"
+hl='<link rel="alternate" hreflang="en" href="'$S'/"><link rel="alternate" hreflang="es" href="'$S'/es"><link rel="alternate" hreflang="fr" href="https://github.com/acme/site">'
+pg "$SF/dist/index.html" en "$S/" "$hl"'<meta name="bingbot" content="ai-training:disallow, ai-grounding:disallow"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"A","url":"'$S'/","logo":{"@type":"ImageObject","url":"'$S'/_astro/logo.Dk3j2xA9.png"}}</script>'
+pg "$SF/dist/es/index.html" es "$S/es" "$hl"
+printf '<!doctype html><html lang="en"><head><title>B</title><meta name="description" content="b"><link rel="canonical" href="%s/b"><meta property="og:title" content="t"><meta property="og:image" content="%s/assets/og-BxS3a9Qe.png"><link rel="alternate" hreflang="de" href="https://acme.de/"><link rel="alternate" hreflang="en" href="%s/b"></head><body><p>x</p></body></html>\n' "$S" "$S" "$S" > "$SF/dist/b.html"
+printf 'User-agent: *\nAllow: /\n\nUser-agent: __usage_ai-training\nDisallow: /\n' > "$SF/dist/robots.txt"
+printf '{"lighthouseVersion":"13.6.0","finalDisplayedUrl":"%s/","fetchTime":"2026-11-30T10:00:00Z","audits":{"largest-contentful-paint":{"numericValue":3100},"cumulative-layout-shift":{"numericValue":0.05},"total-blocking-time":{"numericValue":420}}}\n' "$S" > "$SF/lighthouse-mobile.json"
+"$FLOWKIT" seo-scan "$SF" > "$TMP/ss16.log" 2>&1
+m="$(missing_lines "$TMP/ss16.log" '[polish: structure] b.html: 0 <h1>' '[weakens] es/index.html: hreflang set en/es/fr has no x-default' \
+  "hreflang 'fr' points at github.com, not a language version" "note: SEO-07 b.html: hreflang 'de' points at acme.de: right only if" \
+  'JSON-LD logo https://e.example/_astro/logo.Dk3j2xA9.png is a hashed build asset' '[polish: sharing] b.html: og:image /assets/og-BxS3a9Qe.png is a hashed' \
+  'bingbot"> ai-training:disallow on 1 page(s) (index.html)' 'ai-grounding:disallow on 1 page(s) (index.html): the page does not inform Bing and Copilot' \
+  'note: SEO-09 robots.txt has a __usage_ai-training group (the whole site)' \
+  'LCP 3.1 s (over the 2.5 s good threshold), CLS 0.05 (good, at or under 0.1), TBT 420 ms (lab proxy for INP)' \
+  'not assessed: INP and field Core Web Vitals')"
+if [[ -z "$m" ]] && ! grep -qE 'is blocked|ui-review surfaces|x SEO-07.* index.html: hreflang set|reciprocity for index.html -> /acme' "$TMP/ss16.log"; then
+  ok "seo-scan: severity per finding, Bing AI metas and __usage_ai-training as notes, x-default, foreign hreflang host, hashed logo and og:image, lab vitals"
+else nope "seo-scan: follow-ups (missing:$m, see $TMP/ss16.log)"; fi
+if grep -q 'not assessed: Core Web Vitals (no Lighthouse JSON in the repo' "$TMP/ss1.log" && ! grep -q 'ui-review surfaces' "$TMP/ss1.log"; then
+  ok "seo-scan: no Lighthouse JSON leaves Core Web Vitals not assessed, pointing at live.md"
+else nope "seo-scan: vitals without a Lighthouse JSON (see $TMP/ss1.log)"; fi
