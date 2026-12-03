@@ -1,8 +1,8 @@
 name: ci
 
-# Runs the hook suite on macOS, the platform flowkit targets; it also passes on Ubuntu
-# (Linux job pending, docs/TASK_TODO.md). Network-free: 00-helpers.sh points lefthook
-# `remotes` at a local git_url, so CI never clones from github or hits a rate limit.
+# Runs the hook suite on macOS (BSD tools, bash 3.2) and Ubuntu (GNU tools). Network-free:
+# 00-helpers.sh points lefthook `remotes` at a local git_url, so CI never clones from
+# github or hits a rate limit.
 on:
   push:
     branches: [main]
@@ -46,6 +46,56 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: gate-diag-${{ github.run_id }}
+          path: ${{ runner.temp }}/diag
+          if-no-files-found: warn
+
+  # ── same suite on GNU userland (#169) ─────────────────────────────────────
+  suite-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # apt ships shellcheck 0.9 and no lefthook/gitleaks: release binaries instead
+      - name: Install tools (shellcheck, gitleaks, lefthook)
+        env:
+          SHELLCHECK_VERSION: 0.11.0
+          GITLEAKS_VERSION: 8.30.1
+          LEFTHOOK_VERSION: 2.1.12
+        run: |
+          sudo apt-get install -y -qq python3-yaml
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"
+          curl -sSfL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
+            | tar -xJ -C "$RUNNER_TEMP" && cp "$RUNNER_TEMP/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$bin/"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$bin" gitleaks
+          curl -sSfL "https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/lefthook_${LEFTHOOK_VERSION}_Linux_x86_64.gz" \
+            | gunzip > "$bin/lefthook" && chmod +x "$bin/lefthook"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Tool versions
+        run: |
+          shellcheck --version | head -2
+          lefthook version
+          gitleaks version
+          python3 --version
+          bash --version | head -1
+
+      - name: Run hook suite
+        env:
+          LANG: C.UTF-8
+        run: |
+          set -o pipefail
+          bash scripts/test-hooks.sh 2>&1 | tee "$RUNNER_TEMP/suite.out"
+
+      - name: Collect fixture logs (failure only)
+        if: failure()
+        run: bash scripts/collect-fixture-logs.sh "$RUNNER_TEMP/suite.out" "$RUNNER_TEMP/diag"
+
+      - name: Upload fixture logs (failure only)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-linux-diag-${{ github.run_id }}
           path: ${{ runner.temp }}/diag
           if-no-files-found: warn
 
