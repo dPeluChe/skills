@@ -1,6 +1,7 @@
 """Fixture site for 91-seo-live.sh: `python3 -I seo_live_server.py <broken|clean> <port-file>`.
 
-Binds 127.0.0.1 on a free port, writes the port to <port-file> and serves until killed.
+Binds 127.0.0.1 on a free port, forks, writes "<port> <server pid>" to <port-file> and returns;
+the child serves until killed.
 `broken` plants one defect per L- id the offline test can reach; `clean` answers every check right.
 """
 import os
@@ -66,10 +67,10 @@ class H(BaseHTTPRequestHandler):
 
 
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-# written whole and renamed, so the test never reads an empty or partial port
-with open(PORT_FILE + ".tmp", "w") as fh:
-    fh.write(str(srv.server_address[1]))
-    fh.flush()
-os.replace(PORT_FILE + ".tmp", PORT_FILE)
-print("serving on %d" % srv.server_address[1], flush=True)
+# bound and listening before the fork: the caller waits for this process, never polls for a port
+pid = os.fork()
+if pid:
+    with open(PORT_FILE, "w") as fh:
+        fh.write("%d %d\n" % (srv.server_address[1], pid))
+    os._exit(0)
 srv.serve_forever()

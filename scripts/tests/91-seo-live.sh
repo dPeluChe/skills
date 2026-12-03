@@ -23,21 +23,13 @@ PY
 then ok "seo severity: SEVERITY in seo_checks.py matches checks.md § Severity by id and live.md's L- table"
 else nope "seo severity: table and docs disagree ($(cat "$TMP/sev.log"))"; fi
 
-seo_server_start() { # $1 mode; PID in $TMP/sl-$1.pid, stdout and stderr in $TMP/sl-$1.err
+seo_server() { # $1 mode; returns once the server listens; port and PID in $TMP/sl-$1.port, output in $TMP/sl-$1.err
   rm -f "$TMP/sl-$1.port"
-  python3 -u -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > "$TMP/sl-$1.err" 2>&1 &
-  echo $! > "$TMP/sl-$1.pid"
+  python3 -u -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > "$TMP/sl-$1.err" 2>&1 \
+    || nope "seo-live: the $1 fixture server did not start: $(cat "$TMP/sl-$1.err")"
 }
-seo_server_port() { # $1 mode -> the port, waiting up to 10 s; empty when the server never wrote it
-  local i=0
-  while [[ ! -s "$TMP/sl-$1.port" && $i -lt 100 ]]; do sleep 0.1; i=$((i + 1)); done
-  cat "$TMP/sl-$1.port" 2>/dev/null
-}
-seo_server_start broken; seo_server_start clean
-PB="$(seo_server_port broken)"; PC="$(seo_server_port clean)"
-for _m in broken clean; do
-  [[ -s "$TMP/sl-$_m.port" ]] || nope "seo-live: the $_m fixture server wrote no port in 10 s; its output: $(cat "$TMP/sl-$_m.err" 2>/dev/null)"
-done
+seo_server broken; seo_server clean
+PB="$(cut -d' ' -f1 "$TMP/sl-broken.port" 2>/dev/null)"; PC="$(cut -d' ' -f1 "$TMP/sl-clean.port" 2>/dev/null)"
 live() { # $1 port, $2 log; the fixture serves 127.0.0.1 and localhost as two hosts
   rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$1" --noindex /admin --also "http://localhost:$1/" \
     --from "http://127.0.0.1:$1/old" > "$2" 2>&1 || rc=$?
@@ -62,7 +54,7 @@ m="$(missing_lines "$TMP/sl5.log" "note: L-01 http://127.0.0.1:$PC/evil: no answ
 if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -qE 'root:|Traceback' "$TMP/sl5.log"; then
   ok "seo-live: a redirect to file:// and a value starting with - are refused before curl, nothing read"
 else nope "seo-live: untrusted URLs (rc=$rc, port '$PC', missing:$m, see $TMP/sl5.log; server: $(cat "$TMP/sl-clean.err"))"; fi
-kill "$(cat "$TMP/sl-broken.pid")" "$(cat "$TMP/sl-clean.pid")" 2>/dev/null
+kill "$(cut -d' ' -f2 "$TMP/sl-broken.port")" "$(cut -d' ' -f2 "$TMP/sl-clean.port")" 2>/dev/null
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?
 rc2=0; "$FLOWKIT" seo-live notaurl > "$TMP/sl4.log" 2>&1 || rc2=$?
 if [[ "$rc" -eq 2 && "$rc2" -eq 2 ]] && grep -q 'seo-live: not run: .* did not answer 200' "$TMP/sl3.log" \
