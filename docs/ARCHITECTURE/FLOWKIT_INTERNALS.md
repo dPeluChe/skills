@@ -35,7 +35,10 @@ Skills chain: `~/.claude/skills/<name> -> ~/.agents/skills/<name> -> <repo>/skil
 
 ## Canary panel (verify)
 
-- **A panel, not one shape.** A repo-local `.gitleaks.toml` that keeps
+- **A panel, not one shape.** Since #175 a repo-local `.gitleaks.toml` runs after the
+  central config instead of replacing it, so it can no longer drop a central rule; the panel
+  still catches a central config missing from the hooks clone or a hook that stopped running.
+  The case it was built for: a repo-local `.gitleaks.toml` that keeps
   `[extend] useDefault = true` but drops a central custom rule still blocks an AWS key (a
   default rule) while it silently stopped catching the dropped shape. One shape per central
   custom rule, plus one default-ruleset shape that proves `useDefault` is still on.

@@ -63,6 +63,8 @@ jobs:
         working-directory: repo
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # PRs only: the config comes from the base, so a PR cannot lower its own gate
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
           FULL: ${{ inputs.full }}
           SECRETS_ONLY: ${{ inputs.secrets-only }}
         run: |
@@ -70,6 +72,7 @@ jobs:
           case "$BASE" in
             *[!0]*) args+=(--range "$BASE..HEAD") ;;
           esac
+          [ -n "$PR_BASE" ] && args+=(--base "$PR_BASE")
           [ "$FULL" = true ] && args+=(--full)
           [ "$SECRETS_ONLY" = true ] && args+=(--secrets-only)
           bash ../.flowkit/scripts/gate.sh "${args[@]}"

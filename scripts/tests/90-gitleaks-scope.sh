@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/FLOWKIT/BASE_YML come from 00-helpers.sh via the runner
 # ── 0.1.4 field feedback: repo-local .gitleaks.toml scope (central rules are
-# blind to project-specific secret formats) + verify measures EFFICACY, not
+# blind to project-specific secret formats; since #175 it adds, never replaces) + verify measures EFFICACY, not
 # wiring (0-jobs inert gate, canary probe, hooks_skip, commit-msg breakdown,
 # flowkit hooks --help) ──
 # ── 0.1.5 field feedback: the canary runs the EFFECTIVE pre-commit hook (the
@@ -85,13 +85,12 @@ EOF
     else
       nope "central path: config-in-use labels missing (see $TMP/out.log)"
     fi
-    # nudge must warn a local config REPLACES the central (downgrade risk),
-    # not just "add one" -- field feedback: naive add loses central coverage
-    if grep -q "it REPLACES the central config" "$TMP/out.log" \
+    # #175: a local config adds to the central one, so the nudge says so
+    if grep -q "it runs IN ADDITION to the central config" "$TMP/out.log" \
        && grep -q "do NOT add one" "$TMP/out.log"; then
-      ok "agent block: nudge warns local .gitleaks.toml replaces central (no naive-add downgrade)"
+      ok "agent block: nudge says a local .gitleaks.toml adds to central, never replaces it"
     else
-      nope "agent block: replace-warning nudge missing (see $TMP/out.log)"
+      nope "agent block: in-addition nudge missing (see $TMP/out.log)"
     fi
   else
     nope "central path: install exited non-zero"
@@ -122,27 +121,24 @@ EOF
     nope "repo-local path: install exited non-zero"
   fi
 
-  # ── (4) canary catches an INEFFECTIVE config: rules dropped (no extend,
-  # no rules) -> EVERY panel shape passes unseen -> verify FAIL, all named
+  # ── (4) #175: a repo-local config runs after the central one, never instead:
+  # an empty local config (no extend, no rules) leaves the whole panel caught
   GSBROKE="$TMP/gs-broken-cfg"
   make_repo "$GSBROKE"
   printf 'title = "empty config -- no extend, no rules"\n' > "$GSBROKE/.gitleaks.toml"
-  run_gs --repo "$GSBROKE" || true   # wiring finishes; the verify inside already flags it
-  if run_gs --repo "$GSBROKE" --verify; then
-    nope "canary: an empty repo-local config must FAIL --verify"
-  elif grep -q "x canary: shape(s) passed the effective pre-commit hook UNSEEN" "$TMP/out.log" \
-       && grep -q "postgres-uri: UNSEEN" "$TMP/out.log" \
-       && grep -q "dpat: UNSEEN" "$TMP/out.log" \
-       && grep -q -- "-- verify: FAIL" "$TMP/out.log"; then
-    ok "canary: empty repo-local .gitleaks.toml -> whole panel unseen by the real hook, verify exit 1"
+  run_gs --repo "$GSBROKE" || true
+  run_gs --repo "$GSBROKE" --verify || true
+  if grep -q "ok canary: panel of synthetic secrets" "$TMP/out.log" \
+     && grep -q "postgres-uri: caught" "$TMP/out.log" && grep -q "dpat: caught" "$TMP/out.log" \
+     && ! grep -q "UNSEEN" "$TMP/out.log"; then
+    ok "canary: empty repo-local .gitleaks.toml no longer drops coverage (central pass still blocks every shape)"
   else
-    nope "canary: exit 1 but the canary panel diagnosis is missing (see $TMP/out.log)"
+    nope "canary: an empty local config muted central rules (see $TMP/out.log)"
   fi
 
-  # ── (4b) THE crown-jewel case: a repo-local config that KEEPS [extend]
-  # useDefault = true (so AWS/generic still caught by defaults) but DROPS one
-  # central custom rule (postgres). An AWS-only canary would stay GREEN here;
-  # the panel must FAIL naming exactly the dropped shape (TASK-108 class).
+  # ── (4b) a repo-local config that keeps useDefault but omits one central
+  # custom rule (postgres): before #175 the panel named postgres-uri UNSEEN;
+  # now the central pass still catches it.
   GSDROP="$TMP/gs-drop-postgres"
   make_repo "$GSDROP"
   cat > "$GSDROP/.gitleaks.toml" <<'EOF'
@@ -163,16 +159,12 @@ regex = '''ITERIS_SYNC_TOKEN\s*[=:]\s*['"]?[A-Za-z0-9_\-]{8,}'''
 keywords = ["ITERIS_SYNC_TOKEN"]
 EOF
   run_gs --repo "$GSDROP" || true
-  if run_gs --repo "$GSDROP" --verify; then
-    nope "canary drop-rule: a config that dropped the postgres rule must FAIL --verify"
-  elif grep -q "x canary: shape(s) passed the effective pre-commit hook UNSEEN: postgres-uri" "$TMP/out.log" \
-       && grep -q "postgres-uri: UNSEEN" "$TMP/out.log" \
-       && grep -q "dpat: caught" "$TMP/out.log" \
-       && grep -q "sentry-dsn: caught" "$TMP/out.log" \
-       && grep -q -- "-- verify: FAIL" "$TMP/out.log"; then
-    ok "canary drop-rule: useDefault kept but postgres rule dropped -> canary names postgres-uri UNSEEN, verify exit 1"
+  run_gs --repo "$GSDROP" --verify || true
+  if grep -q "postgres-uri: caught" "$TMP/out.log" && grep -q "sentry-dsn: caught" "$TMP/out.log" \
+     && ! grep -q "UNSEEN" "$TMP/out.log"; then
+    ok "canary drop-rule: a local config without the postgres rule cannot drop it (central pass catches it)"
   else
-    nope "canary drop-rule: postgres not isolated as the dropped shape (see $TMP/out.log)"
+    nope "canary drop-rule: the central postgres rule went unseen (see $TMP/out.log)"
   fi
 
   # ── (5) 0-jobs inert gate (field state): ONLY lefthook-local.yml present --

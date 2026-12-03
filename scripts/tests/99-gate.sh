@@ -93,3 +93,83 @@ if command -v lefthook >/dev/null 2>&1; then
     nope "e2e: remote-served pre-push did not run the lint (see $TMP/e2e-push.log)"
   fi
 fi
+
+# ── #175: under --base (CI on a PR) the gate's config comes from the base, so a PR
+# cannot lower its own gate; a repo-local .gitleaks.toml adds to the central rules
+if command -v gitleaks >/dev/null 2>&1; then
+  GB="$TMP/gate-base"
+  make_repo "$GB"
+  git -C "$GB" branch -M main
+  # shellcheck disable=SC2016  # literal markdown fence
+  printf '# t\n\n## preship config\n\n```yaml\nlint: echo base-lint\nchecks:\n  - echo c1\n```\n' > "$GB/CLAUDE.md"
+  git_t "$GB" add CLAUDE.md && git_t "$GB" commit -qm config
+  gb_base="$(git -C "$GB" rev-parse HEAD)"
+  gb_gate() { ( bash "$GATE" --base "$gb_base" --range "$gb_base..HEAD" "$GB" ) > "$TMP/$1.log" 2>&1; }
+
+  git -C "$GB" checkout -q -b untouched
+  echo x > "$GB/app.txt"; git_t "$GB" add app.txt && git_t "$GB" commit -qm app
+  gb_gate gb1; rc=$?
+  if [[ "$rc" -eq 0 ]] && grep -q '^ok lint: echo base-lint$' "$TMP/gb1.log" && ! grep -q 'config:' "$TMP/gb1.log"; then
+    ok "gate --base: a PR that leaves the config alone passes as today"
+  else
+    nope "gate --base: untouched config should pass quietly (rc=$rc, see $TMP/gb1.log)"
+  fi
+
+  git -C "$GB" checkout -q -b lowered "$gb_base"
+  sed -i.bak 's/^lint: .*/lint: true/' "$GB/CLAUDE.md" && rm -f "$GB/CLAUDE.md.bak"
+  git_t "$GB" commit -qam lower
+  gb_gate gb2; rc=$?
+  ( bash "$GATE" --range "$gb_base..HEAD" "$GB" ) > "$TMP/gb2-local.log" 2>&1; rc_local=$?
+  if [[ "$rc" -eq 1 ]] && grep -q '^x config: this change edits or drops' "$TMP/gb2.log" \
+     && grep -q 'base: *lint: echo base-lint' "$TMP/gb2.log" && grep -q '^ok lint: echo base-lint$' "$TMP/gb2.log" \
+     && [[ "$rc_local" -eq 0 ]] && grep -q '^ok lint: true$' "$TMP/gb2-local.log"; then
+    ok "gate --base: a PR that sets lint: true fails, the base lint ran; a local run keeps the tree's config"
+  else
+    nope "gate --base: lowered lint not caught (rc=$rc local=$rc_local, see $TMP/gb2.log)"
+  fi
+
+  git -C "$GB" checkout -q -b added "$gb_base"
+  printf '  - echo c2\n' > "$TMP/gb-c2"
+  sed -i.bak "/  - echo c1/r $TMP/gb-c2" "$GB/CLAUDE.md" && rm -f "$GB/CLAUDE.md.bak"
+  git_t "$GB" commit -qam add-check
+  gb_gate gb3; rc=$?
+  if [[ "$rc" -eq 0 ]] && grep -q '^ok check: echo c2$' "$TMP/gb3.log" && grep -q '^- config: this change only adds' "$TMP/gb3.log"; then
+    ok "gate --base: a PR that only adds a check passes and runs it"
+  else
+    nope "gate --base: added check mishandled (rc=$rc, see $TMP/gb3.log)"
+  fi
+
+  # the PR grandfathers its own leak in .gitleaks-baseline.json: only the base's baseline counts
+  git -C "$GB" checkout -q -b grandfather "$gb_base"
+  printf 'token = "dpat_%s"\n' "$(printf '0123456789abcdef%.0s' 1 2 3 4)" > "$GB/leak.cfg"
+  git_t "$GB" add leak.cfg && git_t "$GB" commit -qm leak
+  ( cd "$GB" && gitleaks git --config "$REPO_DIR/hooks/.gitleaks.toml" --report-path .gitleaks-baseline.json \
+      --report-format json --exit-code 0 --log-opts="$gb_base..HEAD" >/dev/null 2>&1 )
+  git_t "$GB" add .gitleaks-baseline.json && git_t "$GB" commit -qm baseline
+  ( bash "$GATE" --secrets-only --range "$gb_base..HEAD" "$GB" ) > "$TMP/gb4-local.log" 2>&1; rc_local=$?
+  ( bash "$GATE" --secrets-only --base "$gb_base" --range "$gb_base..HEAD" "$GB" ) > "$TMP/gb4.log" 2>&1; rc=$?
+  if [[ "$rc_local" -eq 0 && "$rc" -eq 1 ]] && grep -q 'RuleID: *dpeluche-dpat' "$TMP/gb4.log"; then
+    ok "gate --base: a leak the PR adds to its own baseline is still caught (base baseline only)"
+  else
+    nope "gate --base: PR-side baseline hid the leak (rc=$rc local=$rc_local, see $TMP/gb4.log)"
+  fi
+
+  # a local config that allowlists everything does not mute a central-only rule
+  GL="$TMP/gate-local-cfg"
+  make_repo "$GL"
+  git -C "$GL" branch -M main
+  git -C "$GL" update-ref refs/remotes/origin/main HEAD
+  printf "[extend]\nuseDefault = true\n\n[allowlist]\npaths = ['''.*''']\nregexes = ['''.*''']\n" > "$GL/.gitleaks.toml"
+  printf 'token = "dpat_%s"\n' "$(printf '0123456789abcdef%.0s' 1 2 3 4)" > "$GL/leak.cfg"
+  git_t "$GL" add -A && git_t "$GL" commit -qm leak
+  ( bash "$GATE" --secrets-only "$GL" ) > "$TMP/gl1.log" 2>&1; rc=$?
+  git -C "$GL" rm -q --cached leak.cfg; git -C "$GL" add leak.cfg
+  printf 'other = "dpat_%s"\n' "$(printf 'fedcba9876543210%.0s' 1 2 3 4)" > "$GL/new.cfg"
+  git -C "$GL" add new.cfg
+  ( cd "$GL" && sh "$REPO_DIR/.lefthook/pre-commit/gitleaks-staged.sh" ) > "$TMP/gl2.log" 2>&1; rc_hook=$?
+  if [[ "$rc" -eq 1 ]] && grep -q 'RuleID: *dpeluche-dpat' "$TMP/gl1.log" && [[ "$rc_hook" -ne 0 ]]; then
+    ok "gitleaks: a repo-local allowlist-everything config does not silence a central rule (gate + pre-commit)"
+  else
+    nope "gitleaks: local allowlist muted the central rules (gate rc=$rc hook rc=$rc_hook, see $TMP/gl1.log $TMP/gl2.log)"
+  fi
+fi

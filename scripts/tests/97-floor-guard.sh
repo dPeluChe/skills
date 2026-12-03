@@ -2,7 +2,8 @@
 # shellcheck disable=SC2154  # TMP/INSTALL/FLOWKIT come from 00-helpers.sh via the runner
 # ── floor-guard: a branch must not quietly lower the bar ──
 # Diff vs the default branch: suppressions, any, skipped/deleted tests, lost
-# assertions, lowered thresholds, weakened lint rules, softened CI. Exit 0/1/2.
+# assertions, lowered thresholds, weakened lint rules, softened CI, edited
+# ship-config gate commands. Exit 0/1/2.
 
 if "$FLOWKIT" help 2>&1 | grep -q "floor-guard"; then
   ok "flowkit help: floor-guard subcommand listed"
@@ -169,4 +170,21 @@ if [[ "$rc" -eq 2 ]] && grep -q "not clean" "$TMP/fg6.log"; then
   ok "floor-guard: a crashed scan exits 2, never a false green"
 else
   nope "floor-guard: crashed scan should exit 2 (rc=$rc, see $TMP/fg6.log)"
+fi
+
+# #175: a ship-config gate command edited or dropped is flagged; a comment-only edit is not
+FG7="$TMP/fg-gatecfg"; mkdir -p "$FG7"
+git -C "$FG7" init -q -b main
+# shellcheck disable=SC2016  # literal markdown fence
+printf '# t\n\n## preship config\n\n```yaml\nlint: npm run lint\ntypecheck: tsc --noEmit\ntest: npm test\n```\n' > "$FG7/CLAUDE.md"
+fg_commit "$FG7" base
+git -C "$FG7" checkout -q -b feat
+# shellcheck disable=SC2016  # literal markdown fence
+printf '# t\n\n## preship config\n\n```yaml\nlint: true\ntest: npm test # why\n```\n' > "$FG7/CLAUDE.md"
+"$FLOWKIT" floor-guard "$FG7" > "$TMP/fg7.log" 2>&1; rc=$?
+miss="$(missing_lines "$TMP/fg7.log" "gate-config" "lint: true (was: npm run lint)" "typecheck: tsc --noEmit (dropped)")"
+if [[ "$rc" -eq 1 && -z "$miss" ]] && ! grep -q "test: npm test" "$TMP/fg7.log"; then
+  ok "floor-guard: ship-config lint edited and typecheck dropped -> gate-config; comment-only edit quiet"
+else
+  nope "floor-guard: gate-config cases wrong (rc=$rc, missing:$miss; see $TMP/fg7.log)"
 fi

@@ -76,8 +76,12 @@ keys the user types and never commits), the central rules already cover it; addi
 file would only *remove* coverage. Add one **only** when your project mints its OWN format
 that none of the central rules match (field case: 40-char alphanumeric CSPRNG tokens sail
 through a central scan as "no leaks found"). When present, the repo-local `.gitleaks.toml`
-**replaces** the central one for the pre-commit scan, the install baseline and the verify
-canary, so it must carry its own coverage forward. Recommended pattern:
+runs **in addition to** the central one in every scan the hooks and `flowkit gate` make: the
+central pass first, then the local pass, and either finding fails. A local file can add
+coverage but never remove it, so a broad `[allowlist]` in it cannot mute a central rule. A
+central-rule false positive goes through `gitleaks:allow` on its line or the baseline, not a
+local allowlist. (The install baseline is still built with the local file alone.)
+Recommended pattern:
 
 ```toml
 title = "my-project rules"
@@ -91,11 +95,10 @@ description = "my-project 40-char CSPRNG token"
 regex = '''\b[a-f0-9]{40}\b'''
 ```
 
-Honest note on precedence: the repo-local file **replaces** the central config. gitleaks
-`[extend]` can also chain to a `path`, but the central file lives in a per-machine lefthook
-cache (`.git/info/lefthook-remotes/…`), so extending it by path is **NOT portable**: a
-repo-local config should either redeclare the central rules it cares about or accept
-defaults + its own rules. When a repo has no `.gitleaks.toml`, `flowkit hooks` adds a
+Why two passes and not `[extend] path`: the central file lives in a per-machine lefthook
+cache (`.git/info/lefthook-remotes/…`), so extending it by path is **NOT portable**, and it
+would not hold anyway: gitleaks applies an extending file's `[allowlist]` to the rules it
+inherits, so `paths = ['''.*''']` there silences every central rule. When a repo has no `.gitleaks.toml`, `flowkit hooks` adds a
 one-line nudge to the agent copy-block; the file is never stamped automatically, whether a
 generic fixed-length regex is worth its false positives is the project's decision.
 
@@ -194,11 +197,11 @@ Four layers, increasing cost:
 | Layer | Budget | What runs |
 |---|---|---|
 | commit-msg | <1s | strips agent attribution trailers (Co-authored-by / Generated with / 🤖 footers), authorship stays human: the person is the author, agents are tools |
-| pre-commit | <2s | gitleaks on staged (repo-local `.gitleaks.toml` wins over the central config) · hard block on staged `.env*` (except `.env.example`) · loc-warning: files THIS commit grows past `loc_limit` (preship config, default 500; never blocks) · lint-health advisory on the staged diff, a blanket eslint-disable or a newly-off config rule (never blocks) |
+| pre-commit | <2s | gitleaks on staged (central config, plus the repo-local `.gitleaks.toml` when present) · hard block on staged `.env*` (except `.env.example`) · loc-warning: files THIS commit grows past `loc_limit` (preship config, default 500; never blocks) · lint-health advisory on the staged diff, a blanket eslint-disable or a newly-off config rule (never blocks) |
 | pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent; docs-only and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
 | `/preship` | minutes | full gate ritual: lint 0 warnings, build/tests, LOC, secret scan on the diff, quality pass, evidence table |
 | `flowkit gate` | seconds | the same gates as ONE command: gitleaks over the commits since the default branch + `lint:` / `typecheck:` (`--full` adds build/test). Called by the /ship watch (via the stamped `.claude/skills/steward/SKILL.md`) and by CI |
-| CI | async | opt-in `flowkit ci` stamps a caller of the reusable `flowkit-gate` workflow (runs `flowkit gate` on every PR); make it a required check. Whatever else the repo's pipeline adds sits on top |
+| CI | async | opt-in `flowkit ci` stamps a caller of the reusable `flowkit-gate` workflow (runs `flowkit gate --base <PR base>` on every PR); make it a required check. Whatever else the repo's pipeline adds sits on top |
 
 **Hooks do not run on every push.** Claude Code's built-in `/ship` watch pushes with
 `git -c core.hooksPath=/dev/null`, and so does anything else that skips hooks (GUI clients,
@@ -206,6 +209,20 @@ a bypass). Three things cover that: the pre-push scan of every pushed commit cat
 commits at the next normal push; the stamped `.claude/skills/steward/SKILL.md` tells the
 watch to run `flowkit gate` before each push; and the CI gate, made a required check, is the
 only layer that holds no matter who pushes.
+
+**The CI gate does not take its config from the PR it judges.** On a pull request the
+workflow runs `flowkit gate --base <base sha>`: `lint`, `typecheck`, `build`, `test`, `checks`
+and `required_proofs` come from the base's `CLAUDE.md`, and `.gitleaks-baseline.json` and
+`.gitleaksignore` from the base too, so a PR cannot grandfather its own leak. A PR that only
+adds entries runs them. A PR that edits or drops one (say `lint: npm run lint` to
+`lint: true`) fails with `x config: this change edits or drops the gate's own entries`, after
+running the base's commands. There is no flag, label or file that turns this off from the PR:
+a person reads the config change and merges it past the red check (an admin merge or a
+ruleset bypass), or lands it on its own with that review. `flowkit floor-guard` flags the same
+edit locally as `gate-config`. Local runs (no `--base`) keep reading the working tree.
+What the PR still controls: its own workflow file (a caller can flip `secrets-only: true`),
+inline `gitleaks:allow` markers, and the code of the commands the config runs; those are in
+the diff for the reviewer.
 
 **Known gap, pre-push scope is staged/pushed, CI scope is the whole tree.** The pre-push
 `lint:` runs the repo's own command as declared; if that command is staged-scoped (only the

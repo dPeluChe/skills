@@ -49,12 +49,16 @@ fk_root() { # [$1 = dir]
   git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null || echo "${1:-.}"
 }
 
-fk_config_block() { # [$1 = dir]; yaml body of the '## (pre)ship config' fence in CLAUDE.md
+fk_config_filter() { # CLAUDE.md on stdin -> yaml body of its '## (pre)ship config' fence
+  # shellcheck disable=SC2016  # backtick fences are literal
+  tr -d '\r' | sed -nE '/^## (pre)?ship config$/,/^## /p' \
+    | sed -nE '/^```ya?ml$/,/^```$/p' | sed '1d;$d'
+}
+
+fk_config_block() { # [$1 = dir]; the config block of that repo's CLAUDE.md
   _f="$(fk_root "${1:-.}")/CLAUDE.md"
   [ -f "$_f" ] || return 0
-  # shellcheck disable=SC2016  # backtick fences are literal
-  tr -d '\r' < "$_f" | sed -nE '/^## (pre)?ship config$/,/^## /p' \
-    | sed -nE '/^```ya?ml$/,/^```$/p' | sed '1d;$d'
+  fk_config_filter < "$_f"
 }
 
 fk_yaml_get() { # $1 = key; reads a config block on stdin, trailing ' # comment' stripped
@@ -65,17 +69,37 @@ fk_config_get() { # $1 = key [$2 = dir]
   fk_config_block "${2:-.}" | fk_yaml_get "$1"
 }
 
-fk_gitleaks_cfg() { # [$1 = dir]; repo-local .gitleaks.toml wins over the central one
+fk_gitleaks_cfg() { # [$1 = dir]; the repo-local .gitleaks.toml if any, else the central one
   if [ -f "${1:-.}/.gitleaks.toml" ]; then echo "${1:-.}/.gitleaks.toml"
-  elif [ -f "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml" ]; then echo "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml"
+  else fk_gitleaks_central
   fi
 }
 
-fk_gitleaks() { # gitleaks <args> + the effective config and baseline of the repo in cwd
-  _c="$(fk_gitleaks_cfg)"
-  [ -n "$_c" ] && set -- "$@" --config "$_c"
-  [ -f .gitleaks-baseline.json ] && set -- "$@" --baseline-path .gitleaks-baseline.json
-  gitleaks "$@"
+fk_gitleaks_central() {
+  [ -f "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml" ] && echo "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml"
+  return 0
+}
+
+_fk_gitleaks_pass() { # $1 = config (empty = gitleaks defaults), rest = gitleaks args
+  _p="$1"; shift
+  [ -f "$_fk_bl" ] && set -- "$@" --baseline-path "$_fk_bl"
+  [ -n "${FK_GITLEAKS_IGNORE:-}" ] && set -- "$@" --gitleaks-ignore-path "$FK_GITLEAKS_IGNORE"
+  if [ -n "$_p" ]; then gitleaks "$@" --config "$_p"
+  # no --config would make gitleaks pick up ./.gitleaks.toml: pin its defaults instead
+  else GITLEAKS_CONFIG_TOML="$(printf '[extend]\nuseDefault = true\n')" gitleaks "$@"
+  fi
+}
+
+fk_gitleaks() { # gitleaks <args> for the repo in cwd: the central pass, then the repo-local one
+  # A local config never runs alone: its [allowlist] mutes every rule it extends,
+  # central ones included. FK_GITLEAKS_BASELINE/IGNORE: gate.sh --base pins the PR base's.
+  _fk_bl="${FK_GITLEAKS_BASELINE:-.gitleaks-baseline.json}"
+  _fk_rc=0
+  _fk_gitleaks_pass "$(fk_gitleaks_central)" "$@" || _fk_rc=$?
+  if [ -f .gitleaks.toml ]; then
+    _fk_gitleaks_pass .gitleaks.toml "$@" || { _fk_r=$?; [ "$_fk_rc" = 0 ] && _fk_rc=$_fk_r; }
+  fi
+  return "$_fk_rc"
 }
 
 fk_default_branch() { # prints the default branch ref (origin/main, main...), or nothing
