@@ -12,7 +12,7 @@ description: >
   "seo review", "audit SEO", "why is my site not indexed", "is this landing findable".
   Not ui-review (screens and Lighthouse scores), not humanize (prose), not deps-review
   (costs and supply chain), never for dashboards or pages behind a login.
-allowed-tools: Read, Glob, Grep, Bash, Write
+allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
 # SEO review: can a search engine find it, and can an answer engine quote it

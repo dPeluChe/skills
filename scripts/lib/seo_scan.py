@@ -40,7 +40,10 @@ class Page(HTMLParser):
         elif tag == "meta":
             key = (a.get("name") or a.get("property") or "").lower()
             if key:
-                self.meta.setdefault(key, a.get("content", ""))
+                if key in ("robots", "googlebot") and key in self.meta:
+                    self.meta[key] += ", " + a.get("content", "")
+                else:
+                    self.meta.setdefault(key, a.get("content", ""))
             if a.get("http-equiv", "").lower() == "refresh":
                 self.refresh = True
         elif tag == "link":
@@ -75,13 +78,20 @@ class Page(HTMLParser):
             self.words += len(re.findall(r"\w+", data))
 
 
+def walk(base):
+    for d, dirs, fs in os.walk(base):
+        dirs[:] = [x for x in dirs if x not in ("node_modules", ".git")]
+        yield d, fs
+
+
 def build_dir(root):
-    if any(f.endswith(".html") for f in os.listdir(root)):
-        return root
     for d in BUILD_DIRS:
         p = os.path.join(root, d)
-        if os.path.isdir(p) and any(f.endswith(".html") for _, _, fs in os.walk(p) for f in fs):
+        if os.path.isdir(p) and any(f.endswith(".html") for _, fs in walk(p) for f in fs):
             return p
+    # a root index.html next to package.json is a Vite source template, not a build
+    if not os.path.exists(os.path.join(root, "package.json")) and any(f.endswith(".html") for f in os.listdir(root)):
+        return root
     return None
 
 
@@ -122,7 +132,7 @@ class Scan:
         self.found.append(("%s-%s" % (rule, h), where, text))
 
     def load(self):
-        for d, _, fs in os.walk(self.base):
+        for d, fs in walk(self.base):
             for f in sorted(fs):
                 if f.endswith(".html"):
                     p = os.path.join(d, f)
@@ -179,7 +189,7 @@ class Scan:
                                       % (rel, urlsplit(c).netloc))
                 elif url_route(c) not in routes:
                     self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % url_route(c), url_route(c))
-            self.hreflang(rel, pg)
+            self.hreflang(rel, pg, site)
             self.social(rel, pg)
             self.jsonld(rel, pg)
             if pg.img_no_alt:
@@ -192,7 +202,7 @@ class Scan:
                 if len(rels) > 1:
                     self.x(rule, rels[0], "same %s on %d pages (%s): '%s'" % (kind, len(rels), ", ".join(rels[1:4]), val[:60]), "dup")
 
-    def hreflang(self, rel, pg):
+    def hreflang(self, rel, pg, site):
         if not pg.alts:
             return
         own = route(rel)
@@ -202,8 +212,10 @@ class Scan:
         local = {code: url_route(h) for code, h in pg.alts}
         if own not in local.values():
             self.x("SEO-07", rel, "hreflang set does not list this page itself", "self")
+        hosts = {code: urlsplit(h).netloc for code, h in pg.alts}
         for code, r in local.items():
-            target = next((p for k, p in self.pages.items() if route(k) == r), None)
+            target = None if site and hosts[code] not in ("", site) else next(
+                (p for k, p in self.pages.items() if route(k) == r), None)
             if target is None:
                 self.gaps.append("SEO-07 reciprocity for %s -> %s (not in this build)" % (rel, r))
             elif own not in {url_route(h) for _, h in target.alts}:
@@ -252,10 +264,23 @@ class Scan:
             text = ""
         else:
             text = open(rt, encoding="utf-8", errors="replace").read()
-            groups = re.split(r"(?im)^(?=user-agent:)", text)
-            for g in groups:
-                agents = re.findall(r"(?im)^user-agent:\s*(\S+)", g)
-                if re.search(r"(?im)^disallow:\s*/\s*$", g):
+            groups, agents, rules = [], [], False
+            for line in text.splitlines():
+                line = line.split("#", 1)[0].strip()
+                k, _, v = line.partition(":")
+                k, v = k.strip().lower(), v.strip()
+                if k == "user-agent":
+                    if rules:
+                        agents, rules = [], False
+                    if not agents:
+                        groups.append([agents, False])
+                    agents.append(v)
+                elif k in ("allow", "disallow") and agents:
+                    rules = True
+                    if k == "disallow" and v == "/":
+                        groups[-1][1] = True
+            for agents, blocked in groups:
+                if blocked:
                     for a in agents:
                         if a == "*":
                             self.x("SEO-09", "robots.txt", "Disallow: / for every crawler (fine on staging only)", "all")
@@ -267,7 +292,7 @@ class Scan:
             if not sm_urls:
                 self.notes.append("SEO-09 robots.txt has no Sitemap: line")
         files = [f for f in ("sitemap-index.xml", "sitemap.xml") if os.path.exists(os.path.join(self.base, f))]
-        files += [os.path.basename(urlsplit(u).path) for u in sm_urls]
+        files += [urlsplit(u).path.lstrip("/") for u in sm_urls]
         locs, seen = [], set()
         while files:
             f = files.pop()
@@ -286,7 +311,7 @@ class Scan:
                 if loc.tag.endswith("loc") and loc.text:
                     u = loc.text.strip()
                     (files if tree.tag.endswith("sitemapindex") else locs).append(
-                        os.path.basename(urlsplit(u).path) if tree.tag.endswith("sitemapindex") else u)
+                        urlsplit(u).path.lstrip("/") if tree.tag.endswith("sitemapindex") else u)
         if not seen or not any(os.path.exists(os.path.join(self.base, f)) for f in seen):
             self.x("SEO-09", "sitemap", "no sitemap in the build", "missing")
             return
@@ -313,8 +338,10 @@ class Scan:
             self.x("SEO-12", "llms.txt", "does not start with an H1 (the only required part of the format)", "h1")
         routes = {route(k) for k in self.pages}
         for u in re.findall(r"\]\(([^)\s]+)\)", t):
-            if (u.startswith("/") or not urlsplit(u).scheme) and url_route(u) not in routes and not os.path.exists(
-                    os.path.join(self.base, u.lstrip("/"))):
+            path = urlsplit(u).path
+            if not path or urlsplit(u).scheme:
+                continue
+            if url_route(path) not in routes and not os.path.exists(os.path.join(self.base, path.lstrip("/"))):
                 self.x("SEO-12", "llms.txt", "links to %s, which is not in the build" % u, u)
 
 

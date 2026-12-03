@@ -20,3 +20,24 @@ rc=0; "$FLOWKIT" seo-scan "$SN" > "$TMP/ss2.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 2 ]] && grep -q 'not run: no built HTML' "$TMP/ss2.log"; then
   ok "seo-scan: no build exits 2 (it never guesses from templates)"
 else nope "seo-scan: no build (rc=$rc, see $TMP/ss2.log)"; fi
+
+# review cases: a Vite source index.html is not a build; stacked user-agents share a group;
+# hreflang to another origin is not matched locally; a second robots meta is combined
+SV="$TMP/seo-vite"; mkdir -p "$SV/node_modules/x"
+printf '{ "name": "v" }\n' > "$SV/package.json"; printf '<!doctype html><div id="root"></div>\n' > "$SV/index.html"
+printf '<html></html>\n' > "$SV/node_modules/x/a.html"
+rc=0; "$FLOWKIT" seo-scan "$SV" > "$TMP/ss3.log" 2>&1 || rc=$?
+SE="$TMP/seo-edge"; mkdir -p "$SE/dist/es"; S=https://e.example
+h() { printf '<!doctype html><html lang="%s"><head><title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">%s<meta property="og:title" content="t"><meta property="og:image" content="%s/og.png"></head><body><h1>x</h1></body></html>\n' "$@"; }
+h en "Home E" "d1" "$S/" '<link rel="alternate" hreflang="en" href="'$S'/"><link rel="alternate" hreflang="es" href="https://es.other.example/">' "$S" > "$SE/dist/index.html"
+h es "Inicio E" "d2" "$S/es" '<meta name="robots" content="index, follow"><meta name="robots" content="noindex">' "$S" > "$SE/dist/es/index.html"
+printf 'User-agent: OAI-SearchBot\nUser-agent: PerplexityBot\nDisallow: / # no AI search\n\nSitemap: %s/maps/sitemap.xml\n' "$S" > "$SE/dist/robots.txt"
+mkdir -p "$SE/dist/maps"; printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/es</loc></url></urlset>\n' "$S" "$S" > "$SE/dist/maps/sitemap.xml"
+printf '# E\n\n- [Home](/#top)\n- [Start](/?ref=llms)\n' > "$SE/dist/llms.txt"
+"$FLOWKIT" seo-scan "$SE" > "$TMP/ss4.log" 2>&1
+m="$(missing_lines "$TMP/ss4.log" 'OAI-SearchBot is blocked' 'PerplexityBot is blocked' 'es/index.html: noindex page listed in the sitemap' \
+  'not assessed: SEO-07 reciprocity for index.html -> /')"
+if [[ "$rc" -eq 2 ]] && grep -q 'not run: no built HTML' "$TMP/ss3.log" && [[ -z "$m" ]] \
+   && ! grep -qE 'does not link back|SEO-12|no sitemap' "$TMP/ss4.log"; then
+  ok "seo-scan: Vite template is not a build; stacked user-agents, nested sitemap, second robots meta, other-origin hreflang, llms anchors"
+else nope "seo-scan: review cases (rc=$rc, missing:$m, see $TMP/ss3.log $TMP/ss4.log)"; fi
