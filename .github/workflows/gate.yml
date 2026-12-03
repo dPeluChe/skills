@@ -63,7 +63,7 @@ jobs:
         working-directory: repo
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          # PRs only: the config comes from the base, so a PR cannot lower its own gate
+          # PRs only: config from the base (docs/GUIDES/HOOKS.md)
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           FULL: ${{ inputs.full }}
           SECRETS_ONLY: ${{ inputs.secrets-only }}

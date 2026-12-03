@@ -15,10 +15,8 @@ usage: flowkit gate [--range <rev-range>] [--base <rev>] [--full] [--proofs] [--
   --proofs        run the required_proofs whose `when` glob matches a changed file
                   (the range plus the working tree); implied by --full
   --secrets-only  skip the config commands (CI jobs without the toolchain)
-  --base          CI: the gate's config, gitleaks baseline and .gitleaksignore come from
-                  <rev> (the PR base), not from the tree under test. A change that edits or
-                  drops a lint/typecheck/build/test/checks/required_proofs entry fails the
-                  gate and needs human review; entries only added run as declared.
+  --base          CI on a PR: config and gitleaks baseline come from <rev>, the PR base
+                  (docs/GUIDES/HOOKS.md, "The CI gate does not take its config...")
 Every step runs even after a failure, so one run shows every red.
 Exit 0 = every gate green; 1 = a gate failed; 2 = usage error.
 EOF
@@ -47,6 +45,8 @@ cd "$ROOT" || exit 2
 FK_LIB_DIR="$SELF_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
+# shellcheck source=scripts/lib/gate-config.sh
+. "$SELF_DIR/lib/gate-config.sh"
 
 default_range() {
   local def base
@@ -114,36 +114,6 @@ run_key() { # $1 = config key
   else run_cmd "$1" "$cmd"; fi
 }
 
-yaml_unquote() { # a quoted value ends at its closing quote; only an unquoted one loses " # comment"
-  awk -v sq="'" '{
-    s = $0; sub(/^[ \t]+/, "", s); q = substr(s, 1, 1)
-    if ((q == "\"" || q == sq) && (e = index(substr(s, 2), q))) { print substr(s, 2, e - 1); next }
-    sub(/[ \t]#.*$/, "", s); sub(/[ \t]+$/, "", s); print s }'
-}
-
-config_list() { # $1 = key; items of a "key:\n  - item" list, one per line
-  cfg | awk -v k="$1" '
-    $0 ~ "^" k ":[ \t]*(#.*)?$" { inb = 1; next }
-    inb && /^[^ \t#-]/ { inb = 0 }
-    inb && /^[ \t]*-[ \t]+/ { sub(/^[ \t]*-[ \t]+/, ""); print }' | yaml_unquote
-}
-
-config_proofs() { # required_proofs items -> "when<US>run" (a missing when = always)
-  # US (\037), not TAB: read collapses a leading whitespace IFS, losing an empty when
-  cfg | awk '
-    function flush() { if (run != "" || when != "") printf "%s\037%s\n", when, run; when = ""; run = "" }
-    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); return s }
-    /^required_proofs:[ \t]*(#.*)?$/ { inb = 1; next }
-    inb && /^[^ \t#-]/ { inb = 0; flush() }
-    !inb { next }
-    /^[ \t]*-[ \t]/ { flush(); sub(/-[ \t]+/, "") }
-    /^[ \t]*when:/ { when = val($0) }
-    /^[ \t]*run:/ { run = val($0) }
-    END { flush() }' | while IFS=$'\037' read -r w r; do
-      printf '%s\037%s\n' "$(printf '%s' "$w" | yaml_unquote)" "$(printf '%s' "$r" | yaml_unquote)"
-    done
-}
-
 expand_braces() { # $1 = glob; one alternative per line ("a/{b*,c}" -> a/b*, a/c), nesting ok
   local g="$1" pre body post depth i ch start alt
   [[ "$g" != *"{"* ]] && { printf '%s\n' "$g"; return; }
@@ -192,7 +162,7 @@ changed_files() { # the range plus staged, unstaged and untracked (a ship commit
 
 run_proofs() {
   local proofs files w r hit
-  proofs="$(config_proofs)"
+  proofs="$(cfg | config_proofs)"
   [[ -z "$proofs" ]] && { report - "proofs: no required_proofs declared"; return 0; }
   files="$(changed_files)"
   while IFS=$'\037' read -r w r; do
@@ -205,33 +175,21 @@ run_proofs() {
   done <<<"$proofs"
 }
 
-gate_entries() { # $CFG -> one "key: value" line per gate entry (list items one per line)
-  local k v
-  for k in lint typecheck build test; do
-    v="$(cfg | fk_yaml_get "$k")"
-    [[ -n "$v" ]] && printf '%s: %s\n' "$k" "$v"
-  done
-  config_list checks | sed 's/^/checks: - /'
-  config_proofs | awk -F '\037' '{ printf "required_proofs: when=%s run=%s\n", $1, $2 }'
-}
-
-sorted() { printf '%s\n' "$1" | grep -v '^$' | sort -u; }
-
 pick_config() { # sets CFG and CFG_TEXT; under --base, the PR may add entries, never edit or drop one
-  local head_txt base_txt base_e head_e gone added
-  head_txt="$(cat CLAUDE.md 2>/dev/null)"
-  CFG_TEXT="$head_txt"; CFG="$(printf '%s\n' "$head_txt" | fk_config_filter)"
+  local base_txt base_cfg base_e head_e gone added
+  CFG_TEXT="$(cat CLAUDE.md 2>/dev/null)"; CFG="$(printf '%s\n' "$CFG_TEXT" | fk_config_filter)"
   [[ -z "$BASE_REV" ]] && return 0
   base_txt="$(git show "$BASE_REV:CLAUDE.md" 2>/dev/null)"
-  head_e="$(gate_entries)"
-  base_e="$(CFG="$(printf '%s\n' "$base_txt" | fk_config_filter)" gate_entries)"
-  gone="$(comm -23 <(sorted "$base_e") <(sorted "$head_e"))"
-  added="$(comm -13 <(sorted "$base_e") <(sorted "$head_e"))"
+  base_cfg="$(printf '%s\n' "$base_txt" | fk_config_filter)"
+  base_e="$(printf '%s\n' "$base_cfg" | gate_entries)"
+  head_e="$(cfg | gate_entries)"
+  gone="$(gate_entries_dropped "$base_e" "$head_e")"
+  added="$(gate_entries_dropped "$head_e" "$base_e")"
   if [[ -n "$gone" ]]; then
     printf '%s\n' "$gone" | sed 's/^/    - base:    /'
     [[ -n "$added" ]] && printf '%s\n' "$added" | sed 's/^/    + this PR: /'
-    report x "config: this change edits or drops the gate's own entries in CLAUDE.md; the base's config ran instead. A human reviews the change and merges it past this check (see docs/GUIDES/HOOKS.md)"
-    CFG_TEXT="$base_txt"; CFG="$(printf '%s\n' "$base_txt" | fk_config_filter)"
+    report x "config: this change edits or drops the gate's own entries in CLAUDE.md; the base's config ran instead. A human reviews it (docs/GUIDES/HOOKS.md)"
+    CFG_TEXT="$base_txt"; CFG="$base_cfg"
   elif [[ -n "$added" ]]; then
     report - "config: this change only adds gate entries (they run below): $(printf '%s\n' "$added" | tr '\n' ';' | sed 's/;$//')"
   fi
@@ -246,7 +204,7 @@ if [[ "$SECRETS_ONLY" == 0 ]]; then
     run_key typecheck
     while IFS= read -r c; do
       [[ -n "$c" ]] && run_cmd check "$c"
-    done < <(config_list checks)
+    done < <(cfg | config_list checks)
     if [[ "$FULL" == 1 ]]; then
       run_key build
       run_key test

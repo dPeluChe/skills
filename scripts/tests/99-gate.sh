@@ -94,7 +94,7 @@ if command -v lefthook >/dev/null 2>&1; then
   fi
 fi
 
-# ── #175: under --base (CI on a PR) the gate's config comes from the base, so a PR
+# ── under --base (CI on a PR) the gate's config comes from the base, so a PR
 # cannot lower its own gate; a repo-local .gitleaks.toml adds to the central rules
 if command -v gitleaks >/dev/null 2>&1; then
   GB="$TMP/gate-base"

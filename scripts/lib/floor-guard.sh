@@ -3,11 +3,14 @@
 # floor-guard: does THIS branch lower the bar? Scans the diff against the default
 # branch (working tree included) for the quiet ways a gate gets weaker: new
 # suppressions, skipped or focused tests, deleted tests, lost assertions, lowered
-# thresholds, softened CI, an edited ship-config gate command. Exit 0 clean, 1 findings, 2 could not run.
+# thresholds, softened CI, a ship-config gate entry edited or dropped. Exit 0 clean, 1 findings, 2 could not run.
 # Untracked files are not in the diff until `git add`ed; the report counts them.
 # Exceptions: .floor-guard-allow, one per line: <path-glob> <kind|*> <YYYY-MM-DD> <reason>.
 # An expired or reasonless exception does not apply (an exception without an end
 # date is a rule nobody decided).
+
+# shellcheck source=scripts/lib/gate-config.sh
+source "${BASH_SOURCE[0]%/*}/gate-config.sh"
 
 FG_TEST_PATH='(^|/)(__tests__|tests?|spec|e2e)/|\.(test|spec)\.[a-z]+$|_test\.(go|py|rs)$|(^|/)test_[^/]*\.py$'
 FG_DOC_PATH='\.(md|mdx|markdown|rst|adoc|txt)$'
@@ -40,13 +43,7 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
     }
     function endhunk(  k) { # pairs live inside one hunk: the same key in another block never matches
       if (maxw_del && !maxw_add) emit("gate-softened", "--max-warnings removed", hstart)
-      for (k in oldgate) emit("gate-config", k ": " oldgate[k] " (dropped)", hstart)
-      delete oldnum; delete oldlvl; delete oldgate; maxw_del = 0; maxw_add = 0
-    }
-    function gatekey(s) { # ship config "lint: cmd" -> key, value in GATEV (comment stripped)
-      if (file !~ /(^|\/)CLAUDE\.md$/ || s !~ /^(lint|typecheck|build|test):/) return ""
-      GATEV = substr(s, index(s, ":") + 1); sub(/[ \t]#.*$/, "", GATEV); GATEV = trim(GATEV)
-      return substr(s, 1, index(s, ":") - 1)
+      delete oldnum; delete oldlvl; maxw_del = 0; maxw_add = 0
     }
     function flush(  f) {
       for (f in lost) if (lost[f] >= 3) printf "assertions-lost\t%s\tnet %d assertion lines removed\n", f, lost[f]
@@ -63,7 +60,6 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
         k = numkey(s); if (k != "") oldnum[k] = NUMV
         r = rulekey(s); if (r != "") oldlvl[r] = LVLV
         if (s ~ /--max-warnings[= ]*0/) maxw_del = 1
-        g = gatekey(s); if (g != "") oldgate[g] = GATEV
       }
       if (file ~ testre && s ~ /(expect\(|assert|\.should|t\.(Error|Fatal)|require\.)/) lost[file]++
       next
@@ -86,11 +82,6 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
         if (r != "" && (r in oldlvl) && LVLV < oldlvl[r]) emit("rule-weakened", s, ln)
         if (s ~ /"(strict|noImplicitAny|strictNullChecks)"[ \t]*:[ \t]*false/) emit("loosened", s, ln)
         if (s ~ /--max-warnings[= ]*0/) maxw_add = 1
-        g = gatekey(s)
-        if (g != "" && (g in oldgate)) {
-          if (GATEV != oldgate[g]) emit("gate-config", s " (was: " oldgate[g] ")", ln)
-          delete oldgate[g]
-        }
       }
       # `|| true` is idiom inside scripts (grep -c); it softens a gate only in CI and task configs
       if ((cfg(file) && s ~ /continue-on-error:[ \t]*true|\|\| *true|--passWithNoTests|--max-warnings[= ]*-1/) \
@@ -143,6 +134,13 @@ run_floor_guard() {
     _fg_allowed test-deleted "$f:0" .floor-guard-allow && { allowed=$((allowed + 1)); continue; }
     findings+="test-deleted	$f	whole test file removed"$'\n'
   done < <(git -c core.quotePath=false diff --name-only --diff-filter=D "$mb" -- . 2>/dev/null)
+  local e
+  while IFS= read -r e; do
+    [[ -z "$e" ]] && continue
+    _fg_allowed gate-config "CLAUDE.md:0" .floor-guard-allow && { allowed=$((allowed + 1)); continue; }
+    findings+="gate-config	CLAUDE.md	$e (edited or dropped)"$'\n'
+  done < <(gate_entries_dropped "$(git show "$mb:CLAUDE.md" 2>/dev/null | fk_config_filter | gate_entries)" \
+             "$(fk_config_block . | gate_entries)")
 
   local strict info note="" untracked expired
   strict="$(printf '%s' "$findings" | grep -cv '^suppression-reasoned' || true)"

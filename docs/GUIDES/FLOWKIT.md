@@ -30,8 +30,7 @@ flowkit gate       # the repo's gates as one command: secret scan over the branc
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed
                    # file (--proofs alone runs just those; --range A..B, --secrets-only;
-                   # --base <rev>: CI takes the config and gitleaks baseline from the PR
-                   # base and fails a PR that edits or drops a gate entry)
+                   # --base <rev>: CI reads the config from the PR base, see HOOKS.md)
 flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets that do not
                      # exist (exit 0/1/2; history folders skipped; prose paths are notes)
 flowkit deps-scan [path]  # offline: lockfiles, install scripts, non-registry sources, client-bundle

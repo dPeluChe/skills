@@ -72,22 +72,20 @@ The central `hooks/.gitleaks.toml` covers the token shapes that circulate across
 any other folder, and documented placeholders (`dpat_<...>`, `<your-token>`, a JWT cut short
 with `...`) pass by value. A one-off example goes through with `gitleaks:allow` on its line.
 **Most repos need no repo-local config**: if yours only consumes standard tokens (JWT, BYO
-keys the user types and never commits), the central rules already cover it; adding a local
-file would only *remove* coverage. Add one **only** when your project mints its OWN format
+keys the user types and never commits), the central rules already cover it; a local file
+would only add scan time. Add one **only** when your project mints its OWN format
 that none of the central rules match (field case: 40-char alphanumeric CSPRNG tokens sail
 through a central scan as "no leaks found"). When present, the repo-local `.gitleaks.toml`
 runs **in addition to** the central one in every scan the hooks and `flowkit gate` make: the
 central pass first, then the local pass, and either finding fails. A local file can add
 coverage but never remove it, so a broad `[allowlist]` in it cannot mute a central rule. A
 central-rule false positive goes through `gitleaks:allow` on its line or the baseline, not a
-local allowlist. (The install baseline is still built with the local file alone.)
-Recommended pattern:
+local allowlist. The install baseline is built from both passes too. Recommended pattern,
+only your own rule (the central pass already brings the gitleaks defaults, so extending
+them here would scan and report them twice):
 
 ```toml
 title = "my-project rules"
-
-[extend]
-useDefault = true          # keep the full gitleaks default ruleset
 
 [[rules]]
 id = "my-project-token"

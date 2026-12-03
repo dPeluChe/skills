@@ -3,37 +3,42 @@
 # ── stamp: per-repo stamps -- gitleaks baseline, FLOW import, preship config ──
 # Sourced by scripts/install.sh (the entrypoint); never executed directly.
 
-gitleaks_config_label() { # $1 = target repo; which config the hooks will use
-  if [[ -f "$1/.gitleaks.toml" ]]; then echo "repo-local .gitleaks.toml"; else echo "central hooks/.gitleaks.toml"; fi
+gitleaks_config_label() { # $1 = target repo; which configs the hooks will use
+  if [[ -f "$1/.gitleaks.toml" ]]; then echo "central hooks/.gitleaks.toml + repo-local .gitleaks.toml"
+  else echo "central hooks/.gitleaks.toml"; fi
 }
 
 run_gitleaks_baseline() { # $1 = target repo, $2 = team (0/1)
-  local target="$1" team="${2:-0}" scan="git" n cfg
+  local target="$1" team="${2:-0}" scan="git" n c f
   local report="$target/.gitleaks-baseline.json"
   gitleaks git --help >/dev/null 2>&1 || scan="detect"
-  cfg="$(fk_gitleaks_cfg "$target")"
+  # the same passes the hooks run: central, then repo-local; one report each
+  local -a cfgs=("$(fk_gitleaks_central)") fresh=()
+  [[ -f "$target/.gitleaks.toml" ]] && cfgs+=(.gitleaks.toml)
   note "-> building gitleaks baseline (full history scan, one-time; config: $(gitleaks_config_label "$target"))..."
   # scan to a temp file: a re-wire merges into the reviewed baseline, never
   # overwrites it (field: re-running flowkit hooks wiped every classification)
-  local fresh
-  fresh="$(mktemp "${TMPDIR:-/tmp}/flowkit-baseline.XXXXXX")"
-  ( cd "$target" && gitleaks "$scan" --config "$cfg" \
-      --report-path "$fresh" --report-format json --redact \
-      --exit-code 0 >/dev/null 2>&1 ) || true
-  if [[ ! -s "$fresh" ]]; then
-    rm -f "$fresh"
+  for c in "${cfgs[@]}"; do
+    f="$(mktemp "${TMPDIR:-/tmp}/flowkit-baseline.XXXXXX")"; fresh+=("$f")
+    ( cd "$target" && fk_gitleaks_pass "$c" "$scan" --report-path "$f" --report-format json --redact \
+        --exit-code 0 >/dev/null 2>&1 ) || true
+  done
+  if [[ ! -s "${fresh[0]}" ]]; then
+    rm -f "${fresh[@]}"
     bad "gitleaks baseline scan produced no report -- run it manually"
     return 0
   fi
   # rewrite, not count: dedup by (File, StartLine, RuleID), since history scans
   # repeat a leak per commit, and add classification/note fields that persist
-  n="$(python3 - "$fresh" "$report" <<'PY' 2>/dev/null || { [[ -f "$report" ]] || cp "$fresh" "$report"; grep -c '"RuleID"' "$report"; } || echo "?"
+  n="$(python3 - "$report" "${fresh[@]}" <<'PY' 2>/dev/null || { [[ -f "$report" ]] || cp "${fresh[0]}" "$report"; grep -c '"RuleID"' "$report"; } || echo "?"
 import json, os, sys
-fresh, p = sys.argv[1], sys.argv[2]
-try:
-    data = json.load(open(fresh))
-except Exception:
-    raise SystemExit(1)
+p, data = sys.argv[1], []
+for i, f in enumerate(sys.argv[2:]):
+    try:
+        data += json.load(open(f))
+    except Exception:
+        if i == 0:
+            raise SystemExit(1)
 key = lambda x: (x.get("File"), x.get("StartLine"), x.get("RuleID"))
 prior = {}
 if os.path.exists(p):
@@ -60,12 +65,14 @@ with open(p, "w") as fh:
 print(len(out))
 PY
 )"
-  rm -f "$fresh"
+  rm -f "${fresh[@]}"
   # these are HISTORICAL (full-history scan). Check whether the CURRENT working
   # tree is clean, so nobody "re-fixes" already-fixed/annotated code (field: 4
   # calls lost realising gitleaks detect --no-git finds nothing in the tree).
-  local wt_clean=0
-  ( cd "$target" && gitleaks detect --no-git --config "$cfg" --redact --exit-code 1 >/dev/null 2>&1 ) && wt_clean=1
+  local wt_clean=1
+  for c in "${cfgs[@]}"; do
+    ( cd "$target" && fk_gitleaks_pass "$c" detect --no-git --redact --exit-code 1 >/dev/null 2>&1 ) || wt_clean=0
+  done
   if [[ "$n" == "0" || "$n" == "?" ]]; then
     echo "  baseline: $n findings"
   else

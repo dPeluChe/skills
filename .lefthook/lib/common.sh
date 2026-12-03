@@ -69,21 +69,13 @@ fk_config_get() { # $1 = key [$2 = dir]
   fk_config_block "${2:-.}" | fk_yaml_get "$1"
 }
 
-fk_gitleaks_cfg() { # [$1 = dir]; the repo-local .gitleaks.toml if any, else the central one
-  if [ -f "${1:-.}/.gitleaks.toml" ]; then echo "${1:-.}/.gitleaks.toml"
-  else fk_gitleaks_central
-  fi
-}
-
 fk_gitleaks_central() {
   [ -f "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml" ] && echo "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml"
   return 0
 }
 
-_fk_gitleaks_pass() { # $1 = config (empty = gitleaks defaults), rest = gitleaks args
+fk_gitleaks_pass() { # $1 = config (empty = gitleaks defaults), rest = gitleaks args
   _p="$1"; shift
-  [ -f "$_fk_bl" ] && set -- "$@" --baseline-path "$_fk_bl"
-  [ -n "${FK_GITLEAKS_IGNORE:-}" ] && set -- "$@" --gitleaks-ignore-path "$FK_GITLEAKS_IGNORE"
   if [ -n "$_p" ]; then gitleaks "$@" --config "$_p"
   # no --config would make gitleaks pick up ./.gitleaks.toml: pin its defaults instead
   else GITLEAKS_CONFIG_TOML="$(printf '[extend]\nuseDefault = true\n')" gitleaks "$@"
@@ -94,10 +86,12 @@ fk_gitleaks() { # gitleaks <args> for the repo in cwd: the central pass, then th
   # A local config never runs alone: its [allowlist] mutes every rule it extends,
   # central ones included. FK_GITLEAKS_BASELINE/IGNORE: gate.sh --base pins the PR base's.
   _fk_bl="${FK_GITLEAKS_BASELINE:-.gitleaks-baseline.json}"
+  [ -f "$_fk_bl" ] && set -- "$@" --baseline-path "$_fk_bl"
+  [ -n "${FK_GITLEAKS_IGNORE:-}" ] && set -- "$@" --gitleaks-ignore-path "$FK_GITLEAKS_IGNORE"
   _fk_rc=0
-  _fk_gitleaks_pass "$(fk_gitleaks_central)" "$@" || _fk_rc=$?
+  fk_gitleaks_pass "$(fk_gitleaks_central)" "$@" || _fk_rc=$?
   if [ -f .gitleaks.toml ]; then
-    _fk_gitleaks_pass .gitleaks.toml "$@" || { _fk_r=$?; [ "$_fk_rc" = 0 ] && _fk_rc=$_fk_r; }
+    fk_gitleaks_pass .gitleaks.toml "$@" || { _fk_r=$?; [ "$_fk_rc" = 0 ] && _fk_rc=$_fk_r; }
   fi
   return "$_fk_rc"
 }

@@ -224,4 +224,4 @@ micro-standup journal entry.
 - Preship orchestrates; git hooks catch most pushes but not ones made with hooks off (the
   /ship watch). The layer that holds for every push is a required CI check (`flowkit ci`);
   recommend it once per repo where merges matter. It reads the gate's config from the PR
-  base, so a PR that edits `lint:`/`typecheck:`/`checks:` goes red until a person reviews it.
+  base (docs/GUIDES/HOOKS.md in the skills repo).
