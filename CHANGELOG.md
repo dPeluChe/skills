@@ -8,14 +8,17 @@ Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 
 ### seo-review and flowkit
 
-- New `flowkit seo-live <url>` runs the seo-review live checks (redirects, status codes, content types of robots, sitemap and llms.txt, X-Robots-Tag, other hosts, HSTS, trailing slash, social image, one host everywhere, a pass per search bot user agent) with curl, GET only and bounded in time. (#207)
-- `flowkit seo-scan` prints the severity of each finding from the same table as the skill, flags hreflang sets without `x-default` or pointing at a host that cannot be a language version, flags hashed build assets in the JSON-LD logo and `og:image`, reads Bing's `ai-training` / `ai-grounding` metas and the robots.txt `__usage_ai-training` group as notes, and grades lab Core Web Vitals from a Lighthouse JSON already in the repo. (#207)
-- `flowkit seo-scan` stops reporting false problems on valid sites and finds the indexing blockers it missed: odd JSON-LD and unexpected errors end as "not run" (exit 2), pages over 2 MB are read, `es-419` and other BCP 47 tags pass, `public/` of an unbuilt Vite or Next project is not taken as a build, robots.txt is resolved per bot as crawlers do (RFC 9309), and `robots` `none` and sitemap URLs that are blocked, on another host or not canonical are findings. (#204)
-- seo-review grades every finding by a fixed severity per id, checks the live site with a pass per search bot user agent, and, for an app behind a login, only confirms noindex. It stops sending owners to ui-review for Core Web Vitals, orders the Search Console steps as they work (verify, fix on production, then submit), and keeps AI-search figures to the ones checked at their source. (#205)
+- New `flowkit seo-live <url>` checks the live site with curl: redirects, status codes, headers, the social image and a pass per search bot user agent. GET only, bounded in time. (#207)
+- `flowkit seo-scan` prints a severity on every finding, from the same table as the skill. (#207)
+- `flowkit seo-scan` flags hreflang sets without `x-default` or pointing at the wrong host, and hashed build assets used as the logo or `og:image`. (#207)
+- `flowkit seo-scan` reads Bing's AI metas, the robots.txt `__usage_ai-training` group and a Lighthouse JSON already in the repo, and reports them as notes. (#207)
+- `flowkit seo-scan` reports fewer false problems on valid sites (JSON-LD it cannot read, large pages, BCP 47 tags, unbuilt projects) and finds blockers it missed (robots.txt per bot, `robots` `none`, sitemap URLs blocked or not canonical). (#204)
+- seo-review grades findings by a fixed severity per id, and for an app behind a login only confirms noindex. (#205)
+- seo-review keeps AI-search figures to the ones checked at their source and orders the Search Console steps. (#205)
 
 ### Releases
 
-- Releases come with a CHANGELOG.md section and a `vX.Y.Z` tag. Pull requests add a fragment in `changelog.d/` instead of bumping VERSION, and `flowkit changelog --branch` fails a branch that changed a path under `changelog_paths:` with no fragment, unless a commit says `Changelog: none`. (#203)
+- Releases come with a CHANGELOG.md section and a `vX.Y.Z` tag; pull requests add a fragment in `changelog.d/` ([RELEASE.md](./docs/GUIDES/RELEASE.md)). (#203)
 
 ### CI
 

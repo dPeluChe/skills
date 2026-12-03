@@ -53,13 +53,11 @@ flowchart TB
   classDef ext fill:#f2f2f2,stroke:#888,color:#222,stroke-dasharray:4 3
 
   subgraph S1["1 · Start"]
-    direction TB
     grill["<b>grill</b><br/>settle a vague idea"]
     kickoff["<b>kickoff</b><br/>where the repo stands"]
   end
 
   subgraph S2["2 · Build"]
-    direction TB
     design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> ui["<b>ui-review</b><br/>ui-scan"]
     cs["<b>coding-standards</b><br/>floor-guard"]
     deps["<b>deps-review</b><br/>deps-scan"]
@@ -89,7 +87,7 @@ flowchart TB
   class ship ext
 ```
 
-Blue boxes are skills; the second line is what each does or the `flowkit` command that measures it. Yellow cylinders are files the skills write for later: `changelog.d/` for the release, `docs/JOURNAL/` for the next session's `kickoff`. `/ship` is Claude Code's built-in command.
+Cylinders are files the skills leave for later: `changelog.d/` for the release, `docs/JOURNAL/` for the next `kickoff`. `/ship` is built into Claude Code.
 
 - `grill` settles what to build; `kickoff` tells you where an existing project stands.
 - While building, `design-guide` writes the `DESIGN.md` that `ui-review` checks screens
