@@ -24,6 +24,7 @@
   label never repeat ("+ User"); zebra tables with empty state and paging; skeletons while
   loading; destructive actions confirm; busy buttons lock; errors where they happen; no
   inline styles (project classes); lazy images under 500 KB; landings have one h1; only the
-  page scrolls, vertically (no X scrollbars, no scroll boxes inside it).
-  Catalog: `/ui-review` (UI-17, UI-21..31 and the judgment list).
+  page scrolls, vertically (no X scrollbars, no scroll boxes inside it); landings never use
+  the fonts every agent picks (Inter, Geist, Space Grotesk...): a Google font with a reason.
+  Catalog: `/ui-review` (UI-17, UI-21..32 and the judgment list).
 - No tool default ports (moved ones stay; new ones: block of 100 from 7100); compose sets `name:`; stop by recorded PID.
