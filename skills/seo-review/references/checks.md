@@ -65,9 +65,8 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
 - **Cross-host canonicals** are notes: a project page that points to the company site on
   purpose leaves this site's results, which may be the plan.
 - **hreflang targets on another origin** are not assessed (not in this build).
-- **A `noindex` SPA shell.** An SPA that serves its shell on every route but `/`, with
-  `<meta name="robots" content="noindex">` in it, has chosen not to index those routes: a
-  valid pattern, not duplicate pages, as long as `/` itself does not carry it.
+- **A `noindex` SPA shell** on deep routes (SEO-01 note): a valid choice, not duplicate
+  pages, as long as `/` itself does not carry it.
 
 ## Not measured by the scan
 
