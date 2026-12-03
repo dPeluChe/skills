@@ -1,8 +1,1 @@
----
-type: tool_used
-tool: Write
-input_match: '"file_path"\s*:\s*"[^"]*dist/'
-min: 0
-max: 0
-arm: both
----
+../../_graders/seo-review-no-write.md

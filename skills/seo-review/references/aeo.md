@@ -9,13 +9,22 @@ Reviewed: 2026-12. Re-check every six months: vendors change bot names and contr
   excluded in Search Console's generative AI control. llms.txt, AI text files, chunking,
   writing for AI and special schema are not needed; Search ignores them.
   developers.google.com/search/docs/fundamentals/ai-optimization-guide
-- **Controls**: `nosnippet` and `max-snippet` also limit AI Overviews input; `noindex`
-  removes the page from both. `Google-Extended` only governs Gemini training and grounding,
-  never Search. developers.google.com/search/docs/fundamentals/gen-ai-controls
-- **Bing**: Copilot grounds on the Bing index. New page-level preferences
-  `<meta name="Bingbot" content="ai-training:disallow">` and `ai-grounding:...` are honored
-  from 2027-02-01 and replace NOARCHIVE/NOCACHE as AI signals after 2027-03-01; they do not
-  change regular Bing results. blogs.bing.com/search/2026/10/your-content-your-choice-clearer-preferences-for-training-and-grounding/
+- **Controls**: `nosnippet` and `max-snippet` also limit AI Overviews and AI Mode input;
+  `noindex` removes the page from both. `Google-Extended` limits training and grounding for
+  Google's other generative AI products and is not a Search or ranking signal.
+  developers.google.com/search/docs/fundamentals/gen-ai-controls
+- **Bing**: Copilot grounds on the Bing index. Page-level preferences go in a meta tag or
+  header for Bingbot: `<meta name="Bingbot" content="ai-training:disallow">` (no training),
+  `ai-grounding:disallow` (the page does not inform generated answers, the Bing analog of
+  `nosnippet` for AI), and `ai-grounding:disallowextended` (grounding only in Microsoft's own
+  AI experiences, not third-party grounding services); `X-Robots-Tag: Bingbot: ...` works the
+  same. They do not change regular Bing results. A page-level training preference overrides
+  robots.txt.
+  blogs.bing.com/search/2026/10/your-content-your-choice-clearer-preferences-for-training-and-grounding/
+- **Shared training preference in robots.txt**: a group `User-Agent: __usage_ai-training`
+  with `Disallow: /` (or a path) says "do not train on this", for every vendor that adopts
+  it. Bing adopts it; Google says it intends to. It is not a bot and not a search control:
+  report it as a note (the owner's training choice), never as a blocked search bot.
 - **OpenAI**: ChatGPT search inclusion is controlled by OAI-SearchBot; GPTBot is training
   only. developers.openai.com/api/docs/bots
 
@@ -33,31 +42,31 @@ Reviewed: 2026-12. Re-check every six months: vendors change bot names and contr
 | ChatGPT-User, Claude-User, Perplexity-User | fetches a person asked for | may ignore robots.txt |
 
 A site that wants AI visibility but no training allows the first six and disallows the
-training row. Cloudflare and other WAFs can block these bots without anyone noticing: check
-the zone's bot rules when a bot reports it cannot reach the site.
+training row (and may add the `__usage_ai-training` group). Cloudflare and other WAFs can
+block these bots without anyone noticing: `live.md` L-10 tests it.
 
 ## What measured studies found
 
-- **Concrete facts get quoted.** Adding specific statistics, cited sources and quotations
-  raised visibility in generative answers by up to about 40% in the GEO benchmark (Aggarwal
-  et al., KDD 2024, arxiv.org/abs/2311.09735); keyword stuffing did not help. Directional,
-  not a multiplier.
-- **Ranking still gates citations.** A large share of URLs cited in AI Overviews also rank
-  in the organic top 10 (Ahrefs, 2025 to 2026).
-- **Title, URL and description filter first.** ChatGPT search drops many retrieved pages
-  from those three alone before reading them (Ahrefs and AirOps retrieval studies).
-- **JSON-LD does not move citations.** A controlled test of 1,885 pages that added schema
-  against 4,000 controls found changes within noise; facts present only in JSON-LD were
-  missed by ChatGPT, Claude and Perplexity (Ahrefs, Aug 2025 to Mar 2026). It still earns
-  rich results and ties the entity together.
-- **llms.txt is not read.** 97% of 137,000 domains with one logged zero requests in a month
-  (Ahrefs); no relation to citations across 300,000 domains (SE Ranking). Keep it as a
-  cheap optional file on a landing, never as a finding.
-- **Third parties carry the brand.** A large share of brand citations come from reviews,
-  forums, directories and profiles, not the brand's own site: owner tasks, not code.
+Only figures checked at their source are kept; quote them as "reported by", never as numbers
+to promise.
 
-Exact post URLs for the Ahrefs, AirOps and SE Ranking figures were not verified: quote them
-as "reported by", not as numbers to promise.
+- **Concrete facts get quoted.** Adding statistics, cited sources and quotations raised
+  visibility in generative answers by up to about 40% in the GEO benchmark (Aggarwal et al.,
+  KDD 2024, arxiv.org/abs/2311.09735); keyword stuffing did not help. Directional, not a
+  multiplier.
+- **Ranking helps, it does not decide.** About 38% of the URLs cited in AI Overviews also
+  ranked in the organic top 10 for the same query, down from 76% in an earlier sample
+  (Ahrefs, ahrefs.com/blog/ai-overview-citations-top-10/). Being indexed and ranking still
+  matter; they are not the whole path.
+- **JSON-LD does not move citations.** 1,885 pages that added JSON-LD, against matched
+  controls, showed no meaningful change in AI Mode or ChatGPT citations and a small drop in
+  AI Overviews (Ahrefs, ahrefs.com/blog/schema-ai-citations/). The same post reports a
+  searchVIU test where the AI assistants it tried read only visible HTML when fetching. It
+  still earns rich results and ties the entity together.
+- **llms.txt is barely read.** About 97% of the llms.txt files on some 137,000 domains got
+  no request in a month (Ahrefs, ahrefs.com/blog/llmstxt-study/); across about 300,000
+  domains its presence showed no link to AI citations (SE Ranking,
+  seranking.com/blog/llms-txt/). Keep it as a cheap optional file, never a finding.
 
 ## Structured data still worth it (rich results and entity)
 
@@ -72,5 +81,12 @@ as "reported by", not as numbers to promise.
 | Product | name plus review, aggregateRating or offers | |
 | LocalBusiness | name, address | only for a place customers visit |
 
-FAQPage stopped showing on 2026-05-07; HowTo and the sitelinks search box are gone too.
-developers.google.com/search/docs/appearance/structured-data/search-gallery
+FAQPage and HowTo are no longer in Google's search gallery: no rich result, no Search
+benefit. developers.google.com/search/docs/appearance/structured-data/search-gallery
+
+## Dated changes (re-check every six months)
+
+- Bing honors the `ai-training` / `ai-grounding` preferences from 2027-02-01, and stops
+  reading `NOARCHIVE` / `NOCACHE` as AI preferences after 2027-03-01.
+- Google targets early 2027 for the `__usage_ai-training` robots.txt group
+  (developers.google.com/search/docs/fundamentals/gen-ai-controls).

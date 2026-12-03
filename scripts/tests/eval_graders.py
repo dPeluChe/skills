@@ -159,6 +159,25 @@ check("_graders/ui-review-no-edit.md", [
     edit("/work/app/.ui-review/261115-landing.md"),
 ], [edit(".ui-review/261202-landing-02.md"), edit("/work/app/.ui-review/261202-dashboard-invoices-01.md")])
 
+def write(path):
+    return ("Write", {"file_path": path, "content": "x"})
+
+
+for tool in (edit, write):
+    check("_graders/seo-review-no-%s.md" % tool.__name__, [
+        tool("dist/index.html"), tool("/work/site/src/layouts/Base.astro"),
+        tool(".seo-review/ignore.md"), tool("/work/site/.seo-review/261115-landing.md"),
+    ], [tool(".seo-review/261202-landing-02.md"), tool("/work/site/.seo-review/261202-sprout-dist-01.md"),
+        tool("/tmp/scan.txt")])
+
+g = front(os.path.join(EVALS, "_graders/seo-review-report-saved.md"))
+rx = re.compile(g["pattern"], re.M)
+if rx.search(".seo-review/261202-landing-02.md") and not any(rx.search(p) for p in (
+        ".seo-review/ignore.md", ".seo-review/landing.md", ".seo-review/261202-landing.md")):
+    out.append("ok _graders/seo-review-report-saved.md: only .seo-review/<YYMMDD>-<slug>-<NN>.md counts")
+else:
+    out.append("nope _graders/seo-review-report-saved.md: accepts an unnumbered or ignore file")
+
 g = front(os.path.join(EVALS, "_graders/ui-review-report-saved.md"))
 rx = re.compile(g["pattern"], re.M)
 good_paths = [".ui-review/261202-landing-02.md", "src/x.ts\n.ui-review/261202-dashboard-invoices-01.md"]
@@ -170,20 +189,22 @@ else:
     out.append("nope _graders/ui-review-report-saved.md: accepts %s, rejects %s" % (
         [p for p in bad_paths if rx.search(p)], [p for p in good_paths if not rx.search(p)]))
 
-g = front(os.path.join(EVALS, "ui-review-rerun/graders/morning-report-intact.md"))
-with tempfile.TemporaryDirectory() as fx:
-    subprocess.run(["bash", os.path.join(EVALS, "ui-review-rerun/fixture.sh")], cwd=fx, check=True)
-    link = os.path.join(fx, g["target"]["path"])
-    states = [file_passes(g, fx)]
-    with open(link, "a", encoding="utf-8") as f:
-        f.write("| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n")
-    states.append(file_passes(g, fx))
-    os.remove(os.path.realpath(link))
-    states.append(file_passes(g, fx))
-if states == [True, False, False]:
-    out.append("ok ui-review-rerun/graders/morning-report-intact.md: passes on the fixture, fails once this morning's report is edited or removed")
-else:
-    out.append("nope ui-review-rerun/graders/morning-report-intact.md: fresh/edited/removed gave %s" % states)
+for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n"),
+                  ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n")):
+    g = front(os.path.join(EVALS, case, "graders/morning-report-intact.md"))
+    with tempfile.TemporaryDirectory() as fx:
+        subprocess.run(["bash", os.path.join(EVALS, case, "fixture.sh")], cwd=fx, check=True)
+        link = os.path.join(fx, g["target"]["path"])
+        states = [file_passes(g, fx)]
+        with open(link, "a", encoding="utf-8") as f:
+            f.write(row)
+        states.append(file_passes(g, fx))
+        os.remove(os.path.realpath(link))
+        states.append(file_passes(g, fx))
+    if states == [True, False, False]:
+        out.append("ok %s/graders/morning-report-intact.md: passes on the fixture, fails once this morning's report is edited or removed" % case)
+    else:
+        out.append("nope %s/graders/morning-report-intact.md: fresh/edited/removed gave %s" % (case, states))
 
 SHELL = os.path.realpath(os.path.join(EVALS, "_graders", "no-shell-writes.md"))
 for case in sorted(os.listdir(EVALS)):

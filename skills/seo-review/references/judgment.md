@@ -1,40 +1,115 @@
 # Judgment: what the scan cannot read
 
-Quote the text you judge. Each item becomes a row only with a concrete fix.
+## Contents
+
+- One page: title, first screen, money, facts
+- One entity, across pages and sites
+- Claims and labels across the portfolio
+- What not to recommend
+- Owner tasks to hand over (Search Console order)
+
+Quote the text you judge. Each item becomes a row only with a concrete fix. Judgment rows take
+`J-` ids and the severity the closest `SEO-` id would have.
+
+## One page
 
 - **Title, URL and description pick the click.** Read the three alone, as a results page
   shows them. Do they say what the page offers and for whom? A slogan nobody searches
-  ("Product and technology lab") loses to the service people type ("custom software,
-  Guadalajara"). Brand at one consistent end of the title; not twice on the home page.
-- **The first screen answers the question.** Who it is for, what it does, where, and how
-  much or how to start, in words, not only in an image or an animation. Answer engines quote
-  sentences that stand on their own.
+  ("Product and technology lab") loses to the service people type ("custom software for
+  clinics, <city>"). Brand at one consistent end of the title; not twice on the home page.
+- **The first screen answers the question.** Who it is for, what it does, where, and how to
+  start, in words, not only in an image or an animation. Answer engines quote sentences that
+  stand on their own.
+- **How money works.** A business with a public price or plan shows it in the visible copy,
+  not only in JSON-LD. Custom work (scoped after an evaluation) does not need a price range:
+  do not ask for one, and never invent one to complete the page or the `Offer` markup.
+  Describe the process instead (evaluation, scope, then a fixed cost). An empty
+  `offers.price` and no rich result beat a false number, as with ratings.
 - **Facts over adjectives.** Numbers with their source, named clients when allowed, dates,
-  places. "Fast and reliable" says nothing to quote; "deploys in 2 days, 40 farms in Jalisco"
-  does. Never invent the numbers: ask the owner.
-- **Facts in the body, not only in meta.** City, services and prices in the visible copy;
-  a description or JSON-LD that says them alone does not count.
-- **One entity, told the same way.** Name, descriptor and city match across the title, h1,
-  JSON-LD (`name`, `alternateName`, `sameAs`, `founder` by `@id`) and the external profiles.
-  A person's site is a `Person`/`ProfilePage`, not an `Organization`. A name shared with a
-  bigger brand needs the descriptor everywhere and `disambiguatingDescription`.
+  places. "Fast and reliable" says nothing to quote; "deploys in 2 days, 40 farms in the
+  region" does. Never invent the numbers: ask the owner.
+- **Facts in the body, not only in meta.** City, services, hours and prices in the visible
+  copy; a description or JSON-LD that says them alone does not count.
+- **Copy stays concrete.** Hype words and long dashes are humanize's job; flag them here only
+  when they stand where a fact should be (place, offer, process).
 - **Each page earns its place.** One topic, one intent; two pages fighting for the same query
   is a merge. Thin pages with a title and a paragraph either grow or go.
 - **Language versions say the same thing.** Same facts, translated titles and descriptions,
-  slugs in each language or a clear pattern, hreflang both ways.
+  slugs in each language or a clear pattern, hreflang both ways. When the house rule puts one
+  language first for public pages, the default locale and `x-default` follow it, and the
+  other language is a full equivalent, not a thinner clone.
 - **Dates are real.** `dateModified` and sitemap `lastmod` change when the content changes,
   not on every build; Google ignores dates that are always "today".
 - **Internal links name the target.** "See pricing" over "click here"; every indexable page
   reachable from another page, not only from the sitemap.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
 
+## One entity, across pages and sites
+
+- Name, descriptor, city and canonical URL match across the title, h1, visible copy, JSON-LD
+  (`name`, `alternateName`, `url`, `sameAs`, `founder` / `author` by `@id`) and the profiles
+  `sameAs` points to.
+- A personal site is `Person` / `ProfilePage`; a company site is `Organization` (and
+  `WebSite`) on the home page, with `sameAs`. A home page with neither is a row even when
+  the JSON-LD parses.
+- Related properties (a founder's site, the company site, a product site) use the same public
+  name and the same canonical host. A product page that spells the company differently, or
+  points `author.url` at the non-canonical host, splits the entity.
+- A related property named in JSON-LD (`author`, `maintainer`, `isPartOf`, `sameAs`) also
+  has a visible link in the body or footer.
+- A person's public name is the same on the site, in schema and on the `sameAs` profiles. If
+  two names are in use, one page says how they relate.
+- A city or service area stated on an inner page is also in the home page's visible copy and
+  in the `Organization` / `LocalBusiness` schema, not only on /about.
+- A name shared with a bigger brand, or with a local site on a similar domain, needs the
+  descriptor in every title and h1, and `disambiguatingDescription` on the entity.
+
+## Claims and labels across the portfolio
+
+- A claim that appears on more than one site (a percentage, a turnaround time, a customer
+  count) uses the same number and wording everywhere, `llms.txt` included. Two published
+  figures that disagree are a weakens row on every page that has the stale one.
+- If the owner labels work as a company product or a personal project, the label is the same
+  on every site. Do not invent a third category.
+- Never pick the number to close the gap: ask the owner which figure they stand behind.
+
+## What not to recommend
+
+For a small studio or a single landing, not a global agency:
+
+- Mass city pages, a high-volume blog, or generic head terms the owner cannot win or keep up.
+- FAQPage or HowTo markup as a fix: no Search benefit (`aeo.md`). Visible answers in the
+  body can be quoted; markup cannot make them be.
+- `llms.txt` as a finding, or polishing it while pages still lack citable facts.
+- Paid directory slots, a Knowledge Panel or Wikidata as early work.
+
 ## Owner tasks to hand over (never mark them done)
 
-- Search Console: a Domain property (DNS TXT), the sitemap submitted, URL inspection on the
-  home and one inner page, the generative AI report monthly.
-- Bing Webmaster Tools: import from Search Console; the AI Performance report.
+Search Console, in this order:
+
+1. **A Domain property** (`sc-domain:example.com`), verified with a DNS TXT record. The agent
+   has no DNS access and does not hold the owner's account: hand over the exact host; the
+   owner copies the token from the Search Console UI into the DNS (often Cloudflare) and
+   clicks verify.
+2. **Fixes on production first.** Then the owner submits the sitemap the robots file names
+   (usually the sitemap index). Resubmit after a later fix lands; submitting never replaces
+   the fix. Submitting earlier leaves Google with the broken version.
+3. **Request indexing** is a button in the URL Inspection UI; the API reports but cannot
+   request it. The root with and without the trailing slash is one URL. The home and, if it
+   matters, one key inner page are enough to start; not every path on day one.
+4. **A domain that only redirects** (`example.net` 301 to `example.com`) still gets its own
+   Domain property if a Change of Address may be used later. No sitemap on that domain.
+5. **Figures only when read this run.** Clicks, impressions, positions or "it is indexed"
+   come from Search Console read in this session, or the line says "not assessed".
+
+Also:
+
+- Bing Webmaster Tools: import from Search Console when the owner is ready; the AI
+  Performance report.
+- Core Web Vitals in the field (INP above all): Search Console's report or PageSpeed Insights
+  with a key (`live.md`).
 - Profiles with the same name, descriptor, city and link: LinkedIn, GitHub, directories that
   matter in the field, a Google Business Profile only for a place customers visit.
-- Related sites linking to each other (a founder's site and the company site).
+- Related sites linking to each other, visibly.
 - A baseline before a relaunch: indexed count, position for the brand plus descriptor, status
   codes of the old URLs.
