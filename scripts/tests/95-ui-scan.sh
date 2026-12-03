@@ -207,11 +207,14 @@ UFT="$TMP/ui-fonts"; make_repo "$UFT"; mkdir -p "$UFT/src"
 printf 'import { Inter } from "next/font/google";\nexport const inter = Inter({ subsets: ["latin"] });\n' > "$UFT/src/fonts.ts"
 printf 'import "@fontsource-variable/space-grotesk";\nexport const X = 1;\n' > "$UFT/src/main.ts"
 printf 'h1 { font-family: "Instrument Serif", serif; }\n' > "$UFT/src/hero.css"
+printf 'import { GeistSans } from "geist/font/sans";\nexport const g = GeistSans;\n' > "$UFT/src/geist.ts"
+printf 'export default {\n  theme: { extend: { fontFamily: {\n    sans: ["Manrope", "system-ui"],\n  } } },\n};\n' > "$UFT/src/tailwind.config.ts"
 printf 'body { font-family: "Bricolage Grotesque", system-ui; }\np { font-family: inherit; }\n' > "$UFT/src/base.css"
 printf 'export const C = () => <p>Interactive Lato-style copy about Roboto vacuums</p>;\n' > "$UFT/src/Copy.tsx"
 git_t "$UFT" add -A; git_t "$UFT" commit -qm init
 "$FLOWKIT" ui-scan "$UFT" > "$TMP/us12.log" 2>&1
 if grep -q 'UI-32-.*fonts.ts' "$TMP/us12.log" && grep -q 'UI-32-.*main.ts' "$TMP/us12.log" \
-   && grep -q 'UI-32-.*hero.css' "$TMP/us12.log" && ! grep -qE 'base.css|Copy.tsx' "$TMP/us12.log"; then
-  ok "ui-scan: default fonts flagged in next/font, @fontsource and CSS (UI-32); a chosen face, inherit and prose are clean"
+   && grep -q 'UI-32-.*hero.css' "$TMP/us12.log" && grep -q 'UI-32-.*geist.ts' "$TMP/us12.log" \
+   && grep -q 'UI-32-.*tailwind.config.ts' "$TMP/us12.log" && ! grep -qE 'base.css|Copy.tsx' "$TMP/us12.log"; then
+  ok "ui-scan: default fonts flagged in next/font, geist/font, @fontsource, CSS and a multi-line Tailwind fontFamily (UI-32); a chosen face, inherit and prose are clean"
 else nope "ui-scan: UI-32 (see $TMP/us12.log)"; fi
