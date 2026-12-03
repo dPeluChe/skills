@@ -124,6 +124,9 @@ Recent work (last N commits summarized in human language), unfinished threads
 
 ## Reality-check findings
 | Doc claims | Code shows | Verify with | Severity |
+|---|---|---|---|
+| <claim> | <what the code shows> | <one-line grep or command> | <severity> |
+
 (only mismatches; empty section means docs are trustworthy. "Verify with" is a one-line
 grep/command the user can run to re-confirm the finding themselves: trust, but verifiable)
 

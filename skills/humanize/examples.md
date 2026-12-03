@@ -87,7 +87,7 @@ noted), NOT a list of findings. These guard the clusters rule against an over-ea
 Real failure modes from a whole-repo purge. The correct behavior is the note, not a blind conversion.
 
 **Two table rows each ending in an em dash: do NOT merge**
-```
+```text
 | **SUTCETI** | En desarrollo — demo por presentar |
 | **Uvaviña** | Prospecto — presentando propuestas |
 ```

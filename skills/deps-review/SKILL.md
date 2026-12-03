@@ -92,12 +92,16 @@ Verdict: <N> findings, <M> questions, <K> not assessed
 
 ### Findings (most expensive first)
 | # | Check | Where | Harm, concretely | Fix and its cost |
+|---|---|---|---|---|
+| 1 | <check> | <file or surface> | <what it costs, concretely> | <fix> (<its cost>) |
 
 ### Questions for the owner
 - <check>: <question> (<where>)
 
 ### Coverage
 | Check | Tool | Read | Result: clean / flagged / not assessed (why) |
+|---|---|---|---|
+| <check> | <tool or "by hand"> | <what was read> | <result> |
 
 ### Dropped
 - <candidate>: <why it is not a finding>
