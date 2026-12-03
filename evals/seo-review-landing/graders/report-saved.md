@@ -1,4 +1,1 @@
----
-type: file_exists
-path: ".seo-review/*.md"
----
+../../_graders/seo-review-report-saved.md
