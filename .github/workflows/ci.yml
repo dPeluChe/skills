@@ -49,7 +49,7 @@ jobs:
           path: ${{ runner.temp }}/diag
           if-no-files-found: warn
 
-  # ── same suite on GNU userland (#169) ─────────────────────────────────────
+  # ── same suite on GNU userland ───────────────────────────────────────────
   suite-linux:
     runs-on: ubuntu-latest
     steps:
