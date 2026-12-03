@@ -56,6 +56,22 @@ _ui_grep() { # $1 = regex; batches the file list (no ARG_MAX); rc 0 hit, 1 none,
   return "$rc"
 }
 
+_ui_each() { # "$@" + each batch of files; output joined, exit codes ignored (project-wide scans)
+  local i=0
+  while (( i < ${#files[@]} )); do "$@" "${files[@]:i:200}" 2>/dev/null || true; i=$((i + 200)); done
+}
+
+_ui_table_files() { # files with a table not hidden from assistive tech; batched like _ui_each
+  local i=0
+  while (( i < ${#files[@]} )); do
+    perl -0777 -ne 'next unless /<(table|tbody)[\s>]|<Table[\s>]/;
+        my @t = /<[Tt]able\b([^>]*)>/g;
+        print "$ARGV\n" unless @t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t' \
+      "${files[@]:i:200}" 2>/dev/null || true
+    i=$((i + 200))
+  done
+}
+
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
 
 run_ui_scan() {
@@ -100,10 +116,10 @@ run_ui_scan() {
   shopt -u nocasematch
 
   local radii
-  radii="$( { grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
+  radii="$(_ui_each grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' | sort -u | wc -l | tr -d ' ')"
   (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)" radii
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
-     && ! grep -qE 'reducedMotion=|useReducedMotion' "${files[@]}" 2>/dev/null; then
+     && [[ -z "$(_ui_each grep -lE 'reducedMotion=|useReducedMotion')" ]]; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   fi
 
@@ -114,10 +130,7 @@ run_ui_scan() {
   # one that feeds it owns the empty state. A static <table> is layout.
   # A file whose every table is hidden from assistive tech (aria-hidden, role=presentation)
   # holds pictures of tables. One perl pass reads whole files, so tags may span lines.
-  while IFS= read -r f; do cand+=("$f"); done < <(perl -0777 -ne 'next unless /<(table|tbody)[\s>]|<Table[\s>]/;
-      my @t = /<[Tt]able\b([^>]*)>/g;
-      print "$ARGV\n" unless @t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t' \
-      "${files[@]}" 2>/dev/null || true)
+  while IFS= read -r f; do cand+=("$f"); done < <(_ui_table_files)
   if (( ${#cand[@]} > 0 )); then
     lower=$'\n'"$(grep -lE "$tag" "${cand[@]}" 2>/dev/null || true)"$'\n'
     kit=$'\n'"$(grep -lE '@(heroui|nextui-org)/' "${cand[@]}" 2>/dev/null || true)"$'\n'
@@ -138,7 +151,7 @@ run_ui_scan() {
     local empty_re='EmptyState|emptyContent|\.length[[:space:]]*(===?|<=?)[[:space:]]*[01]|!\w+\??\.length|no results|sin resultados|no hay|nothing (here|found)'
     local stem users
     local -a with_empty=()
-    while IFS= read -r u; do with_empty+=("$u"); done < <(grep -liE "$empty_re" "${files[@]}" 2>/dev/null || true)
+    while IFS= read -r u; do with_empty+=("$u"); done < <(_ui_each grep -liE "$empty_re")
     # the empty state often lives in the parent that imports this file (matched by import path)
     while IFS= read -r f; do
       stem="${f##*/}"; stem="${stem%%.*}"
@@ -152,7 +165,7 @@ run_ui_scan() {
   fi
 
   local -a grids=()
-  while IFS= read -r f; do grids+=("$f"); done < <(grep -lE 'grid-cols-[34]\b|repeat\((3|4|auto-fit|auto-fill)' "${files[@]}" 2>/dev/null || true)
+  while IFS= read -r f; do grids+=("$f"); done < <(_ui_each grep -lE 'grid-cols-[34]\b|repeat\((3|4|auto-fit|auto-fill)')
   if (( ${#grids[@]} > 0 )); then
     # a colored tint only: gray/slate placeholders are avatars, not icon tiles
     local n='[^"'"'"'`]*' r='rounded-(full|xl|2xl|lg)' sz='\b(size|[hw])-(8|9|10|11|12|14|16)\b'

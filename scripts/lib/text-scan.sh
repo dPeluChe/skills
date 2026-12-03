@@ -2,7 +2,7 @@
 # shellcheck disable=SC2154  # globals come from install.sh
 # text-scan: tells of generated prose for the humanize skill; the logic lives in text_scan.py,
 # run with python3 -I so a stray re.py or statistics.py in the user's repo is never imported.
-# Exit 0 clean or one isolated tell, 1 findings (evasion, em dash, or 2+ tells), 2 not run.
+# Exit 0 clean or one isolated tell, 1 findings (evasion, em dash, tier-2 cluster, 2+ tells), 2 not run.
 
 run_text_scan() { # $1 = file or "-", optional --lang en|es
   local file="" lang="auto" vis=""
@@ -12,6 +12,7 @@ run_text_scan() { # $1 = file or "-", optional --lang en|es
         [[ $# -ge 2 && "$2" != -?* ]] || { echo "x text-scan: $1 needs a value" >&2; return 2; }
         if [[ "$1" == --lang ]]; then lang="$2"; else vis="$2"; fi
         shift 2 ;;
+      -?*) echo "x text-scan: unknown flag: $1" >&2; return 2 ;;
       *) file="$1"; shift ;;
     esac
   done

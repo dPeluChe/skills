@@ -123,3 +123,15 @@ done
 if [[ -z "$st_bad" ]] && ! grep -q 'STRUCTURE' "$REPO_DIR/scripts/lib/text_scan.py"; then
   ok "text-scan: structure frames live in the references' structures blocks, each named after a patterns-table row"
 else nope "text-scan: structures drift from the tables:$st_bad"; fi
+
+# review of #165: notes never stand in for a finding; a tier-2 cluster counts alone; a repeated
+# Tier 1 word is still one tell; an unknown flag is a usage error
+"$FLOWKIT" text-scan "$TV/README.md" --lang en > "$TMP/ts10.log" 2>&1; rc=$?
+printf '%s It is a robust and seamless setup.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts11.log" 2>&1; rc2=$?
+printf '%s Ops can leverage it. Later the team will leverage logs as well, and support may leverage alerts.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts12.log" 2>&1; rc3=$?
+rc4=0; "$FLOWKIT" text-scan "$TV/README.md" --bogus > "$TMP/ts13.log" 2>&1 || rc4=$?
+if [[ "$rc" -eq 0 && "$rc2" -eq 1 && "$rc3" -eq 0 && "$rc4" -eq 2 ]] && grep -q 'note: ' "$TMP/ts10.log" \
+   && ! grep -q '^  x ' "$TMP/ts10.log" && grep -q 'x tier-2 cluster' "$TMP/ts11.log" \
+   && [[ "$(grep -c 'x tier-1 word' "$TMP/ts12.log")" -eq 3 ]] && grep -q 'unknown flag: --bogus' "$TMP/ts13.log"; then
+  ok "text-scan: notes alone exit 0, a tier-2 cluster alone exits 1, one Tier 1 word three times is one tell, --bogus exits 2"
+else nope "text-scan: review cases (rc $rc/$rc2/$rc3/$rc4, see $TMP/ts10.log $TMP/ts11.log $TMP/ts12.log $TMP/ts13.log)"; fi

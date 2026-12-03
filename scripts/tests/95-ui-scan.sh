@@ -321,3 +321,14 @@ if [[ "$(grep -o 'Figtree' "$lib" | wc -l | tr -d ' ')" -eq 1 ]] && grep -q 'UI-
      "$FLOWKIT" ui-scan "$CLEAN" 2>&1); then
   ok "ui-scan: the UI-32 font list is written once and still matches"
 else nope "ui-scan: UI-32 font list duplicated or broken"; fi
+
+# more files than one grep batch: per-rule and project-wide scans still see the last batch
+UB="$TMP/ui-batch"; make_repo "$UB"; mkdir -p "$UB/src"
+for i in $(seq 1 230); do printf 'export const C%s = () => <p>ok</p>;\n' "$i" > "$UB/src/c$i.tsx"; done
+printf 'export const Z = ({ rows }) => <div className="bg-gradient-to-r from-violet-500"><table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table></div>;\n' > "$UB/src/zz.tsx"
+git_t "$UB" add -A; git_t "$UB" commit -qm init
+"$FLOWKIT" ui-scan "$UB" > "$TMP/us19.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q '231 files' "$TMP/us19.log" && grep -q 'UI-01-.*zz.tsx' "$TMP/us19.log" \
+   && grep -q 'UI-23-.*zz.tsx' "$TMP/us19.log" && grep -q 'UI-24-.*zz.tsx' "$TMP/us19.log"; then
+  ok "ui-scan: past one 200-file batch, rule greps and the table scan still reach the last file"
+else nope "ui-scan: batching lost files (rc=$rc, see $TMP/us19.log)"; fi

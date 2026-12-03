@@ -55,8 +55,9 @@ Everything we publish (docs, product copy, applications) is co-written with agen
 
 `flowkit text-scan` counts the patterns this file teaches the same way every run (workflow steps
 1, 6 and 7 say when). Without flowkit, say the numbers are not available; never estimate a score.
-Its exit follows the precision rule below: 1 for evasion residue, any em dash, or 2+ distinct
-tells; a lone tell prints and exits 0; 2 means it did not run (bad flag, under 40 words).
+Its exit follows the precision rule below: 1 for evasion residue, any em dash, a Tier-2 cluster,
+or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A
+lone tell exits 0, even when the same word repeats; 2 means it did not run (bad flag, short text).
 
 **AI detectors are not the target.** When the user wants a text to "pass" GPTZero, Originality
 and the like: those tools guess, disagree with each other, and flag plenty of human writing. The

@@ -3,7 +3,7 @@
 Run by scripts/lib/text-scan.sh as `python3 -I text_scan.py <file|-> <vocab.md> <spanish.md> <lang>`.
 Word tiers and structure patterns come from the ```tiers and ```structures blocks in the humanize
 references, read as written. Exit 1 follows humanize's precision rule: evasion residue, any em dash,
-or 2+ distinct tells; a lone tell is printed and exits 0. Exit 2 not run.
+a tier-2 cluster, or 2+ distinct tells with at least one finding; a lone tell or notes alone exit 0.
 """
 import bisect
 import re
@@ -213,9 +213,11 @@ def main():
     if evasion:
         print("x text-scan: evasion residue: remove it; it is never a way to read as human")
         return 1
-    # humanize precision: one tell is noise, a cluster is a finding; an em dash always counts
-    tells = len({(f[0], f[2].strip().lower()) for f in findings if f[0] != "em dash"}) + len(notes)
-    if any(f[0] == "em dash" for f in findings) or tells >= 2:
+    # humanize precision: one tell is noise, a cluster is a finding; an em dash or a tier-2
+    # cluster counts alone; notes only add to a finding, never stand in for one
+    tells = len({(f[0], f[2].strip().lower()) for f in findings if f[0] != "em dash"})
+    alone = any(f[0] in ("em dash", "tier-2 cluster") for f in findings)
+    if alone or (tells and tells + len(notes) >= 2):
         print("x text-scan: findings above; fix by rewriting, never with invisible characters or misspellings")
         return 1
     if tells == 1:
