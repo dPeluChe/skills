@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: seo-review-landing
+tags: [seo-review]
+context:
+  scaffold_script: fixture.sh

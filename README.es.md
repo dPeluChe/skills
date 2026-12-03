@@ -8,7 +8,7 @@ Llevo unos 80 repos como builder solo, más un estudio chico ([Iteris](https://i
 Estos skills existen porque los uso a diario para que eso no se me salga de las manos. Si un
 skill está aquí, antes se ganó su lugar en mi trabajo de todos los días.
 
-El repo trae tres cosas: trece **skills**, **flowkit** (el CLI que los instala y los conecta) y
+El repo trae tres cosas: catorce **skills**, **flowkit** (el CLI que los instala y los conecta) y
 los **git hooks** que flowkit sirve a cada repo donde lo corras.
 
 ## Skills
@@ -23,6 +23,7 @@ En el orden en que los usas: al empezar, al construir, al entregar y para manten
 | [`design-guide`](./skills/design-guide/) | La guía de diseño del proyecto como `DESIGN.md` en el formato abierto design.md: tokens sacados del código (o sembrados antes de que exista), la dirección visual y las listas de qué dejar de usar y qué preferir, contrastadas con el código mediante `flowkit design-health` |
 | [`ui-review`](./skills/ui-review/) | Revisa una interfaz web buscando estados rotos y la cara de pantalla generada con defaults, en tres capas: `flowkit ui-scan` con ids de hallazgo estables, la página renderizada en ancho de teléfono y de escritorio, y criterio contra `DESIGN.md`. Primero lo roto, después el pulido |
 | [`humanize`](./skills/humanize/) | Que un texto se lea escrito por su autor: lo mide con `flowkit text-scan` antes y después, edita borradores o solo los audita, en inglés y español. Derivado de [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
+| [`seo-review`](./skills/seo-review/) | Si una landing la encuentran los buscadores y la citan los motores de respuesta con IA: `flowkit seo-scan` sobre el sitio compilado (títulos, canonical, hreflang, JSON-LD, robots y sitemap, bots de búsqueda con IA, páginas vacías sin JavaScript), los headers y redirecciones del sitio en vivo, y criterio sobre lo que dice cada página. Lo que afirma de la búsqueda con IA se queda en lo que midieron los estudios; el trabajo fuera del sitio se lo entrega al dueño |
 | [`deps-review`](./skills/deps-review/) | Lo que te pueden costar las dependencias y la superficie de la app: lockfiles, scripts de instalación, orígenes, advisories, llaves que llegan al navegador, APIs que cobran sin tope de gasto, SMS sin límite de envíos, una página de privacidad que falta. Lo mide con `flowkit deps-scan`; cada revisión termina limpia, marcada o sin evaluar |
 | [`preship`](./skills/preship/) | Las compuertas antes de un PR: identidad de repo y rama, lint, build, tests, tamaño de archivos, escaneo de secretos, una pasada de calidad y una tabla de evidencia. Luego entrega al `/ship` integrado de Claude Code o, donde no existe, abre el PR y hace merge según la política del repo |
 | [`changelog`](./skills/changelog/) | Un CHANGELOG escrito para quien usa el producto: un fragmento por PR en `changelog.d/`, que en cada release se junta en una sección con la versión y el PR de cada línea leídos de git (`flowkit changelog`) |
@@ -51,6 +52,7 @@ Skills chicos que se pasan el trabajo entre sí, no un solo skill gigante:
   grill             ui-review ◀── design-guide        └──▶ changelog
                     humanize
                     deps-review
+                    seo-review (landings)
 
   standup (al cerrar sesión) ──▶ doctos, pm-tasks    hallazgos enviados como órdenes acotadas
   kickoff, standup ──▶ docs/JOURNAL/                 bitácora fechada que lee la siguiente sesión
@@ -58,7 +60,8 @@ Skills chicos que se pasan el trabajo entre sí, no un solo skill gigante:
 
 - `grill` define qué construir; `kickoff` te dice cómo está un proyecto que ya existe.
 - Mientras construyes, `design-guide` escribe el `DESIGN.md` contra el que `ui-review` revisa
-  las pantallas, `coding-standards` y `deps-review` revisan el código y `humanize` revisa los textos.
+  las pantallas, `coding-standards` y `deps-review` revisan el código, `humanize` revisa los textos y
+  `seo-review` revisa que una landing se pueda encontrar y citar.
 - `preship` corre las compuertas y le pide a `changelog` el fragmento del PR. `deploy-doctor`
   entra cuando el deploy se rompe de todos modos.
 - Lo que `kickoff` y `standup` le mandan a `doctos` y `pm-tasks` son órdenes acotadas: esos
@@ -95,7 +98,7 @@ Referencia completa del CLI: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 O como plugin de Claude Code:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # los trece skills en un plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # los catorce skills en un plugin
 ```
 
 ## Git hooks

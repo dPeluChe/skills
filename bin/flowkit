@@ -66,6 +66,10 @@ Usage: flowkit <subcommand>
              lockfiles, install scripts, non-registry sources, floating versions, client-bundle
              secrets, remote fonts, privacy page; questions for SMS/email, billed APIs,
              biometrics, bots; what it cannot measure (advisories, canary) is listed. Exit 0/1/2
+  seo-scan [path]  search and AI-search hygiene of the BUILT site (dist/, out/, build/...), for
+             the seo-review skill: titles, descriptions, h1, lang, canonical, hreflang, JSON-LD,
+             robots and sitemap, AI search bots, Open Graph, alt, empty JS shells, llms.txt.
+             No build, exit 2: it never reads templates. Exit 0/1/2
   text-scan <file|-> [--lang en|es]  tells of generated prose, for the humanize skill: sentence
              spread, em dashes, contrast/escalation frames, triads, repeated openers, tiered
              words (from skills/humanize/references), invisible characters and homoglyphs.
@@ -122,6 +126,7 @@ case "$cmd" in
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   workspace-health) exec bash "$INSTALL" --workspace-health "$@" ;;
   deps-scan) exec bash "$INSTALL" --deps-scan "$@" ;;
+  seo-scan) exec bash "$INSTALL" --seo-scan "$@" ;;
   janitor) exec bash "$INSTALL" --janitor "$@" ;;
   text-scan) exec bash "$INSTALL" --text-scan "$@" ;;
   changelog) exec bash "$INSTALL" --changelog "$@" ;;
