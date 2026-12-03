@@ -4,6 +4,26 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.2.0] - 2026-12-03
+
+### seo-review and flowkit
+
+- New `flowkit seo-live <url>` checks the live site with curl: redirects, status codes, headers, the social image and a pass per search bot user agent. GET only, bounded in time. (#207)
+- `flowkit seo-scan` prints a severity on every finding, from the same table as the skill. (#207)
+- `flowkit seo-scan` flags hreflang sets without `x-default` or pointing at the wrong host, and hashed build assets used as the logo or `og:image`. (#207)
+- `flowkit seo-scan` reads Bing's AI metas, the robots.txt `__usage_ai-training` group and a Lighthouse JSON already in the repo, and reports them as notes. (#207)
+- `flowkit seo-scan` reports fewer false problems on valid sites (JSON-LD it cannot read, large pages, BCP 47 tags, unbuilt projects) and finds blockers it missed (robots.txt per bot, `robots` `none`, sitemap URLs blocked or not canonical). (#204)
+- seo-review grades findings by a fixed severity per id, and for an app behind a login only confirms noindex. (#205)
+- seo-review keeps AI-search figures to the ones checked at their source and orders the Search Console steps. (#205)
+
+### Releases
+
+- Releases come with a CHANGELOG.md section and a `vX.Y.Z` tag; pull requests add a fragment in `changelog.d/` ([RELEASE.md](./docs/GUIDES/RELEASE.md)). (#203)
+
+### CI
+
+- The hook suite runs on Linux in CI as well as macOS. (#206)
+
 ## [0.1.82] - 2026-12-03
 
 First release with a changelog. It covers the state of the repo at this version, with the

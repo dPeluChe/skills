@@ -231,13 +231,8 @@ for CI's full-tree pass. Two honest options per repo: (a) declare a full-scope `
 `## preship config` and accept the extra seconds, or (b) keep it staged-fast and let CI be the
 backstop. flowkit does not choose for you, it runs what the block declares.
 
-**CI backstop (planned, not yet generated).** The one layer flowkit does not wire yet is the
-CI pass. When it lands it will be **generated from the same `## preship config` block** the hooks
-read, never hand-written in a separate `ci.yml`. Rationale from a field report: a repo whose
-gate list was duplicated across `pre-commit` and `ci.yml` drifted, and a fixer step (`prettier
---write`) that exits 0 without converging shipped a file CI then rejected. One source the hooks
-and CI both consume is the only structure that cannot diverge, the same anti-divergence
-principle behind reading commands from `## preship config` instead of copying them.
+**CI reads the same block as the hooks**, never a list copied into `ci.yml`
+([CI_BACKSTOP.md](../FEATURES/CI_BACKSTOP.md), "The invariant it must preserve").
 
 `merge_policy` (read by `/preship`) binds only preship, a web merge or `gh pr merge`
 bypasses it entirely. It is the reminder, not the lock; the lock is server-side branch

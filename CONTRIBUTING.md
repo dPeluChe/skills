@@ -16,7 +16,7 @@ PR that shows its evidence gets merged faster than a big one that asks for trust
 ## Setup
 
 You need macOS or Linux with bash, plus `shellcheck`, `gitleaks` and `lefthook` (CI installs
-them with Homebrew). Running evals also needs the `claude` CLI.
+them with Homebrew on macOS and from release binaries on Linux). Running evals also needs the `claude` CLI.
 
 ```bash
 git clone https://github.com/dPeluChe/skills.git
