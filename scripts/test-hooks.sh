@@ -4,6 +4,7 @@
 # The tests live in scripts/tests/, one module per domain, each < 400 lines:
 #   00-helpers.sh          shared state ($TMP, counters, ok/nope, fixtures)
 #   10-chain.sh            skills symlink chain + FLOW + flowkit link (sync/check/prune)
+#   18-eval-graders.sh     eval guards: violations fail, harmless calls pass, read-only coverage
 #   20-lefthook-blocks.sh  run-block extraction + shellcheck of every .sh
 #   30-ship-wrapper.sh     preship-config wrapper fixtures + gitleaks config + nudge/commit-msg
 #   40-install-repo.sh     install.sh --repo (workspace, hooksPath, --team, baseline, --upgrade)
