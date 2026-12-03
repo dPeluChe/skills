@@ -1,13 +1,5 @@
 # Surfaces: landing or app
 
-## Contents
-
-- Telling them apart
-- What changes by surface
-- Landing: measured scores
-- Landing: motion worth suggesting
-- App: what a dashboard or internal flow needs instead
-
 A landing sells to a stranger in seconds; an app is used by the same people every day to get
 work done. The same sign weighs differently on each, and some checks only belong to one.
 
@@ -18,7 +10,6 @@ work done. The same sign weighs differently on each, and some checks only belong
 - **App**: behind a login or for a known team: dashboards, admin panels, settings, internal
   flows (checkout steps, onboarding wizards, back-office forms).
 - One repo often has both (an Astro or Next marketing route group next to `/dashboard`).
-  Classify each target route, say it in the report's `Surface:` line, and when unsure, ask.
 
 ## What changes by surface
 
@@ -27,12 +18,11 @@ work done. The same sign weighs differently on each, and some checks only belong
 | Font (UI-32) | friction: the face carries the brand | polish: Inter or the system stack is fine; the font should disappear |
 | Motion | suggested: one signature moment, below | only in answer to an action; nothing enters on load or scroll |
 | Lighthouse, react-doctor | measured, below | not a gate; measure a slow screen only when asked |
-| SEO and `llms.txt` | one `h1`, title, meta description, Open Graph image, JSON-LD, sitemap and robots, `/llms.txt` | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
+| SEO and `llms.txt` | one `h1` with the page's subject, headings in order, title and meta description per page, `alt` on content images, Open Graph image, JSON-LD, sitemap and robots, a `/llms.txt` saying what the site offers and where its key pages are | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
 | Density | generous spacing, one idea per section | dense: zebra tables, pagination, sticky headers, filters that persist |
 | States (UI-23, UI-24, skeletons) | rare: a form's success and error | required on every data view |
 | Cards and strips (UI-28, UI-29) | friction | stat cards are fine when each shows a real number |
 | Copy | specifics a buyer needs, run through humanize | labels and verbs; no marketing tone inside the product |
-| Touch targets | 24 px floor (WCAG 2.2 AA); `rendered.md`'s 44 px stays the goal on primary actions | 44 px: people use it all day |
 
 ## Landing: measured scores
 
@@ -69,11 +59,11 @@ loops (UI-14), and never the same fade-up on every section: that is its own tell
 
 ## App: what a dashboard or internal flow needs instead
 
-- Speed over show: skeletons in the shape of the content, optimistic updates, no entrance
-  animation on data.
-- Tables: zebra, empty state, paging or lazy load, tabular numbers right-aligned (UI-23, UI-24).
-- Forms: five fields or fewer fit a modal; more is a page. Errors next to the field. A busy
-  button locks and shows progress; a destructive action names what it deletes.
-- Keyboard: every action reachable, focus visible, Esc closes, shortcuts for repeated work.
+The States, Actions, Modals, Errors, Tables and Loading entries in `signs.md` apply in full.
+On top of them:
+
+- Speed over show: optimistic updates, no entrance animation on data.
+- Forms: five fields or fewer fit a modal; more is a page.
+- Keyboard: every action reachable, shortcuts for repeated work.
 - Navigation that keeps the user's place: filters and pagination in the URL, back returns to
   the same scroll and selection.

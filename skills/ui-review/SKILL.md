@@ -116,6 +116,8 @@ earlier report for the same target and checks each of its ids against this run, 
 changing this run's verdict. An old id with no match is not "fixed" yet: look for the same
 rule in the same file with the same matched text (the id scheme can change between flowkit
 versions); a match there is "still open" under its new id. Only when that fails too is it fixed.
+The same matching applies to `.ui-review/ignore.md`: an accepted id that no longer appears
+stays accepted under its new id; say so, so the owner can update the file.
 
 ## Step 5: fixes only on request
 
