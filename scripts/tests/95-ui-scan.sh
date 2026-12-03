@@ -252,3 +252,45 @@ if grep -q 'UI-23-.*ui/table.tsx' "$TMP/us14.log" && grep -q 'UI-24-.*Orders.tsx
    && ! grep -q 'UI-23-.*Orders.tsx' "$TMP/us14.log" && ! grep -q 'UI-24-.*table.tsx' "$TMP/us14.log"; then
   ok "ui-scan: shadcn tables: zebra checked in ui/table.tsx (UI-23), empty state in the page that maps rows (UI-24)"
 else nope "ui-scan: shadcn table split (see $TMP/us14.log)"; fi
+
+# UI-24 looks in the parent that renders the table; a table hidden from assistive tech is a picture
+UP="$TMP/ui-parent"; make_repo "$UP"; mkdir -p "$UP/src"
+cat > "$UP/src/ModelConfigsTable.tsx" <<'TSX'
+import { Table, TableBody, TableRow } from "@/components/ui/table";
+export const ModelConfigsTable = ({ rows }) => <Table><TableBody>{rows.map((r) => <TableRow key={r.id}>{r.name}</TableRow>)}</TableBody></Table>;
+TSX
+cat > "$UP/src/ModelConfigsTab.tsx" <<'TSX'
+import { ModelConfigsTable } from "./ModelConfigsTable";
+export const Tab = ({ rows }) => rows.length === 0 ? <EmptyState title="No configs yet" /> : <ModelConfigsTable rows={rows} />;
+TSX
+git_t "$UP" add -A; git_t "$UP" commit -qm init
+"$FLOWKIT" ui-scan "$UP" > "$TMP/us15.log" 2>&1
+if ! grep -qE 'UI-2[34]-.*ModelConfigsTable' "$TMP/us15.log"; then
+  ok "ui-scan: empty state in the parent that imports the table clears UI-24"
+else nope "ui-scan: parent empty state or decorative table (see $TMP/us15.log)"; fi
+
+# review: a generic Table.tsx is not cleared by an unrelated page's empty state; a multi-line
+# aria-hidden table is decorative; a file with a decorative and a data table keeps the data one
+UG="$TMP/ui-generic"; make_repo "$UG"; mkdir -p "$UG/src/orders"
+printf 'export const Orders = ({ rows }) => <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table>;\n' > "$UG/src/orders/Table.tsx"
+cat > "$UG/src/Users.tsx" <<'TSX'
+import { Table } from "@/components/ui/table";
+export const U = ({ rows }) => rows.length === 0 ? <EmptyState /> : <Table>{rows.map((r) => r.id)}</Table>;
+TSX
+cat > "$UG/src/Pitch.tsx" <<'TSX'
+const cells = ["A", "B"];
+export const Pitch = () => <table
+  aria-hidden="true"
+  className="opacity-60"><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>;
+TSX
+cat > "$UG/src/Mixed.tsx" <<'TSX'
+const cells = ["A"];
+export const Mixed = ({ rows }) => <div><table aria-hidden><tbody>{cells.map((c) => <tr key={c}><td>{c}</td></tr>)}</tbody></table>
+  <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table></div>;
+TSX
+git_t "$UG" add -A; git_t "$UG" commit -qm init
+"$FLOWKIT" ui-scan "$UG" > "$TMP/us16.log" 2>&1
+if grep -q 'UI-24-.*orders/Table.tsx' "$TMP/us16.log" && grep -q 'UI-24-.*Mixed.tsx' "$TMP/us16.log" \
+   && ! grep -q 'Pitch.tsx' "$TMP/us16.log"; then
+  ok "ui-scan: generic Table.tsx keeps UI-24; multi-line aria-hidden table skipped; a real table next to a decorative one is checked"
+else nope "ui-scan: review cases (see $TMP/us16.log)"; fi

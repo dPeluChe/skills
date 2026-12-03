@@ -20,15 +20,17 @@ work done. The same sign weighs differently on each, and some checks only belong
 | Lighthouse, react-doctor | measured, below | not a gate; measure a slow screen only when asked |
 | SEO and `llms.txt` | one `h1` with the page's subject, headings in order, title and meta description per page, `alt` on content images, Open Graph image, JSON-LD, sitemap and robots, a `/llms.txt` saying what the site offers and where its key pages are | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
 | Density | generous spacing, one idea per section | dense: zebra tables, pagination, sticky headers, filters that persist |
-| States (UI-23, UI-24, skeletons) | rare: a form's success and error | required on every data view |
+| States (UI-23, UI-24, skeletons) | rare: a form's success and error; a table on a landing is a picture of one, so UI-23 and UI-24 there go to Dropped (or mark it `aria-hidden`) | required on every data view |
 | Cards and strips (UI-28, UI-29) | friction | stat cards are fine when each shows a real number |
 | Copy | specifics a buyer needs, run through humanize | labels and verbs; no marketing tone inside the product |
 
 ## Landing: measured scores
 
-Run on the built site, not the dev server, at mobile and desktop, median of three runs. Use the
-repo's own scripts when they exist (`npm run audit`, `npm run doctor`, `orbital-lighthouse`):
-their budgets win over the targets here.
+Run on the deployed URL when there is one: a local server has no network latency, so
+performance reads high and is only a proxy (say so in the report). Without a deploy, use the
+built site, not the dev server. Mobile and desktop, median of three runs. Use the repo's own
+scripts when they exist (`npm run audit`, `npm run doctor`, `orbital-lighthouse`): their
+budgets win over the targets here.
 
 - Lighthouse: `npx --yes lighthouse@13.6.0 <url> --form-factor=mobile --quiet --chrome-flags="--headless=new" --output=json`.
   For desktop, replace `--form-factor=mobile` with `--preset=desktop`: the form factor alone
