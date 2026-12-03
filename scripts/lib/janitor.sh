@@ -132,7 +132,7 @@ run_janitor() {
     return 0
   fi
   { printf 'KIND\tAGE\tMERGED\tDIRTY\tREMOTE\tPR\tSIZE\tBUCKET\tWHAT\n'
-    printf '%s\n' "${rows[@]}" | sort -t$'\t' -k8,8 -k9,9; } | column -t -s$'\t' | sed 's/^/   /'
+    printf '%s\n' "${rows[@]}" | sort -t$'\t' -k8,8 -k9,9; } | fk_table '   '
 
   local -a cmds=()
   local line kind what

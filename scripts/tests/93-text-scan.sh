@@ -27,7 +27,7 @@ Si tu equipo es de menos de diez personas, probablemente te conviene. Si son cie
 MD
 
 "$FLOWKIT" text-scan "$TS/slop.md" > "$TMP/ts1.log" 2>&1; rc=$?
-m="$(missing_lines "$TMP/ts1.log" 'lang es' 'x em dash' 'x contraste binario' 'x escalada aditiva' 'x carraspeo' 'x remate' \
+m="$(missing_lines "$TMP/ts1.log" 'lang es' 'x em dash' 'x contraste binario' 'x escalada aditiva' 'x carraspeo' 'x cierre recap' 'x optimismo forzado' \
   'x tier-1 word' 'llevar al siguiente nivel' 'x tier-2 cluster' 'rule of three' "open with 'nuestra'" 'score: ')"
 if [[ "$rc" -eq 1 && -z "$m" ]]; then ok "text-scan: Spanish slop shows its frames, tier words from the skill's lists, triads and openers"
 else nope "text-scan: Spanish slop not caught (rc=$rc, missing:$m, see $TMP/ts1.log)"; fi
@@ -87,3 +87,53 @@ else nope "text-scan: graded notes or visibility (see $TMP/tv1.log $TMP/tv2.log 
 rc=0; "$FLOWKIT" text-scan "$TV/README.md" --visibility hgih > "$TMP/tv4.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 2 ]] && grep -q "takes high, medium or low" "$TMP/tv4.log"; then ok "text-scan: a mistyped --visibility exits 2 instead of falling back"
 else nope "text-scan: --visibility typo (rc $rc, see $TMP/tv4.log)"; fi
+
+# #165: a flag with no value is a usage error (2), not "findings" (1); --lang is checked
+rc=0; "$FLOWKIT" text-scan "$TV/README.md" --lang > "$TMP/tv5.log" 2>&1 || rc=$?
+rc2=0; "$FLOWKIT" text-scan "$TV/README.md" --lang xx > "$TMP/tv6.log" 2>&1 || rc2=$?
+rc3=0; "$FLOWKIT" text-scan "$TV/README.md" --visibility > "$TMP/tv7.log" 2>&1 || rc3=$?
+if [[ "$rc" -eq 2 && "$rc2" -eq 2 && "$rc3" -eq 2 ]] && grep -q -- '--lang needs a value' "$TMP/tv5.log" \
+   && grep -q 'takes en, es or auto' "$TMP/tv6.log" && grep -q -- '--visibility needs a value' "$TMP/tv7.log"; then
+  ok "text-scan: --lang or --visibility without a value, and --lang xx, exit 2 with a message"
+else nope "text-scan: flag errors (rc $rc/$rc2/$rc3, see $TMP/tv5.log $TMP/tv6.log $TMP/tv7.log)"; fi
+
+# humanize precision: one tell is noise (printed, exit 0); two distinct tells or one em dash is a finding
+plain='We moved the billing job to a nightly run because the daytime one kept timing out on large accounts. It took two attempts. The first broke invoices for a day, so we rolled it back and added a dry run that prints the totals before anything is charged. Now support gets fewer tickets on the first of the month, and nobody has to watch the queue.'
+printf '%s We leverage it.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts7.log" 2>&1; rc=$?
+printf '%s We leverage it to delve into usage.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts8.log" 2>&1; rc2=$?
+printf '%s We ran it once \xe2\x80\x94 it held.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts9.log" 2>&1; rc3=$?
+if [[ "$rc" -eq 0 && "$rc2" -eq 1 && "$rc3" -eq 1 ]] && grep -q 'x tier-1 word.*leverage' "$TMP/ts7.log" \
+   && grep -q 'one isolated tell' "$TMP/ts7.log" && grep -q 'x text-scan: findings' "$TMP/ts8.log"; then
+  ok "text-scan: a lone Tier 1 word prints and exits 0; two distinct tells or one em dash exit 1 (humanize precision)"
+else nope "text-scan: precision rule (rc $rc/$rc2/$rc3, see $TMP/ts7.log $TMP/ts8.log $TMP/ts9.log)"; fi
+
+# the frames the scanner counts are read from the references, named after the pattern tables
+names_en="$(awk '/^## Patterns to cut/,0' "$REPO_DIR/skills/humanize/SKILL.md" | grep '^| ' | cut -d'|' -f2 | sed 's/^ *//; s/ *$//' | tr '[:upper:]' '[:lower:]')"
+names_es="$(grep '^| ' "$REPO_DIR/skills/humanize/references/spanish.md" | cut -d'|' -f2 | sed 's/^ *//; s/ *$//' | tr '[:upper:]' '[:lower:]')"
+st_bad=""
+for pair in "vocabulary:$names_en" "spanish:$names_es"; do
+  f="${pair%%:*}"; names="${pair#*:}"
+  kinds="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[2]); import text_scan as t
+print("\n".join(sorted({k for k, _ in t.structures(open(sys.argv[1], encoding="utf-8").read())})))' \
+    "$REPO_DIR/skills/humanize/references/$f.md" "$REPO_DIR/scripts/lib")"
+  [[ -n "$kinds" ]] || st_bad+=" $f:no-block"
+  while IFS= read -r k; do
+    [[ -z "$k" ]] && continue
+    grep -qxF -- "$k" <<<"$names" || st_bad+=" $f:'$k'"
+  done <<<"$kinds"
+done
+if [[ -z "$st_bad" ]] && ! grep -q 'STRUCTURE' "$REPO_DIR/scripts/lib/text_scan.py"; then
+  ok "text-scan: structure frames live in the references' structures blocks, each named after a patterns-table row"
+else nope "text-scan: structures drift from the tables:$st_bad"; fi
+
+# review of #165: notes never stand in for a finding; a tier-2 cluster counts alone; a repeated
+# Tier 1 word is still one tell; an unknown flag is a usage error
+"$FLOWKIT" text-scan "$TV/README.md" --lang en > "$TMP/ts10.log" 2>&1; rc=$?
+printf '%s It is a robust and seamless setup.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts11.log" 2>&1; rc2=$?
+printf '%s Ops can leverage it. Later the team will leverage logs as well, and support may leverage alerts.\n' "$plain" | "$FLOWKIT" text-scan - --lang en > "$TMP/ts12.log" 2>&1; rc3=$?
+rc4=0; "$FLOWKIT" text-scan "$TV/README.md" --bogus > "$TMP/ts13.log" 2>&1 || rc4=$?
+if [[ "$rc" -eq 0 && "$rc2" -eq 1 && "$rc3" -eq 0 && "$rc4" -eq 2 ]] && grep -q 'note: ' "$TMP/ts10.log" \
+   && ! grep -q '^  x ' "$TMP/ts10.log" && grep -q 'x tier-2 cluster' "$TMP/ts11.log" \
+   && [[ "$(grep -c 'x tier-1 word' "$TMP/ts12.log")" -eq 3 ]] && grep -q 'unknown flag: --bogus' "$TMP/ts13.log"; then
+  ok "text-scan: notes alone exit 0, a tier-2 cluster alone exits 1, one Tier 1 word three times is one tell, --bogus exits 2"
+else nope "text-scan: review cases (rc $rc/$rc2/$rc3/$rc4, see $TMP/ts10.log $TMP/ts11.log $TMP/ts12.log $TMP/ts13.log)"; fi

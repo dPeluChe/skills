@@ -294,3 +294,38 @@ if grep -q 'UI-24-.*orders/Table.tsx' "$TMP/us16.log" && grep -q 'UI-24-.*Mixed.
    && ! grep -q 'Pitch.tsx' "$TMP/us16.log"; then
   ok "ui-scan: generic Table.tsx keeps UI-24; multi-line aria-hidden table skipped; a real table next to a decorative one is checked"
 else nope "ui-scan: review cases (see $TMP/us16.log)"; fi
+
+# #163: a grep that fails is "not run" (exit 2), never a clean scan; cursor-pointer is not a
+# typing cursor; hand-written public/ pages are scanned; the font list exists once
+UE="$TMP/ui-err"; make_repo "$UE"; mkdir -p "$UE/public/vendor" "$UE/src"
+printf '<button className="animate-ping cursor-pointer">Go</button>\n<span className="cursor animate-ping" />\n' > "$UE/src/Dot.tsx"
+printf '<body class="bg-gradient-to-r from-indigo-500 to-white"><h1>Hi</h1></body>\n' > "$UE/public/index.html"
+printf 'const c = "from-indigo-500";\n' > "$UE/public/vendor/bundle.js"
+printf 'body { font-family: "Figtree", sans-serif; }\n' > "$UE/src/f.css"
+git_t "$UE" add -A; git_t "$UE" commit -qm init
+"$FLOWKIT" ui-scan "$UE" > "$TMP/us17.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && [[ "$(grep -c 'UI-14-.*Dot.tsx' "$TMP/us17.log")" -eq 1 ]] \
+   && grep -q 'UI-01-.*public/index.html' "$TMP/us17.log" && ! grep -q 'bundle.js' "$TMP/us17.log" \
+   && grep -q 'UI-32-.*f.css' "$TMP/us17.log" && [[ "$(grep -o 'Figtree' "$lib" | wc -l | tr -d ' ')" -eq 1 ]]; then
+  ok "ui-scan: animate-ping cursor-pointer is UI-14 (a typing cursor is not); public/index.html scanned, public scripts skipped; the UI-32 font list is written once and matches"
+else nope "ui-scan: UI-14 cursor, public/ or UI-32 font list (rc=$rc, see $TMP/us17.log)"; fi
+
+FKC="$TMP/fk-broken-rule"; mkdir -p "$FKC"
+cp -R "$REPO_DIR/bin" "$REPO_DIR/scripts" "$REPO_DIR/hooks" "$REPO_DIR/.lefthook" "$REPO_DIR/VERSION" "$FKC/"
+perl -pi -e 's/^(UI-01\t)/UI-99\tbroken\t(unclosed\n$1/' "$FKC/scripts/lib/ui-scan.sh"
+"$FKC/bin/flowkit" ui-scan "$UE" > "$TMP/us18.log" 2>&1; rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q 'x ui-scan: not run for rule(s) UI-99' "$TMP/us18.log" && ! grep -q 'ok ui-scan' "$TMP/us18.log"; then
+  ok "ui-scan: a rule whose grep fails (invalid regex) exits 2 and names the rule"
+else nope "ui-scan: failing grep not reported (rc=$rc, see $TMP/us18.log)"; fi
+
+# files split across batches: same findings as one batch, the last batch included
+UB="$TMP/ui-batch"; make_repo "$UB"; mkdir -p "$UB/src"
+printf 'export const A = () => <p>ok</p>;\n' > "$UB/src/a.tsx"; printf 'export const B = () => <p>ok</p>;\n' > "$UB/src/b.tsx"
+printf 'export const Z = ({ rows }) => <div className="bg-gradient-to-r from-violet-500"><table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.id}</td></tr>)}</tbody></table></div>;\n' > "$UB/src/zz.tsx"
+git_t "$UB" add -A; git_t "$UB" commit -qm init
+FK_UI_BATCH=2 "$FLOWKIT" ui-scan "$UB" > "$TMP/us19.log" 2>&1; rc=$?
+"$FLOWKIT" ui-scan "$UB" > "$TMP/us20.log" 2>&1
+if [[ "$rc" -eq 1 ]] && grep -q 'UI-01-.*zz.tsx' "$TMP/us19.log" && grep -q 'UI-23-.*zz.tsx' "$TMP/us19.log" \
+   && grep -q 'UI-24-.*zz.tsx' "$TMP/us19.log" && cmp -s "$TMP/us19.log" "$TMP/us20.log"; then
+  ok "ui-scan: with batches of 2 files, rule greps and the table scan reach the last batch; output equals one batch"
+else nope "ui-scan: batching changed the output (rc=$rc, see $TMP/us19.log vs $TMP/us20.log)"; fi

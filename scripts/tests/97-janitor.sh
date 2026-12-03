@@ -61,13 +61,17 @@ fi
 
 mkdir -p "$TMP/jn-nogh"
 printf '#!/bin/sh\nexit 1\n' > "$TMP/jn-nogh/gh"; chmod +x "$TMP/jn-nogh/gh"
-PATH="$TMP/jn-nogh:$PATH" JANITOR_TRANSCRIPTS="$TMP/none" "$FLOWKIT" janitor "$JN" > "$TMP/jn2.log" 2>&1
+# #169: also without `column` (absent on minimal Linux): the table still prints, aligned
+PATH="$(stub_missing column):$TMP/jn-nogh:$PATH" JANITOR_TRANSCRIPTS="$TMP/none" "$FLOWKIT" janitor "$JN" > "$TMP/jn2.log" 2>&1
 if grep -q 'PR state not measured' "$TMP/jn2.log" && grep -E ' squashed$' "$TMP/jn2.log" | grep -q unanalyzed \
-   && grep -E ' ff-merged$' "$TMP/jn2.log" | grep -q ' safe '; then
-  ok "janitor: without gh, squash-merged is unanalyzed (never safe) and the gap is named"
+   && grep -E ' ff-merged$' "$TMP/jn2.log" | grep -q ' safe ' && grep -qE '^   KIND +AGE +MERGED +DIRTY' "$TMP/jn2.log" \
+   && ! grep -q 'command not found' "$TMP/jn2.log" \
+   && [[ "$(grep -E ' (ff-merged|squashed)$' "$TMP/jn2.log" | awk '{print index($0, $NF)}' | sort -u | wc -l | tr -d ' ')" -eq 1 ]]; then
+  ok "janitor: without gh, squash-merged is unanalyzed (never safe) and the gap is named; no column command needed"
 else
   nope "janitor: missing PR data not surfaced (see $TMP/jn2.log)"
 fi
 
 "$FLOWKIT" janitor "$TMP/not-a-repo-xyz" > "$TMP/jn3.log" 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "janitor: not a git repo exits 2"; else nope "janitor: non-repo exit $rc, want 2"; fi
+

@@ -1,8 +1,8 @@
 """text-scan: tells of generated prose in one file or stdin, English or Spanish.
 
 Run by scripts/lib/text-scan.sh as `python3 -I text_scan.py <file|-> <vocab.md> <spanish.md> <lang>`.
-Word tiers come from the ```tiers blocks in the humanize references, read as written.
-Exit 0 no findings, 1 findings, 2 not run.
+Word tiers and structure patterns come from the ```tiers and ```structures blocks in the humanize
+references, read as written. Exit 0/1/2; 1 follows humanize's precision rule (TELL_WEIGHT).
 """
 import bisect
 import re
@@ -51,36 +51,25 @@ def note(kind, txt, value):
         return None
     s = min(1.0, s)
     return kind, txt, round(NOTE_MIN + (NOTE_MAX - NOTE_MIN) * s), "strong" if s >= 0.66 else "clear" if s >= 0.33 else "mild"
+# humanize's precision rule: a finding exits 1 once its distinct tells, plus notes, weigh 2;
+# kinds listed here count double (they flag alone), every other kind weighs 1
+TELL_WEIGHT = {"em dash": 2, "tier-2 cluster": 2}
 ASCII_LOOKALIKES = "аеорсхуіјԁһӏАВЕКМНОРСТХІЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧονκ"
 
-STRUCTURE = {
-    "en": [
-        ("binary contrast", r"\b(it|this|that)(?:'s| is) not (?:just |only |merely |simply )?[^.!?\n]{1,50}[.;,]\s*(?:it|this|that)(?:'s| is)\b"),
-        ("binary contrast", r"\bnot (?:just|only|merely|simply) (?:a |an )?\w+[^.!?\n]{0,30}\.\s+(?:a|an|it's) \w+"),
-        ("additive escalation", r"\bnot only\b[^.!?]{1,80}\bbut (?:also)?\b"),
-        ("throat-clearing", r"(?:^|(?<=[.!?]\s))(?:here's the thing|what nobody tells you|let me be clear)"),
-        ("colon reveal", r"(?:^|\n)(?:the (?:catch|result|secret|takeaway|kicker|twist|best part)|best part|here's why): "),
-        ("kicker", r"\b(?:in conclusion|the future (?:looks|is) bright|and that's the (?:point|magic))"),
-    ],
-    "es": [
-        ("contraste binario", r"\bno es (?:solo|sólo|solamente|simplemente) [^.!?\n]{1,50}[,.;]\s*es\b"),
-        ("contraste binario", r"\bno es [^.!?\n,]{1,40}, es (?:un|una|el|la)\b"),
-        ("escalada aditiva", r"\bno (?:solo|sólo|solamente)\b[^.!?]{1,80}\bsino (?:también|que)?\b"),
-        ("carraspeo", r"(?:^|(?<=[.!?]\s))(?:la verdad es que|lo cierto es que|vamos a sumergirnos|te cuento algo|aquí está la clave)"),
-        ("remate", r"\b(?:en conclusión|en resumen|el futuro es prometedor|y eso lo cambia todo)"),
-    ],
-}
 STOPWORDS = {
     "es": {"que", "de", "la", "el", "los", "las", "para", "con", "es", "una"},
     "en": {"the", "and", "of", "to", "is", "that", "with", "for", "it", "this"},
 }
 
 
-def tiers(md):
+def blocks(text, name):
+    return re.findall(r"```" + name + r"\n(.*?)```", text, flags=re.S)
+
+
+def tiers(text):
     """{'tier1': [regex...], 'tier2': [...], 'tier3': [...], 'empty': [...], 'cluster': N} from ```tiers blocks."""
     out = {"tier1": [], "tier2": [], "tier3": [], "empty": [], "cluster": 2}
-    text = open(md, encoding="utf-8").read()
-    for block in re.findall(r"```tiers\n(.*?)```", text, flags=re.S):
+    for block in blocks(text, "tiers"):
         key = None
         for line in block.split("\n"):
             m = re.match(r"(\w+):\s*(.*)", line)
@@ -97,6 +86,17 @@ def tiers(md):
                 if not term or term.startswith("~"):
                     continue
                 out[key].append(re.escape(term.rstrip("*")) + (r"\w*" if term.endswith("*") else ""))
+    return out
+
+
+def structures(text):
+    """[(kind, compiled regex)] from ```structures blocks: one `kind: regex` per line."""
+    out = []
+    for block in blocks(text, "structures"):
+        for line in block.split("\n"):
+            m = re.match(r"([^:]+?):\s(.+)$", line)
+            if m:
+                out.append((m.group(1).strip(), re.compile(m.group(2), re.I | re.M)))
     return out
 
 
@@ -138,9 +138,13 @@ def main():
     else:
         lang = "es" if sum(counts[w] for w in STOPWORDS["es"]) > sum(counts[w] for w in STOPWORDS["en"]) else "en"
     try:
-        vt = tiers(vocab_es if lang == "es" else vocab_en)
-    except OSError as e:
-        print("-- text-scan: not run: cannot read the humanize word lists (%s)" % e)
+        ref = open(vocab_es if lang == "es" else vocab_en, encoding="utf-8").read()
+        vt, frames = tiers(ref), structures(ref)
+    except (OSError, re.error) as e:
+        print("-- text-scan: not run: cannot read the humanize word lists or structures (%s)" % e)
+        return 2
+    if not frames:
+        print("-- text-scan: not run: no ```structures block in the %s reference" % lang)
         return 2
 
     newlines = [i for i, c in enumerate(prose) if c == "\n"]
@@ -167,8 +171,8 @@ def main():
         notes.append(note("uniform sentence length", "%d sentences, spread %.2f (human prose usually > 0.45)" % (len(lens), spread), spread))
     for m in re.finditer("—", prose):
         findings.append(("em dash", lineno(m.start()), prose[max(0, m.start() - 30):m.start() + 30]))
-    for kind, rx in STRUCTURE[lang]:
-        for m in re.finditer(rx, prose, flags=re.I | re.M):
+    for kind, rx in frames:
+        for m in rx.finditer(prose):
             findings.append((kind, lineno(m.start()), m.group()))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
     if len(triads) >= 3:
@@ -215,9 +219,14 @@ def main():
     if evasion:
         print("x text-scan: evasion residue: remove it; it is never a way to read as human")
         return 1
-    if findings:
+    tells = {(f[0], f[2].strip().lower()) for f in findings}
+    weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + len(notes)
+    if findings and weight >= 2:
         print("x text-scan: findings above; fix by rewriting, never with invisible characters or misspellings")
         return 1
+    if findings:
+        print("ok text-scan: one isolated tell, under humanize's 2-tell rule; rewrite it only if the sentence is weak")
+        return 0
     print("ok text-scan: no findings")
     return 0
 

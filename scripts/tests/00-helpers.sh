@@ -46,6 +46,11 @@ missing_lines() { # $1 = file, rest = required literals -> prints the absent one
 ok()   { echo "✓ $*"; PASS=$((PASS + 1)); }
 nope() { echo "✗ $*"; FAIL=$((FAIL + 1)); }
 
+stub_missing() { # $1 = command -> prints a dir to put first on PATH where it exits 127
+  local d="$TMP/missing-$1"
+  mkdir -p "$d"; printf '#!/bin/sh\necho "%s: command not found" >&2\nexit 127\n' "$1" > "$d/$1"; chmod +x "$d/$1"
+  echo "$d"
+}
 git_t() { local d="$1"; shift; git -C "$d" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
 make_repo() { # $1 = dir -- git repo with one commit
   mkdir -p "$1"
