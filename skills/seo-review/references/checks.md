@@ -72,5 +72,5 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
 ## Not measured by the scan
 
 Headers, redirects, what the live server answers, other hosts of the same build, the routes
-of a single-page app, indexing and citations: `live.md` and the owner tasks. Core Web Vitals
-are measured by neither this scan nor ui-review: `live.md` says where the numbers come from.
+of a single-page app, indexing and citations: `live.md` and the owner tasks. Core Web Vitals:
+`live.md` § Owner-only data.

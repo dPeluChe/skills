@@ -66,7 +66,8 @@ to promise.
 - **llms.txt is barely read.** About 97% of the llms.txt files on some 137,000 domains got
   no request in a month (Ahrefs, ahrefs.com/blog/llmstxt-study/); across about 300,000
   domains its presence showed no link to AI citations (SE Ranking,
-  seranking.com/blog/llms-txt/). Keep it as a cheap optional file, never a finding.
+  seranking.com/blog/llms-txt/). Keep it as a cheap optional file: an absent one is never a
+  finding; a broken one is polish.
 
 ## Structured data still worth it (rich results and entity)
 

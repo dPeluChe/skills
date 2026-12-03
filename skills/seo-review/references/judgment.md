@@ -80,7 +80,8 @@ For a small studio or a single landing, not a global agency:
 - Mass city pages, a high-volume blog, or generic head terms the owner cannot win or keep up.
 - FAQPage or HowTo markup as a fix: no Search benefit (`aeo.md`). Visible answers in the
   body can be quoted; markup cannot make them be.
-- `llms.txt` as a finding, or polishing it while pages still lack citable facts.
+- `llms.txt` work while pages still lack citable facts (an absent one is never a finding; a
+  broken one is polish).
 - Paid directory slots, a Knowledge Panel or Wikidata as early work.
 
 ## Owner tasks to hand over (never mark them done)
@@ -106,8 +107,7 @@ Also:
 
 - Bing Webmaster Tools: import from Search Console when the owner is ready; the AI
   Performance report.
-- Core Web Vitals in the field (INP above all): Search Console's report or PageSpeed Insights
-  with a key (`live.md`).
+- Core Web Vitals: `live.md` § Owner-only data.
 - Profiles with the same name, descriptor, city and link: LinkedIn, GitHub, directories that
   matter in the field, a Google Business Profile only for a place customers visit.
 - Related sites linking to each other, visibly.

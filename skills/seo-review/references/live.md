@@ -50,8 +50,7 @@ this user-agent", and hand the owner the zone's bot rules and logs to confirm.
 
 The scan sees one page. Read the routes from the router (`react-router`, `vue-router`, file
 routes), run `f` on a few, and say under Not assessed which titles and descriptions only the
-JS sets. Deep routes that serve the shell with `<meta name="robots" content="noindex">` are a
-valid choice when they are not meant to be indexed: note it, not a duplicate. If the server
+JS sets. A `noindex` shell on deep routes: `checks.md` § Skipped on purpose. If the server
 has its own route list next to the router, compare them (Step 5).
 
 ## Fixes that are not code

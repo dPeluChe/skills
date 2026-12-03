@@ -24,14 +24,6 @@ submitted. And most advice for AI search sells files and markup that measured st
 nothing. This skill checks what can be measured, says what cannot, and keeps AI-search claims
 to what the evidence supports.
 
-| Load | When |
-|---|---|
-| `references/checks.md` | Step 1 and the report: what each `SEO-` id means, its severity, its false positives |
-| `references/live.md` | Step 2, whenever there is a URL |
-| `references/judgment.md` | Step 3, and the owner tasks (Search Console order, profiles) |
-| `references/aeo.md` | any claim about AI search, AI bots or structured data |
-| `references/delivery.md` | the owner asks for the review filed as issues for a developer |
-
 ## Rules that do not bend
 
 - **Landings and public pages only.** Dashboards, admin and anything behind a login should be
@@ -42,7 +34,8 @@ to what the evidence supports.
   CMS data and env vars at build time. No build: build it, or say the scan did not run.
 - **AEO is SEO.** Google says AI Overviews and AI Mode use its Search index with no extra
   requirements: be indexed, be clear, state facts. Never promise citations, and never present
-  `llms.txt`, FAQ markup or "AI-optimized" rewrites as levers (`references/aeo.md`).
+  `llms.txt`, FAQ markup or "AI-optimized" rewrites as levers (`references/aeo.md`). An absent
+  `llms.txt` is never a finding; a broken one is polish.
 - **A fact counts only if it is visible.** Price, city, hours and answers that live only in
   JSON-LD are invisible to the answer engines that quote pages.
 - **What could not be measured is "not assessed", with the reason**, never clean.
@@ -65,32 +58,22 @@ to what the evidence supports.
 ## Step 1: scan the build (deterministic)
 
 Run `flowkit seo-scan [path]`. Each line is `x` (finding, with an id that survives the next
-run), `note:` (worth a look, not a defect) or `-- not assessed`. Exit 1 findings, 0 none among
-what was assessed, 2 not run (say so). Without flowkit, check the same list by hand from
-`references/checks.md` and say the ids are not stable.
+run), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
+what each id means. Exit 1 findings, 0 none among what was assessed, 2 not run (say so).
+Without flowkit, check the same list by hand and say the ids are not stable.
 
-Before reporting a finding, try to refute it: a `noindex` on a thank-you page, a canonical to
-the company site on purpose, a training bot blocked by choice, a `noindex` SPA shell on deep
-routes. Refuted ones go under Dropped.
+Before reporting a finding, try to refute it against `references/checks.md` § Skipped on
+purpose; refuted ones go under Dropped.
 
 ## Step 2: the live site (when there is a URL)
 
 The scan cannot see headers, redirects or what a bot is served. Run the commands in
-`references/live.md` (bounded `curl`: time limit, redirect cap, GET, one pass per search
-bot user-agent) and judge their output against its checklist: one permanent hop to the
-canonical host, 200/200/404, no `X-Robots-Tag: noindex` leak, no second indexable host,
-robots, sitemap and `llms.txt` with their own type and not the SPA's HTML, HSTS, one
-trailing-slash policy, a social image that answers 200, and no search bot refused where a
-browser gets 200. No URL: list these under Not assessed.
+`references/live.md` and judge their output against its `L-` table. No URL: those checks go
+under Not assessed.
 
 ## Step 3: judgment (what a scan cannot read)
 
-Walk each indexable page against `references/judgment.md`: whether title, URL and description
-alone would make someone pick the result; whether the first screen says who it is for, what
-it does, where and how to start; how money works (a public price visible, or for custom work
-the process, never an invented range); concrete facts instead of adjectives; one entity told
-the same way across pages, schema, profiles and related sites; and the language versions
-saying the same thing. Quote the text you judge.
+Walk each indexable page against `references/judgment.md`.
 
 ## Step 4: report
 
@@ -117,10 +100,9 @@ Since last run: <id: fixed | still open | accepted | not verifiable> | first run
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
-Severity per id is in `references/checks.md`: **blocks** (the page cannot be found or
-shown), **weakens** (found but badly shown or split), **polish**. Blocks and weakens are
-corrections; polish and new content are improvements. Sort by severity, then by how many pages
-it touches. Judgment rows get `J-` ids and live rows `L-` ids.
+Severity per id: `references/checks.md`. Sort by severity, then pages touched. Judgment rows
+take `J-` ids and live rows `L-` ids. Filing the review as issues for a developer, when the
+owner asks: `references/delivery.md`.
 
 **Since last run** compares with the newest earlier report. An old id with no match is not
 fixed until the same rule, page and matched text are gone too: the hash in an id can change
@@ -138,12 +120,9 @@ compares the two lists: drift between them serves the shell, or a 404, on real r
 
 ## Boundaries
 
-- Core Web Vitals (LCP, CLS, INP) are not measured by this skill, and ui-review reports
-  Lighthouse scores, not the vitals against their thresholds. Read LCP, CLS and TBT from a
-  Lighthouse JSON when one exists; otherwise "not assessed". INP needs field data: an owner
-  task (`references/live.md`).
-- No submitting sitemaps, requesting indexing, pinging IndexNow or editing DNS. Never tell the
-  owner the agent will verify a property, fetch the DNS token or request indexing: those are
-  owner tasks, and submitting or requesting comes only after the fixes are on production.
+- Core Web Vitals are not measured here (`references/live.md` § Owner-only data).
+- No submitting sitemaps, requesting indexing, pinging IndexNow or editing DNS, and never
+  promise the owner the agent will: those are owner tasks, in the order in
+  `references/judgment.md`.
 - No invented ratings, reviews, FAQs, prices or numbers to fill markup; Google treats fake
   reviews as spam, and an empty field beats a false one.
