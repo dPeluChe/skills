@@ -50,7 +50,8 @@ Write `changelog.d/<branch-slug>.md` (format in `references/fragments.md`): the 
 version heading, `bump:` only for minor or major, `important:` only for security, regression,
 data-loss or blocker. The first sentence is the release-note line: what changed for the person
 who uses the product, not which files moved. A change nobody outside the repo would notice
-(refactor, test, CI) gets no fragment; say so instead of inventing one.
+(refactor, test, CI) gets no fragment; say so instead of inventing one, and put a
+`Changelog: none` line in a commit when the repo enforces fragments (`flowkit changelog --branch`).
 
 The fragment never edits CHANGELOG.md, the manifest version or a released section: that is the
 release's job, and two PRs that both bump the version conflict. That holds for an

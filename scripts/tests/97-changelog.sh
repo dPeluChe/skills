@@ -86,3 +86,37 @@ if [[ "$rc" -eq 0 ]] && ! grep -q 'command not found' "$TMP/cl9.log" && grep -E 
    && grep -q 'next version: 0.4.0' "$TMP/cl9.log"; then
   ok "changelog: the fragment table prints without the column command"
 else nope "changelog: needs column (rc=$rc, see $TMP/cl9.log)"; fi
+
+# #170: changelog --branch wants a fragment when a path under changelog_paths changed
+FC="$TMP/changelog-branch"
+make_repo "$FC"; git -C "$FC" branch -M main
+git_t "$FC" checkout -qb feat/x
+fc() { local rc=0; "$FLOWKIT" changelog --branch "$FC" > "$TMP/fc.log" 2>&1 || rc=$?; echo "$rc"; }
+mkdir -p "$FC/docs" "$FC/scripts/tests" "$FC/skills/s" "$FC/changelog.d"
+printf 'x\n' > "$FC/skills/s/SKILL.md"
+r_nokey="$(fc)"; nokey_log="$(cat "$TMP/fc.log")"
+# shellcheck disable=SC2016  # backtick fences are literal
+printf '## preship config\n\n```yaml\nchangelog_paths:\n  - scripts/\n  - "!scripts/tests/"\n  - skills/\n```\n' > "$FC/CLAUDE.md"
+git_t "$FC" add CLAUDE.md; git_t "$FC" commit -qm "chore: config"; rm "$FC/skills/s/SKILL.md"
+printf 'x\n' > "$FC/docs/A.md"; printf 'x\n' > "$FC/scripts/tests/t.sh"
+r_docs="$(fc)"
+printf 'x\n' > "$FC/skills/s/SKILL.md"; git_t "$FC" add -A; git_t "$FC" commit -qm "feat: s"
+r_miss="$(fc)"; miss_log="$(cat "$TMP/fc.log")"
+printf 'Not a fragment.\n' > "$FC/changelog.d/README.md"
+r_readme="$(fc)"
+printf 'S does a thing.\n' > "$FC/changelog.d/feat-x.md"
+r_frag="$(fc)"
+rm "$FC/changelog.d/feat-x.md"; git_t "$FC" commit -q --allow-empty -m "test: s" -m "Changelog: none"
+r_none="$(fc)"; none_log="$(cat "$TMP/fc.log")"
+git_t "$FC" commit -q --amend --allow-empty -m "test: s" -m "Changelog: none (internal refactor)"
+r_reason="$(fc)"; reason_log="$(cat "$TMP/fc.log")"
+git_t "$FC" commit -q --amend --allow-empty -m "test: s" -m "Changelog: nonetheless"
+r_word="$(fc)"
+res="$r_nokey/$r_docs/$r_miss/$r_readme/$r_frag/$r_none/$r_reason/$r_word"
+if [[ "$res" == 0/0/1/1/0/0/0/1 ]] && grep -q 'note: no changelog_paths' <<<"$nokey_log" \
+   && grep -q 'first: skills/s/SKILL.md' <<<"$miss_log" && grep -q 'ok changelog --branch: Changelog: none$' <<<"$none_log" \
+   && grep -qF 'ok changelog --branch: Changelog: none (internal refactor)' <<<"$reason_log"; then
+  ok "changelog --branch: no key passes with a note; docs and excluded tests pass; skills/ without a fragment fails; a fragment or 'Changelog: none [reason]' passes and is echoed; 'nonetheless' does not"
+else
+  nope "changelog --branch: nokey/docs/miss/readme/frag/none/reason/word = $res, want 0/0/1/1/0/0/0/1 ($miss_log)"
+fi

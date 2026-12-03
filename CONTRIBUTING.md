@@ -38,7 +38,7 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
 - **Comments explain why**, in three lines at most. Most code needs none.
 - **No personal data, client names or secrets.** The public repo is the deliverable.
 - **Files stay under 500 code lines.** Split by responsibility before one gets there.
-- PRs that touch `bin/`, `scripts/` or `hooks/` bump the patch number in `VERSION`.
+- PRs never edit VERSION; user-facing changes add a changelog.d/ fragment ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
 ## Changing a skill
 
@@ -67,8 +67,10 @@ skill has all of these:
 - The skill's name in `evals/no-skill-on-bugfix/graders/no-skill.md`.
 - A row in both `README.md` and `README.es.md`.
 
-By hand, also update the list of skills in `.claude-plugin/plugin.json` and
-`.claude-plugin/marketplace.json`, and the count in both READMEs and `docs/GUIDES/FLOWKIT.md`.
+Also the skill's name in the descriptions of `.claude-plugin/plugin.json` and
+`.claude-plugin/marketplace.json`, and the count written in both READMEs,
+`docs/GUIDES/FLOWKIT.md` and the marketplace description: the suite fails while any of them
+misses the skill or names another number.
 
 ## The pull request
 

@@ -84,3 +84,43 @@ for d in "$REPO_DIR"/skills/*/; do
     if grep -qF "](./skills/$s/)" "$REPO_DIR/$readme" 2>/dev/null; then ok "readme: $s in $readme"; else nope "readme: $s has no row in $readme"; fi
   done
 done
+
+# #170: the skill count written in prose and manifests is the number of skills/*, and each
+# manifest names every skill; the count goes stale whenever a skill lands and one place is missed
+EN_N=(zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty)
+ES_N=(cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte)
+skill_count_problems() { # $1 = repo dir -> one line per stale count or unnamed skill
+  local root="$1" n=0 d s f hit any
+  for d in "$root"/skills/*/; do [[ -d "$d" ]] && n=$((n + 1)); done
+  any="$(IFS='|'; echo "${EN_N[*]}|${ES_N[*]}|dieciseis|[0-9]+")"
+  for f in README.md README.es.md docs/GUIDES/FLOWKIT.md .claude-plugin/marketplace.json .claude-plugin/plugin.json; do
+    [[ -f "$root/$f" ]] || continue
+    while IFS= read -r hit; do
+      hit="${hit#"${hit%%[[:alnum:]]*}"}"
+      case "${hit%% *}" in "$n"|"${EN_N[$n]:-}"|"${ES_N[$n]:-}") ;; *) echo "$f says '$hit', skills/ has $n" ;; esac
+    done < <(grep -oiE "(^|[^[:alpha:]])($any)( agent)? [*]*skills" "$root/$f" | tr '[:upper:]' '[:lower:]')
+  done
+  for f in .claude-plugin/marketplace.json .claude-plugin/plugin.json; do
+    [[ -f "$root/$f" ]] || continue
+    for d in "$root"/skills/*/; do
+      s="$(basename "$d")"
+      grep -qE "(^|[^a-z-])$s([^a-z-]|$)" "$root/$f" || echo "$f does not name $s"
+    done
+  done
+}
+probs="$(skill_count_problems "$REPO_DIR")"
+if [[ -z "$probs" ]]; then ok "skill count: READMEs, FLOWKIT.md and manifests match skills/*"
+else nope "skill count: $(tr '\n' ';' <<<"$probs")"; fi
+
+SC="$TMP/skills-meta/count"
+mkdir -p "$SC/skills/a" "$SC/skills/b" "$SC/.claude-plugin"
+printf 'Ships three **skills** and all two skills.\n' > "$SC/README.md"
+printf 'Trae dos **skills**.\n' > "$SC/README.es.md"
+printf '{ "description": "Two agent skills: a." }\n' > "$SC/.claude-plugin/marketplace.json"
+probs="$(skill_count_problems "$SC")"
+if grep -qF "README.md says 'three **skills'" <<<"$probs" && ! grep -q 'README.es.md' <<<"$probs" \
+   && grep -q 'marketplace.json does not name b' <<<"$probs" && [[ "$(grep -c . <<<"$probs")" == 2 ]]; then
+  ok "skill count: a stale number and a skill missing from a manifest are reported"
+else
+  nope "skill count: fixture not reported as expected: $probs"
+fi
