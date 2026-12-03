@@ -58,6 +58,20 @@ empty: it's worth noting, it's important to note, at the end of the day, at its 
   the truth is, in order to, going forward, let's dive in
 ```
 
+**Structure patterns** text-scan counts, named after rows of the SKILL.md patterns table (one
+`kind: regex` per line, Python syntax, case-insensitive). The rest of the table is judgment only.
+```structures
+binary contrast: \b(it|this|that)(?:'s| is) not (?:just |only |merely |simply )?[^.!?\n]{1,50}[.;,]\s*(?:it|this|that)(?:'s| is)\b
+binary contrast: \bnot (?:just|only|merely|simply) (?:a |an )?\w+[^.!?\n]{0,30}\.\s+(?:a|an|it's) \w+
+additive escalation: \bnot only\b[^.!?]{1,80}\bbut (?:also)?\b
+throat-clearing: (?:^|(?<=[.!?]\s))(?:here's the thing|let me be clear)
+faux-insight setup: (?:^|(?<=[.!?]\s))what nobody tells you
+colon reveal: (?:^|\n)(?:the (?:catch|result|secret|takeaway|kicker|twist|best part)|best part|here's why):\s
+summary-recap ending: \bin conclusion\b
+forced-optimism ending: \bthe future (?:looks|is) bright
+fake-profound kicker: \band that's the (?:point|magic)
+```
+
 **Era note, 2025 and later tells.** The current wave leans on: emphasizing, enhance, highlighting,
 showcasing, ensuring. These are participles that fake analysis. Weight them higher today than a
 2023-era list would, and re-date the list when the wave shifts.

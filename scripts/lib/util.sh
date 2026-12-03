@@ -26,6 +26,14 @@ MIN_GITLEAKS="8.19"   # 'gitleaks git' needs it
 
 die() { echo "x $*" >&2; exit 1; }
 
+fk_table() { # TSV on stdin -> aligned columns, $1 = left margin; `column` is missing on minimal Linux
+  awk -F'\t' -v pad="${1:-}" '
+    { n[NR] = NF; for (i = 1; i <= NF; i++) { c[NR, i] = $i; if (length($i) > w[i]) w[i] = length($i) } }
+    END { for (r = 1; r <= NR; r++) { line = pad
+            for (i = 1; i <= n[r]; i++) line = line (i < n[r] ? sprintf("%-" w[i] "s  ", c[r, i]) : c[r, i])
+            print line } }'
+}
+
 # Actionable follow-ups collected while wiring one repo; printed at the end of
 # that repo's section as a copy-paste block for the human's agent.
 AGENT_ACTIONS=""

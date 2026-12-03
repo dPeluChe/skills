@@ -4,22 +4,8 @@
 # docs/GUIDES/FLOWKIT.md (or `flowkit help`); module map: docs/ARCHITECTURE/FLOWKIT_INTERNALS.md
 set -euo pipefail
 
-resolve_self() { # portable readlink -f: follow symlinks to the real script path
-  local src="$1" dir target
-  while [[ -L "$src" ]]; do
-    dir="$(cd "$(dirname "$src")" && pwd)"
-    target="$(readlink "$src")"
-    case "$target" in
-      /*) src="$target" ;;
-      *)  src="$dir/$target" ;;
-    esac
-  done
-  dir="$(cd "$(dirname "$src")" && pwd)"
-  printf '%s/%s\n' "$dir" "$(basename "$src")"
-}
-
-SELF="$(resolve_self "${BASH_SOURCE[0]}")"
-SCRIPT_DIR="$(dirname "$SELF")"
+# bin/flowkit resolves its own symlink (resolve_self) and runs this file by its real path
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 AGENTS_DIR="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"
@@ -102,7 +88,7 @@ FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
 for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
-  # shellcheck disable=SC1090  # module set is fixed; path resolved via resolve_self
+  # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
 

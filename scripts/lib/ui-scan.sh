@@ -5,6 +5,7 @@
 # hash of the matched line). Ids listed in .ui-review/ignore.md are dropped and counted.
 # Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
 
+_UI_FONTS='Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree'
 # id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
 _UI_RULES=""
 IFS= read -r -d '' _UI_RULES <<'RULES' || true
@@ -21,7 +22,7 @@ UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[
 UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:(ring|border|outline-[1-9]|shadow|bg-)|:focus
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
-UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor
+UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor([^-a-z]|$)|cursor-blink
 UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)|join[[:space:]]+[0-9,]+\+?[[:space:]]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
@@ -33,13 +34,26 @@ UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|styl
 UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
 UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
-UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree)\b|\b(Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree)\b[^;]*(next/font/google|@fontsource|geist/font)|^[[:space:]]*(sans|serif|display|heading|body|mono)[[:space:]]*:[[:space:]]*\[[[:space:]]*["'](Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree)\b
+UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(@FONTS@)\b|\b(@FONTS@)\b[^;]*(next/font/google|@fontsource|geist/font)|^[[:space:]]*(sans|serif|display|heading|body|mono)[[:space:]]*:[[:space:]]*\[[[:space:]]*["'](@FONTS@)\b
 RULES
+_UI_RULES="${_UI_RULES//@FONTS@/$_UI_FONTS}"
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files
+  # public/ holds hand-written static landings; only its scripts are usually generated or vendored
   git -c core.quotePath=false ls-files -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' \
       '*.html' '*.css' '*.scss' '*.mdx' 2>/dev/null \
-    | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage|public)/|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
+    | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage)/|(^|/)public/.*\.(m?js|cjs|ts)$|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
+}
+
+_ui_grep() { # $1 = regex; batches the file list (no ARG_MAX); rc 0 hit, 1 none, 2 grep failed
+  local i=0 n=${#files[@]} rc=1 r
+  while (( i < n )); do
+    r=0; grep -nEiH -- "$1" "${files[@]:i:200}" || r=$?
+    (( r > 1 )) && return 2
+    (( r == 0 )) && rc=0
+    i=$((i + 200))
+  done
+  return "$rc"
 }
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
@@ -71,15 +85,17 @@ run_ui_scan() {
     printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
   }
-  local id label re unless ln text
+  local id label re unless ln text out grc broke=""
   shopt -s nocasematch
   while IFS=$'\t' read -r id label re unless; do
     [[ -z "$id" ]] && continue
+    grc=0; out="$(_ui_grep "$re")" || grc=$?
+    (( grc > 1 )) && { broke+=" $id"; continue; }
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
-    done < <(grep -nEiH -- "$re" "${files[@]}" 2>/dev/null || true)
+    done <<<"$out"
   done <<<"$_UI_RULES"
   shopt -u nocasematch
 
@@ -161,6 +177,10 @@ run_ui_scan() {
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
     || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
   (( ignored > 0 )) && echo "   ignored: $ignored finding(s) listed in $ignore"
+  if [[ -n "$broke" ]]; then
+    echo "x ui-scan: not run for rule(s)$broke (grep failed, see above); $hits candidate(s) from the rest"
+    return 2
+  fi
   if (( hits == 0 )); then echo "ok ui-scan: no candidates"; return 0; fi
   local ncat; ncat="$(wc -w <<<"$cats" | tr -d ' ')"
   echo "x ui-scan: $hits candidate(s) in $ncat rule(s); confirm each before reporting"

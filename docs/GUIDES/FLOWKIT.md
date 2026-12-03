@@ -40,7 +40,8 @@ flowkit workspace-health  # a root repo that indexes sub-repos: root ignores the
                      # matches the clones and their remotes, .workspace-allowed, lock-root job,
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)
 flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-100 score to
-                     # compare a draft before and after; evasion residue is a finding (0/1/2).
+                     # compare a draft before and after; exit 1 on evasion residue, an em dash or
+                     # 2+ distinct tells, a lone tell exits 0 (0/1/2).
                      # Notes weigh by strength, deductions by who reads the file; the scan prints
                      # both (--visibility high|medium|low overrides)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files

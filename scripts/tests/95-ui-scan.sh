@@ -294,3 +294,30 @@ if grep -q 'UI-24-.*orders/Table.tsx' "$TMP/us16.log" && grep -q 'UI-24-.*Mixed.
    && ! grep -q 'Pitch.tsx' "$TMP/us16.log"; then
   ok "ui-scan: generic Table.tsx keeps UI-24; multi-line aria-hidden table skipped; a real table next to a decorative one is checked"
 else nope "ui-scan: review cases (see $TMP/us16.log)"; fi
+
+# #163: a grep that fails is "not run" (exit 2), never a clean scan; cursor-pointer is not a
+# typing cursor; hand-written public/ pages are scanned; the font list exists once
+UE="$TMP/ui-err"; make_repo "$UE"; mkdir -p "$UE/public/vendor" "$UE/src"
+printf '<button className="animate-ping cursor-pointer">Go</button>\n<span className="cursor animate-ping" />\n' > "$UE/src/Dot.tsx"
+printf '<body class="bg-gradient-to-r from-indigo-500 to-white"><h1>Hi</h1></body>\n' > "$UE/public/index.html"
+printf 'const c = "from-indigo-500";\n' > "$UE/public/vendor/bundle.js"
+git_t "$UE" add -A; git_t "$UE" commit -qm init
+"$FLOWKIT" ui-scan "$UE" > "$TMP/us17.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && [[ "$(grep -c 'UI-14-.*Dot.tsx' "$TMP/us17.log")" -eq 1 ]] \
+   && grep -q 'UI-01-.*public/index.html' "$TMP/us17.log" && ! grep -q 'bundle.js' "$TMP/us17.log"; then
+  ok "ui-scan: animate-ping cursor-pointer is UI-14 (a typing cursor is not); public/index.html scanned, public scripts skipped"
+else nope "ui-scan: UI-14 cursor or public/ (rc=$rc, see $TMP/us17.log)"; fi
+
+FKC="$TMP/fk-broken-rule"; mkdir -p "$FKC"
+cp -R "$REPO_DIR/bin" "$REPO_DIR/scripts" "$REPO_DIR/hooks" "$REPO_DIR/.lefthook" "$REPO_DIR/VERSION" "$FKC/"
+perl -pi -e 's/^(UI-01\t)/UI-99\tbroken\t(unclosed\n$1/' "$FKC/scripts/lib/ui-scan.sh"
+"$FKC/bin/flowkit" ui-scan "$UE" > "$TMP/us18.log" 2>&1; rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q 'x ui-scan: not run for rule(s) UI-99' "$TMP/us18.log" && ! grep -q 'ok ui-scan' "$TMP/us18.log"; then
+  ok "ui-scan: a rule whose grep fails (invalid regex) exits 2 and names the rule"
+else nope "ui-scan: failing grep not reported (rc=$rc, see $TMP/us18.log)"; fi
+
+if [[ "$(grep -o 'Figtree' "$lib" | wc -l | tr -d ' ')" -eq 1 ]] && grep -q 'UI-32-' <(
+     printf 'body { font-family: "Figtree", sans-serif; }\n' > "$CLEAN/f.css"; git_t "$CLEAN" add -A; git_t "$CLEAN" commit -qm font
+     "$FLOWKIT" ui-scan "$CLEAN" 2>&1); then
+  ok "ui-scan: the UI-32 font list is written once and still matches"
+else nope "ui-scan: UI-32 font list duplicated or broken"; fi

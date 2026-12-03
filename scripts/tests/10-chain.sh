@@ -61,3 +61,28 @@ if [[ ! -L "$CH/.agents/skills/definitely-gone" ]] && grep -q "pruned orphan" "$
 else
   nope "chain prune: orphan link survived or not reported (see $TMP/out.log)"
 fi
+
+# #168: where readlink has no -f (older macOS, BusyBox) prune must not take live links for orphans
+mkdir -p "$TMP/no-f-bin"
+cat > "$TMP/no-f-bin/readlink" <<'SH'
+#!/bin/sh
+case "$1" in -f) echo "readlink: illegal option -- f" >&2; exit 1 ;; esac
+exec /usr/bin/readlink "$@"
+SH
+chmod +x "$TMP/no-f-bin/readlink"
+ln -s "$REPO_DIR/skills/gone-again" "$CH/.agents/skills/gone-again"
+PATH="$TMP/no-f-bin:$PATH" run_chain_install --prune || true
+chain_bad=0
+for d in "$REPO_DIR"/skills/*/; do
+  [[ -f "$CH/.claude/skills/$(basename "$d")/SKILL.md" ]] || chain_bad=1
+done
+if [[ "$chain_bad" -eq 0 && ! -L "$CH/.agents/skills/gone-again" ]] && [[ -L "$CH/.agents/skills/FLOW_CLAUDE.md" ]] \
+   && [[ "$(grep -c 'pruned orphan' "$TMP/out.log")" -eq 1 ]]; then
+  ok "chain prune: with a readlink lacking -f, only the dead link is pruned; every live skill link stays"
+else
+  nope "chain prune: readlink without -f pruned live links or missed the orphan (see $TMP/out.log)"
+fi
+n_rs="$(cat "$REPO_DIR/bin/flowkit" "$REPO_DIR"/scripts/*.sh "$REPO_DIR"/scripts/lib/*.sh | grep -c '^resolve_self()' || true)"
+if [[ "$n_rs" -eq 1 ]] && ! grep -qE '\$\(readlink -f' "$REPO_DIR/scripts/lib/chain.sh"; then
+  ok "chain: resolve_self is defined once (bin/flowkit) and chain.sh never calls readlink -f"
+else nope "chain: resolve_self defined $n_rs times or readlink -f back in chain.sh"; fi

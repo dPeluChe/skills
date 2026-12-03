@@ -71,3 +71,13 @@ fi
 
 "$FLOWKIT" janitor "$TMP/not-a-repo-xyz" > "$TMP/jn3.log" 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "janitor: not a git repo exits 2"; else nope "janitor: non-repo exit $rc, want 2"; fi
+
+# #169: minimal Linux images have no `column`; a stub that exits 127 stands in for it
+mkdir -p "$TMP/no-column"
+printf '#!/bin/sh\necho "column: command not found" >&2\nexit 127\n' > "$TMP/no-column/column"; chmod +x "$TMP/no-column/column"
+rc=0; PATH="$TMP/no-column:$TMP/jn-nogh:$PATH" JANITOR_TRANSCRIPTS="$TMP/none" "$FLOWKIT" janitor "$JN" > "$TMP/jn4.log" 2>&1 || rc=$?
+hdr="$(grep -E '^   KIND +AGE +MERGED +DIRTY' "$TMP/jn4.log" || true)"
+if [[ -n "$hdr" ]] && ! grep -q 'command not found' "$TMP/jn4.log" && grep -E ' ff-merged$' "$TMP/jn4.log" | grep -q ' safe ' \
+   && [[ "$(grep -E ' (ff-merged|squashed)$' "$TMP/jn4.log" | awk '{print index($0, $NF)}' | sort -u | wc -l | tr -d ' ')" -eq 1 ]]; then
+  ok "janitor: the table prints aligned without the column command"
+else nope "janitor: needs column (rc=$rc, see $TMP/jn4.log)"; fi

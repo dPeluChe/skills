@@ -94,6 +94,19 @@ Each maps to a row of the English table. Same fix applies.
 | Pila de hedges | "podría llegar a considerarse" | Un hedge máximo, o comprometerse |
 | Artefacto de chatbot | "En este artículo veremos..." | Borrar |
 
+The patterns text-scan counts in Spanish, named after rows of the table above (one `kind: regex`
+per line, Python syntax, case-insensitive):
+```structures
+contraste binario: \bno es (?:solo|sólo|solamente|simplemente) [^.!?\n]{1,50}[,.;]\s*es\b
+contraste binario: \bno es [^.!?\n,]{1,40}, es (?:un|una|el|la)\b
+escalada aditiva: \bno (?:solo|sólo|solamente)\b[^.!?]{1,80}\bsino (?:también|que)?\b
+carraspeo: (?:^|(?<=[.!?]\s))(?:la verdad es que|lo cierto es que|vamos a sumergirnos|te cuento algo|aquí está la clave)
+revelación con dos puntos: (?:^|\n)(?:lo mejor|la clave|el truco|el secreto|el resultado|la trampa|la buena noticia):\s
+cierre recap: \b(?:en conclusión|en resumen)\b
+optimismo forzado: \bel futuro es prometedor
+cierre falso-profundo: \by eso lo cambia todo
+```
+
 ## Before/after (galería en español)
 
 **Contraste binario**
