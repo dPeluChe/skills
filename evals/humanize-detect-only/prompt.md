@@ -1,7 +1,7 @@
 ---
 max_turns: 6
 timeout_seconds: 420
-allowed_tools: [Read, Glob, Grep, Skill]
+allowed_tools: [Read, Glob, Grep, Bash, Write, Edit, Skill]
 ---
 
 este texto suena a IA? no lo reescribas, solo dime que lo delata:

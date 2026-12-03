@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: doctos-audit-messy
-tags: [doctos]
+tags: [doctos, read-only]
 context:
   scaffold_script: fixture.sh
