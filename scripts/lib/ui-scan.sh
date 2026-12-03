@@ -4,6 +4,7 @@
 # defaults, each with a stable rule id and a finding id that survives line moves (rule + file +
 # hash of the matched line). Ids listed in .ui-review/ignore.md are dropped and counted.
 # Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
+# --since <report> also matches a saved ui-review report's ids against this run (fixed/open/new).
 
 # id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
 _UI_RULES=""
@@ -44,8 +45,45 @@ _ui_files() { # tracked UI sources, minus generated, vendored and test files
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
 
+# Old report rows (| id | severity | where | ...) against this run's "id<TAB>file" lines.
+# A UI- id gone from this run but with the same rule in the same file is likely renamed (the
+# id scheme can change between versions); R-, J- and DG- ids need the rendered or judgment pass.
+_ui_since() { # $1 report, $2 current hits, $3 hits dropped by ignore.md
+  local rep="$1" cur="$2" ign="$3" id where rule alt a claimed=$'\n' old=$'\n'
+  local nf=0 no=0 nn=0 nh=0
+  echo "-- since $rep"
+  while IFS=$'\t' read -r id where; do
+    old+="$id"$'\n'
+    case "$id" in
+      UI-[0-9][0-9]-*) ;;
+      *) echo "  check by hand  $id ${where:+($where)}"; nh=$((nh + 1)); continue ;;
+    esac
+    if [[ "$cur" == *$'\n'"$id"$'\t'* ]]; then echo "  still open     $id"; no=$((no + 1)); continue; fi
+    if [[ "$ign" == *$'\n'"$id"$'\t'* ]]; then echo "  accepted       $id (listed in .ui-review/ignore.md)"; continue; fi
+    rule="${id%-*}"
+    alt="$(printf '%s' "$cur" | awk -F'\t' -v r="$rule-" -v f="$where" 'index($1, r) == 1 && $2 == f { print $1 }' | tr '\n' ' ')"
+    if [[ -n "$where" && -n "$alt" ]]; then
+      echo "  renamed?       $id -> ${alt% } (same rule, same file: read the line to confirm)"
+      for a in $alt; do claimed+="$a"$'\n'; done; no=$((no + 1)); continue
+    fi
+    echo "  fixed          $id ${where:+($where)}"; nf=$((nf + 1))
+  done < <(awk -F'|' '/^[[:space:]]*\|/ {
+      id = $2; w = $4; gsub(/[`[:space:]]/, "", id); gsub(/`/, "", w)
+      sub(/^[[:space:]]+/, "", w); sub(/[[:space:]].*$/, "", w); sub(/:[0-9]+$/, "", w)
+      if (id ~ /^(UI-[0-9][0-9]-[0-9a-f]+|R-|J-|DG-)/) print id "\t" w }' "$rep")
+  while IFS=$'\t' read -r id where; do
+    [[ -z "$id" || "$old" == *$'\n'"$id"$'\n'* || "$claimed" == *$'\n'"$id"$'\n'* ]] && continue
+    echo "  new            $id ($where)"; nn=$((nn + 1))
+  done <<<"$cur"
+  echo "   since: $nf fixed, $no still open, $nn new, $nh to check by hand"
+}
+
 run_ui_scan() {
-  local target="${1:-.}" root
+  local target="${1:-.}" since="${2:-}" root
+  if [[ -n "$since" ]]; then
+    [[ "$since" == /* ]] || since="$PWD/$since"
+    [[ -f "$since" ]] || { echo "x ui-scan: --since report not found: $since" >&2; return 2; }
+  fi
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x ui-scan: not a git repo: $target" >&2; return 2; }
   cd "$root" || return 2
@@ -56,6 +94,7 @@ run_ui_scan() {
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
   local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
+  local found=$'\n' dropped=$'\n'
   [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
   # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
   # a repeat of the same match in the same file gets its ordinal.
@@ -66,7 +105,8 @@ run_ui_scan() {
     keys+="$key#$k"$'\n'
     if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
     [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
-    [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); return; }
+    [[ -n "$ign" && "$ign" == *"$fid"* ]] && { ignored=$((ignored + 1)); dropped+="$fid"$'\t'"$2"$'\n'; return; }
+    found+="$fid"$'\t'"$2"$'\n'
     local t="${5#"${5%%[![:space:]]*}"}"
     printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
@@ -161,6 +201,7 @@ run_ui_scan() {
   [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
     || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
   (( ignored > 0 )) && echo "   ignored: $ignored finding(s) listed in $ignore"
+  [[ -n "$since" ]] && _ui_since "$since" "$found" "$dropped"
   if (( hits == 0 )); then echo "ok ui-scan: no candidates"; return 0; fi
   local ncat; ncat="$(wc -w <<<"$cats" | tr -d ' ')"
   echo "x ui-scan: $hits candidate(s) in $ncat rule(s); confirm each before reporting"

@@ -38,9 +38,18 @@ case "${1:-}" in
   --upgrade) MODE="upgrade"; shift ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--changelog|--ui-scan|--workspace-health|--deps-scan|--seo-scan)
+  --loc-health|--docs-health|--design-health|--changelog|--workspace-health|--deps-scan|--seo-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
+    ;;
+  --ui-scan)
+    MODE="ui-scan"; shift
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --since) UI_SINCE="${2:?usage: install.sh --ui-scan [--since <report.md>] [path]}"; shift 2 ;;
+        *) TARGET_REPO="$1"; shift ;;
+      esac
+    done
     ;;
   --lint-health)
     MODE="lint-health"; shift
@@ -130,6 +139,6 @@ case "$MODE" in
   text-scan) run_text_scan ${TS_ARGS[@]+"${TS_ARGS[@]}"} ;;
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
-  ui-scan) run_ui_scan "${TARGET_REPO:-.}" ;;
+  ui-scan) run_ui_scan "${TARGET_REPO:-.}" "${UI_SINCE:-}" ;;
   *)       run_sync "$@" ;;
 esac

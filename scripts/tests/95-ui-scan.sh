@@ -48,6 +48,34 @@ else
   nope "ui-scan: ids not stable or ignore not applied (see $TMP/us1.log, $TMP/us2.log)"
 fi
 
+US5="$TMP/ui-since"; make_repo "$US5"; mkdir -p "$US5/src" "$US5/.ui-review"
+printf 'export const P = () => (<main><p>Seamless.</p><a href="#">More</a><button>Submit</button><i className="font-black" /></main>);\n' > "$US5/src/P.tsx"
+git_t "$US5" add -A; git_t "$US5" commit -qm init
+"$FLOWKIT" ui-scan "$US5" > "$TMP/us5a.log" 2>&1
+s07="$(grep -oE 'UI-07-[0-9a-f]{6}' "$TMP/us5a.log")"; s10="$(grep -oE 'UI-10-[0-9a-f]{6}' "$TMP/us5a.log")"
+s18="$(grep -oE 'UI-18-[0-9a-f]{6}' "$TMP/us5a.log")"
+cat > "$US5/.ui-review/261201-home-01.md" <<MD
+| Id | Severity | Where | What | Fix |
+|---|---|---|---|---|
+| $s07 | polish | src/P.tsx:1 | hype | cut |
+| \`$s10\` | broken | \`src/P.tsx:1\` | dead link | link it |
+| UI-16-000000 | friction | src/P.tsx:9 (button) | generic label | name it |
+| $s18 | polish | src/P.tsx:1 | heavy | lighter |
+| J-hero-generic-stat | polish | hero | stat | real number |
+MD
+printf -- '- %s accepted: brand weight\n' "$s18" > "$US5/.ui-review/ignore.md"
+sed -i.bak 's|<a href="#">More</a>||; s|<main>|<main className="transition-all">|' "$US5/src/P.tsx" && rm -f "$US5/src/P.tsx.bak"
+git_t "$US5" add -A; git_t "$US5" commit -qm fix
+(cd "$US5" && "$FLOWKIT" ui-scan --since .ui-review/261201-home-01.md .) > "$TMP/us5b.log" 2>&1; rc=$?
+m="$(missing_lines "$TMP/us5b.log" "still open     $s07" "fixed          $s10" 'renamed?       UI-16-000000 -> UI-16-' \
+  "accepted       $s18" 'check by hand  J-hero-generic-stat' 'new            UI-12-' 'since: 1 fixed, 2 still open, 1 new, 1 to check by hand')"
+"$FLOWKIT" ui-scan --since "$TMP/no-such-report.md" "$US5" > /dev/null 2>&1; rc2=$?
+if [[ -n "$s07" && -n "$s10" && -n "$s18" && "$rc" -eq 1 && "$rc2" -eq 2 && -z "$m" ]]; then
+  ok "ui-scan --since: a past report's ids come back fixed / still open / renamed? / accepted / new; R- and J- ids left to the skill; a missing report exits 2"
+else
+  nope "ui-scan --since: wrong matching (rc=$rc, missing report rc=$rc2, missing:$m, see $TMP/us5b.log)"
+fi
+
 CLEAN="$TMP/ui-scan-clean"
 make_repo "$CLEAN"
 printf 'export const A = () => <button className="focus-visible:ring-2">Save changes</button>;\n' > "$CLEAN/A.tsx"

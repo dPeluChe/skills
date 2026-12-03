@@ -7,11 +7,12 @@ description: >
   on billed APIs, SMS without rate limit, no privacy page, remote fonts, bots that invent
   policy). Measures with flowkit deps-scan and the scanners installed, keeps every result as
   clean / flagged / not assessed, and never calls an unmeasured check clean. Read-only.
-  Trigger from informal prose and typos: "audita las dependencias", "revisa la seguridad",
-  "hay paquetes vulnerables?", "supply chain", "esto me puede salir caro?", "revisa las
-  llaves del frontend", "deps review", "audit dependencies", "security audit", "is this safe
-  to ship", "que riesgos tiene este repo". Not coding-standards (code rules), not preship
-  (PR gates), not deploy-doctor (a deploy that fails).
+  Trigger from informal prose and typos: "audita las dependencias", "revisa las
+  dependencias", "hay paquetes vulnerables?", "supply chain", "esto me puede salir caro?",
+  "revisa las llaves del frontend", "deps review", "audit dependencies",
+  "que riesgos tiene este repo". Not a security review of the code in a diff or PR (the
+  built-in security-review), not coding-standards (code rules), not preship (PR gates, "is
+  this safe to ship"), not deploy-doctor (failing deploys).
 allowed-tools: Read, Glob, Grep, Bash
 ---
 
