@@ -1,0 +1,1 @@
+../_fixtures/coding-standards-bugs.sh

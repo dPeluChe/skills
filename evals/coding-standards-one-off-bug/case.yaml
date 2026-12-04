@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: coding-standards-one-off-bug
+tags: [coding-standards]
+context:
+  scaffold_script: fixture.sh

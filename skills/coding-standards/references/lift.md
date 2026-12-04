@@ -38,3 +38,19 @@ needs judgment (a split seam, a comment's value).
 | Env read outside the config module (CS-09) | `no-restricted-properties` for `process.env` outside `src/config` |
 | Port drifting to the next free one (CS-16) | `strictPort: true` and a test that reads the config |
 | Docs drifting from code (route to doctos) | a test that greps the documented names against the source |
+
+## A bug that comes back
+
+The same ladder applies to a bug, with a different trigger. Between "every fix gets a test"
+(a suite nobody can maintain) and "no fix gets one" sits this rule:
+
+- **Trigger**: the same failure fixed twice (same symptom or same root cause, two PRs or
+  incidents), or a single fix in a class that is silent and costly (data loss, money, auth).
+  A one-off bug gets fixed, not tested by default; say so and stop.
+- **What to add**: a regression test that reproduces the original failure, proven like any
+  check (fails with the fix reverted, passes with it). When a test is the wrong tool, a deeper
+  verification instead: an assertion or invariant at the boundary, a type, a CI check, or a
+  property test only when the input space is the problem.
+- **Against saturation**: one test per failure class, not per occurrence; extend an existing
+  test before adding a file; a test that has not failed in months and guards nothing current
+  is a deletion candidate. Tests are code to maintain, so the proposal names that cost.
