@@ -23,7 +23,7 @@ against origin/main in one batch put the branch ahead (client-email 1.00 vs 0.67
 fired 2/3 vs 0/3), so both were batch noise and nothing was restored. The new uncued tracker
 case: 1.00 with the skill, 0.50 without; `tracker-queried` and `tracker-mentioned` 3/3 vs 0/3.
 
-**Applied.** The PR that carries this entry: doctos-yml.md into the doctos body,
+**Applied.** [#217](https://github.com/dPeluChe/skills/pull/217): doctos-yml.md into the doctos body,
 obsolete-signals.md into doctos audit.md, pm-tasks audit.md into its body, report-formats.md
 and humanize precision.md deleted, tracker detection in the pm-tasks body, and the
 `pm-tasks-external-tracker-uncued` eval.
