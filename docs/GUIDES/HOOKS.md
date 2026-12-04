@@ -207,8 +207,9 @@ repo accepts changes:
 | On `main`, protected | Commit on a `chore/pin-hooks-<tag>` branch, push it, open a PR |
 
 The commit and push run that repo's own hooks, so a repo whose hooks fail blocks its own pin
-until it is fixed (most often `command not found` from a missing `npm ci`). Keep the commit on
-its branch, fix the repo, push again.
+until it is fixed (most often `command not found` from a missing `npm ci`; from `hooks-v0.2.0`
+the pre-push gate says so and names the install command for the lockfile it finds). Keep the
+commit on its branch, install or fix, push again.
 
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many

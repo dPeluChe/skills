@@ -91,6 +91,39 @@ EOF
   else
     nope "pre-quoted push_files must parse positionally without noise (see $TMP/err.log)"
   fi
+  # deps never installed: a 127 from the typecheck names the install command from
+  # the lockfile, and the push still fails (a missing tool is not a pass)
+  make_fixture "$TMP/fix-nodeps" <<'CFG'
+## preship config
+
+```yaml
+typecheck: tsc --noEmit
+```
+CFG
+  echo '{}' > "$TMP/fix-nodeps/package.json"; echo '{}' > "$TMP/fix-nodeps/package-lock.json"
+  NODEPS_PATH="$(stub_missing tsc):$PATH"
+  if PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts"; then
+    nope "deps hint: a typecheck that exits 127 must still block the push"
+  elif grep -qF "dependencies not installed (package.json, no node_modules): run \`npm ci\`, then push again" "$TMP/err.log" \
+       && grep -q "pre-push FAILED" "$TMP/err.log"; then
+    ok "deps hint: tsc 127 + package-lock.json, no node_modules -> 'run npm ci' and exit 1"
+  else
+    nope "deps hint: install line missing (see $TMP/err.log)"
+  fi
+  rm "$TMP/fix-nodeps/package-lock.json"; : > "$TMP/fix-nodeps/pnpm-lock.yaml"
+  PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts" || true
+  if grep -qF "run \`pnpm install --frozen-lockfile\`" "$TMP/err.log"; then
+    ok "deps hint: pnpm-lock.yaml picks pnpm install --frozen-lockfile"
+  else
+    nope "deps hint: pnpm lockfile not mapped (see $TMP/err.log)"
+  fi
+  mkdir "$TMP/fix-nodeps/node_modules"
+  if ! PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts" \
+     && ! grep -q "dependencies not installed" "$TMP/err.log"; then
+    ok "deps hint: node_modules present -> no install hint, still exit 1"
+  else
+    nope "deps hint: wrong hint or exit with node_modules present (see $TMP/err.log)"
+  fi
 fi
 
 # ── gitleaks config sanity (only when gitleaks is available) ────────────────

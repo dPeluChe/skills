@@ -17,6 +17,11 @@
 # gate with no files and skip it silently, so refuse them loudly instead.
 min_version: 2.0.5
 
+# flowkit installs the stubs (flowkit hooks / upgrade --repin). Auto-sync on run
+# refuses under a global hooksPath, never refreshes its checksum, and reprints
+# a ~20-line warning on every commit.
+no_auto_install: true
+
 # Compact output: the default banner buries the one error that matters when
 # stdout is redirected (agents, CI, `git push 2>&1`).
 output:

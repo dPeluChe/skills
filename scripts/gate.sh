@@ -95,14 +95,21 @@ else
 fi
 
 run_cmd() { # $1 = label, $2 = command
-  local out
-  if out="$( (eval "$2") 2>&1 )"; then
+  local out rc=0
+  out="$( (eval "$2") 2>&1 )" || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
     report ok "$1: $2"
   else
     printf '%s\n' "$out" | tail -15 | sed 's/^/    /'
+    if [[ -z "$DEPS_HINTED" ]] \
+       && fk_deps_hint "$ROOT" "$rc" <(printf '%s\n' "$out") "run the gate again" 2>&1 | sed 's/^\[hooks\] /    /' \
+       | grep .; then
+      DEPS_HINTED=1
+    fi
     report x "$1: $2"
   fi
 }
+DEPS_HINTED=""
 
 CFG=""
 cfg() { printf '%s\n' "$CFG"; }

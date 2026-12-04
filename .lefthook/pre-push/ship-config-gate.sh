@@ -33,14 +33,23 @@ if [ -z "$lint_cmd" ] && [ -z "$type_cmd" ]; then
 fi
 set +u  # user commands from the config may expand unset vars
 rc=0
+deps=0
+log="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || log=""
 for key in lint typecheck; do
   if [ "$key" = lint ]; then cmd="$lint_cmd"; else cmd="$type_cmd"; fi
   if [ -n "$cmd" ]; then
     fk_warn "$key: $cmd"
-    ( cd "$root" && eval "$cmd" ) || rc=1
+    # streamed AND kept: the exit code rides fd 3, the output a file for the deps check
+    krc="$( { { ( cd "$root" && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
+      | tee "${log:-/dev/null}" >&2; } 3>&1 )"
+    if [ "$krc" != 0 ]; then
+      rc=1
+      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "${log:-/dev/null}" "push again" && deps=1
+    fi
   else
     fk_warn "preship config has no $key: key -- $key skipped"
   fi
 done
+[ -n "$log" ] && rm -f "$log"
 [ "$rc" -ne 0 ] && fk_warn "pre-push FAILED -- fix and push again (never skip the hooks)"
 exit "$rc"
