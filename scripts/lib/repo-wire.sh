@@ -242,8 +242,8 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
     # already wired: keep the file, it may hold the repo's own migrated jobs
     note "-> $(basename "$cfg_file") already references the central hooks -- left as is"
     # report only: these locals shadow the upgrade globals for this one call
-    local REPIN=0 UPGRADE_PENDING=0
-    report_hooks_pin "$target" "$(basename "$cfg_file")"
+    local REPIN=0 UPGRADE_PENDING=0 f
+    for f in $(lefthook_cfg_files "$target"); do report_hooks_pin "$target" "$f"; done
   else
     write_remotes_config "$cfg_file"
   fi

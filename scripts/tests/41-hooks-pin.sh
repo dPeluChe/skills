@@ -73,6 +73,19 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --repin: pin not moved (ref '$(pin_of "$PIN_B")', see $TMP/out.log)"
   fi
+  # both configs carry our remote: --repin moves the pin in each
+  PIN_L="$TMP/pin-both"; make_repo "$PIN_L"
+  for f in lefthook.yml lefthook-local.yml; do
+    printf 'remotes:\n  - git_url: %s\n    ref: main\n    configs:\n      - hooks/lefthook-base.yml\n' "$PIN_SRC" > "$PIN_L/$f"
+  done
+  run_pin "$PIN_L" --upgrade --repin
+  if [[ "$(pin_of "$PIN_L")" == "hooks-v0.2.0" ]] \
+     && grep -q "ref: hooks-v0.2.0" "$PIN_L/lefthook-local.yml" \
+     && grep -q "repinned main -> hooks-v0.2.0 in lefthook-local.yml" "$TMP/out.log"; then
+    ok "upgrade --repin: lefthook-local.yml with our remote is repinned too"
+  else
+    nope "upgrade --repin: lefthook-local.yml left on main (see $TMP/out.log)"
+  fi
   pin_after="$(cat "$PIN_B/lefthook.yml")"
   run_pin "$PIN_B" --upgrade --repin
   if grep -q "hooks pinned to hooks-v0.2.0 (latest)" "$TMP/out.log" \

@@ -175,7 +175,9 @@ Promoting a hooks change:
 2. The owner tags the merge commit `hooks-vX.Y.Z` and pushes the tag. Nothing moves yet.
 3. In each consumer repo, `flowkit upgrade` fetches the tags and reports the pin
    (`hooks pinned to hooks-v0.1.0, latest is hooks-v0.2.0`, exit 1). `flowkit upgrade --repin`
-   rewrites only the `ref:` line of our remotes item and refreshes the lefthook cache; commit
+   rewrites only the `ref:` line of our remotes item, in
+   `lefthook.yml` and in `lefthook-local.yml` when that one also names this repo (the local
+   file overrides), and refreshes the lefthook cache; commit
    the file if it is tracked. A rerun at the latest tag changes nothing, and a pin newer than
    the tag list does not have is never moved down.
 
