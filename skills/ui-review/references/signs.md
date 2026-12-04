@@ -11,6 +11,7 @@ not refreshed starts flagging last year's tells and missing this year's.
 - Auto, needs the rendered page
 - Judgment
 - Not signs on their own
+- Sources
 
 ## How to read a sign
 
@@ -36,7 +37,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-12 | `transition-all` | polish | list the properties that change |
 | UI-13 | Animating width, height, top, left, margin | friction | transform and opacity |
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | polish | motion only in answer to an action |
-| UI-15 | Social proof with no source ("Trusted by 10,000+") | broken if invented | sourced number or none |
+| UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | broken if invented | sourced number or none |
 | UI-16 | Generic action label (Submit, OK, Continue) | friction | verb plus object: "Save changes" |
 | UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | polish | 400 body, 600 to 700 for one value per block |
@@ -46,7 +47,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-22 | Icon and label say the same thing (plus icon + "Add user") | polish | "+ User", or one combined icon (user-plus) with a tooltip |
 | UI-23 | Table rows without zebra striping | polish | alternate row backgrounds (`even:bg-*`), in the kit's table |
 | UI-24 | Table or list with no empty state | friction | a state that names what is empty, why, and one action |
-| UI-25 | `<img>` without `loading` (or a priority flag for the hero) | polish | `loading="lazy"` below the fold, the framework image component |
+| UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
 | UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
@@ -54,11 +55,13 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-30 | Horizontal scroll area with a visible scrollbar (`overflow-x-auto`) | friction | wrap into rows or a grid; a carousel hides its bar and has arrows or dots; a wide table stacks rows as cards on phones. See **Scrolling** below |
 | UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
+| UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
+| UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
 
 ## Auto, needs the rendered page
 
 See `rendered.md`: contrast, focus, overflow, tap targets, line length, type steps, nested
-cards, centered body text, identical card grids.
+cards, centered body text, identical card grids, controls nested in controls, sticky that never sticks.
 
 ## Judgment
 
@@ -85,6 +88,8 @@ Each needs a location and a reason in the finding.
   - Icon worth keeping: inline with the title, at text size and in text color, no tile.
   - Specifics: a price from, a count, a lead time or an example in place of the generic line.
   - Plain list: title and description with dividers when the items are just a list.
+  - Cards are for choosing by eye (a photo, a look). Items compared by a number or a name
+    (plans, prices, specs) go in rows or a table, where the values line up.
   None of these is the new pattern to repeat. Moving the icon next to the title and giving
   each card its own color already reads less generic, but six identical shapes with the same
   decoration (a circle in the corner) is still one template: something has to lead.
@@ -121,7 +126,9 @@ Each needs a location and a reason in the finding.
 - **Actions.** A destructive action asks first in the project's modal, naming what goes
   ("Delete invoice F-102"), with the verb on a red button; undo in a toast where it can. A
   button that sends a request disables itself and shows progress until the answer, so a
-  double click never creates two records.
+  double click never creates two records. On a landing or checkout, answer the doubt that
+  stops the click in a line next to the button ("you won't be charged yet", "cancel
+  anytime", the delivery date), not in an FAQ further down.
 - **Modals.** Close X in the top right, plus Cancel and the confirm action named by its verb;
   Esc closes, focus stays inside.
 - **Errors.** Next to the field or block that failed, saying what to do; never one generic
@@ -142,3 +149,8 @@ Each needs a location and a reason in the finding.
 
 Bento grids, dark mode, a single gradient with a job, Inter or the system stack inside an
 app's UI, weights 400 to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
+
+## Sources
+
+- Card rules (UI-33, UI-34, UI-25 reserved space, nested controls, compare in rows, the doubt
+  next to the button): https://iamsajid.com/ui-cards/

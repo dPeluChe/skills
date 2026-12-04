@@ -43,6 +43,8 @@
 | Type steps | at most 5 sizes on a screen, neighbours at least 1.25 apart | polish |
 | Centered body | paragraphs over 2 lines left-aligned | friction |
 | Nested cards | no bordered or shadowed box inside another | polish |
+| Nested controls | `document.querySelectorAll('a button, a a, button a, button button').length` is 0. A whole clickable card is one stretched link (a `::after` over the card) with any button placed above it, never a button inside a link. In source: a `<button>` inside `<a>` or `<Link>` | broken |
+| Sticky that sticks | every `position: sticky` element is shorter than its parent; equal heights mean it never sticks (UI-34 candidates are confirmed here) | friction |
 | States | empty, loading and error reachable and designed | broken when one is missing on a data view |
 | Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales | friction |
 

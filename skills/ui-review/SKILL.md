@@ -54,7 +54,7 @@ checks and contrast snippet. If the browser cannot resize, use the iframe method
 page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
-unverified. Never infer a contrast ratio from class names. Do not start the app yourself if the
+unverified, except those `references/rendered.md` says can be read in source. Never infer a contrast ratio from class names. Do not start the app yourself if the
 repo or the user says the owner runs it; ask for a URL instead.
 
 Impeccable's detector is optional and runs only as `references/rendered.md` says.
