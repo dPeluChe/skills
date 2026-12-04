@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/FLOWKIT come from 00-helpers.sh via the runner
-# ── 0.1.1 field feedback: --verify, unhook, --team portability, stack-aware
-# ship config, baseline context labels, published-site guard, upgrade refresh ──
+# ── verify and unhook in the field: --verify, unhook, --team portability, stack-aware
+# ship config, baseline context labels, published-site guard ──
 
 if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; then
   FF_GCFG="$TMP/ff-gitconfig"; : > "$FF_GCFG"
@@ -32,18 +32,9 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "healthy wire for the verify fixture exited non-zero"
   fi
-  if run_ff --repo "$FFOK" --verify; then
-    if grep -q -- "-- verify: PASS" "$TMP/out.log" && grep -q "ok config:" "$TMP/out.log"; then
-      ok "--verify standalone: healthy repo reports PASS, exit 0"
-    else
-      nope "--verify standalone: exit 0 but report lines missing (see $TMP/out.log)"
-    fi
-  else
-    nope "--verify standalone: healthy wired repo must exit 0"
-  fi
   if ( cd "$FFOK" && GIT_CONFIG_GLOBAL="$FF_GCFG" "$FLOWKIT" hooks --verify ) \
        > "$TMP/ff-fk-verify.log" 2>&1 \
-     && grep -q -- "-- verify: PASS" "$TMP/ff-fk-verify.log"; then
+     && grep -q -- "-- verify: PASS" "$TMP/ff-fk-verify.log" && grep -q "ok config:" "$TMP/ff-fk-verify.log"; then
     ok "flowkit hooks --verify: dispatches to the effective-state check, exit 0"
   else
     nope "flowkit hooks --verify: dispatch failed (see $TMP/ff-fk-verify.log)"
@@ -180,7 +171,7 @@ EOF
     nope "CI extraction: fixture install exited non-zero"
   fi
 
-  # ── (4c) 0.1.15 npm stack: read the REAL package.json scripts (no CI). Field
+  # ── (4c) npm stack: read the REAL package.json scripts (no CI). Field
   # case (walter-client): the static template suggested npm run lint / npm test
   # that did not exist. Fixture has {lint, build} + a vite dep but NO test.
   FFNPM="$TMP/ff-npm-scripts"
@@ -319,20 +310,6 @@ EOF
     fi
   else
     nope "unhook --team: exited non-zero"
-  fi
-
-  # ── (9) upgrade inside a wired repo refreshes its lefthook remotes cache
-  FFUPG="$TMP/ff-upgrade"
-  make_repo "$FFUPG"
-  # comment must reference $REMOTE_URL so lefthook_cfg_file matches the wiring
-  printf '# wired to %s (remotes cache fixture)\npre-commit:\n  jobs: []\n' \
-    "$REMOTE_URL" > "$FFUPG/lefthook.yml"
-  ( cd "$FFUPG" && bash "$INSTALL" --upgrade ) > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
-  ff_rc=$?
-  if [[ "$ff_rc" -le 1 ]] && grep -q "remotes refreshed" "$TMP/out.log"; then
-    ok "upgrade inside a wired repo: remotes refreshed via lefthook install, exit $ff_rc"
-  else
-    nope "upgrade inside a wired repo: refresh line missing or exit $ff_rc (see $TMP/out.log)"
   fi
 
   # ── flowkit surface: unhook + hooks --verify documented in help

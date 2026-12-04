@@ -2,13 +2,7 @@
 # shellcheck disable=SC2154  # TMP/REPO_DIR come from 00-helpers.sh via the runner
 # ── Claude Code harness hooks: git-guard, secret-guard, settings merge ──────
 
-GG="$REPO_DIR/hooks/harness/git-guard.sh"
 SG="$REPO_DIR/hooks/harness/secret-guard.sh"
-
-bash_hook_json() { # $1 = shell command → PreToolUse(Bash) JSON on stdout
-  python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"
-}
-run_gg() { bash_hook_json "$1" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
 
 if [[ -x "$GG" ]]; then
   ok "git-guard present and executable"

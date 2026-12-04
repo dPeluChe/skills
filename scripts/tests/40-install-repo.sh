@@ -109,7 +109,7 @@ EOF
 
   CLEANDOC="$TMP/cleandoc"
   make_repo "$CLEANDOC"
-  # a repo-local .gitleaks.toml so the project-formats nudge (0.1.4) does not
+  # a repo-local .gitleaks.toml so the project-formats nudge does not
   # fire either -- this fixture asserts the NOTHING-actionable case. The central
   # pass still runs, so the local file needs only its own rule.
   cat > "$CLEANDOC/.gitleaks.toml" <<'EOF'
@@ -306,16 +306,29 @@ EOF
   fi
 
   # --upgrade: reports both tools + repo freshness, exits 0 or 1, never pulls
+  upgrade_fresh() { # $1 = skills clone to fetch in; sets UPG_RC
+    FLOWKIT_SKILLS_CLONE="$1" bash "$INSTALL" --upgrade > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
+    UPG_RC=$?
+    [[ "$UPG_RC" -le 1 ]] && grep -q "lefthook:" "$TMP/out.log" && grep -q "gitleaks:" "$TMP/out.log" \
+      && grep -q "ok skills repo: up to date with origin/main" "$TMP/out.log"
+  }
   UPGRADE_HEAD_BEFORE="$(git -C "$REPO_DIR" rev-parse HEAD)"
-  bash "$INSTALL" --upgrade > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
-  rc=$?
-  if [[ "$rc" -le 1 ]] \
-     && grep -q "lefthook:" "$TMP/out.log" && grep -q "gitleaks:" "$TMP/out.log" \
-     && grep -q "skills repo:" "$TMP/out.log" \
+  if upgrade_fresh "$FLOWKIT_SKILLS_CLONE" \
      && [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" == "$UPGRADE_HEAD_BEFORE" ]]; then
-    ok "--upgrade: tools + repo freshness reported, exit $rc, no pull performed"
+    ok "--upgrade: tools + repo freshness reported, exit $UPG_RC, no pull performed"
   else
-    nope "--upgrade: unexpected output or exit code $rc (see $TMP/out.log)"
+    nope "--upgrade: unexpected output or exit code $UPG_RC (see $TMP/out.log)"
+  fi
+  # the suite fetches from the offline remote; the real fetch against the skills
+  # origin runs only on request, in a throwaway clone, never in this checkout
+  if [[ -z "${FLOWKIT_NET_TESTS:-}" ]]; then
+    echo "- skip: --upgrade real fetch: set FLOWKIT_NET_TESTS=1 to fetch the skills origin"
+  elif ! git clone -q --depth 1 "$(git -C "$REPO_DIR" remote get-url origin)" "$TMP/net-clone" 2> "$TMP/err.log"; then
+    nope "--upgrade real fetch: could not clone the skills origin (see $TMP/err.log)"
+  elif upgrade_fresh "$TMP/net-clone"; then
+    ok "--upgrade real fetch: the skills origin answers and a fresh clone is up to date"
+  else
+    nope "--upgrade real fetch: fetch failed or exit $UPG_RC (see $TMP/out.log)"
   fi
 else
   echo "· lefthook/gitleaks not installed -- install.sh --repo fixtures skipped (non-fatal)"

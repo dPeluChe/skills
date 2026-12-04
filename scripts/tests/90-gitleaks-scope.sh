@@ -1,13 +1,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/FLOWKIT/BASE_YML come from 00-helpers.sh via the runner
-# ── 0.1.4 field feedback: repo-local .gitleaks.toml scope (central rules are
-# blind to project-specific secret formats; it adds to the central one, never replaces it) + verify measures EFFICACY, not
-# wiring (0-jobs inert gate, canary probe, hooks_skip, commit-msg breakdown,
-# flowkit hooks --help) ──
-# ── 0.1.5 field feedback: the canary runs the EFFECTIVE pre-commit hook (the
-# file git executes), so a placebo gate fails by canary, not only by the jobs
-# diagnostic; hooks_skip accepts one-line AND nested-map forms, and an
-# unrecognized format WARNs instead of being ignored in silence ──
+# ── gitleaks scope + verify efficacy: a repo-local .gitleaks.toml adds to the central
+# rules, never replaces them; the canary runs the EFFECTIVE pre-commit hook so a
+# placebo gate fails; hooks_skip one-line and nested forms, unknown format WARNs ──
 
 # README: the repo-local pattern, the portability note and hooks_skip must be
 # documented (no tools required for this check)
@@ -137,8 +132,7 @@ EOF
   # wiring checks all pass (stubs + config), the MERGED config resolves nothing
   GSINERT="$TMP/gs-inert"
   make_repo "$GSINERT"
-  printf 'remotes:\n  - git_url: %s\n    ref: main\n    refetch_frequency: 24h\n    configs:\n      - hooks/lefthook-base.yml\n' \
-    "$REMOTE_URL" > "$GSINERT/lefthook-local.yml"
+  remotes_yml "$GSINERT/lefthook-local.yml" "$REMOTE_URL" main 24h
   for h in pre-commit pre-push commit-msg; do
     printf '#!/bin/sh\nlefthook run %s "$@"\n' "$h" > "$GSINERT/.git/hooks/$h"
     chmod +x "$GSINERT/.git/hooks/$h"
@@ -153,7 +147,7 @@ EOF
   fi
   # the placebo state must ALSO fail by canary: the effective hook runs, merges
   # 0 jobs, exits 0 -> the canary sails through the very hook git would run.
-  # (0.1.4 canary called gitleaks directly and stayed GREEN here.)
+  # (a canary that called gitleaks directly stayed GREEN here.)
   if grep -q "x canary: shape(s) passed the effective pre-commit hook UNSEEN" "$TMP/out.log"; then
     ok "0-jobs: canary fails through the EFFECTIVE hook too (verdict, not just the jobs diagnostic)"
   else
@@ -204,7 +198,7 @@ EOF
   fi
 
   # ── (6b) nested map form -- the plain YAML anyone writes -- must work too
-  # (0.1.4 ignored it IN SILENCE and verify failed on a declared skip)
+  # (once ignored IN SILENCE, and verify failed on a declared skip)
   cat > "$GSSKIP/CLAUDE.md" <<'EOF'
 # Test repo
 

@@ -79,7 +79,7 @@ if command -v lefthook >/dev/null 2>&1; then
   git init -q --bare "$E2EB"
   git -C "$E2E" remote add origin "$E2EB"
   git -C "$E2E" push -q origin HEAD:refs/heads/main 2>/dev/null
-  printf 'remotes:\n  - git_url: %s\n    ref: main\n    configs:\n      - hooks/lefthook-base.yml\n' "$REMOTE_URL" > "$E2E/lefthook.yml"
+  remotes_yml "$E2E/lefthook.yml" "$REMOTE_URL" main
   # shellcheck disable=SC2016
   printf '## preship config\n\n```yaml\nlint: printf "%%s\\n" "$PWD" > lint-ran.txt\n```\n' > "$E2E/CLAUDE.md"
   echo 'x' > "$E2E/app.ts"

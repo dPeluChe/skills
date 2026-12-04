@@ -353,9 +353,10 @@ run_upgrade() {
 
   # this skills clone vs its public remote -- report only, never pull. It runs
   # first: the fetch also brings the hooks-v* tags the pin report compares to
-  local behind
-  if git -C "$REPO_DIR" fetch --quiet --tags origin 2>/dev/null; then
-    behind="$(git -C "$REPO_DIR" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
+  # FLOWKIT_SKILLS_CLONE: the suite points this at a throwaway clone so it never fetches into yours
+  local behind clone="${FLOWKIT_SKILLS_CLONE:-$REPO_DIR}"
+  if git -C "$clone" fetch --quiet --tags origin 2>/dev/null; then
+    behind="$(git -C "$clone" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
     if [[ "$behind" == "0" ]]; then
       echo "ok skills repo: up to date with origin/main"
     else
