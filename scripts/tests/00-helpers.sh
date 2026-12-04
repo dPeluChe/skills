@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2034  # BASE_YML/INSTALL/FLOWKIT are consumed by sibling modules
+# shellcheck disable=SC2034  # BASE_YML/INSTALL/FLOWKIT and the hook paths are consumed by sibling modules
 # Shared state + assert helpers for the modules in this directory.
 # Sourced FIRST by scripts/test-hooks.sh (which sets $REPO_DIR); every module
 # then runs in the same shell and shares $TMP, the counters and these helpers.
@@ -7,6 +7,19 @@
 BASE_YML="$REPO_DIR/hooks/lefthook-base.yml"
 INSTALL="$REPO_DIR/scripts/install.sh"
 FLOWKIT="$REPO_DIR/bin/flowkit"
+# jobs are scripts with real argv: tests call them by path, from a fixture dir
+HOOKS="$REPO_DIR/.lefthook"
+WRAPPER="$HOOKS/pre-push/ship-config-gate.sh"
+NUDGE_SH="$HOOKS/pre-push/docs-nudge.sh"
+CMSG_SH="$HOOKS/commit-msg/strip-agent-attribution.sh"
+PP_HOOK="$HOOKS/pre-push/gitleaks-pushed.sh"
+TN_HOOK="$HOOKS/pre-push/tasks-archive-nudge.sh"
+LH_HOOK="$HOOKS/pre-commit/lint-health-staged.sh"
+LOCK_HOOK="$HOOKS/pre-commit/lockfile-canary-nudge.sh"
+DB_HOOK="$HOOKS/pre-commit/default-branch-nudge.sh"
+ENV_HOOK="$HOOKS/pre-commit/block-env-files.sh"
+LC_HOOK="$HOOKS/pre-commit/loc-warning.sh"
+GG="$REPO_DIR/hooks/harness/git-guard.sh"
 TMP="$(mktemp -d)"
 # Keep the fixtures when the suite FAILS, wipe them when it passes. The logs
 # install.sh and verify write per fixture are the only evidence a red run
@@ -35,6 +48,13 @@ export REMOTE_URL="$FF_REMOTE"
 # hooks-v* tags are read here too, so a tag in the real clone never pins a
 # fixture to a ref the offline remote lacks
 export HOOKS_TAG_SRC="$FF_REMOTE"
+# --upgrade fetches the skills clone's origin and asks brew: a throwaway clone of
+# the offline remote and a silent brew keep the suite offline and out of your checkout
+git clone -q "$FF_REMOTE" "$TMP/skills-clone"
+export FLOWKIT_SKILLS_CLONE="$TMP/skills-clone"
+mkdir -p "$TMP/stub-bin"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/stub-bin/brew"; chmod +x "$TMP/stub-bin/brew"
+export PATH="$TMP/stub-bin:$PATH"
 
 
 PASS=0; FAIL=0
@@ -59,4 +79,18 @@ make_repo() { # $1 = dir -- git repo with one commit
   mkdir -p "$1"
   git -C "$1" init -q
   git -C "$1" -c user.email=t@t.t -c user.name=t commit -q --allow-empty -m init
+}
+make_fixture() { # $1 = dir; CLAUDE.md content on stdin
+  mkdir -p "$1"
+  git -C "$1" init -q
+  cat > "$1/CLAUDE.md"
+}
+bash_hook_json() { # $1 = shell command → PreToolUse(Bash) JSON on stdout
+  python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"
+}
+run_gg() { bash_hook_json "$1" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
+remotes_yml() { # $1 = file, $2 = git_url, $3 = ref, [$4 = refetch_frequency] -> our remotes item
+  { printf 'remotes:\n  - git_url: %s\n    ref: %s\n' "$2" "$3"
+    [ -z "${4:-}" ] || printf '    refetch_frequency: %s\n' "$4"
+    printf '    configs:\n      - hooks/lefthook-base.yml\n'; } > "$1"
 }

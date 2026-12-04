@@ -1,17 +1,11 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # TMP/REPO_DIR/WRAPPER come from earlier modules via the runner
+# shellcheck disable=SC2154  # TMP/REPO_DIR/WRAPPER come from 00-helpers.sh via the runner
 # ── ship-config wrapper fixtures + gitleaks config + nudge/commit-msg blocks ─
 
 run_wrapper() { # $1 = fixture repo dir, $2 = pushed files, shell-quoted like lefthook passes them
   local dir="$1"
   eval "set -- $2"
   ( cd "$dir" && sh "$WRAPPER" "$@" ) > "$TMP/out.log" 2> "$TMP/err.log"
-}
-
-make_fixture() { # $1 = dir; CLAUDE.md content on stdin
-  mkdir -p "$1"
-  git -C "$1" init -q
-  cat > "$1/CLAUDE.md"
 }
 
 if [[ -f "$WRAPPER" ]]; then
@@ -87,7 +81,7 @@ EOF
     nope "skip: empty push_files should exit 0"
   fi
 
-  # 0.1.9: lefthook substitutes {push_files} PRE-QUOTED per file -- the real
+  # lefthook substitutes {push_files} PRE-QUOTED per file -- the real
   # form must parse clean (no "command not found", no "unbound variable")
   # and filenames with spaces must survive
   if run_wrapper "$TMP/fix-valid" "\"src/app.ts\" \".gitleaks-baseline.json\" \"con espacio.md\"" \

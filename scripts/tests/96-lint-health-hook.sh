@@ -8,7 +8,7 @@
 # scaffold with 6 rules off -- the alert must fire the moment such a change is
 # STAGED, not weeks later in a repo audit.
 
-# Locate the effective hook block (extracted by 20-lefthook-blocks.sh into $TMP).
+# $LH_HOOK is the hook script path set in 00-helpers.sh.
 if [[ -f "$LH_HOOK" ]]; then
   ok "hook: lint-health-staged block present in lefthook-base.yml pre-commit"
 else

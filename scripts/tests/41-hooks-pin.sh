@@ -76,7 +76,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   # both configs carry our remote: --repin moves the pin in each
   PIN_L="$TMP/pin-both"; make_repo "$PIN_L"
   for f in lefthook.yml lefthook-local.yml; do
-    printf 'remotes:\n  - git_url: %s\n    ref: main\n    configs:\n      - hooks/lefthook-base.yml\n' "$PIN_SRC" > "$PIN_L/$f"
+    remotes_yml "$PIN_L/$f" "$PIN_SRC" main
   done
   run_pin "$PIN_L" --upgrade --repin
   if [[ "$(pin_of "$PIN_L")" == "hooks-v0.2.0" ]] \
@@ -129,8 +129,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   # one definition of our remotes item: a trailing / or .git still counts
   for pin_sfx in / .git; do
     PIN_E="$TMP/pin-url$pin_sfx"; PIN_E="${PIN_E%/}-sfx"; make_repo "$PIN_E"
-    printf 'remotes:\n  - git_url: %s%s\n    ref: hooks-v0.1.9\n    configs:\n      - hooks/lefthook-base.yml\n' \
-      "$PIN_SRC" "$pin_sfx" > "$PIN_E/lefthook.yml"
+    remotes_yml "$PIN_E/lefthook.yml" "$PIN_SRC$pin_sfx" hooks-v0.1.9
     run_pin "$PIN_E" --upgrade
     if grep -q "hooks pinned to hooks-v0.1.9, latest is hooks-v0.3.0" "$TMP/out.log"; then
       ok "upgrade: git_url spelled with '$pin_sfx' is still our remotes item"

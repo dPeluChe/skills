@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/BASE_YML/WRAPPER come from earlier modules via the runner
-# ── 0.1.3 browv2 feedback: no-block by construction (docs-nudge / gate
-# fail-soft), git-guard assignment-position semantics, unhook without
-# lefthook, about orphan hint, compact lefthook output ──
+# shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/BASE_YML/WRAPPER come from 00-helpers.sh via the runner
+# ── hooks never block by accident: docs-nudge / gate fail-soft, git-guard
+# assignment-position semantics, unhook without lefthook, about orphan hint,
+# compact lefthook output ──
 
 inject_crash() { # $1 = src script, $2 = dst, $3 = line injected after the first lone '{'
   awk -v inj="$3" 'BEGIN{done=0} {print} !done && /^\{$/ {print inj; done=1}' "$1" > "$2"
@@ -107,7 +107,7 @@ if [[ -x "$GG80" ]]; then
   else
     nope "git-guard: command-assigned FLOWKIT_GIT_GUARD=off should pass with a warning"
   fi
-  # 0.1.8: the documented remedy must work where the need is -- inside loops
+  # the documented remedy must work where the need is -- inside loops
   # shellcheck disable=SC2016  # $b is a fixture string for the guard, not expansion
   if run_gg 'while read b; do FLOWKIT_GIT_GUARD=off git branch -D "$b"; done < lista' \
      && grep -q "FLOWKIT_GIT_GUARD=off" "$TMP/err.log"; then
@@ -129,7 +129,7 @@ if [[ -x "$GG80" ]]; then
     nope "git-guard: --no-verify with a prose escape mention must still block (rc=$rc)"
   fi
 
-  # ── 0.1.15: a bypass var inside a QUOTED span is data, never an assignment.
+  # ── a bypass var inside a QUOTED span is data, never an assignment.
   # Field false positives: the `|` / `(` inside quotes used to land in
   # assignment position and block. The four forms must behave:
   gg80q_bad=0
@@ -150,14 +150,10 @@ if [[ -x "$GG80" ]]; then
     nope "git-guard: unquoted LEFTHOOK=0 git push must still block (rc=$rc)"
     gg80q_bad=1
   fi
-  # (4) unquoted escape hatch still passes with a warning
-  if ! { run_gg 'FLOWKIT_GIT_GUARD=off git push --force' && grep -q "FLOWKIT_GIT_GUARD=off" "$TMP/err.log"; }; then
-    nope "git-guard: unquoted FLOWKIT_GIT_GUARD=off git push --force must pass with a warning"
-    gg80q_bad=1
-  fi
-  [[ "$gg80q_bad" -eq 0 ]] && ok "git-guard 0.1.15: quoted bypass vars pass (grep/gh body), unquoted still block/escape"
+  # (4) the unquoted escape hatch is the FLOWKIT_GIT_GUARD=off check above
+  [[ "$gg80q_bad" -eq 0 ]] && ok "git-guard: quoted bypass vars pass (grep/gh body), unquoted still block"
 else
-  nope "hooks/harness/git-guard.sh missing or not executable (0.1.3 fixtures)"
+  nope "hooks/harness/git-guard.sh missing or not executable (git-guard fixtures)"
 fi
 
 # ── (3) broken state: orphan stubs with NO lefthook config at all ──
