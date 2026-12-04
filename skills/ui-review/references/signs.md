@@ -55,7 +55,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-30 | Horizontal scroll area with a visible scrollbar (`overflow-x-auto`) | friction | wrap into rows or a grid; a carousel hides its bar and has arrows or dots; a wide table stacks rows as cards on phones. See **Scrolling** below |
 | UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
-| UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius; nested inner radius = max(8, outer minus padding) |
+| UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
 
 ## Auto, needs the rendered page

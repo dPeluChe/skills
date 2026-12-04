@@ -151,6 +151,9 @@ run_ui_scan() { # [--since <report.md>] [path]
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
   }
   local id label re unless ln text out grc broke=""
+  # UI-25 also flags an image with no aspect ratio or size: the layout jumps when it loads.
+  # next/image and astro:assets render <Image>, which sizes itself and never matches <img.
+  local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
   shopt -s nocasematch
   while IFS=$'\t' read -r id label re unless; do
     [[ -z "$id" ]] && continue
@@ -158,28 +161,37 @@ run_ui_scan() { # [--since <report.md>] [path]
     (( grc > 1 )) && { broke+=" $id"; continue; }
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
+      if [[ "$id" == UI-25 && ! "$text" =~ $sized ]]; then
+        _ui_emit UI-25 "$f" "$ln" "image without reserved space (layout shift)" "$text" \
+          "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
+      fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$_UI_RULES"
 
-  # UI-25, second half: an image with no aspect ratio or size shifts the layout when it loads.
-  # next/image and astro:assets render <Image>, which sizes itself.
-  local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-[0-9[]|(^|[^-a-z])w-[0-9[][^>]*(^|[^-a-z])h-[0-9[]'
-  while IFS=: read -r f ln text; do
-    [[ -z "$f" || "$text" =~ $sized ]] && continue
-    _ui_emit UI-25 "$f" "$ln" "image without reserved space (layout shift)" "$text" \
-      "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
-  done < <(_ui_batch grep -nEiH '<img[[:space:]]' :: "${files[@]}" 2>/dev/null || true)
+  # UI-15, bare rating: a product card's rating is data, so only marketing files count, and
+  # not where the line renders ratings from data. Lines with the "from N users" claim are done.
+  local mkt='hero|landing|testimonial|home|^(src/)?(pages/index|app/page)\.' rating='4\.[0-9][[:space:]]*(★|/5|stars)|★★★★★'
+  local tmpl='\.map\(|\{[^}]*(rating|stars|score)'
+  local proof; proof="$(awk -F'\t' '$1 == "UI-15" { print $3 }' <<<"$_UI_RULES")"
+  local -a mfiles=()
+  for f in "${files[@]}"; do [[ "$f" =~ $mkt ]] && mfiles+=("$f"); done
+  if (( ${#mfiles[@]} > 0 )); then
+    while IFS=: read -r f ln text; do
+      [[ -z "$f" || "$text" =~ $proof || "$text" =~ $tmpl ]] && continue
+      _ui_emit UI-15 "$f" "$ln" "unverified social proof" "$text" "$(grep -oEi -m1 -- "$rating" <<<"$text" | head -1)"
+    done < <(_ui_batch grep -nEiH -- "$rating" :: "${mfiles[@]}" 2>/dev/null || true)
+  fi
   shopt -u nocasematch
 
   # UI-33: in one class string, base padding below a large radius (rounded-2xl and up, or an
-  # arbitrary px/rem value); pills, images, avatars and chips keep small padding on purpose.
+  # arbitrary px/rem value); images, avatars, chips and pills keep small padding on purpose.
   # shellcheck disable=SC2016  # perl code, not shell
   local basis pad_pl='
-    next if /<img\b|<Image\b|avatar|chip|badge|pill/i;
     while (/(["\x27`])((?:(?!\1).)*?\brounded-(?:[234]xl|\[[0-9.]+(?:px|rem)\])(?:(?!\1).)*)\1/g) {
-      my $c = $2; next if $c =~ /(^|\s)rounded-full(\s|$)/;
+      my $c = $2; my ($tag) = substr($_, 0, $-[0]) =~ /<([A-Za-z][\w.]*)[^<]*$/;
+      next if $c =~ /(^|\s)rounded-full(\s|$)|avatar|chip|badge|pill/i || ($tag // "") =~ /^(img|Image|Avatar|Badge|Chip)$/i;
       my ($rad, %pad, @hit);
       for my $t (split /\s+/, $c) {
         if ($t =~ /^rounded-([234])xl$/) { $rad = {2 => 16, 3 => 24, 4 => 32}->{$1}; push @hit, $t }
@@ -193,10 +205,14 @@ run_ui_scan() { # [--since <report.md>] [path]
       print "$ARGV\t$.\t@hit\t$_" if $min < $rad;
     }
   } continue { close ARGV if eof'
-  while IFS=$'\t' read -r f ln basis text; do
-    [[ -z "$f" ]] && continue
-    _ui_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
-  done < <(_ui_batch perl -ne "$pad_pl" :: "${files[@]}" 2>/dev/null || true)
+  local -a rfiles=()
+  while IFS= read -r f; do rfiles+=("$f"); done < <(_ui_batch grep -lE 'rounded-([234]xl|\[)' :: "${files[@]}" 2>/dev/null || true)
+  if (( ${#rfiles[@]} > 0 )); then
+    while IFS=$'\t' read -r f ln basis text; do
+      [[ -z "$f" ]] && continue
+      _ui_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
+    done < <(_ui_batch perl -ne "$pad_pl" :: "${rfiles[@]}" 2>/dev/null || true)
+  fi
 
   local radii
   radii="$( { _ui_batch grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' :: "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"

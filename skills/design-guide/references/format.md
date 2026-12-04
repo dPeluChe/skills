@@ -103,8 +103,7 @@ never goes, how much of a screen it may cover.>
 <shadows or tonal steps, and which surfaces float; "flat" is a valid answer.>
 
 ## Shapes
-<radius per role, the outer one from the Character, never from card size; padding at least
-the radius; nested inner = max(8, outer minus padding); borders.>
+<radius per role and nesting (rules in tokens.md); borders.>
 
 ## Motion & Micro-interaction
 <what moves and what never does; durations by size of change; reduced motion.>

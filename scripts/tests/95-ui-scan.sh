@@ -172,17 +172,25 @@ export const Bare = () => <img src="/bare.png" loading="lazy" alt="" />;
 export const Ratio = () => <img src="/ratio.png" loading="lazy" className="aspect-video w-full" alt="" />;
 export const Dims = () => <img src="/dims.png" loading="lazy" width={400} height={300} alt="" />;
 export const Next = () => <Image src="/next.png" alt="" />;
+export const Tall = () => <img src="/tall.png" loading="lazy" className="h-48 w-full object-cover" alt="" />;
+export const Wide = () => <img src="/wide.png" loading="lazy" className="w-full h-[320px] object-cover" alt="" />;
 export const Rating = () => <article><h3>Desk lamp</h3><span>4.8 ★</span><span>(212 reviews)</span></article>;
 export const Hero = () => <section className="hero"><p>4.9★ from 10k users</p></section>;
+export const New = () => <div className="rounded-3xl border p-4"><Badge>New</Badge></div>;
 TSX
+mkdir -p "$UK/src/components"
+printf 'export const P = () => <article><h3>Lamp</h3><span>4.8 ★ (212 reviews)</span></article>;\n' > "$UK/src/components/ProductCard.tsx"
+printf 'export const H = () => <section><p>4.9/5 on G2</p></section>;\n' > "$UK/src/components/Hero.tsx"
+printf 'export const T = ({ items }) => <ul>{items.map((r) => <li key={r.id}>★★★★★ {r.text}</li>)}</ul>;\n' > "$UK/src/components/Testimonials.tsx"
 git_t "$UK" add -A; git_t "$UK" commit -qm init
 "$FLOWKIT" ui-scan "$UK" > "$TMP/us21.log" 2>&1
 if grep -q 'UI-33-.*Cards.tsx:1 ' "$TMP/us21.log" && grep -q 'UI-33-.*Cards.tsx:3 ' "$TMP/us21.log" \
-   && [[ "$(grep -c 'UI-33-' "$TMP/us21.log")" -eq 2 ]] \
+   && grep -q 'UI-33-.*Cards.tsx:17 ' "$TMP/us21.log" && [[ "$(grep -c 'UI-33-' "$TMP/us21.log")" -eq 3 ]] \
    && grep -q 'UI-34-.*Cards.tsx:6 ' "$TMP/us21.log" && [[ "$(grep -c 'UI-34-' "$TMP/us21.log")" -eq 1 ]] \
    && grep -q 'UI-25-.*Cards.tsx:9 .*reserved space' "$TMP/us21.log" && [[ "$(grep -c 'UI-25-' "$TMP/us21.log")" -eq 1 ]] \
-   && grep -q 'UI-15-.*Cards.tsx:14 ' "$TMP/us21.log" && [[ "$(grep -c 'UI-15-' "$TMP/us21.log")" -eq 1 ]]; then
-  ok "ui-scan: card rules: padding under radius (UI-33), sticky without self-start (UI-34), image with no reserved space (UI-25), hero rating (UI-15); roomy padding, chips, pills, held sticky, sticky header, sized images, <Image> and a product-card rating are clean"
+   && grep -q 'UI-15-.*Cards.tsx:16 ' "$TMP/us21.log" && grep -q 'UI-15-.*components/Hero.tsx' "$TMP/us21.log" \
+   && [[ "$(grep -c 'UI-15-' "$TMP/us21.log")" -eq 2 ]]; then
+  ok "ui-scan: card rules: padding under radius (UI-33, also with a Badge child), sticky without self-start (UI-34), image with no reserved space (UI-25), hero ratings (UI-15); roomy padding, chips, pills, held sticky, sticky header, sized images (incl. h-* with w-full), <Image>, product-card and mapped ratings are clean"
 else nope "ui-scan: card rules UI-15/25/33/34 (see $TMP/us21.log)"; fi
 
 UC="$TMP/ui-cards"; make_repo "$UC"; mkdir -p "$UC/src"
