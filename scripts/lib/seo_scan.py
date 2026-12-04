@@ -107,7 +107,7 @@ class Scan(Report):
         return o[0] if o else None
 
     def per_page(self):
-        titles, descs, bing = {}, {}, {}
+        titles, descs, bing, langs, alts = {}, {}, {}, set(), False
         site = (self.origin() or ("", ""))[1]
         shells = [rel for rel, pg in sorted(self.pages.items()) if pg.kind == "noindex" and pg.shell]
         if shells:
@@ -116,6 +116,9 @@ class Scan(Report):
         for rel, pg in sorted(self.pages.items()):
             if pg.kind in ("stub", "error", "skipped"):
                 continue
+            alts = alts or bool(pg.alts)
+            if pg.kind == "page" and pg.lang:
+                langs.add(pg.lang.split("-")[0].lower())
             if not pg.lang:
                 self.x("SEO-05", rel, "<html> has no lang", "nolang")
             elif not BCP47.match(pg.lang):
@@ -159,6 +162,9 @@ class Scan(Report):
             for val, rels in seen.items():
                 if len(rels) > 1:
                     self.x(rule, rels[0], "same %s on %d pages (%s): '%s'" % (kind, len(rels), ", ".join(rels[1:4]), val[:60]), "dup")
+        if len(langs) > 1 and not alts:
+            self.notes.append("SEO-07 pages in %s and no hreflang: the language versions are not linked to each other"
+                              % ", ".join(sorted(langs)))
         for tok, what in BING_AI:
             if tok in bing:
                 self.notes.append("SEO-01 <meta name=\"bingbot\"> %s on %d page(s) (%s): %s"
@@ -341,7 +347,7 @@ class Scan(Report):
             pg = self.pages[rel]
             moved = pg.canon and url_route(pg.canon[0]) != r
             if pg.kind == "page" and r not in listed and not moved:
-                self.notes.append("SEO-09 %s is indexable but not in the sitemap" % r)
+                self.x("SEO-09", r, "indexable page not in the sitemap: crawlers find it later, or not at all", "unlisted")
 
     def sitemap_vs_pages(self, locs, origin, g):
         """Each sitemap URL against robots.txt, the canonical origin and its page; returns the routes listed."""

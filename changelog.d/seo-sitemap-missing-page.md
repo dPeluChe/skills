@@ -1,0 +1,1 @@
+`flowkit seo-scan` reports an indexable page missing from the sitemap as a finding (SEO-09, weakens) instead of a note, unless its canonical moves it to another route of the build, and notes a build with pages in two or more languages and no hreflang.

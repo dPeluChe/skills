@@ -177,3 +177,19 @@ else nope "seo-scan: follow-ups (missing:$m, see $TMP/ss16.log)"; fi
 if grep -q 'not assessed: Core Web Vitals (no Lighthouse JSON in the repo' "$TMP/ss1.log" && ! grep -q 'ui-review surfaces' "$TMP/ss1.log"; then
   ok "seo-scan: no Lighthouse JSON leaves Core Web Vitals not assessed, pointing at live.md"
 else nope "seo-scan: vitals without a Lighthouse JSON (see $TMP/ss1.log)"; fi
+
+# an indexable 200 page missing from the sitemap is a finding (weakens); one moved by
+# canonical to another route of the build is not; two languages with no hreflang is a note
+SU="$TMP/seo-unlisted"; mkdir -p "$SU/dist/es"
+pg "$SU/dist/index.html" en "$S/"
+pg "$SU/dist/a.html" en "$S/a"
+pg "$SU/dist/old.html" en "$S/"
+pg "$SU/dist/es/index.html" es "$S/es"
+printf 'User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' "$S" > "$SU/dist/robots.txt"
+printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/es</loc></url></urlset>\n' "$S" "$S" > "$SU/dist/sitemap.xml"
+"$FLOWKIT" seo-scan "$SU" > "$TMP/ss17.log" 2>&1
+if grep -qE 'x SEO-09-[0-9a-f]+ +\[weakens\] /a: indexable page not in the sitemap' "$TMP/ss17.log" \
+   && ! grep -q '/old: indexable page not in the sitemap' "$TMP/ss17.log" \
+   && grep -q 'note: SEO-07 pages in en, es and no hreflang' "$TMP/ss17.log"; then
+  ok "seo-scan: an indexable page missing from the sitemap is x SEO-09 [weakens]; a canonical move is not; en+es with no hreflang is a note"
+else nope "seo-scan: unlisted page / no-hreflang note (see $TMP/ss17.log)"; fi
