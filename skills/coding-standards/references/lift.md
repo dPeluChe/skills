@@ -16,6 +16,13 @@ Pick the lowest level that would have caught both breaks. A test that fails is b
 hook that warns when the rule is objective; a warning is better than a failure when the rule
 needs judgment (a split seam, a comment's value).
 
+A bug is a break too. It lifts when the same failure was fixed twice, or once if it is silent
+and costly (money, data loss, auth); a one-off bug gets a fix, no test. The check is a
+regression test that fails without the fix (proved as in step 3), or a deeper check (boundary
+assertion, type, CI check) when a test is the wrong tool. One test per failure class, not one
+per fix, extending an existing test before adding a file; the proposal names its maintenance
+cost. A test that has not failed in months and guards nothing current is a deletion candidate.
+
 ## Steps
 
 1. Name the rule (catalog id or `REPO-n`) and the two or more breaks, with location.
@@ -38,3 +45,4 @@ needs judgment (a split seam, a comment's value).
 | Env read outside the config module (CS-09) | `no-restricted-properties` for `process.env` outside `src/config` |
 | Port drifting to the next free one (CS-16) | `strictPort: true` and a test that reads the config |
 | Docs drifting from code (route to doctos) | a test that greps the documented names against the source |
+

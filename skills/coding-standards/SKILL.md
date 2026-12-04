@@ -4,11 +4,11 @@ description: >
   Checks a repo or the current branch against code and structure rules, with evidence and a
   rule id per finding: code lines per file, comments, English code, reuse before writing
   (components, hooks, functions, classes), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
-  stopping by PID. Lifts a rule broken twice into a lint, test or hook. Trigger from informal
+  stopping by PID. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
   "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
   ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
-  siempre". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
+  siempre", "este bug ya lo arreglamos". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
   conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
@@ -26,7 +26,7 @@ runs without anyone remembering it.
 |---|---|---|---|
 | **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes |
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
-| **lift** | "esta regla se rompe siempre", a finding seen in two runs or two PRs | one rule | the check, after confirmation |
+| **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
 The routing table for references: load `references/rules.md` in every mode (the catalog with
 ids, how to check each one, what counts as a finding). Load `references/ports-docker.md` when
