@@ -184,6 +184,32 @@ Promoting a hooks change:
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
 
+#### Who has to repin, and when
+
+- **A new user never does**: `flowkit hooks` pins the newest tag at install time.
+- **A pinned repo** moves when you want a newer tag's hooks, one repo at a time, like bumping a
+  dependency (the three steps above).
+- **A repo wired before the first tag** has `ref: main` and follows `main` on lefthook's next
+  remotes refresh. Moving it to a tag is a one-time migration; leaving it is safe, it just takes
+  hooks changes unreviewed, which is usually fine for a repo you no longer work on.
+
+#### Moving many repos at once
+
+Run `flowkit upgrade --repin` in each repo, then land the repinned config files the way that
+repo accepts changes:
+
+| Repo state | What to do |
+|---|---|
+| The repinned files are untracked (`lefthook-local.yml`, or an ignored `lefthook.yml`) | Nothing; the pin already applies locally |
+| A repinned tracked file had other uncommitted edits | Commit the pin by hand so those edits do not ride along |
+| On a feature branch | Commit it there; it ships with that branch. If the branch is dropped, redo it on `main` |
+| On `main`, push allowed | Commit and push |
+| On `main`, protected | Commit on a `chore/pin-hooks-<tag>` branch, push it, open a PR |
+
+The commit and push run that repo's own hooks, so a repo whose hooks fail blocks its own pin
+until it is fixed (most often `command not found` from a missing `npm ci`). Keep the commit on
+its branch, fix the repo, push again.
+
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many
 commits your clone sits behind `origin/main`: exit 0 all fresh, 1 something pending. It
