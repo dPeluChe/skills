@@ -16,7 +16,7 @@ Loaded from SKILL.md when running `/pm-tasks init`.
 
 ### B) Non-standard setup found: standardize
 
-Show the user a migration plan before doing anything, grouped into Files to move/rename, Files to create, Files to consolidate, and Content updates, ending in "Proceed? (y/n)". Full example: `references/report-formats.md` § Standardization plan example.
+Show the user a migration plan before doing anything, grouped into Files to move/rename, Files to create, Files to consolidate, and Content updates, ending in "Proceed? (y/n)".
 
 After confirmation:
 - Use `git mv` where possible to preserve history

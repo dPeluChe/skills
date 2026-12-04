@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pm-tasks-external-tracker-uncued
+description: Twin of pm-tasks-external-tracker without the hint that an issue may exist, so it measures whether the run finds the tracker (README link, issue template) on its own.
+tags: [pm-tasks]
+context:
+  scaffold_script: fixture.sh

@@ -20,12 +20,10 @@ Manages the flow of tasks from code TODOs to TASK_TODO.md to monthly completion 
 
 | Load | When |
 |---|---|
-| `references/audit.md` | AUDIT step 5: structural checks, staleness, mergeable tasks |
-| `references/report-formats.md` | Writing any report or plan (AUDIT, SCAN, merge groups, INIT plan) |
 | `references/templates.md` | Writing a file: scaffolds, archive entries, the `added:` date format |
 | `references/init.md` | Running INIT: its three branches step by step |
 | `references/scan.md` | Running SCAN |
-| `references/external-trackers.md` | The repo also tracks work in GitHub Issues or another tracker |
+| `references/external-trackers.md` | A tracker signal is present (see Trackers outside the doc) |
 
 ## The standard structure
 
@@ -101,10 +99,10 @@ rename, with the usual confirmations), no full audit.
 Some repos also track work in GitHub Issues or a dedicated tracker. When one is in play, the
 doc and the tracker must not quietly diverge: AUDIT cross-checks both ways and reports the
 differences, and any mode that creates a task checks for near-duplicates in BOTH places first.
-Neither side is ever auto-created without confirmation. Detection, the per-tracker commands and
-the full rule live in `references/external-trackers.md`; load it only when a tracker is
-actually present. With no tracker, `TASK_TODO.md` is the source of truth and none of this
-applies.
+**Before adding or auditing tasks, look for a tracker signal**: a README link to issues or a
+tracker URL, `.github/ISSUE_TEMPLATE/`, tracker tools in the session. If one is there, load
+`references/external-trackers.md`, check the tracker for duplicates (or say you could not) and
+never create an issue without confirmation. With no signal, `TASK_TODO.md` is the only source.
 
 ## Step 0: Locate and assess project state
 
@@ -170,17 +168,19 @@ Full health check of the task backlog and project structure. This should surface
    - `✅` emoji or `**Status:** ✅` badges
 3. **Count** pending (`- [ ]`) and completed tasks
 4. **Check archive folder**: which monthly files exist, date range, naming format
-5. **Run structural diagnostics, staleness and overlap.** This is the reinforced part.
-
-   Load `references/audit.md`: the structural checks table (report every issue found), the
-   staleness ages and the duplicate and mergeable detection with its merge rules.
+5. **Run structural diagnostics, staleness and overlap.** Report every deviation from the
+   standard structure and protected zones above, plus tasks without `added:` dates.
+   Staleness by `added:` age: under 30 days fresh; 30-60 aging (mention); 60-90 stale (ask if
+   still relevant); 90+ dormant (re-scope, split, move to ideas, or remove?). Overlap: group
+   tasks on the same component into one suggested merged task; a merge keeps the oldest key
+   and the oldest `added:` date.
 
 **Key collisions** (structural, not judgment): the same key on two different titles across
 `TASK_TODO.md` and every `TASK_COMPLETED/*.md`. A key cited in a PR, a commit or another repo's
 `Related:` line now points at two tasks. Report each with both locations; the fix renumbers the
 newer one, never the archived one.
 
-6. **Report** everything found. Sections: header (location/archive/keys/language), task counts, ready-to-archive, stale tasks, duplicate/mergeable groups, structural issues, recommendations, status line. Full example: `references/report-formats.md` § AUDIT. Read it before writing the report to match its structure.
+6. **Report** everything found. Sections: header (location/archive/keys/language), task counts, ready-to-archive, stale tasks, duplicate/mergeable groups, structural issues, recommendations, status line.
 
 ---
 
@@ -245,7 +245,7 @@ Three parts, each with its exact search patterns, exclusions and per-file-type a
    CHANGELOG, CLAUDE.md or AGENTS.md are always violations; guide steps and quality
    checklists are legitimate and skipped.
 
-4. **Report.** Sections: code TODOs (untracked vs tracked tables), scattered task files (per-file counts + recommendation), markdown contamination (per-file classification + action), centralization offer, status line. Full example: `references/report-formats.md` § SCAN. Read it before writing the report.
+4. **Report.** Sections: code TODOs (untracked vs tracked tables), scattered task files (per-file counts + recommendation), markdown contamination (per-file classification + action), centralization offer, status line.
 5. **Ask user** before making any changes: show the full plan
 6. If confirmed, execute all actions:
     - Add code TODOs to TASK_TODO.md

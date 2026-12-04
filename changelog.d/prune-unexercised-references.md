@@ -1,0 +1,1 @@
+doctos, pm-tasks and humanize load less text: the references that evals showed were never opened or changed nothing are folded into the skill bodies or removed, and pm-tasks now looks for an issue tracker (a README link to issues, `.github/ISSUE_TEMPLATE/`) before adding or auditing tasks, checks it for duplicates and never opens an issue without asking.

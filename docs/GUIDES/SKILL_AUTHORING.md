@@ -2,6 +2,7 @@
 
 The official guidance for Agent Skills, checked against this repo (Nov 2026). Use it when writing
 a new skill or growing an old one; `docs/GUIDES/SKILL_EVALS.md` covers how to measure it.
+The dated evidence behind these rules: [SKILLS_KNOWLEDGE.md](./SKILLS_KNOWLEDGE.md).
 
 Sources: [best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) ·
 [Claude Code skills](https://code.claude.com/docs/en/skills) ·

@@ -27,6 +27,7 @@
 | To know why the prose rules are what they are | [`GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) |
 | To cut a release or know what a version changed | [`GUIDES/RELEASE.md`](./GUIDES/RELEASE.md), then [CHANGELOG](../CHANGELOG.md) |
 | To write or grow a skill | [`GUIDES/SKILL_AUTHORING.md`](./GUIDES/SKILL_AUTHORING.md), then [`GUIDES/SKILL_EVALS.md`](./GUIDES/SKILL_EVALS.md) |
+| To know what skill evals have taught so far, with numbers | [`GUIDES/SKILLS_KNOWLEDGE.md`](./GUIDES/SKILLS_KNOWLEDGE.md) |
 
 ## Root-level files
 
