@@ -180,14 +180,14 @@ else nope "seo-scan: vitals without a Lighthouse JSON (see $TMP/ss1.log)"; fi
 
 # an indexable 200 page missing from the sitemap is a finding (weakens); one moved by
 # canonical to another route of the build is not; two languages with no hreflang is a note
-SM="$TMP/seo-unlisted"; mkdir -p "$SM/dist/es"
-pg "$SM/dist/index.html" en "$S/"
-pg "$SM/dist/a.html" en "$S/a"
-pg "$SM/dist/old.html" en "$S/"
-pg "$SM/dist/es/index.html" es "$S/es"
-printf 'User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' "$S" > "$SM/dist/robots.txt"
-printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/es</loc></url></urlset>\n' "$S" "$S" > "$SM/dist/sitemap.xml"
-"$FLOWKIT" seo-scan "$SM" > "$TMP/ss17.log" 2>&1
+SU="$TMP/seo-unlisted"; mkdir -p "$SU/dist/es"
+pg "$SU/dist/index.html" en "$S/"
+pg "$SU/dist/a.html" en "$S/a"
+pg "$SU/dist/old.html" en "$S/"
+pg "$SU/dist/es/index.html" es "$S/es"
+printf 'User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' "$S" > "$SU/dist/robots.txt"
+printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/es</loc></url></urlset>\n' "$S" "$S" > "$SU/dist/sitemap.xml"
+"$FLOWKIT" seo-scan "$SU" > "$TMP/ss17.log" 2>&1
 if grep -qE 'x SEO-09-[0-9a-f]+ +\[weakens\] /a: indexable page not in the sitemap' "$TMP/ss17.log" \
    && ! grep -q '/old: indexable page not in the sitemap' "$TMP/ss17.log" \
    && grep -q 'note: SEO-07 pages in en, es and no hreflang' "$TMP/ss17.log"; then
