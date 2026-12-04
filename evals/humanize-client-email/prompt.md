@@ -1,7 +1,7 @@
 ---
-max_turns: 8
+max_turns: 4
 timeout_seconds: 420
-allowed_tools: [Read, Glob, Grep, Bash, Skill]
+allowed_tools: [Read, Skill]
 ---
 
 pule este correo para el cliente antes de mandarlo:

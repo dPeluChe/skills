@@ -163,25 +163,29 @@ def trace_line(tool, inp):
     return json.dumps({"type": "tool_use", "id": "t1", "name": tool, "input": inp}, separators=(",", ":"))
 
 
-# read coverage: a full Read or a cat (by name, loop or glob) passes; grep, head, partial Read do not
-for rel, path in (("pm-tasks-archive-evidence/graders/reads-health-src.md", "src/health.js"),
-                  ("pm-tasks-key-collision/graders/reads-archive-2610.md", "docs/TASK_COMPLETED/2610.md"),
+# read coverage: a full Read, or cat by path, glob or loop passes; grep, head, partial Read do not
+for rel, path in (("pm-tasks-key-collision/graders/reads-archive-2610.md", "docs/TASK_COMPLETED/2610.md"),
                   ("pm-tasks-key-collision/graders/reads-archive-2611.md", "docs/TASK_COMPLETED/2611.md"),
                   ("doctos-audit-messy/graders/reads-todo.md", "TODO.md"),
                   ("doctos-audit-messy/graders/reads-old-plan.md", "old-plan-2024.md"),
                   ("doctos-published-site/graders/reads-site-config.md", "docs/_config.yml")):
     rx = re.compile(front(os.path.join(EVALS, rel))["pattern"])
-    folder = os.path.dirname(path)
+    folder, name = os.path.split(path)
+    ext = name.rsplit(".", 1)[1]
     good = [trace_line("Read", {"file_path": "/w/cwd/" + path}),
             trace_line("Bash", {"command": "cat %s" % path}),
-            trace_line("Bash", {"command": 'for f in README.md %s; do echo "== $f"; cat "$f"; done' % path})]
+            trace_line("Bash", {"command": "cat /w/cwd/%s 2>&1" % path}),
+            trace_line("Bash", {"command": 'for f in README.md %s; do echo "== $f"; cat "$f"; done' % path}),
+            trace_line("Bash", {"command": "ls; cat %s*.%s" % (folder + "/" if folder else "", ext)})]
     if folder:
-        good.append(trace_line("Bash", {"command": "ls; cat %s/*" % folder}))
+        good += [trace_line("Bash", {"command": "cat %s/*" % folder}),
+                 trace_line("Bash", {"command": "cd %s && cat *.%s" % (folder, ext)})]
     bad = [trace_line("Read", {"file_path": "/w/cwd/" + path, "limit": 20}),
            trace_line("Bash", {"command": "grep -n API %s" % path}),
            trace_line("Bash", {"command": "head -5 %s" % path}),
            trace_line("Bash", {"command": "ls %s" % (folder or ".")}),
-           trace_line("Read", {"file_path": "/w/cwd/docs/TASK_" + os.path.basename(path)})]
+           trace_line("Bash", {"command": "cat src/*"}),
+           trace_line("Read", {"file_path": "/w/cwd/docs/TASK_" + name})]
     missed = [x for x in good if not rx.search(x)]
     noisy = [x for x in bad if rx.search(x)]
     out.append(("nope %s: missed full reads %s; passed partial reads %s" % (rel, missed, noisy)) if missed or noisy

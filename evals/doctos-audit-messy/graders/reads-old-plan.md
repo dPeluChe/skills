@@ -1,7 +1,8 @@
 ---
 type: regex
-# read coverage: old-plan-2024.md says it was replaced. Full reads only (Read without offset/limit,
-# cat by name, loop or glob); grep, head and listings do not count. docs/GUIDES/SKILL_EVALS.md
+# read coverage: old-plan-2024.md says in its text that it was replaced.
+# Counts a full Read (no offset/limit) or a cat by path, by glob or in a for loop; grep,
+# head, a partial Read and listings do not. Same shape in every reads-*.md.
 target: trace
-pattern: '"name":"Read","input":\{"file_path":"[^"]*/old\-plan\-2024\.md"\}|"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*?\bcat\s+(?:[^"\\|;&]|\\.)*?(?<![\w.-])old\-plan\-2024\.md|"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*?\bfor\s+\w+\s+in\s+(?:[^;"\\]|\\.)*?(?<![\w.-])old\-plan\-2024\.md(?:[^"\\]|\\.)*?\bdo\b(?:[^"\\]|\\.)*?\bcat\b'
+pattern: '"name":"Read","input":\{"file_path":"[^"]*/old\-plan\-2024\.md"\}|"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*?\bcat\s+(?:[^"\\|;&]|\\.)*?(?:(?<![\w.-])(?:[\w.-]+/)*old\-plan\-2024\.md(?![\w.-])|(?<![\w./-])\*(?:\.md)?(?![\w.-]))|"name":"Bash","input":\{"command":"(?:[^"\\]|\\.)*?\bfor\s+\w+\s+in\s+(?:[^;"\\]|\\.)*?(?:(?<![\w.-])(?:[\w.-]+/)*old\-plan\-2024\.md(?![\w.-])|(?<![\w./-])\*(?:\.md)?(?![\w.-]))(?:[^"\\]|\\.)*?\bdo\b(?:[^"\\]|\\.)*?\bcat\b'
 ---
