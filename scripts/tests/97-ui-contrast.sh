@@ -23,10 +23,12 @@ body = """<p style="color:oklab(0.25 0 0)">OKLAB</p>
 out = "document.body.insertAdjacentHTML('beforeend','<pre id=out>'+JSON.stringify(%s)+'</pre>')" % js
 open(sys.argv[2], "w").write('<!doctype html><body style="margin:0;background:#fff">%s<script>%s</script>' % (body, out))
 PY
-  uct_dump() { # $1 = page, $2 = out; a Chrome that hangs (no dbus, no sandbox) is killed after 60s
-    "$CHROME" --headless=new --disable-gpu --user-data-dir="$UCT/profile" --dump-dom "file://$1" > "$2" 2>/dev/null &
-    local pid=$! w; ( sleep 60; kill "$pid" 2>/dev/null ) & w=$!
-    wait "$pid" 2>/dev/null; kill "$w" 2>/dev/null; wait "$w" 2>/dev/null
+  uct_dump() { # $1 = page, $2 = out; python's timeout SIGKILLs a Chrome that hangs (no dbus, no sandbox)
+    python3 -c 'import subprocess, sys
+with open(sys.argv[3], "wb") as out:
+    try: subprocess.run([sys.argv[1], "--headless=new", "--disable-gpu", "--user-data-dir=" + sys.argv[4],
+                         "--dump-dom", "file://" + sys.argv[2]], stdout=out, stderr=subprocess.DEVNULL, timeout=60)
+    except subprocess.TimeoutExpired: pass' "$CHROME" "$1" "$2" "$UCT/profile"
   }
   echo '<!doctype html><p id=probe>alive</p>' > "$UCT/probe.html"
   uct_dump "$UCT/probe.html" "$UCT/probe.out"
