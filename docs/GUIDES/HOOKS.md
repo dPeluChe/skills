@@ -184,6 +184,42 @@ Promoting a hooks change:
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
 
+#### Who has to repin, and when
+
+- **A new user never does.** `flowkit hooks` pins the newest tag at install time.
+- **A pinned repo** moves only when you want the hooks of a newer tag: `flowkit upgrade` says
+  so, `flowkit upgrade --repin` moves it. Treat it like bumping a dependency, one repo at a time.
+- **A repo wired before the first tag existed** has `ref: main` and follows every merge to this
+  repo's `main` the moment it lands. Moving it to a tag is a one-time migration. Leaving it is
+  safe, it just keeps receiving hooks changes unreviewed; for a repo you no longer work on that
+  is usually fine.
+
+#### Moving many repos at once
+
+When one owner has many wired repos (a whole `_code_` folder after the first tag, or after a
+hooks fix every repo should get), run `flowkit upgrade --repin` in each and then land the change
+the way that repo accepts changes. Per repo:
+
+| Repo state | What to do with the repinned `lefthook.yml` |
+|---|---|
+| `lefthook.yml` not tracked by git | Nothing to commit; the pin already applies locally |
+| `lefthook.yml` had other uncommitted edits | Stop; commit the pin by hand so the edits do not ride along |
+| On a feature branch | Commit it there; it ships with that branch's PR. If the branch is dropped, redo it on `main` |
+| On `main`, push allowed | Commit and push |
+| On `main`, protected | Commit on a `chore/pin-hooks-<tag>` branch, push it, open a PR |
+
+The repo's own hooks run on that commit and push, so a repo whose hooks cannot pass blocks its
+own pin. That is intended; never skip them. Usual causes:
+
+| Hook output | Cause | Fix |
+|---|---|---|
+| `tsc`, `eslint` or `astro: command not found` | Dependencies not installed | `npm ci` (or the repo's package manager), then push the branch again |
+| An Xcode build with no compatible destination | The pre-push `build` targets a device or simulator that is not available | Fix the repo's build destination, or push after the repo is fixed |
+| Lint, doc or test failures | Real problems in that repo | Fix them in that repo first; the pin waits on its branch |
+
+A pin commit that could not be pushed stays on its local `chore/pin-hooks-<tag>` branch, and
+`main` is left as it was, so nothing is lost. Push that branch when the repo is fixed.
+
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many
 commits your clone sits behind `origin/main`: exit 0 all fresh, 1 something pending. It
