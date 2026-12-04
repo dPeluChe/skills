@@ -1,7 +1,7 @@
 # Humanize: the rest of the patterns table
 
 SKILL.md carries the ten highest-signal patterns; these are the rest, same columns, same rule
-(clusters before cutting, `references/precision.md`). Load for an edit or detect job on any
+(clusters before cutting, SKILL.md § Precision). Load for an edit or detect job on any
 draft longer than a short post, and whenever a sentence smells generated but matches none of
 the ten. The Spanish examples for every row are in `references/spanish.md`.
 

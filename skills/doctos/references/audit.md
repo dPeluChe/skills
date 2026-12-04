@@ -12,13 +12,20 @@ on (repo type, `.doctos.yml`, published site) are defined in SKILL.md and hold w
 2. **Scan docs/ folder**: check subfolder names, file names, structure
 3. **Check naming conventions**: find lowercase folders, inconsistent file names, .txt docs
 3b. **Broken references**: run `flowkit docs-health` when flowkit is installed; each line it prints (a relative link to nothing, a docs/ file git ignores so it never reaches the repo, a `make` target the Makefile lacks) is a finding with its location. Exit 2 = not run, say so. Without flowkit, skip it and say so rather than guessing
-4. **Detect obsolete documents.** Load `references/obsolete-signals.md` for how to detect and
-   word each signal: **age** (90+ days, `docs/JOURNAL/` excluded), **low reread value**,
-   **stale claims** (spot-check each doc's boldest claim against the code; a stale claim that
-   is mechanical, such as a command, hook, env var, version, file list or route, also gets a
-   proposed drift test from `references/drift-tests.md`), **derived artifact
-   older than its source** (`X.pdf` vs `X.md`, generated vs source), **coverage gaps** (recent
-   shipped work no doc mentions). Start where the latest `docs/JOURNAL/` entries point.
+4. **Detect obsolete documents.** Start where the latest `docs/JOURNAL/` `KICKOFF_*`/`STANDUP_*`
+   entries point: recently moved areas are where docs lie first. Signals:
+   - **Age**: not modified in 90+ days (`git log -1 --format=%as -- <file>`); `docs/JOURNAL/` is excluded.
+   - **Low reread value** (SKILL.md's bar): "low reread value: [generic how-to / restates the
+     command / never reopened], consider README one-liner or ARCHIVED/". Decision records,
+     hard-won fixes and non-obvious setup stay regardless of length.
+   - **Stale claims**: spot-check each doc's boldest claims (tech absent from the manifest, files
+     or routes that no longer exist, counts that no longer match). A mechanical one (command,
+     hook, env var, version, file list, route) also gets a drift test from `references/drift-tests.md`.
+   - **Derived artifact older than its source**: same base name, other extension (`X.pdf` vs
+     `X.md`, generated `.d.ts` or OpenAPI vs source); compare mtime and size and word it as
+     "`X.pdf` is 13 months older than `X.md`: stale export".
+   - **Coverage gaps**: recent shipped work (last ~20 commits) no doc mentions: "undocumented: X"
+     with a suggested destination.
 5. **Check for task-related issues**: if task folders/files use non-standard names, flag for renaming and suggest running `/pm-tasks` after
 6. **Check docs/README.md**: does it exist? does it have documentation rules?
 7. **Audit agent instruction files**: apply the CLAUDE.md / AGENTS.md hygiene rules (SKILL.md, "Agent instruction files"): flag embedded code blocks, stale tech claims, and task tracking inside them

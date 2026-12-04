@@ -130,5 +130,6 @@ whether the description matched the prompt.
    conventions. Detection a modern model does anyway (stale docs, a stale backlog) shows no
    delta: the skill's value there is format and routing, or the fixture is too easy.
 
+Why these rules hold, with dated numbers: [SKILLS_KNOWLEDGE.md](./SKILLS_KNOWLEDGE.md).
 Dated results live in the journal (`docs/JOURNAL/STANDUP_261125.md` has the first full run);
 regenerate with `--json evals/results/<name>.json`.

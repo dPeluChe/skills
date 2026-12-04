@@ -26,7 +26,6 @@ Keep this file in context for every job. Load a reference only when its trigger 
 
 | Load | When |
 |---|---|
-| `references/precision.md` | Any **detect** job, or whenever you're unsure whether to cut: clusters rule, what-NOT-to-flag, density tests, extra structural tells, forensic residue |
 | `references/patterns.md` | Any edit or detect job beyond a short post: the rest of the patterns table |
 | `references/vocabulary.md` | Checking words in an **English** draft: the full tiered ban-list |
 | `references/spanish.md` | Any **Spanish or Spanglish** draft: the complete Spanish ban-list, pattern examples, spoken hedges, and detect fixture |
@@ -39,12 +38,12 @@ Keep this file in context for every job. Load a reference only when its trigger 
 
 **Edit (default).** The user shares a draft to fix. Make the minimum effective edit with the rules below and return the edited draft plus a **What changed** section.
 
-**Detect.** The user asks whether a piece reads as AI, or wants an audit without rewriting. Load `references/precision.md` first. Name each pattern found, quote the line, give the fix in a few words. Do not rewrite or guess authorship; report text-scan's findings, not its score. AI detectors guess; named patterns are evidence the user can check. Offer to edit after.
+**Detect.** The user asks whether a piece reads as AI, or wants an audit without rewriting. Apply the cluster rule (Precision, below) before naming anything. Name each pattern found, quote the line, give the fix in a few words. Do not rewrite or guess authorship; report text-scan's findings, not its score. AI detectors guess; named patterns are evidence the user can check. Offer to edit after.
 
 **Repo-wide detect** (a whole repo or site, not one text) adds four steps: map every prose
 surface with site metadata first, fix the source before the derived copies, count in the
-emitted output, and sweep claims for consistency. Details: `references/precision.md` §
-Repo-wide detect.
+emitted output, and sweep claims for consistency (the same metric, name or date on every
+surface). Site metadata (`<title>`, OG and Twitter titles) is the highest-leverage prose: map it first.
 
 ## Measure with flowkit text-scan, never by eye
 
@@ -93,11 +92,11 @@ Detect the draft's language; apply the universal patterns plus that language's b
 - **Direct verbs.** "Decided", not "made a decision". Prefer "is" or "has" over "serves as" or "boasts".
 - **Keep useful edge.** Strong opinions, blunt language, humor, self-interruptions, honest admissions stay when they belong to the author.
 - **Keep spoken hedges that carry real uncertainty.** English "just", "maybe" (Spanish equivalents in `references/spanish.md`) stay when they carry real uncertainty or spoken rhythm; cut them when they are filler.
-- **Sterile is also a tell.** Voiceless, uniformly tidy writing reads as AI just as loudly as slop. Where the genre calls for it (posts, essays, opinion, personal writing), let opinions, uncertainty, humor, and uneven rhythm live; stance is voice, never new facts. In technical, reference, or legal text, plain and neutral IS the correct human voice: don't inject personality there. (Genre gate detail in `references/precision.md`.)
+- **Sterile is also a tell.** Voiceless, uniformly tidy writing reads as AI just as loudly as slop. Where the genre calls for it (posts, essays, opinion, personal writing), let opinions, uncertainty, humor, and uneven rhythm live; stance is voice, never new facts. In technical, reference, or legal text, plain and neutral IS the correct human voice: don't inject personality there.
 
 ## Precision: clusters, not isolated tells
 
-One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. The full what-NOT-to-flag catalog, the density tests (summary-loss, topic-swap, sentence-load), and forensic residue live in `references/precision.md`, load it for any detect job. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash** (see Formatting slop). `flowkit text-scan` exits 1 on the same rule: evasion residue, any em dash, a Tier-2 cluster, or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A lone tell exits 0, even when the same word repeats.
+One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. Never findings by themselves: clean grammar, a semicolon, in-domain jargon, code-switching, real hedges or opinions, numbers and names. When a passage feels off but no word fires, compress it to half: slop loses nothing. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash** (see Formatting slop). `flowkit text-scan` exits 1 on the same rule: evasion residue, any em dash, a Tier-2 cluster, or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A lone tell exits 0, even when the same word repeats.
 
 ## Words to cut
 
@@ -136,7 +135,7 @@ the Spanish mirror of every row (same patterns, same fixes) is in `references/sp
 - Bullets only where prose reads worse; two sentences often beat a three-item list.
 - No Title Case headings (Spanish: never Capitalizar Cada Palabra).
 - No decorative horizontal rules; no inline-bold-header lists ("**Route details**: starts at...") where prose works. **Carve-out (do not over-cut):** a bold lead-in that ends in a period, names the item, and is followed by *genuinely new* detail is fine, not a tell (`**Schema in TypeScript.** Tables live in one file.`). Cut the pattern only when the bold label just restates the sentence that follows.
-- Plain ASCII punctuation unless the glyph is intentional: no curly quotes or apostrophes pasted from chat UIs, no Unicode bullets in markdown, no leftover citation artifacts. These are tool tells, not style. (Full forensic-residue list in `references/precision.md`.)
+- Plain ASCII punctuation unless the glyph is intentional: no curly quotes or apostrophes pasted from chat UIs, no Unicode bullets in markdown, no leftover citation artifacts. These are tool tells, not style. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
 
 ## Channel registers
 

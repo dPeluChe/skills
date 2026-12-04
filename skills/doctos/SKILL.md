@@ -23,11 +23,9 @@ Enforces a clean, consistent documentation structure across any project. Moves s
 | `references/report-templates.md` | Writing any report or plan, or the `docs/README.md` INIT creates |
 | `references/subfolders.md` | The classification table does not decide a file, or archiving (the archival note) |
 | `references/clean.md` / `references/init.md` | Running that mode: its full steps and edge cases |
-| `references/audit.md` | Running AUDIT, or CLEAN's first step (the audit) |
-| `references/obsolete-signals.md` | AUDIT step 4: detecting obsolete documents |
+| `references/audit.md` | Running AUDIT, or CLEAN's first step (the audit), including the obsolete-document signals |
 | `references/drift-tests.md` | AUDIT step 4 found a stale claim that is mechanical (command, hook, env var, version, file list, route) |
 | `references/content-repos.md` | The repo-type check finds a content repo |
-| `references/doctos-yml.md` | The repo has `.doctos.yml`, or INIT/CLEAN writes one |
 
 ## The value-to-reread bar (what deserves to exist)
 
@@ -51,19 +49,33 @@ Load it whenever the check says content repo.
 ## The declared structure: `.doctos.yml`
 
 The layout below is the DEFAULT, not a law. A repo declares its own in a committed
-`.doctos.yml` at the root (`docs_root`, `naming`, `folders` with one line of purpose each,
-`root_allowed`), and doctos audits against the declaration instead of the default. Core rules:
+`.doctos.yml` at the root (never gitignored: the structure travels with the clone), and doctos
+audits against the declaration instead of the default:
+
+```yaml
+docs_root: docs                 # where documentation lives
+naming: UPPERCASE_SNAKE         # or kebab-case, or lowercase
+folders:                        # folder: what belongs in it
+  ARCHITECTURE: architecture, schemas, decisions, technical trade-offs
+  ARCHIVED: obsolete docs, each with an archival note
+root_allowed: [CONTRIBUTING.md] # extra .md tolerated at the repo root
+```
 
 - **Verify it, do not obey it.** Report drift first: declared folders missing, existing folders
   undeclared, an absent `docs_root`. A config that lies makes a mess look sanctioned.
 - **The folder descriptions are the routing table** for classifying stray files.
 - **`docs/README.md` is derived** from it; when they disagree, `.doctos.yml` wins and the
-  difference is a finding. The root `README.md` carries a two-line pointer block.
+  difference is a finding.
+- **The root `README.md` points to it** with this block, a pointer and never a copy. INIT adds
+  it; AUDIT reports its absence as a finding.
+
+  ```markdown
+  ## Documentation
+
+  Structure declared in [`.doctos.yml`](./.doctos.yml), index in [docs/README.md](./docs/README.md).
+  ```
 - **Precedence:** published-site guard > `.doctos.yml` > content-repo heuristic > default.
   Writing or adding the file is always one more confirmed line in a plan, never silent.
-
-The schema, the README block, why it lives at the root and the survey behind the default:
-`references/doctos-yml.md`. Load it when the file exists, or when INIT or CLEAN writes it.
 
 ## The standard structure
 

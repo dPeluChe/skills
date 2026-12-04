@@ -40,7 +40,7 @@ Same as CLEAN mode but more aggressive:
 3. **Write `.doctos.yml`** with the default values (or the structure agreed for this repo), so the layout is declared, versioned and visible in diffs instead of living only inside this skill.
 
 3b. **Add the Documentation block to the root `README.md`** (two lines pointing at `.doctos.yml`
-and `docs/README.md`, see `references/doctos-yml.md`), so a contributor finds the convention
+and `docs/README.md`, see SKILL.md, "The declared structure"), so a contributor finds the convention
 without knowing the skill exists. Skip it if an equivalent pointer is already there.
 
 4. **Write docs/README.md** with documentation index and writing rules, using the **INIT docs/README.md template** in `references/report-templates.md` (structure table, root-level files, and the seven writing rules). For a content repo, adapt it per the note there.
