@@ -369,16 +369,13 @@ run_upgrade() {
 
   # standing inside a WIRED repo: report the hooks pin, then refresh the remotes
   # cache so a repin (or a just-merged change on a main pin) lands now, not in 24h
-  local cwd_root="" cwd_gitdir cwd_cfg=""
+  local cwd_root="" cwd_gitdir cwd_cfgs="" f
   cwd_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
-     && cwd_cfg="$(lefthook_cfg_file "$cwd_root")"; then
+     && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
-    for cwd_cfg in lefthook.yml lefthook-local.yml; do
-      [[ -f "$cwd_root/$cwd_cfg" ]] && grep -qF "$(remote_key)" "$cwd_root/$cwd_cfg" \
-        && report_hooks_pin "$cwd_root" "$cwd_cfg"
-    done
+    for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
     cwd_gitdir="$(git -C "$cwd_root" rev-parse --absolute-git-dir)"
     # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
     # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin

@@ -120,15 +120,21 @@ hookspath_pin_stale() { # $1 = target. 0 when wired before the local hooksPath p
   [[ -z "$(git -C "$1" config --local --get core.hooksPath 2>/dev/null || true)" ]]
 }
 
-lefthook_cfg_file() { # $1 = target; prints the config file referencing our remote
-  local target="$1" f key
+lefthook_cfg_files() { # $1 = target; prints every config file referencing our remote, 1 if none
+  local target="$1" f key found=1
   key="$(remote_key)"
   for f in lefthook.yml lefthook-local.yml; do
     if [[ -f "$target/$f" ]] && grep -qF "$key" "$target/$f"; then
-      printf '%s\n' "$f"; return 0
+      printf '%s\n' "$f"; found=0
     fi
   done
-  return 1
+  return "$found"
+}
+
+lefthook_cfg_file() { # $1 = target; the first of lefthook_cfg_files
+  local all
+  all="$(lefthook_cfg_files "$1")" || return 1
+  printf '%s\n' "${all%%$'\n'*}"
 }
 
 hook_invokes_lefthook() { # $1 = target, $2 = hook name; does the hook git will
