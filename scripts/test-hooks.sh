@@ -40,7 +40,7 @@
 #   98-rewire-safety.sh    re-wire keeps baseline classifications and lefthook.yml jobs
 #   99-gate-proofs.sh      gate checks: list + required_proofs by glob; docs-health
 #   99-gate.sh             flowkit gate + pre-push scan of every pushed commit
-#   99-tool-skips.sh       module state lives in helpers; lefthook/gitleaks modules
+#   99-tool-skips.sh       lefthook/gitleaks modules
 #                          rerun nested with both tools hidden
 #
 # Modules are sourced here in lexical order, in ONE shell, so they share the

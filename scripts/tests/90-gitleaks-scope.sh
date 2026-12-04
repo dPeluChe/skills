@@ -1,11 +1,8 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2154  # TMP/REPO_DIR/INSTALL/FLOWKIT/BASE_YML come from 00-helpers.sh via the runner
-# ── gitleaks scope and verify efficacy: a repo-local .gitleaks.toml adds to the
-# central rules (blind to project-specific formats), never replaces them; verify
-# measures efficacy, not wiring (0-jobs inert gate, canary probe, hooks_skip,
-# commit-msg breakdown, flowkit hooks --help). The canary runs the EFFECTIVE
-# pre-commit hook (the file git executes), so a placebo gate fails by canary;
-# hooks_skip accepts one-line AND nested-map forms, an unknown format WARNs ──
+# ── gitleaks scope + verify efficacy: a repo-local .gitleaks.toml adds to the central
+# rules, never replaces them; the canary runs the EFFECTIVE pre-commit hook so a
+# placebo gate fails; hooks_skip one-line and nested forms, unknown format WARNs ──
 
 # README: the repo-local pattern, the portability note and hooks_skip must be
 # documented (no tools required for this check)

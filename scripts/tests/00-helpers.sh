@@ -49,12 +49,16 @@ export REMOTE_URL="$FF_REMOTE"
 # fixture to a ref the offline remote lacks
 export HOOKS_TAG_SRC="$FF_REMOTE"
 # --upgrade fetches the skills clone's origin and asks brew: a throwaway clone of
-# the offline remote and a silent brew keep the suite offline and out of your checkout
-git clone -q "$FF_REMOTE" "$TMP/skills-clone"
-export FLOWKIT_SKILLS_CLONE="$TMP/skills-clone"
-mkdir -p "$TMP/stub-bin"
-printf '#!/bin/sh\nexit 0\n' > "$TMP/stub-bin/brew"; chmod +x "$TMP/stub-bin/brew"
-export PATH="$TMP/stub-bin:$PATH"
+# the offline remote and a silent brew keep the suite offline and out of your checkout.
+# The nested tool-skips run inherits the parent's (FLOWKIT_SUITE_SHARED), never a user's dir.
+if [[ -z "${FLOWKIT_SUITE_SHARED:-}" || ! -d "${FLOWKIT_SUITE_SHARED:-}/skills-clone" ]]; then
+  export FLOWKIT_SUITE_SHARED="$TMP/suite-shared"
+  git clone -q "$FF_REMOTE" "$FLOWKIT_SUITE_SHARED/skills-clone"
+  mkdir -p "$FLOWKIT_SUITE_SHARED/bin"
+  printf '#!/bin/sh\nexit 0\n' > "$FLOWKIT_SUITE_SHARED/bin/brew"; chmod +x "$FLOWKIT_SUITE_SHARED/bin/brew"
+  export PATH="$FLOWKIT_SUITE_SHARED/bin:$PATH"
+fi
+export FLOWKIT_SKILLS_CLONE="$FLOWKIT_SUITE_SHARED/skills-clone"
 
 
 PASS=0; FAIL=0
