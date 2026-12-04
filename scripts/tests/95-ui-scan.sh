@@ -129,8 +129,8 @@ export function Users({ rows }) {
       <table><tbody>{rows.map((r) => <tr key={r.id}><td>{r.name}</td></tr>)}</tbody></table>
       <iframe title="Map" src="/map" /><Alert title="Heads up" /><abbr title="Value added tax">VAT</abbr>
       <a href="/download">Download</a>
-      <img src="/a.png" alt="" />
-      <img src="/hero.png" fetchpriority="high" alt="" />
+      <img src="/a.png" width="64" height="64" alt="" />
+      <img src="/hero.png" fetchpriority="high" className="aspect-video" alt="" />
       <p style={{ color: "#333" }}>x</p><p className="p-[13px]">y</p>
       <p style={{ display: "grid" }}>z</p>
     </section>
@@ -156,6 +156,34 @@ if [[ -z "$m" ]] && ! grep -qE 'Invoices.tsx|small.png' "$TMP/us5.log" && [[ "$(
    && [[ "$(grep -c 'UI-25-' "$TMP/us5.log")" -eq 1 && "$(grep -c 'UI-26-' "$TMP/us5.log")" -eq 1 ]]; then
   ok "ui-scan: house rules UI-21..27 found; iframe/abbr/Alert titles, links, priority images, small images and a kit-based table are clean"
 else nope "ui-scan: house rules (missing:$m, see $TMP/us5.log)"; fi
+
+# card rules: each planted violation fires and its near miss does not
+UK="$TMP/ui-card-rules"; make_repo "$UK"; mkdir -p "$UK/src"
+cat > "$UK/src/Cards.tsx" <<'TSX'
+export const Tight = () => <div className="rounded-3xl border p-4">tight</div>;
+export const Roomy = () => <div className="rounded-3xl border p-6 md:p-4">roomy</div>;
+export const Arb = () => <div className={cn("rounded-[20px] px-6 py-3", x)}>arb</div>;
+export const Chip = () => <span className="badge rounded-2xl px-2">chip</span>;
+export const Pill = () => <span className="rounded-full px-2 py-1">pill</span>;
+export const Side = () => <aside className="sticky top-24 w-64">side</aside>;
+export const Held = () => <aside className="sticky top-24 self-start w-64">held</aside>;
+export const Head = () => <header className="sticky top-0 z-10">head</header>;
+export const Bare = () => <img src="/bare.png" loading="lazy" alt="" />;
+export const Ratio = () => <img src="/ratio.png" loading="lazy" className="aspect-video w-full" alt="" />;
+export const Dims = () => <img src="/dims.png" loading="lazy" width={400} height={300} alt="" />;
+export const Next = () => <Image src="/next.png" alt="" />;
+export const Rating = () => <article><h3>Desk lamp</h3><span>4.8 ★</span><span>(212 reviews)</span></article>;
+export const Hero = () => <section className="hero"><p>4.9★ from 10k users</p></section>;
+TSX
+git_t "$UK" add -A; git_t "$UK" commit -qm init
+"$FLOWKIT" ui-scan "$UK" > "$TMP/us21.log" 2>&1
+if grep -q 'UI-33-.*Cards.tsx:1 ' "$TMP/us21.log" && grep -q 'UI-33-.*Cards.tsx:3 ' "$TMP/us21.log" \
+   && [[ "$(grep -c 'UI-33-' "$TMP/us21.log")" -eq 2 ]] \
+   && grep -q 'UI-34-.*Cards.tsx:6 ' "$TMP/us21.log" && [[ "$(grep -c 'UI-34-' "$TMP/us21.log")" -eq 1 ]] \
+   && grep -q 'UI-25-.*Cards.tsx:9 .*reserved space' "$TMP/us21.log" && [[ "$(grep -c 'UI-25-' "$TMP/us21.log")" -eq 1 ]] \
+   && grep -q 'UI-15-.*Cards.tsx:14 ' "$TMP/us21.log" && [[ "$(grep -c 'UI-15-' "$TMP/us21.log")" -eq 1 ]]; then
+  ok "ui-scan: card rules: padding under radius (UI-33), sticky without self-start (UI-34), image with no reserved space (UI-25), hero rating (UI-15); roomy padding, chips, pills, held sticky, sticky header, sized images, <Image> and a product-card rating are clean"
+else nope "ui-scan: card rules UI-15/25/33/34 (see $TMP/us21.log)"; fi
 
 UC="$TMP/ui-cards"; make_repo "$UC"; mkdir -p "$UC/src"
 cat > "$UC/src/Services.tsx" <<'TSX'
@@ -204,7 +232,7 @@ else nope "ui-scan: UI-29 (see $TMP/us7.log)"; fi
 
 US="$TMP/ui-scroll"; make_repo "$US"; mkdir -p "$US/src"
 printf 'export const G = () => <div className="flex gap-4 overflow-x-auto snap-x"><img loading="lazy" src="a.webp" /></div>;\n' > "$US/src/Gallery.tsx"
-printf 'export const C = () => <div className="flex overflow-x-auto snap-x scrollbar-none"><img loading="lazy" src="a.webp" /></div>;\n' > "$US/src/Carousel.tsx"
+printf 'export const C = () => <div className="flex overflow-x-auto snap-x scrollbar-none"><img loading="lazy" className="size-40" src="a.webp" /></div>;\n' > "$US/src/Carousel.tsx"
 printf 'export const A = () => <aside className="w-64 h-screen overflow-y-auto">menu</aside>;\n' > "$US/src/Sidebar.tsx"
 printf 'export const P = () => <div className="max-h-96 overflow-y-auto">rows</div>;\n' > "$US/src/Panel.tsx"
 printf 'export const L = () => <main className="flex-1 overflow-y-auto">page</main>;\n' > "$US/src/Layout.tsx"

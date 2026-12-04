@@ -24,7 +24,7 @@ UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
 UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor([^-a-z]|$)|cursor-blink
-UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)|join[[:space:]]+[0-9,]+\+?[[:space:]]
+UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)[^<]{0,40}(from|by|across|among)[[:space:]]+[0-9,.]+k?\+?[[:space:]]*(users|customers|teams|companies|clients|people|businesses)|join[[:space:]]+[0-9,]+\+?[[:space:]]
 UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
 UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
@@ -36,6 +36,7 @@ UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in 
 UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
 UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(@FONTS@)\b|\b(@FONTS@)\b[^;]*(next/font/google|@fontsource|geist/font)|^[[:space:]]*(sans|serif|display|heading|body|mono)[[:space:]]*:[[:space:]]*\[[[:space:]]*["'](@FONTS@)\b
+UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top-|(^|[^-a-z])top-[^"'`]*[[:space:]]sticky([^-a-z]|$)	self-(start|end|center|baseline)|align-self|<header|<nav|<thead|<th[[:space:]>]|(^|[^-a-z])(h|max-h)-(screen|dvh|svh|\[)
 RULES
 _UI_RULES="${_UI_RULES//@FONTS@/$_UI_FONTS}"
 
@@ -161,7 +162,41 @@ run_ui_scan() { # [--since <report.md>] [path]
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$_UI_RULES"
+
+  # UI-25, second half: an image with no aspect ratio or size shifts the layout when it loads.
+  # next/image and astro:assets render <Image>, which sizes itself.
+  local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-[0-9[]|(^|[^-a-z])w-[0-9[][^>]*(^|[^-a-z])h-[0-9[]'
+  while IFS=: read -r f ln text; do
+    [[ -z "$f" || "$text" =~ $sized ]] && continue
+    _ui_emit UI-25 "$f" "$ln" "image without reserved space (layout shift)" "$text" \
+      "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
+  done < <(_ui_batch grep -nEiH '<img[[:space:]]' :: "${files[@]}" 2>/dev/null || true)
   shopt -u nocasematch
+
+  # UI-33: in one class string, base padding below a large radius (rounded-2xl and up, or an
+  # arbitrary px/rem value); pills, images, avatars and chips keep small padding on purpose.
+  # shellcheck disable=SC2016  # perl code, not shell
+  local basis pad_pl='
+    next if /<img\b|<Image\b|avatar|chip|badge|pill/i;
+    while (/(["\x27`])((?:(?!\1).)*?\brounded-(?:[234]xl|\[[0-9.]+(?:px|rem)\])(?:(?!\1).)*)\1/g) {
+      my $c = $2; next if $c =~ /(^|\s)rounded-full(\s|$)/;
+      my ($rad, %pad, @hit);
+      for my $t (split /\s+/, $c) {
+        if ($t =~ /^rounded-([234])xl$/) { $rad = {2 => 16, 3 => 24, 4 => 32}->{$1}; push @hit, $t }
+        elsif ($t =~ /^rounded-\[([0-9.]+)(px|rem)\]$/) { $rad = $2 eq "rem" ? $1 * 16 : $1; push @hit, $t }
+        elsif ($t =~ /^(p|px|py)-(?:([0-9.]+)|(px)|\[([0-9.]+)(px|rem)\])$/) {
+          $pad{$1} = defined $2 ? $2 * 4 : defined $3 ? 1 : $5 eq "rem" ? $4 * 16 : $4; push @hit, $t }
+      }
+      my @p = grep { defined } ($pad{px} // $pad{p}, $pad{py} // $pad{p});
+      next unless defined $rad && @p;
+      my ($min) = sort { $a <=> $b } @p;
+      print "$ARGV\t$.\t@hit\t$_" if $min < $rad;
+    }
+  } continue { close ARGV if eof'
+  while IFS=$'\t' read -r f ln basis text; do
+    [[ -z "$f" ]] && continue
+    _ui_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
+  done < <(_ui_batch perl -ne "$pad_pl" :: "${files[@]}" 2>/dev/null || true)
 
   local radii
   radii="$( { _ui_batch grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' :: "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"

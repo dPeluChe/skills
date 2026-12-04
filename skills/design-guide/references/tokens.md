@@ -67,9 +67,10 @@ luxury = field L at most 0.25, gold H 80 to 95, C 0.10 to 0.14; natural = H 60 t
 - Spacing on a 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128. Inside a control
   4 to 12; related items 8; between groups 12 to 24 (at least twice the gap inside a group);
   between sections 32 to 64 (landing 80 to 128).
-- Radius by role: tag 4 to 6, input/button 8 to 10, card 12 to 16, panel 14 to 20. Nested:
-  inner = outer minus padding, never below 4. At most 3 radii on a screen. The shape comes
-  from the Character ("exact" 2 to 6px, "soft" large or pill) and is justified in one line.
+- Radius by role: tag 4 to 6, input/button 8 to 10, card 6 to 28, panel 14 to 20. The outer
+  radius comes from the Character ("exact" 2 to 6px, "soft" large or pill), never from the
+  card's size, and is justified in one line. Padding at least the radius. Nested: inner =
+  max(8, outer minus padding), never above the outer. At most 3 radii on a screen.
 - Controls: hit area at least 44pt iOS, 48dp Android, 40px desktop; inputs at 16px text on
   mobile; horizontal padding about twice the vertical.
 

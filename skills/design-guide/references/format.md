@@ -103,7 +103,8 @@ never goes, how much of a screen it may cover.>
 <shadows or tonal steps, and which surfaces float; "flat" is a valid answer.>
 
 ## Shapes
-<radius per role and the nesting rule; borders.>
+<radius per role, the outer one from the Character, never from card size; padding at least
+the radius; nested inner = max(8, outer minus padding); borders.>
 
 ## Motion & Micro-interaction
 <what moves and what never does; durations by size of change; reduced motion.>
@@ -118,6 +119,8 @@ never goes, how much of a screen it may cover.>
 
 ### Stop using
 - <pattern this project rejects> (why, if not obvious)
+- Cards for items people compare by a number or a name (plans, prices, specs): rows or a
+  table line the values up (seed default; drop it when the product has no such list)
 
 ### Preferences
 - <choice this project keeps, even where a generic rule would flag it> (why)
