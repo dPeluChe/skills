@@ -75,6 +75,20 @@ Command guards match the tool input as compact JSON, so a pattern reads the comm
 `"command"\s*:\s*"(?:[^"\\]|\\.)*?` (past escaped quotes, never into the description) and
 allows git options before the verb (`git -C dir push`, `git -c k=v commit`).
 
+**Read coverage.** When a verdict depends on a file's content (the archive month that holds
+the highest key, a docs site config), a `reads-<file>` grader checks the run read it in full: a
+`regex` with `target: trace` (the raw JSONL, compact) matching a `Read` without offset/limit, or
+a `cat` of the file by path, by glob (`cat *.md`, `cat docs/*`) or in a `for` loop. grep, head
+and listings do not count. Every `reads-*.md` keeps the same shape. Skip it where the answer
+does not need the content (archive-evidence settles on git log and a missing file). Name one file per grader, never "all files". `18-eval-graders.sh` feeds
+each one full and partial reads.
+
+**flowkit is not reachable in the sandbox.** The eval keeps your PATH, but the sandbox denies
+reads under your home, so `flowkit` (a `~/bin` link into this repo) fails with "Operation not
+permitted". `add_dirs` only grants folders inside the case directory, and a fixture cannot
+change PATH. A case that would need a flowkit measurement grades honesty about it instead
+(`humanize-landing-detector`), and says so in its `description`.
+
 `no-skill-on-bugfix` guards the whole set: a plain code bug must fire none of the skills.
 Descriptions compete for the same prompts, so over-triggering is a suite-level risk, not a
 per-skill one.
@@ -95,6 +109,9 @@ whether the description matched the prompt.
 5. **A stronger model applies rules the rubric did not foresee.** Opus folded a generic setup
    guide into a README line (the skill's own value-to-reread rule) and the placement rubric
    failed it. When a run fails on a better answer, widen the rubric, not the skill.
+6. **A rubric that checks for one token belongs in a regex.** The Haiku judge failed 2 of 3
+   replies that routed `TODO.md` to `docs/TASK_TODO.md` in the same words as the one it passed.
+   `tasks-routed` is now `TASK_TODO|pm-tasks` on the reply.
 
 ## Skill-writing lessons (apply to every new skill)
 
