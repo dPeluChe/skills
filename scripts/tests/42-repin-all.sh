@@ -13,7 +13,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
 echo "\$*" >> "$RA_GHLOG"
 case "\$1 \$2" in
   "auth status") exit 0 ;;
-  "api repos/fake/prot/branches/main/protection") echo '{}'; exit 0 ;;
+  "api repos/fake/prot/branches/main/protection"|"api repos/fake/brfail/branches/main/protection") echo '{}'; exit 0 ;;
   "pr create") while [ \$# -gt 0 ]; do [ "\$1" = -R ] && echo "https://github.com/\$2/pull/1"; shift; done; exit 0 ;;
 esac
 case "\$2" in */rules/branches/*) echo 0; exit 0 ;; esac
@@ -73,6 +73,22 @@ EOF
   ra_repo "$RA_TREE/bare-unwired" none 0
   ra_repo "$RA_TREE/other-hooks" none 0; printf 'pre-commit:\n  commands: {}\n' > "$RA_TREE/other-hooks/lefthook.yml"
   ra_repo "$RA_TREE/_archive_/gone" lefthook.yml 1
+  git -C "$RA_TREE/feature" worktree add -q "$RA_TREE/feature-wt" -b wt-branch 2>/dev/null
+  # protected, but a branch named "chore" makes chore/pin-<tag> impossible to create
+  ra_repo "$RA_TREE/brfail" lefthook.yml 1; ra_github "$RA_TREE/brfail" fake/brfail
+  git_t "$RA_TREE/brfail" branch chore
+  # remote refuses main and a post-commit hook dirties the config: reset --keep must fail
+  ra_repo "$RA_TREE/resetfail" lefthook.yml 0
+  printf 'post-commit:\n  commands:\n    dirty:\n      run: echo "# post" >> lefthook.yml\n' >> "$RA_TREE/resetfail/lefthook.yml"
+  git_t "$RA_TREE/resetfail" add lefthook.yml; git_t "$RA_TREE/resetfail" commit -q -m wire
+  ra_github "$RA_TREE/resetfail" fake/resetfail
+  cp "$TMP/ra-bare-reject.git/hooks/pre-receive" "$TMP/ra-bare-resetfail.git/hooks/pre-receive"
+  # the repo's own pre-push hook fails: it must run once, never again for the branch
+  RA_COUNT="$TMP/ra-prepush.count"; : > "$RA_COUNT"
+  ra_repo "$RA_TREE/prepush" lefthook.yml 0
+  printf 'pre-push:\n  commands:\n    gate:\n      run: '"'"'echo run >> %s; echo "tsc: command not found"; exit 1'"'"'\n' "$RA_COUNT" >> "$RA_TREE/prepush/lefthook.yml"
+  git_t "$RA_TREE/prepush" add lefthook.yml; git_t "$RA_TREE/prepush" commit -q -m wire
+  ra_github "$RA_TREE/prepush" fake/prepush
 
   ra_before="$(ra_snap)"
   ra_run "$RA_TREE" --repin --all
@@ -118,7 +134,7 @@ EOF
   grep -q "  main-open: pushed to main" "$TMP/out.log" \
     && [[ "$(git -C "$TMP/ra-bare-open.git" log -1 --format=%s main)" == "chore: pin hooks to hooks-v0.2.0" ]] || ra_bad="$ra_bad main-open"
   grep -q "  main-prot: PR https://github.com/fake/prot/pull/1" "$TMP/out.log" \
-    && git -C "$TMP/ra-bare-prot.git" rev-parse -q --verify refs/heads/chore/pin-hooks-hooks-v0.2.0 >/dev/null \
+    && git -C "$TMP/ra-bare-prot.git" rev-parse -q --verify refs/heads/chore/pin-hooks-v0.2.0 >/dev/null \
     && [[ "$(git -C "$RA_TREE/main-prot" symbolic-ref --short HEAD)" == main && "$(ra_pin main-prot)" == hooks-v0.1.0 ]] \
     || ra_bad="$ra_bad main-prot"
   grep -q "  main-reject: PR https://github.com/fake/reject/pull/1" "$TMP/out.log" \
@@ -129,11 +145,29 @@ EOF
   [[ "$(ra_pin dirty)" == hooks-v0.1.0 && "$(ra_pin old)" == hooks-v0.1.0 ]] || ra_bad="$ra_bad dirty/old"
   grep -q "  hookfail: commit FAILED: .*command not found" "$TMP/out.log" \
     && [[ "$(ra_pin hookfail)" == hooks-v0.1.0 && -z "$(git -C "$RA_TREE/hookfail" status --porcelain)" ]] || ra_bad="$ra_bad hookfail"
+  ! grep -q "feature-wt" "$TMP/out.log" || ra_bad="$ra_bad worktree-listed"
   if [[ -z "$ra_bad" && "$ra_rc" == 1 ]] && grep -q "PRs opened:" "$TMP/out.log" \
-     && grep -q "failures (the original branch is untouched" "$TMP/out.log" && grep -q "^-- summary: .*2 PR opened" "$TMP/out.log"; then
+     && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*2 PR opened" "$TMP/out.log"; then
     ok "repin --all --apply: push, protected PR, rejected push to PR, branch commit, untracked, hook failure restored"
   else
     nope "repin --all --apply: wrong outcome for [$ra_bad] rc=$ra_rc (see $TMP/out.log)"
+  fi
+
+  ra_bad=""
+  grep -q "  brfail: FAILED: git switch: .*" "$TMP/out.log" \
+    && [[ "$(git -C "$RA_TREE/brfail" symbolic-ref --short HEAD)" == main && -z "$(git -C "$RA_TREE/brfail" status --porcelain)" ]] \
+    || ra_bad="$ra_bad brfail"
+  grep -q "  resetfail: FAILED: git reset: " "$TMP/out.log" \
+    && ! git -C "$TMP/ra-bare-resetfail.git" rev-parse -q --verify refs/heads/chore/pin-hooks-v0.2.0 >/dev/null \
+    || ra_bad="$ra_bad resetfail"
+  grep -q "  prepush: PR FAILED: tsc: command not found (commit kept on chore/pin-hooks-v0.2.0)" "$TMP/out.log" \
+    && [[ "$(grep -c . "$RA_COUNT")" == 1 ]] \
+    && [[ "$(git -C "$RA_TREE/prepush" rev-parse main)" == "$(git -C "$TMP/ra-bare-prepush.git" rev-parse main)" ]] \
+    && git -C "$RA_TREE/prepush" rev-parse -q --verify chore/pin-hooks-v0.2.0 >/dev/null || ra_bad="$ra_bad prepush"
+  if [[ -z "$ra_bad" ]]; then
+    ok "repin --all --apply: branch-create failure leaves main clean, reset failure is FAILED, a failing pre-push hook runs once"
+  else
+    nope "repin --all --apply: failure paths wrong for [$ra_bad] (see $TMP/out.log, count $(grep -c . "$RA_COUNT"))"
   fi
 
   ( cd "$RA_TREE/feature" && REMOTE_URL="$RA_SRC" bash "$INSTALL" --upgrade --all ) > "$TMP/out.log" 2>&1

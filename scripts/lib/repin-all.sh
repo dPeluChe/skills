@@ -2,31 +2,13 @@
 # shellcheck disable=SC2154  # globals (REPIN_DIR, REPIN_APPLY, REMOTE_URL, ...) come from install.sh/util.sh
 # ── repin-all: upgrade --repin --all, move the hooks pin in every wired repo under a folder ──
 # Sourced by scripts/install.sh. Dry run by default, --apply executes. Guide: docs/GUIDES/HOOKS.md
+# Run-wide constants set once by run_repin_all: RA_TAG, RA_PRBR, RA_GH. Per-repo state travels as arguments.
 
-refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
-  local root="$1" name gitdir
-  name="$(basename "$root")"
-  gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
-  # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
-  # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin
-  # a LOCAL hooksPath first, but never over a hooksPath the project set itself.
-  if local_tracked_hookspath "$root" >/dev/null; then
-    # versioned hooks dir: install --force would rewrite tracked files
-    echo "-- $name: tracked core.hooksPath -- remotes not refreshed here; run: flowkit hooks"
-  elif { [[ -n "$(git -C "$root" config --local --get core.hooksPath 2>/dev/null)" ]] \
-         || [[ -z "$(git config --global --get core.hooksPath 2>/dev/null)" ]] \
-         || git -C "$root" config core.hooksPath "$gitdir/hooks"; } \
-       && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
-    echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
-  else
-    echo "x $name: lefthook install failed -- remotes NOT refreshed"
-    return 1
-  fi
-}
+RA_US=$'\037'
 
-ra_slug() { # $1 = git url -> host/owner/repo, lowercase; local paths come back as paths
-  printf '%s\n' "$1" | sed -E 's#^[a-zA-Z+]+://##; s#^[^@/]*@##; s#^([^/:]+):#\1/#; s#/+$##; s#\.git$##' \
-    | tr '[:upper:]' '[:lower:]'
+ra_gh_slug() { # $1 = git url -> owner/repo when it is a github.com remote, else nothing
+  printf '%s\n' "$1" | sed -nE 's#^([a-zA-Z+]+://)?([^@/]*@)?github\.com[:/]([^/]+/[^/]+)$#\3#p' \
+    | sed -E 's#/+$##; s#\.git$##'
 }
 
 ra_first_error() { # $1 = command output -> the line that says what broke, trimmed
@@ -38,6 +20,14 @@ ra_first_error() { # $1 = command output -> the line that says what broke, trimm
   printf '%s\n' "${line:0:140}"
 }
 
+ra_git() { # $1 = root, rest = git args; on failure prints "FAILED: git <cmd>: <error>" and returns 1
+  local root="$1" out
+  shift
+  out="$(git -C "$root" "$@" 2>&1)" && return 0
+  echo "FAILED: git $1: $(ra_first_error "$out")"
+  return 1
+}
+
 ra_newer() { # $1 = hooks-v* tag; true when the remote lists it above $RA_TAG (newest first)
   local t
   while IFS= read -r t; do
@@ -47,86 +37,108 @@ ra_newer() { # $1 = hooks-v* tag; true when the remote lists it above $RA_TAG (n
   return 1
 }
 
-ra_push_action() { # $1 = root; RA_REMOTE/RA_BR set; sets RA_ACT and RA_GHSLUG
-  local url slug n
-  url="$(git -C "$1" config --get "remote.$RA_REMOTE.url" 2>/dev/null || true)"
-  slug="$(ra_slug "$url")"
-  case "$slug" in github.com/*/*) RA_GHSLUG="${slug#github.com/}" ;; esac
-  if [[ -z "$RA_GHSLUG" || "$RA_GH" != 1 ]]; then RA_ACT="push (may become PR)"; return 0; fi
-  # classic protection or a ruleset that demands a PR; a ruleset is not visible in /protection
-  if gh api "repos/$RA_GHSLUG/branches/$RA_BR/protection" --silent >/dev/null 2>&1; then
-    RA_ACT="PR (protected)"; return 0
+ra_walk() { # $1 = dir, $2 = levels left; prints repo roots (a .git DIR; worktrees are skipped)
+  local d="$1" left="$2" c tracked=""
+  [[ -f "$d/.git" ]] && return 0
+  if [[ -d "$d/.git" ]]; then
+    printf '%s\n' "$d"
+    # a work tree's tracked folders hold no repos; untracked ones may (a workspace's sub-repos)
+    tracked="$(git -C "$d" ls-tree --name-only HEAD 2>/dev/null || true)"
   fi
-  n="$(gh api "repos/$RA_GHSLUG/rules/branches/$RA_BR" \
-       --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null || true)"
-  if [[ "${n:-0}" =~ ^[1-9] ]]; then RA_ACT="PR (protected)"; else RA_ACT="commit+push"; fi
+  [[ "$left" -gt 0 ]] || return 0
+  for c in "$d"/*/; do
+    c="${c%/}"
+    [[ -d "$c" && ! -L "$c" ]] || continue
+    case "${c##*/}" in node_modules|_archive_|[Aa]rchived|ARCHIVED) continue ;; esac
+    [[ -n "$tracked" ]] && grep -qxF -- "${c##*/}" <<<"$tracked" && continue
+    ra_walk "$c" $((left - 1))
+  done
 }
 
-ra_classify() { # $1 = root; sets RA_PIN RA_MOVE RA_TRACK RA_BR RA_REMOTE RA_UPBR RA_ACT; 1 = not wired
-  local root="$1" cfgs f cur pins="" move="" tracked="" gitdir up ahead
-  RA_PIN=""; RA_MOVE=""; RA_TRACK=""; RA_BR=""; RA_REMOTE=""; RA_UPBR=""; RA_ACT=""; RA_GHSLUG=""
-  cfgs="$(lefthook_cfg_files "$root")" || return 1
-  for f in $cfgs; do
+ra_pins() { # $1 = root, $2 = config files -> distinct pins joined by +
+  local f cur pins=""
+  for f in $2; do
+    cur="$(cfg_pinned_ref "$1/$f")"
+    case "+$pins+" in *"+$cur+"*) ;; *) pins="${pins:+$pins+}$cur" ;; esac
+  done
+  printf '%s\n' "$pins"
+}
+
+ra_push_action() { # $1 = github owner/repo or empty, $2 = branch -> the plan's push action
+  local n
+  if [[ -z "$1" || "$RA_GH" != 1 ]]; then echo "push (may become PR)"; return 0; fi
+  # classic protection or a ruleset that demands a PR; a ruleset is not visible in /protection
+  if gh api "repos/$1/branches/$2/protection" --silent >/dev/null 2>&1; then echo "PR (protected)"; return 0; fi
+  n="$(gh api "repos/$1/rules/branches/$2" \
+       --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null || true)"
+  if [[ "${n:-0}" =~ ^[1-9] ]]; then echo "PR (protected)"; else echo "commit+push"; fi
+}
+
+ra_classify() { # $1 = root, $2 = config files -> one record: move track br remote upbr slug act
+  local root="$1" f cur move="" track="" skips="" gitdir br="" up remote="" upbr="" slug="" ahead act
+  for f in $2; do
     cur="$(cfg_pinned_ref "$root/$f")"
-    case " $pins " in *" $cur "*) ;; *) pins="${pins:+$pins }$cur" ;; esac
     [[ "$cur" == "$RA_TAG" ]] && continue
-    if [[ "$cur" == "(default)" || -z "$cur" ]]; then
-      RA_ACT="skip: no ref: line in $f"
-    elif [[ "$cur" == hooks-v* ]] && ! hooks_tag_exists "$cur"; then
-      RA_ACT="skip: $cur not in the tag list"
-    elif [[ "$cur" == hooks-v* ]] && ra_newer "$cur"; then
-      RA_ACT="skip: pinned newer ($cur)"
+    if [[ "$cur" == "(default)" || -z "$cur" ]]; then skips="${skips:+$skips; }no ref: line in $f"
+    elif pin_off_tag_list "$cur"; then skips="${skips:+$skips; }$cur in $f is not in the tag list"
+    elif [[ "$cur" == hooks-v* ]] && ra_newer "$cur"; then skips="${skips:+$skips; }$f pinned newer ($cur)"
     fi
     move="${move:+$move }$f"
-    git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && tracked="${tracked:+$tracked }$f"
+    git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && track="${track:+$track }$f"
   done
-  RA_PIN="${pins// /+}"
-  [[ -z "$RA_ACT" ]] || return 0
-  [[ -n "$move" ]] || { RA_ACT="already pinned"; return 0; }
-  RA_MOVE="$move"; RA_TRACK="$tracked"
-  [[ -n "$tracked" ]] || { RA_ACT="untracked, local only"; return 0; }
-  git -C "$root" rev-parse -q --verify HEAD >/dev/null || { RA_ACT="skip: no commits"; return 0; }
-  # shellcheck disable=SC2086  # $tracked is a list of plain config basenames
-  git -C "$root" diff --quiet HEAD -- $tracked 2>/dev/null || { RA_ACT="skip: dirty"; return 0; }
-  gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
+  ra_rec() { printf '%s\n' "$move$RA_US$track$RA_US$br$RA_US$remote$RA_US$upbr$RA_US$slug$RA_US$1"; }
+  [[ -z "$skips" ]] || { ra_rec "skip: $skips"; return 0; }
+  [[ -n "$move" ]] || { ra_rec "already pinned"; return 0; }
+  [[ -n "$track" ]] || { ra_rec "untracked, local only"; return 0; }
+  git -C "$root" rev-parse -q --verify HEAD >/dev/null || { ra_rec "skip: no commits"; return 0; }
+  # shellcheck disable=SC2086  # $track is a list of plain config basenames
+  git -C "$root" diff --quiet HEAD -- $track 2>/dev/null || { ra_rec "skip: dirty"; return 0; }
+  gitdir="$root/.git"
   if [[ -e "$gitdir/MERGE_HEAD" || -e "$gitdir/CHERRY_PICK_HEAD" \
         || -d "$gitdir/rebase-merge" || -d "$gitdir/rebase-apply" ]]; then
-    RA_ACT="skip: merge or rebase in progress"; return 0
+    ra_rec "skip: merge or rebase in progress"; return 0
   fi
-  RA_BR="$(git -C "$root" symbolic-ref -q --short HEAD)" || { RA_ACT="skip: detached HEAD"; return 0; }
-  case "$RA_BR" in main|master) ;; *) RA_ACT="commit on $RA_BR"; return 0 ;; esac
+  br="$(git -C "$root" symbolic-ref -q --short HEAD)" || { ra_rec "skip: detached HEAD"; return 0; }
+  case "$br" in main|master) ;; *) ra_rec "commit on $br"; return 0 ;; esac
   up="$(git -C "$root" rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" \
-    || { RA_ACT="commit only (no upstream)"; return 0; }
-  RA_REMOTE="$(git -C "$root" config --get "branch.$RA_BR.remote" || echo "${up%%/*}")"
-  RA_UPBR="${up#"$RA_REMOTE"/}"
+    || { ra_rec "commit only (no upstream)"; return 0; }
+  remote="$(git -C "$root" config --get "branch.$br.remote" || echo "${up%%/*}")"
+  upbr="${up#"$remote"/}"
   ahead="$(git -C "$root" rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)"
   # pushing now would publish those commits too
-  [[ "$ahead" == 0 ]] || { RA_ACT="skip: $RA_BR ahead of $up by $ahead"; return 0; }
-  git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR" \
-    && { RA_ACT="skip: branch $RA_PRBR exists"; return 0; }
-  ra_push_action "$root"
+  [[ "$ahead" == 0 ]] || { ra_rec "skip: $br ahead of $up by $ahead"; return 0; }
+  slug="$(ra_gh_slug "$(git -C "$root" config --get "remote.$remote.url" 2>/dev/null || true)")"
+  act="$(ra_push_action "$slug" "$br")"
+  # an earlier attempt left its branch: a second PR would collide with it
+  if [[ "$act" == "PR (protected)" ]] && git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then
+    act="skip: branch $RA_PRBR exists (earlier attempt)"
+  fi
+  ra_rec "$act"
 }
 
-ra_commit() { # $1 = root; commits RA_TRACK with hooks on; a failure restores the files
+ra_restore() { # $1 = root, $2 = tracked files: back to HEAD (they had no other edits)
+  # shellcheck disable=SC2086
+  git -C "$1" checkout -q HEAD -- $2 2>/dev/null || true
+}
+
+ra_commit() { # $1 = root, $2 = tracked files; hooks on; a failure restores the files
   local out
   # shellcheck disable=SC2086
-  if ! out="$(git -C "$1" commit -q -m "chore: pin hooks to $RA_TAG" -- $RA_TRACK 2>&1)"; then
-    # shellcheck disable=SC2086
-    git -C "$1" checkout -q HEAD -- $RA_TRACK 2>/dev/null || true
+  if ! out="$(git -C "$1" commit -q -m "chore: pin hooks to $RA_TAG" -- $2 2>&1)"; then
+    ra_restore "$1" "$2"
     echo "commit FAILED: $(ra_first_error "$out")"
     return 1
   fi
 }
 
-ra_open_pr() { # $1 = root; the pin commit is on $RA_PRBR; pushes it and opens the PR
-  local root="$1" out url
-  if ! out="$(git -C "$root" push -q -u "$RA_REMOTE" "$RA_PRBR" 2>&1)"; then
+ra_open_pr() { # $1 = root, $2 = remote, $3 = base branch, $4 = github owner/repo; the commit is on $RA_PRBR
+  local out url
+  if ! out="$(git -C "$1" push -q -u "$2" "$RA_PRBR" 2>&1)"; then
     echo "PR FAILED: $(ra_first_error "$out") (commit kept on $RA_PRBR)"; return 1
   fi
-  if [[ -z "$RA_GHSLUG" ]]; then echo "pushed $RA_PRBR; open the PR by hand (not a GitHub remote)"; return 0; fi
+  if [[ -z "$4" ]]; then echo "pushed $RA_PRBR; open the PR by hand (not a GitHub remote)"; return 0; fi
   if [[ "$RA_GH" != 1 ]]; then echo "pushed $RA_PRBR; open the PR by hand (gh not authenticated)"; return 0; fi
-  if url="$(gh pr create -R "$RA_GHSLUG" --head "$RA_PRBR" --base "$RA_BR" \
-       --title "chore: pin hooks to $RA_TAG" \
+  if url="$(gh pr create -R "$4" --head "$RA_PRBR" --base "$3" --title "chore: pin hooks to $RA_TAG" \
        --body "Moves the central hooks pin to $RA_TAG (flowkit upgrade --repin --all)." 2>&1)"; then
     echo "PR $(printf '%s\n' "$url" | grep -m1 -oE 'https://[^ ]+' || echo "$url")"
   else
@@ -134,45 +146,50 @@ ra_open_pr() { # $1 = root; the pin commit is on $RA_PRBR; pushes it and opens t
   fi
 }
 
-ra_apply() { # $1 = root, RA_* from ra_classify -> prints one outcome
-  local root="$1" f out rc=0
-  for f in $RA_MOVE; do
+ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (last), 1 on failure
+  local root="$1" move="$2" track="$3" br="$4" remote="$5" upbr="$6" slug="$7" act="$8" f out rc=0
+  for f in $move; do
     if ! set_pinned_ref "$root/$f" "$RA_TAG" || [[ "$(cfg_pinned_ref "$root/$f")" != "$RA_TAG" ]]; then
       echo "FAILED: the ref: line in $f did not move"; return 1
     fi
   done
   if command -v lefthook >/dev/null 2>&1; then refresh_remotes_cache "$root" >/dev/null || true; fi
-  case "$RA_ACT" in
+  case "$act" in
     untracked*) echo "repinned, untracked (no commit)" ;;
-    "commit on "*) ra_commit "$root" && echo "committed on $RA_BR (not pushed)" ;;
-    "commit only"*) ra_commit "$root" && echo "committed on $RA_BR (no upstream, not pushed)" ;;
+    "commit on "*) ra_commit "$root" "$track" || return 1; echo "committed on $br (not pushed)" ;;
+    "commit only"*) ra_commit "$root" "$track" || return 1; echo "committed on $br (no upstream, not pushed)" ;;
     "PR (protected)")
-      git -C "$root" switch -q -c "$RA_PRBR" || { echo "FAILED: could not create $RA_PRBR"; return 1; }
-      if ra_commit "$root"; then
-        ra_open_pr "$root" || rc=1
-        git -C "$root" switch -q "$RA_BR"
-      else
-        git -C "$root" switch -q "$RA_BR"; git -C "$root" branch -q -D "$RA_PRBR"; rc=1
+      ra_git "$root" switch -q -c "$RA_PRBR" || { ra_restore "$root" "$track"; return 1; }
+      if ! ra_commit "$root" "$track"; then
+        ra_git "$root" switch -q "$br" && ra_git "$root" branch -q -D "$RA_PRBR"
+        return 1
       fi
+      ra_open_pr "$root" "$remote" "$br" "$slug" || rc=1
+      ra_git "$root" switch -q "$br" || return 1
       return "$rc" ;;
     *)
-      ra_commit "$root" || return 1
-      if out="$(git -C "$root" push -q "$RA_REMOTE" "HEAD:$RA_UPBR" 2>&1)"; then
-        echo "pushed to $RA_BR"
-      else
-        # main stays as it was: the commit moves to its own branch and goes up as a PR
-        git -C "$root" branch -q "$RA_PRBR" && git -C "$root" reset -q --keep HEAD~1
-        ra_open_pr "$root"
-      fi ;;
+      ra_commit "$root" "$track" || return 1
+      if out="$(git -C "$root" push -q "$remote" "HEAD:$upbr" 2>&1)"; then echo "pushed to $br"; return 0; fi
+      # main goes back to where it was; the commit waits on its own branch
+      ra_git "$root" branch -q "$RA_PRBR" || return 1
+      ra_git "$root" reset -q --keep HEAD~1 || return 1
+      if ! printf '%s\n' "$out" | grep -qE '\[remote rejected\]|\[rejected\]|protected branch|GH006'; then
+        # our own pre-push hook failed: pushing the branch would run it again
+        echo "PR FAILED: $(ra_first_error "$out") (commit kept on $RA_PRBR)"; return 1
+      fi
+      ra_open_pr "$root" "$remote" "$br" "$slug" ;;
   esac
 }
 
-ra_outcome_kind() { # outcome line -> summary bucket
+ra_bucket() { # a plan action or an apply outcome -> its summary bucket
   case "$1" in
+    skip:*) echo "skipped" ;;
+    "commit on "*) echo "commit on a branch" ;;
+    untracked*) echo "untracked (local only)" ;;
     "pushed to"*) echo "pushed" ;;
-    "PR FAILED"*|*FAILED*) echo "failed" ;;
-    "PR "*) echo "PR opened" ;;
-    "pushed "*) echo "pushed, PR by hand" ;;
+    *FAILED*) echo "failed" ;;
+    "PR http"*) echo "PR opened" ;;
+    "pushed "*) echo "pushed (PR by hand)" ;;
     committed*) echo "committed (not pushed)" ;;
     repinned*) echo "repinned (local only)" ;;
     *) echo "$1" ;;
@@ -184,32 +201,31 @@ ra_count() { # newline list on stdin -> "n label, n label"
 }
 
 run_repin_all() {
-  local root rel d self now cutoff ct date i n=0 out line rc=0 fails="" prs="" kinds=""
-  local -a P=() REL=() PIN=() DATE=() ACT=() MOVE=() TRACK=() BR=() REMOTE=() UPBR=() SLUG=()
-  local inactive="" notwired="" skipped=""
+  local root rel d self key cfgs now cutoff ct date line out n=0 rc=0
+  local plan="" inactive="" notwired="" skipped="" kinds="" fails="" prs=""
+  local move track br remote upbr slug act i tmpd
   root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
-  if [[ -n "$REPIN_ACTIVE" && ! "$REPIN_ACTIVE" =~ ^[0-9]+$ ]]; then die "--active needs a number of days"; fi
   load_hooks_tags
   RA_TAG="${REPIN_TAG:-$HOOKS_LATEST}"
   [[ -n "$RA_TAG" ]] || die "no hooks-v* tag published yet -- nothing to pin to"
   hooks_tag_exists "$RA_TAG" || die "$RA_TAG is not a published hooks-v* tag (latest: ${HOOKS_LATEST:-none})"
-  RA_PRBR="chore/pin-hooks-$RA_TAG"
+  RA_PRBR="chore/pin-$RA_TAG"
   RA_GH=0
   command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && RA_GH=1
-  self="$(cd "$REPO_DIR" && pwd -P)"
+  self="$(cd "$REPO_DIR" && pwd -P)"; key="$(remote_key)"
   now="$(date +%s)"; cutoff=0
   [[ -z "$REPIN_ACTIVE" ]] || cutoff=$((now - REPIN_ACTIVE * 86400))
+  tmpd="$(mktemp -d)"
   # reads only while planning: no optional index refresh behind a dry run
   export GIT_OPTIONAL_LOCKS=0
 
   while IFS= read -r d; do
-    d="$(dirname "$d")"
     rel="${d#"$root"/}"; [[ "$d" == "$root" ]] && rel="."
     if [[ "$(cd "$d" && pwd -P)" == "$self" ]] \
-       || [[ "$(ra_slug "$(git -C "$d" config --get remote.origin.url 2>/dev/null || true)")" == "$(ra_slug "$REMOTE_URL")" ]]; then
+       || [[ "$(url_norm "$(git -C "$d" config --get remote.origin.url 2>/dev/null || true)")" == "$key" ]]; then
       skipped="${skipped}${rel}"$'\n'; continue
     fi
-    if ! ra_classify "$d"; then
+    if ! cfgs="$(lefthook_cfg_files "$d")"; then
       if [[ -f "$d/lefthook.yml" || -f "$d/lefthook-local.yml" ]]; then
         notwired="${notwired}${rel}"$'\t'"lefthook config without our remote"$'\n'
       else
@@ -221,21 +237,24 @@ run_repin_all() {
     ct="${line%% *}"; date="${line#* }"
     [[ -n "$line" ]] || { ct=0; date="-"; }
     if [[ "$ct" -lt "$cutoff" ]]; then
-      inactive="${inactive}${rel}"$'\t'"$RA_PIN"$'\t'"$date"$'\n'; continue
+      inactive="${inactive}${rel}"$'\t'"$(ra_pins "$d" "$cfgs")"$'\t'"$date"$'\n'; continue
     fi
-    P[n]="$d"; REL[n]="$rel"; PIN[n]="$RA_PIN"; DATE[n]="$date"; ACT[n]="$RA_ACT"
-    MOVE[n]="$RA_MOVE"; TRACK[n]="$RA_TRACK"; BR[n]="$RA_BR"; REMOTE[n]="$RA_REMOTE"
-    UPBR[n]="$RA_UPBR"; SLUG[n]="$RA_GHSLUG"
+    # gh api round trips dominate: classify 8 repos at a time, each into its own file
+    ( printf '%s\n' "${rel}${RA_US}${d}${RA_US}$(ra_pins "$d" "$cfgs")${RA_US}${date}${RA_US}$(ra_classify "$d" "$cfgs")" \
+        > "$tmpd/$n" ) &
     n=$((n + 1))
-  done < <(find "$root" -maxdepth 4 \( -name node_modules -o -name _archive_ -o -iname archived \) -prune \
-             -o -name .git -prune -print 2>/dev/null | LC_ALL=C sort)
+    [[ $((n % 8)) != 0 ]] || wait
+  done < <(ra_walk "$root" 3 | LC_ALL=C sort)
+  wait
+  for ((i = 0; i < n; i++)); do plan="${plan}$(cat "$tmpd/$i")"$'\n'; done
+  rm -rf "$tmpd"
 
   echo "-- repin plan: $n wired repo(s) under $root -> $RA_TAG$([[ "$REPIN_APPLY" == 1 ]] || echo " (dry run, nothing changes; --apply executes)")"
   if [[ "$n" -gt 0 ]]; then
     { printf 'repo\twired\tpin\tlast commit\taction\n'
-      for ((i = 0; i < n; i++)); do
-        printf '%s\tyes\t%s\t%s\t%s\n' "${REL[i]}" "${PIN[i]}" "${DATE[i]}" "${ACT[i]}"
-      done; } | fk_table "  "
+      while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act; do
+        printf '%s\tyes\t%s\t%s\t%s\n' "$rel" "$line" "$date" "$act"
+      done <<<"${plan%$'\n'}"; } | fk_table "  "
   fi
   if [[ -n "$inactive" ]]; then
     echo ""
@@ -248,39 +267,36 @@ run_repin_all() {
     printf '%s' "$notwired" | fk_table "  "
   fi
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
+  local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}${notwired:+; $(printf '%s' "$notwired" | grep -c .) not wired}"
 
   echo ""
   if [[ "$REPIN_APPLY" != 1 ]]; then
-    for ((i = 0; i < n; i++)); do
-      case "${ACT[i]}" in "commit on "*) kinds="${kinds}commit on a branch"$'\n' ;; skip:*) kinds="${kinds}skip"$'\n' ;;
-        untracked*) kinds="${kinds}untracked (local only)"$'\n' ;;
-        *) kinds="${kinds}${ACT[i]}"$'\n' ;; esac
-    done
-    echo "-- summary: $(printf '%s' "$kinds" | ra_count)${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive}${notwired:+; $(printf '%s' "$notwired" | grep -c .) not wired}"
+    while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act; do
+      [[ -n "$rel" ]] && kinds="${kinds}$(ra_bucket "$act")"$'\n'
+    done <<<"${plan%$'\n'}"
+    echo "-- summary: $(printf '%s' "$kinds" | ra_count)$tail_counts"
     echo "-- dry run: nothing changed. Re-run with --apply to execute."
     exit 0
   fi
 
   unset GIT_OPTIONAL_LOCKS
   echo "-- applying"
-  for ((i = 0; i < n; i++)); do
-    case "${ACT[i]}" in
-      "already pinned") kinds="${kinds}already pinned"$'\n'; continue ;;
-      skip:*) kinds="${kinds}skipped"$'\n'; continue ;;
-    esac
-    RA_ACT="${ACT[i]}"; RA_MOVE="${MOVE[i]}"; RA_TRACK="${TRACK[i]}"; RA_BR="${BR[i]}"
-    RA_REMOTE="${REMOTE[i]}"; RA_UPBR="${UPBR[i]}"; RA_GHSLUG="${SLUG[i]}"
-    out="$(ra_apply "${P[i]}" 2>&1 | tail -1 || true)"
-    echo "  ${REL[i]}: $out"
-    kinds="${kinds}$(ra_outcome_kind "$out")"$'\n'
-    case "$out" in
-      *FAILED*) fails="${fails}  ${REL[i]}: $out"$'\n'; rc=1 ;;
-      "PR "*) prs="${prs}  ${REL[i]}: ${out#PR }"$'\n' ;;
-    esac
-  done
+  while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act <&3; do
+    [[ -n "$rel" ]] || continue
+    case "$act" in "already pinned"|skip:*) kinds="${kinds}$(ra_bucket "$act")"$'\n'; continue ;; esac
+    if out="$(ra_ship_pin "$d" "$move" "$track" "$br" "$remote" "$upbr" "$slug" "$act" 2>&1 </dev/null)"; then
+      out="${out##*$'\n'}"
+    else
+      out="${out##*$'\n'}"; [[ "$out" == *FAILED* ]] || out="FAILED: $out"
+      fails="${fails}  $rel: $out"$'\n'; rc=1
+    fi
+    echo "  $rel: $out"
+    kinds="${kinds}$(ra_bucket "$out")"$'\n'
+    case "$out" in "PR http"*) prs="${prs}  $rel: ${out#PR }"$'\n' ;; esac
+  done 3<<<"${plan%$'\n'}"
   echo ""
-  echo "-- summary: $(printf '%s' "$kinds" | ra_count)${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}${notwired:+; $(printf '%s' "$notwired" | grep -c .) not wired}"
+  echo "-- summary: $(printf '%s' "$kinds" | ra_count)$tail_counts"
   [[ -z "$prs" ]] || { echo "-- PRs opened:"; printf '%s' "$prs"; }
-  [[ -z "$fails" ]] || { echo "-- failures (the original branch is untouched; fix the repo, then re-run):"; printf '%s' "$fails"; }
+  [[ -z "$fails" ]] || { echo "-- failures (main left as it was unless the line says otherwise; fix the repo, then re-run):"; printf '%s' "$fails"; }
   exit "$rc"
 }

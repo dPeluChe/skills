@@ -326,7 +326,7 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
     echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
   elif [[ "$cur" == "$latest" ]]; then
     echo "ok $name: hooks pinned to $latest (latest)"
-  elif [[ "$cur" == hooks-v* ]] && ! hooks_tag_exists "$cur"; then
+  elif pin_off_tag_list "$cur"; then
     # never repin downward on a tag list that does not know the current pin
     echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
     UPGRADE_PENDING=1
@@ -340,6 +340,27 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
   else
     echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
     UPGRADE_PENDING=1
+  fi
+}
+
+refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
+  local root="$1" name gitdir
+  name="$(basename "$root")"
+  gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
+  # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
+  # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin
+  # a LOCAL hooksPath first, but never over a hooksPath the project set itself.
+  if local_tracked_hookspath "$root" >/dev/null; then
+    # versioned hooks dir: install --force would rewrite tracked files
+    echo "-- $name: tracked core.hooksPath -- remotes not refreshed here; run: flowkit hooks"
+  elif { [[ -n "$(git -C "$root" config --local --get core.hooksPath 2>/dev/null)" ]] \
+         || [[ -z "$(git config --global --get core.hooksPath 2>/dev/null)" ]] \
+         || git -C "$root" config core.hooksPath "$gitdir/hooks"; } \
+       && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
+    echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
+  else
+    echo "x $name: lefthook install failed -- remotes NOT refreshed"
+    return 1
   fi
 }
 

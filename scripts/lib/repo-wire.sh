@@ -39,13 +39,19 @@ hooks_tag_exists() { # $1 = tag
   printf '%s\n' "$HOOKS_TAGS" | grep -qxF -- "$1"
 }
 
+pin_off_tag_list() { # $1 = pin; a hooks-v* tag the tag list does not know is never moved
+  [[ "$1" == hooks-v* ]] && ! hooks_tag_exists "$1"
+}
+
 # One definition of "our remotes item": git_url equal to $REMOTE_URL once a
 # trailing / or .git is dropped on both sides.
 FK_AWK_NORM='function norm(u) { sub(/\/+$/, "", u); sub(/\.git$/, "", u); sub(/\/+$/, "", u); return u }'
 
-remote_key() { # $REMOTE_URL normalized; a substring of any spelling of it
-  printf '%s\n' "$REMOTE_URL" | awk "$FK_AWK_NORM"' { print norm($0) }'
+url_norm() { # $1 = git url without a trailing / or .git
+  printf '%s\n' "$1" | awk "$FK_AWK_NORM"' { print norm($0) }'
 }
+
+remote_key() { url_norm "$REMOTE_URL"; } # a substring of any spelling of our remote
 
 pinned_ref_awk() { # $1 = get|set, $2 = config file, $3 = new ref (set)
   awk -v mode="$1" -v url="$REMOTE_URL" -v ref="${3:-}" "$FK_AWK_NORM"'
