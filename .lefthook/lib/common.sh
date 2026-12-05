@@ -69,6 +69,26 @@ fk_config_get() { # $1 = key [$2 = dir]
   fk_config_block "${2:-.}" | fk_yaml_get "$1"
 }
 
+fk_install_cmd() { # $1 = repo dir; the node install for its lockfile, nothing without package.json
+  # the one lockfile table: the deps hint and the CI setup (scripts/lib/ci.sh) both read it
+  if [ -f "$1/pnpm-lock.yaml" ]; then echo "pnpm install --frozen-lockfile"
+  elif [ -f "$1/yarn.lock" ] && [ -f "$1/.yarnrc.yml" ]; then echo "yarn install --immutable"
+  elif [ -f "$1/yarn.lock" ]; then echo "yarn install --frozen-lockfile"
+  elif [ -f "$1/bun.lock" ] || [ -f "$1/bun.lockb" ]; then echo "bun install"
+  elif [ -f "$1/package-lock.json" ]; then echo "npm ci"
+  elif [ -f "$1/package.json" ]; then echo "npm install"
+  fi
+}
+
+fk_deps_hint() { # $1 = repo root, $2 = exit code, $3 = command output file, $4 = next step
+  # A tool missing because node deps were never installed reads like a code failure.
+  if [ "$2" != 127 ]; then
+    grep -qiE 'command not found|to get access to the typescript compiler' "$3" 2>/dev/null || return 1
+  fi
+  [ -f "$1/package.json" ] && [ ! -d "$1/node_modules" ] && [ ! -f "$1/.pnp.cjs" ] || return 1
+  fk_warn "dependencies not installed (package.json, no node_modules): run \`$(fk_install_cmd "$1")\`, then $4"
+}
+
 fk_gitleaks_central() {
   [ -f "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml" ] && echo "$FK_CENTRAL_ROOT/hooks/.gitleaks.toml"
   return 0

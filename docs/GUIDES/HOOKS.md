@@ -207,8 +207,9 @@ repo accepts changes:
 | On `main`, protected | Commit on a `chore/pin-hooks-<tag>` branch, push it, open a PR |
 
 The commit and push run that repo's own hooks, so a repo whose hooks fail blocks its own pin
-until it is fixed (most often `command not found` from a missing `npm ci`). Keep the commit on
-its branch, fix the repo, push again.
+until it is fixed (most often `command not found` from a missing `npm ci`; from `hooks-v0.2.0`
+the pre-push gate says so and names the install command for the lockfile it finds). Keep the
+commit on its branch, install or fix, push again.
 
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many
@@ -217,6 +218,10 @@ never pulls for you; when behind it suggests `git pull && make install`. Run fro
 **wired** repo, it additionally reports that repo's hooks pin against the latest `hooks-v*`
 tag (`--repin` moves it, see above) and runs `lefthook install` there to refresh the remotes
 cache ("remotes refreshed") so a new pin lands now instead of after the 24h refetch window.
+
+lefthook does not install hooks on its own during a commit (`no_auto_install`, from
+`hooks-v0.2.0`), so a hook type that a newer config adds arrives with `flowkit hooks` or
+`flowkit upgrade --repin`, and `flowkit hooks --verify` reports one whose stub is missing.
 
 Four layers, increasing cost:
 

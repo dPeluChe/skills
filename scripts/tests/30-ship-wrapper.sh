@@ -91,6 +91,56 @@ EOF
   else
     nope "pre-quoted push_files must parse positionally without noise (see $TMP/err.log)"
   fi
+  # deps never installed: a 127 from the typecheck names the install command from
+  # the lockfile, and the push still fails (a missing tool is not a pass)
+  make_fixture "$TMP/fix-nodeps" <<'CFG'
+## preship config
+
+```yaml
+typecheck: tsc --noEmit
+```
+CFG
+  echo '{}' > "$TMP/fix-nodeps/package.json"; echo '{}' > "$TMP/fix-nodeps/package-lock.json"
+  NODEPS_PATH="$(stub_missing tsc):$PATH"
+  if PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts"; then
+    nope "deps hint: a typecheck that exits 127 must still block the push"
+  elif grep -qF "dependencies not installed (package.json, no node_modules): run \`npm ci\`, then push again" "$TMP/err.log" \
+       && grep -q "pre-push FAILED" "$TMP/err.log"; then
+    ok "deps hint: tsc 127 + package-lock.json, no node_modules -> 'run npm ci' and exit 1"
+  else
+    nope "deps hint: install line missing (see $TMP/err.log)"
+  fi
+  rm "$TMP/fix-nodeps/package-lock.json"; : > "$TMP/fix-nodeps/pnpm-lock.yaml"
+  PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts" || true
+  if grep -qF "run \`pnpm install --frozen-lockfile\`" "$TMP/err.log"; then
+    ok "deps hint: pnpm-lock.yaml picks pnpm install --frozen-lockfile"
+  else
+    nope "deps hint: pnpm lockfile not mapped (see $TMP/err.log)"
+  fi
+  mkdir "$TMP/fix-nodeps/node_modules"
+  if ! PATH="$NODEPS_PATH" run_wrapper "$TMP/fix-nodeps" "src/app.ts" \
+     && ! grep -q "dependencies not installed" "$TMP/err.log"; then
+    ok "deps hint: node_modules present -> no install hint, still exit 1"
+  else
+    nope "deps hint: wrong hint or exit with node_modules present (see $TMP/err.log)"
+  fi
+
+  # one lockfile table (fk_install_cmd) for the hint and the CI setup; Berry is --immutable
+  INST="$TMP/fix-install"; mkdir -p "$INST"; echo '{}' > "$INST/package.json"; : > "$INST/yarn.lock"
+  inst_classic="$(sh -c '. "$1/common.sh"; fk_install_cmd "$2"' _ "$HOOKS/lib" "$INST")"
+  # shellcheck disable=SC1091  # both libs are shellchecked as their own input
+  ci_cmd_of() { ( . "$HOOKS/lib/common.sh"; . "$REPO_DIR/scripts/lib/ci.sh"; ci_setup_cmd "$1" ); }
+  ci_classic="$(ci_cmd_of "$INST")"
+  : > "$INST/.yarnrc.yml"
+  inst_berry="$(sh -c '. "$1/common.sh"; fk_install_cmd "$2"' _ "$HOOKS/lib" "$INST")"
+  ci_berry="$(ci_cmd_of "$INST")"
+  if [[ "$inst_classic" == "yarn install --frozen-lockfile" && "$inst_berry" == "yarn install --immutable" \
+        && "$ci_classic" == "corepack enable && yarn install --frozen-lockfile" \
+        && "$ci_berry" == "corepack enable && yarn install --immutable" ]]; then
+    ok "install table: yarn classic --frozen-lockfile, Berry (.yarnrc.yml) --immutable, CI setup reads the same table"
+  else
+    nope "install table: got '$inst_classic' / '$inst_berry' / CI '$ci_classic' / '$ci_berry'"
+  fi
 fi
 
 # ── gitleaks config sanity (only when gitleaks is available) ────────────────

@@ -18,6 +18,19 @@ print(len(hook.get("jobs") or []) + len(hook.get("commands") or {}))
 ' "$2" 2>/dev/null || echo 0
 }
 
+lefthook_hook_types() { # $1 = target repo; git hooks the MERGED config declares, one per line
+  ( cd "$1" && lefthook dump -f json 2>/dev/null ) | python3 -c '
+import json, sys
+try:
+    cfg = json.load(sys.stdin)
+except Exception:
+    raise SystemExit
+for k, v in cfg.items():
+    if isinstance(v, dict) and (v.get("jobs") or v.get("commands") or v.get("scripts")):
+        print(k)
+' 2>/dev/null
+}
+
 gitleaks_allowlist_paths() { # $1 = target; prints the path patterns the central pass never scans.
   # The allowlist is by FILE TYPE, not by whether a value is an example: a real key
   # in an allowlisted path commits clean, so verify says it out loud.
@@ -112,8 +125,8 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
 }
 
 hookspath_pin_stale() { # $1 = target. 0 when wired before the local hooksPath pin existed (global hooksPath, no local pin).
-  # Without the pin lefthook retries its sync every run and reprints the hooksPath
-  # warning; hooks still run, so this warns, never fails. Fix: flowkit hooks.
+  # Without the pin, a pin older than hooks-v0.2.0 (no no_auto_install) retries its
+  # sync every run and reprints the hooksPath box; hooks still run, so this warns.
   local gp
   gp="$(git config --global core.hooksPath 2>/dev/null || true)"
   [[ -n "$gp" ]] || return 1
@@ -192,6 +205,20 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
       rc=1
     fi
   done
+  # lefthook no longer installs on run (no_auto_install): a hook type the config
+  # gained after wiring has no stub until flowkit hooks / upgrade --repin
+  if [[ -n "$cfg" ]] && command -v lefthook >/dev/null 2>&1; then
+    for hook in $(lefthook_hook_types "$target"); do
+      case "$hook" in pre-commit|pre-push|commit-msg) continue ;; esac
+      [[ -z "$(ship_hooks_skip_reason "$target" "$hook")" ]] || continue
+      if hook_invokes_lefthook "$target" "$hook"; then
+        echo "ok $hook: effective hooksPath invokes lefthook"
+      else
+        echo "x $hook: declared in the merged config but no lefthook stub in $ehp -- run: flowkit hooks (or flowkit upgrade --repin)"
+        rc=1
+      fi
+    done
+  fi
   # wiring can be perfect and the gate still INERT: the merged config must
   # resolve real jobs (field case: only lefthook-local.yml present -> 0 jobs)
   if [[ -n "$cfg" ]] && command -v lefthook >/dev/null 2>&1 \
@@ -277,8 +304,8 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
   # staleness, not failure: the wiring works, it is just the older convention and
   # it costs ~30 lines of lefthook noise on every git operation in this repo
   if hookspath_pin_stale "$target"; then
-    echo "! stale wiring: no local core.hooksPath pin, so lefthook retries its sync every run"
-    echo "  (that is the repeated 'core.hooksPath is set globally' block). Re-run: flowkit hooks"
+    echo "! stale wiring: no local core.hooksPath pin; on a hooks pin older than hooks-v0.2.0 lefthook"
+    echo "  retries its sync every run (the repeated 'core.hooksPath is set globally' block). Re-run: flowkit hooks"
   fi
   if [[ "$rc" -eq 0 ]]; then
     echo "-- verify: PASS (hooks active end-to-end)"

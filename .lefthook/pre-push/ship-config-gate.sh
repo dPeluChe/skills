@@ -33,11 +33,22 @@ if [ -z "$lint_cmd" ] && [ -z "$type_cmd" ]; then
 fi
 set +u  # user commands from the config may expand unset vars
 rc=0
+deps=0
+log="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || log=""
+trap 'rm -f "$log"' EXIT
+trap 'exit 130' INT TERM
 for key in lint typecheck; do
   if [ "$key" = lint ]; then cmd="$lint_cmd"; else cmd="$type_cmd"; fi
   if [ -n "$cmd" ]; then
     fk_warn "$key: $cmd"
-    ( cd "$root" && eval "$cmd" ) || rc=1
+    # everything streams (tee -a: a stderr redirected to a file is never truncated);
+    # the log keeps this key's last 200 lines for the deps check; rc rides fd 3
+    krc="$( { { ( cd "$root" && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
+      | tee -a /dev/stderr | tail -n 200 > "${log:-/dev/null}"; } 3>&1 )"
+    if [ "$krc" != 0 ]; then
+      rc=1
+      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "${log:-/dev/null}" "push again" && deps=1
+    fi
   else
     fk_warn "preship config has no $key: key -- $key skipped"
   fi
