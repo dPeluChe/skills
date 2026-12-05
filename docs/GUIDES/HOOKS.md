@@ -172,7 +172,8 @@ Promoting a hooks change:
 1. The PR that changes `hooks/` or `.lefthook/` merges to `main`. This repo's own
    `lefthook.yml` extends `hooks/lefthook-base.yml` from its working tree, so that PR already
    ran the changed hooks on its own commits.
-2. The owner tags the merge commit `hooks-vX.Y.Z` and pushes the tag. Nothing moves yet.
+2. The release that ships it tags the merge commit `hooks-vX.Y.Z` ([RELEASE.md](./RELEASE.md)).
+   Nothing moves yet.
 3. In each consumer repo, `flowkit upgrade` fetches the tags and reports the pin
    (`hooks pinned to hooks-v0.1.0, latest is hooks-v0.2.0`, exit 1). `flowkit upgrade --repin`
    rewrites only the `ref:` line of our remotes item, in
