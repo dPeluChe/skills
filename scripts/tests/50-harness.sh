@@ -292,6 +292,18 @@ print("yes" if ok else "no")
   else
     nope "--check: missing SessionStart entry should warn, not fail (see $TMP/out.log)"
   fi
+  # an older notice entry on matcher startup is a migration (was startup): still a warning
+  cp "$H_SETTINGS" "$TMP/harness-oldnotice.json"
+  python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d["hooks"]["SessionStart"][0]["matcher"]="startup";json.dump(d,open(p,"w"))' "$TMP/harness-oldnotice.json"
+  AGENTS_HOOKS_DIR="$HARNESS_TMP/hooks-harness" CLAUDE_SETTINGS_FILE="$TMP/harness-oldnotice.json" \
+    AGENTS_SKILLS_DIR="$TMP/h-agents" CLAUDE_SKILLS_DIR="$TMP/h-claude" \
+    FLOWKIT_BIN_DIR="$TMP/h-bin" bash "$REPO_DIR/scripts/install.sh" --check > "$TMP/out.log" 2>&1
+  if ! grep -q "^x harness" "$TMP/out.log" \
+     && grep -q "^! harness settings entry missing: .*session-notice.sh (was startup) -- run: flowkit harness" "$TMP/out.log"; then
+    ok "--check: a notice entry on the old startup matcher warns, not fails"
+  else
+    nope "--check: old startup notice entry should warn, not fail (see $TMP/out.log)"
+  fi
   # a missing guard still fails
   python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d["hooks"]["PreToolUse"]=[e for e in d["hooks"]["PreToolUse"] if e["matcher"]!="Bash"];json.dump(d,open(p,"w"))' "$TMP/harness-nonotice.json"
   if ! AGENTS_HOOKS_DIR="$HARNESS_TMP/hooks-harness" CLAUDE_SETTINGS_FILE="$TMP/harness-nonotice.json" \

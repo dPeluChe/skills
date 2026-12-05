@@ -290,7 +290,7 @@ check_harness() { # --check: validate link + settings entries once installed;
   while IFS= read -r line; do
     case "$line" in
       # the notice is a convenience: an install from before it warns, never fails
-      MISSING\ *session-notice.sh) notice_ok=0
+      MISSING\ *session-notice.sh*) notice_ok=0
         note "! harness settings entry missing: ${line#MISSING } -- run: flowkit harness" ;;
       MISSING\ *) guards_ok=0
         bad "harness settings entry missing: ${line#MISSING } -- run: flowkit harness" ;;
