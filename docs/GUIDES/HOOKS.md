@@ -219,6 +219,10 @@ never pulls for you; when behind it suggests `git pull && make install`. Run fro
 tag (`--repin` moves it, see above) and runs `lefthook install` there to refresh the remotes
 cache ("remotes refreshed") so a new pin lands now instead of after the 24h refetch window.
 
+lefthook does not install hooks on its own during a commit (`no_auto_install`, from
+`hooks-v0.2.0`), so a hook type that a newer config adds arrives with `flowkit hooks` or
+`flowkit upgrade --repin`, and `flowkit hooks --verify` reports one whose stub is missing.
+
 Four layers, increasing cost:
 
 | Layer | Budget | What runs |

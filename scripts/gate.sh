@@ -57,6 +57,8 @@ default_range() {
 }
 
 FAILED=0
+RUN_LOG="$(mktemp)"
+trap 'rm -f "$RUN_LOG"; [ -z "${GATE_TMP:-}" ] || rm -rf "$GATE_TMP"' EXIT
 report() { # $1 = ok|x|-, rest = message
   local mark="$1"; shift
   echo "$mark $*"
@@ -71,7 +73,7 @@ fi
 if [[ -n "$BASE_REV" ]]; then
   git rev-parse --verify --quiet "$BASE_REV^{commit}" >/dev/null \
     || { echo "x gate: --base $BASE_REV is not a commit in this clone (fetch-depth: 0?)" >&2; exit 2; }
-  GATE_TMP="$(mktemp -d)"; trap 'rm -rf "$GATE_TMP"' EXIT
+  GATE_TMP="$(mktemp -d)"  # removed by the EXIT trap above
   # a PR must not grandfather its own leak: baseline and ignore file from the base
   export FK_GITLEAKS_BASELINE="$GATE_TMP/baseline.json" FK_GITLEAKS_IGNORE="$GATE_TMP/ignore"
   mkdir -p "$FK_GITLEAKS_IGNORE"
@@ -94,22 +96,23 @@ else
   fi
 fi
 
-run_cmd() { # $1 = label, $2 = command
-  local out rc=0
-  out="$( (eval "$2") 2>&1 )" || rc=$?
+DEPS_HINTED=""
+run_cmd() { # $1 = label, $2 = command; keeps only the output's last 200 lines
+  local rc hint
+  (eval "$2") 2>&1 | tail -n 200 > "$RUN_LOG"
+  rc="${PIPESTATUS[0]}"
   if [[ "$rc" -eq 0 ]]; then
     report ok "$1: $2"
   else
-    printf '%s\n' "$out" | tail -15 | sed 's/^/    /'
+    tail -n 15 "$RUN_LOG" | sed 's/^/    /'
     if [[ -z "$DEPS_HINTED" ]] \
-       && fk_deps_hint "$ROOT" "$rc" <(printf '%s\n' "$out") "run the gate again" 2>&1 | sed 's/^\[hooks\] /    /' \
-       | grep .; then
+       && hint="$(fk_deps_hint "$ROOT" "$rc" "$RUN_LOG" "run the gate again" 2>&1)"; then
+      printf '    %s\n' "${hint#\[hooks\] }"
       DEPS_HINTED=1
     fi
     report x "$1: $2"
   fi
 }
-DEPS_HINTED=""
 
 CFG=""
 cfg() { printf '%s\n' "$CFG"; }

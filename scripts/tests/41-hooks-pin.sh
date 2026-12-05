@@ -138,6 +138,22 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     fi
   done
 
+  # no_auto_install: a hook type the config gains after wiring gets no stub on
+  # the next commit, so --verify must name it and re-wiring must install it
+  PIN_N="$TMP/pin-newhook"; make_repo "$PIN_N"
+  run_pin "$PIN_N" --repo "$PIN_N"
+  printf 'post-checkout:\n  jobs:\n    - name: hi\n      run: "true"\n' >> "$PIN_N/lefthook.yml"
+  run_pin "$PIN_N" --repo "$PIN_N" --verify || true
+  cp "$TMP/out.log" "$TMP/pin-newhook-v.log"
+  run_pin "$PIN_N" --repo "$PIN_N" || true
+  if grep -q "x post-checkout: declared in the merged config but no lefthook stub" "$TMP/pin-newhook-v.log" \
+     && grep -q "run: flowkit hooks (or flowkit upgrade --repin)" "$TMP/pin-newhook-v.log" \
+     && grep -q "ok post-checkout: effective hooksPath invokes lefthook" "$TMP/out.log"; then
+    ok "verify: a hook type added after wiring is flagged; flowkit hooks installs its stub"
+  else
+    nope "verify: new hook type not flagged or not healed (see $TMP/pin-newhook-v.log / out.log)"
+  fi
+
   run_pin "$TMP" --upgrade --repin
   if grep -q "x --repin: not inside a repo wired" "$TMP/out.log"; then
     ok "upgrade --repin outside a wired repo: says so instead of doing nothing"

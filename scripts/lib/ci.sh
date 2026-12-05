@@ -3,13 +3,14 @@
 # ── ci: stamp the caller of the reusable flowkit-gate workflow (opt-in: it is a
 #    committed file and spends CI minutes, so `flowkit hooks` never does it) ──
 
-ci_setup_cmd() { # $1 = target repo; toolchain install the lint/typecheck need
-  local t="$1"
-  if   [[ -f "$t/pnpm-lock.yaml" ]]; then echo "corepack enable && pnpm install --frozen-lockfile"
-  elif [[ -f "$t/yarn.lock" ]];      then echo "corepack enable && yarn install --immutable"
-  elif [[ -f "$t/package-lock.json" ]]; then echo "npm ci"
-  elif [[ -f "$t/package.json" ]];   then echo "npm install"
-  fi
+ci_setup_cmd() { # $1 = target repo; toolchain install the lint/typecheck need (fk_install_cmd, common.sh)
+  local cmd
+  cmd="$(fk_install_cmd "$1")"
+  case "$cmd" in
+    pnpm*|yarn*) echo "corepack enable && $cmd" ;;
+    bun*)        echo "npm install -g bun && $cmd" ;;  # the runner image ships node, not bun
+    ?*)          echo "$cmd" ;;
+  esac
 }
 
 run_ci_stamp() { # $1 = target repo

@@ -124,6 +124,23 @@ CFG
   else
     nope "deps hint: wrong hint or exit with node_modules present (see $TMP/err.log)"
   fi
+
+  # one lockfile table (fk_install_cmd) for the hint and the CI setup; Berry is --immutable
+  INST="$TMP/fix-install"; mkdir -p "$INST"; echo '{}' > "$INST/package.json"; : > "$INST/yarn.lock"
+  inst_classic="$(sh -c '. "$1/common.sh"; fk_install_cmd "$2"' _ "$HOOKS/lib" "$INST")"
+  # shellcheck disable=SC1091  # both libs are shellchecked as their own input
+  ci_cmd_of() { ( . "$HOOKS/lib/common.sh"; . "$REPO_DIR/scripts/lib/ci.sh"; ci_setup_cmd "$1" ); }
+  ci_classic="$(ci_cmd_of "$INST")"
+  : > "$INST/.yarnrc.yml"
+  inst_berry="$(sh -c '. "$1/common.sh"; fk_install_cmd "$2"' _ "$HOOKS/lib" "$INST")"
+  ci_berry="$(ci_cmd_of "$INST")"
+  if [[ "$inst_classic" == "yarn install --frozen-lockfile" && "$inst_berry" == "yarn install --immutable" \
+        && "$ci_classic" == "corepack enable && yarn install --frozen-lockfile" \
+        && "$ci_berry" == "corepack enable && yarn install --immutable" ]]; then
+    ok "install table: yarn classic --frozen-lockfile, Berry (.yarnrc.yml) --immutable, CI setup reads the same table"
+  else
+    nope "install table: got '$inst_classic' / '$inst_berry' / CI '$ci_classic' / '$ci_berry'"
+  fi
 fi
 
 # ── gitleaks config sanity (only when gitleaks is available) ────────────────
