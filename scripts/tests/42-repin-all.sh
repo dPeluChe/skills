@@ -23,6 +23,8 @@ EOF
 
   ra_repo() { # $1 = dir, $2 = config basename or "none", $3 = tracked (1/0); wired to $RA_SRC at hooks-v0.1.0
     make_repo "$1"
+    # CI's git has no init.defaultBranch: the plan treats main and master alike, the asserts say main
+    git -C "$1" branch -M main
     git -C "$1" config user.email t@t.t; git -C "$1" config user.name t
     [[ "$2" == none ]] && return 0
     remotes_yml "$1/$2" "$RA_SRC" hooks-v0.1.0
@@ -40,6 +42,7 @@ EOF
     ( cd "$cwd" && REMOTE_URL="$RA_SRC" HOOKS_TAG_SRC="$RA_SRC" GIT_CONFIG_GLOBAL="$RA_GCFG" \
       PATH="$RA_BIN:$PATH" bash "$INSTALL" --upgrade "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
   }
+  ra_log() { sed 's/^/    | /' "$TMP/out.log"; } # the log path is gone once CI ends
   ra_row() { grep -E "^  $1 +yes " "$TMP/out.log"; }
   ra_snap() { # every fixture's refs, status, configs and the bares' refs
     local d
@@ -103,14 +106,14 @@ EOF
      && ! grep -q "pr create" "$RA_GHLOG"; then
     ok "repin --all dry run: one action per wired repo, nothing changed"
   else
-    nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"
+    nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"; ra_log
   fi
   if grep -A3 -- "-- not wired" "$TMP/out.log" | grep -q "bare-unwired *no lefthook config" \
      && grep -A3 -- "-- not wired" "$TMP/out.log" | grep -q "other-hooks *lefthook config without our remote" \
      && ! grep -q "_archive_" "$TMP/out.log"; then
     ok "repin --all dry run: unwired repos in their own section, _archive_ skipped"
   else
-    nope "repin --all dry run: not-wired section wrong (see $TMP/out.log)"
+    nope "repin --all dry run: not-wired section wrong (see $TMP/out.log)"; ra_log
   fi
 
   ra_run "$RA_TREE" --repin --all --active 30
@@ -118,14 +121,14 @@ EOF
      && ! ra_row old >/dev/null; then
     ok "repin --all --active 30: the old repo moves to the inactive section"
   else
-    nope "repin --all --active: inactive section wrong (see $TMP/out.log)"
+    nope "repin --all --active: inactive section wrong (see $TMP/out.log)"; ra_log
   fi
 
   ra_run "$RA_TREE" --repin --all --tag hooks-v9.9.9
   if grep -q "hooks-v9.9.9 is not a published hooks-v\* tag" "$TMP/out.log"; then
     ok "repin --all --tag: an unknown tag is refused"
   else
-    nope "repin --all --tag: unknown tag accepted (see $TMP/out.log)"
+    nope "repin --all --tag: unknown tag accepted (see $TMP/out.log)"; ra_log
   fi
 
   ra_run "$RA_TREE" --repin --all --active 30 --apply; ra_rc=$?
@@ -143,14 +146,14 @@ EOF
   grep -q "  feature: committed on feat/x (not pushed)" "$TMP/out.log" && [[ "$(ra_pin feature)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad feature"
   grep -q "  untracked: repinned, untracked (no commit)" "$TMP/out.log" && [[ "$(ra_pin untracked)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad untracked"
   [[ "$(ra_pin dirty)" == hooks-v0.1.0 && "$(ra_pin old)" == hooks-v0.1.0 ]] || ra_bad="$ra_bad dirty/old"
-  grep -q "  hookfail: commit FAILED: .*command not found" "$TMP/out.log" \
+  grep -q "  hookfail: commit FAILED: .*not found" "$TMP/out.log" \
     && [[ "$(ra_pin hookfail)" == hooks-v0.1.0 && -z "$(git -C "$RA_TREE/hookfail" status --porcelain)" ]] || ra_bad="$ra_bad hookfail"
   ! grep -q "feature-wt" "$TMP/out.log" || ra_bad="$ra_bad worktree-listed"
   if [[ -z "$ra_bad" && "$ra_rc" == 1 ]] && grep -q "PRs opened:" "$TMP/out.log" \
      && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*2 PR opened" "$TMP/out.log"; then
     ok "repin --all --apply: push, protected PR, rejected push to PR, branch commit, untracked, hook failure restored"
   else
-    nope "repin --all --apply: wrong outcome for [$ra_bad] rc=$ra_rc (see $TMP/out.log)"
+    nope "repin --all --apply: wrong outcome for [$ra_bad] rc=$ra_rc (see $TMP/out.log)"; ra_log
   fi
 
   ra_bad=""
@@ -167,7 +170,7 @@ EOF
   if [[ -z "$ra_bad" ]]; then
     ok "repin --all --apply: branch-create failure leaves main clean, reset failure is FAILED, a failing pre-push hook runs once"
   else
-    nope "repin --all --apply: failure paths wrong for [$ra_bad] (see $TMP/out.log, count $(grep -c . "$RA_COUNT"))"
+    nope "repin --all --apply: failure paths wrong for [$ra_bad] (see $TMP/out.log, count $(grep -c . "$RA_COUNT"))"; ra_log
   fi
 
   ( cd "$RA_TREE/feature" && REMOTE_URL="$RA_SRC" bash "$INSTALL" --upgrade --all ) > "$TMP/out.log" 2>&1
@@ -176,7 +179,7 @@ EOF
   if [[ "$ra_rc" == 1 && "$?" == 1 ]] && [[ "$(grep -c "go with --repin" "$TMP/out.log")" == 2 ]]; then
     ok "repin --all: --all without --repin and --apply without --all are usage errors"
   else
-    nope "repin --all: flag misuse not refused (see $TMP/out.log)"
+    nope "repin --all: flag misuse not refused (see $TMP/out.log)"; ra_log
   fi
 else
   echo "· lefthook/gitleaks not installed -- repin --all fixtures skipped (non-fatal)"

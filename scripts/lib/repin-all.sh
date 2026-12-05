@@ -14,7 +14,7 @@ ra_gh_slug() { # $1 = git url -> owner/repo when it is a github.com remote, else
 ra_first_error() { # $1 = command output -> the line that says what broke, trimmed
   local clean line
   clean="$(printf '%s\n' "$1" | sed $'s/\x1b\\[[0-9;]*m//g')"
-  line="$(printf '%s\n' "$clean" | grep -m1 -iE 'command not found|error|fatal:|failed|denied|rejected|declined' || true)"
+  line="$(printf '%s\n' "$clean" | grep -m1 -iE 'not found|error|fatal:|failed|denied|rejected|declined' || true)"
   [[ -n "$line" ]] || line="$(printf '%s\n' "$clean" | grep -m1 -v '^[[:space:]]*$' || true)"
   line="$(printf '%s' "$line" | sed -E 's/^[[:space:]|>]+//; s/^(│|┃)[[:space:]]*//')"
   printf '%s\n' "${line:0:140}"
