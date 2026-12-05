@@ -4,6 +4,29 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.3.0] - 2026-12-04
+
+### Hooks (new pin `hooks-v0.2.0`)
+
+A repo gets these after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.2.0`.
+
+- Repos with a global `core.hooksPath` no longer print lefthook's "Skipping hook sync" box on every commit. A hook type added to the central config later arrives with `flowkit hooks` or `upgrade --repin`, and `flowkit hooks --verify` reports a missing one. (#219)
+- When lint or typecheck fails because the repo's dependencies were never installed, the pre-push gate prints the install command for its lockfile (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install`, `bun install`). The push still fails. (#219)
+
+### flowkit
+
+- `flowkit upgrade --repin --all [DIR]` moves the hooks pin in every wired repo under a folder: a dry-run plan by default (current pin, last commit, action per repo, plus the not-wired and inactive ones), `--active <days>` to limit it to repos you work on, `--tag` to pick the tag, and `--apply` to commit, push or open a PR per repo with its hooks on. (#220)
+- `flowkit upgrade --repin` also moves the pin in `lefthook-local.yml` when it points at the central hooks, so a personal overlay no longer keeps a repo on `main` after the repin. (#209)
+- `flowkit gate` prints the same install hint as the pre-push gate. `flowkit ci` setup reads the same lockfile table, so a Bun repo installs Bun in CI instead of falling back to `npm install`, and Yarn classic gets `--frozen-lockfile` instead of the Berry-only `--immutable`. (#219)
+- `flowkit seo-scan` reports an indexable page missing from the sitemap as a finding (SEO-09, weakens) instead of a note, unless its canonical moves it to another route of the build, and notes a build with pages in two or more languages and no hreflang. (#212)
+- `flowkit ui-scan` adds UI-33 (padding smaller than the corner radius) and UI-34 (a sticky element without `self-start` that may never stick), UI-25 also flags an `<img>` with no reserved space, and UI-15 no longer flags a product-card rating as unsourced social proof. (#218)
+
+### Skills
+
+- coding-standards handles a bug that comes back: once the same failure has been fixed twice (or once, in a silent and costly class like money, data loss or auth), lift mode proposes one regression test per failure class, or a deeper check when a test is the wrong tool, and leaves one-off bugs without a test. (#215)
+- doctos, pm-tasks and humanize load less text: references that evals showed were never opened or changed nothing are folded into the skill bodies or removed. pm-tasks now looks for an issue tracker before adding or auditing tasks, checks it for duplicates and never opens an issue without asking. (#217)
+- ui-review and design-guide gain card rules: the rendered pass catches a button inside a link, the judgment pass sends items compared by number or name to rows, and design-guide takes the card radius from the brand Character, with padding at least the radius. (#218)
+
 ## [0.2.0] - 2026-12-03
 
 ### seo-review and flowkit

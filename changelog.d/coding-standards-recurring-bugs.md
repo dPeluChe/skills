@@ -1,1 +1,0 @@
-coding-standards now handles a bug that comes back: once the same failure has been fixed twice (or once, in a silent and costly class like money, data loss or auth), lift mode proposes one regression test per failure class that reproduces it, or a deeper check when a test is the wrong tool, and leaves one-off bugs without a test.
