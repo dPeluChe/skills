@@ -419,3 +419,22 @@ entry in place. `make harness` symlinks `~/.agents/hooks-harness` and merges bot
 entries into `~/.claude/settings.json` (idempotent; backup to `settings.json.bak` first);
 `make check` validates them once installed.
 
+The same `make harness` adds a third entry: `session-notice.sh` on `SessionStart` (matcher
+`startup`), which runs `flowkit notice`. A new session then learns about a pending update with
+the exact command, at most one line each:
+
+```text
+flowkit: skills 0.3.1 is out (you have 0.3.0): cd ~/code/skills && git pull && make install
+flowkit: this repo pins hooks-v0.1.0, hooks-v0.2.0 is out: flowkit upgrade --repin
+```
+
+The first compares the skills clone with `origin/main` (VERSION, or the number of commits
+when VERSION did not change). The second shows in a wired repo pinned to an older `hooks-v*`
+tag; a repo on `ref: main` follows main and is never reported, nor is the skills clone itself.
+The hook never fails or delays a session: it reads local refs only, prints nothing when all is
+current, outside a git repo or on any error, and returns in well under a second. At most once
+every 24 h it starts a detached `git fetch --tags` of the clone, so the next session knows
+what this one could not; the timestamp lives in `${XDG_CACHE_HOME:-~/.cache}/flowkit/` and is
+written after a failed fetch too, so being offline costs one attempt a day. A harness from before the notice fails
+`make check` with `harness settings entry missing ... -- run: flowkit harness`.
+

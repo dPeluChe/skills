@@ -23,9 +23,10 @@ check_tool_versions() {
 # The remote decides: a tag only in the local clone would pin a ref consumers
 # cannot fetch. Loaded once per run (a workspace wires many repos).
 load_hooks_tags() { # sets HOOKS_TAGS (newest first) and HOOKS_LATEST; local clone only offline
+  # or with HOOKS_TAGS_LOCAL=1 (session notice: no network in the foreground)
   [[ -n "${HOOKS_TAGS_LOADED:-}" ]] && return 0
   local out
-  if out="$(git ls-remote --tags --refs --sort=-v:refname "$REMOTE_URL" 'hooks-v*' 2>/dev/null)"; then
+  if [[ -z "${HOOKS_TAGS_LOCAL:-}" ]] && out="$(git ls-remote --tags --refs --sort=-v:refname "$REMOTE_URL" 'hooks-v*' 2>/dev/null)"; then
     HOOKS_TAGS="$(printf '%s\n' "$out" | sed -n 's|.*refs/tags/||p')"
   else
     HOOKS_TAGS="$(git -C "$HOOKS_TAG_SRC" tag -l 'hooks-v*' --sort=-v:refname 2>/dev/null)"
@@ -41,6 +42,17 @@ hooks_tag_exists() { # $1 = tag
 
 pin_off_tag_list() { # $1 = pin; a hooks-v* tag the tag list does not know is never moved
   [[ "$1" == hooks-v* ]] && ! hooks_tag_exists "$1"
+}
+
+hooks_pin_state() { # $1 = config file; sets PIN_CUR and PIN_STATE (none|untagged|latest|off-list|behind)
+  PIN_CUR="$(cfg_pinned_ref "$1")"
+  load_hooks_tags
+  if [[ -z "$PIN_CUR" ]]; then PIN_STATE=none
+  elif [[ -z "$HOOKS_LATEST" ]]; then PIN_STATE=untagged
+  elif [[ "$PIN_CUR" == "$HOOKS_LATEST" ]]; then PIN_STATE=latest
+  elif pin_off_tag_list "$PIN_CUR"; then PIN_STATE=off-list
+  else PIN_STATE=behind
+  fi
 }
 
 # One definition of "our remotes item": git_url equal to $REMOTE_URL once a

@@ -95,7 +95,7 @@ run_about() {
   cat <<'EOF'
 
 Four layers keep agent-driven work consistent and safe:
-  1. harness guards    Claude Code PreToolUse hooks (git-guard, secret-guard)
+  1. harness guards    Claude Code PreToolUse hooks (git-guard, secret-guard) + SessionStart notice
   2. git hooks         centralized lefthook config fetched from this repo
   3. preship gates    lint/build/test read from '## preship config' in CLAUDE.md
   4. CI backstop       the same checks re-run server-side
@@ -168,9 +168,10 @@ EOF
   exit 0
 }
 
-# ── Claude Code harness hooks (--harness): PreToolUse guards ───────────────
-# git-guard.sh (matcher Bash) + secret-guard.sh (matcher Edit|Write|MultiEdit|NotebookEdit) served
-# through ~/.agents/hooks-harness and registered in ~/.claude/settings.json.
+# ── Claude Code harness hooks (--harness): PreToolUse guards + SessionStart notice ──
+# git-guard.sh (matcher Bash), secret-guard.sh (matcher Edit|Write|MultiEdit|NotebookEdit) and
+# session-notice.sh (SessionStart, matcher startup) served through ~/.agents/hooks-harness and
+# registered in ~/.claude/settings.json.
 
 ensure_harness_link() {
   local src="$REPO_DIR/hooks/harness" link="$HARNESS_LINK"
@@ -186,17 +187,18 @@ ensure_harness_link() {
   fi
 }
 
-merge_harness_settings() { # merge (or, in check mode, audit) the 2 guard entries
+merge_harness_settings() { # merge (or, in check mode, audit) the 3 harness entries
   # in $CLAUDE_SETTINGS. Prints ADDED/PRESENT/MISSING lines; everything else in
   # the JSON is preserved verbatim. Backup to settings.json.bak before writing.
   python3 - "$CLAUDE_SETTINGS" "$MODE" <<'PY'
 import json, os, shutil, sys
 
 path, mode = sys.argv[1], sys.argv[2]
-# (matcher, command, older matchers an install may still carry: migrated in place)
+# (event, matcher, command, older matchers an install may still carry: migrated in place)
 wanted = [
-    ("Bash", "$HOME/.agents/hooks-harness/git-guard.sh", set()),
-    ("Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh", {"Edit|Write"}),
+    ("PreToolUse", "Bash", "$HOME/.agents/hooks-harness/git-guard.sh", set()),
+    ("PreToolUse", "Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh", {"Edit|Write"}),
+    ("SessionStart", "startup", "$HOME/.agents/hooks-harness/session-notice.sh", set()),
 ]
 
 data = {}
@@ -208,9 +210,9 @@ if os.path.exists(path):
         print(f"MALFORMED {path}")
         sys.exit(3)
 
-pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
 added, present = [], []
-for matcher, cmd, olds in wanted:
+for event, matcher, cmd, olds in wanted:
+    pre = data.setdefault("hooks", {}).setdefault(event, [])
     entry = next((e for e in pre if e.get("matcher") == matcher), None)
     old = next((e for e in pre if e.get("matcher") in olds
                 and any(h.get("command") == cmd for h in e.get("hooks", []))), None)
@@ -286,10 +288,10 @@ check_harness() { # --check: validate link + settings entries once installed;
   [[ "$link_ok" -eq 1 ]] || bad "harness link missing/wrong ($link)"
   if grep -q '^MISSING' <<<"$out"; then
     while IFS= read -r line; do
-      [[ "$line" == MISSING\ * ]] && bad "harness settings entry missing: ${line#MISSING }"
+      [[ "$line" == MISSING\ * ]] && bad "harness settings entry missing: ${line#MISSING } -- run: flowkit harness"
     done <<<"$out"
   elif [[ "$link_ok" -eq 1 ]]; then
-    note "ok harness hooks (link + 2 settings entries)"
+    note "ok harness hooks (link + 3 settings entries)"
   fi
 }
 
@@ -318,29 +320,27 @@ report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may l
 report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the pin
   local root="$1" cfg="$2" name cur latest
   name="$(basename "$root")"
-  cur="$(cfg_pinned_ref "$root/$cfg")"
-  [[ -n "$cur" ]] || return 0
-  load_hooks_tags
-  latest="$HOOKS_LATEST"
-  if [[ -z "$latest" ]]; then
-    echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
-  elif [[ "$cur" == "$latest" ]]; then
-    echo "ok $name: hooks pinned to $latest (latest)"
-  elif pin_off_tag_list "$cur"; then
-    # never repin downward on a tag list that does not know the current pin
-    echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
-    UPGRADE_PENDING=1
-  elif [[ "$REPIN" == 1 ]]; then
-    if set_pinned_ref "$root/$cfg" "$latest"; then
-      echo "ok $name: hooks repinned $cur -> $latest in $cfg (commit it if the file is tracked)"
-    else
-      echo "x $name: no ref: line under our remotes item in $cfg -- set ref: $latest by hand"
-      UPGRADE_PENDING=1
-    fi
-  else
-    echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
-    UPGRADE_PENDING=1
-  fi
+  hooks_pin_state "$root/$cfg"
+  cur="$PIN_CUR"; latest="$HOOKS_LATEST"
+  case "$PIN_STATE" in
+    none) return 0 ;;
+    untagged) echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet" ;;
+    latest) echo "ok $name: hooks pinned to $latest (latest)" ;;
+    off-list)
+      # never repin downward on a tag list that does not know the current pin
+      echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
+      UPGRADE_PENDING=1 ;;
+    *)
+      if [[ "$REPIN" != 1 ]]; then
+        echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
+        UPGRADE_PENDING=1
+      elif set_pinned_ref "$root/$cfg" "$latest"; then
+        echo "ok $name: hooks repinned $cur -> $latest in $cfg (commit it if the file is tracked)"
+      else
+        echo "x $name: no ref: line under our remotes item in $cfg -- set ref: $latest by hand"
+        UPGRADE_PENDING=1
+      fi ;;
+  esac
 }
 
 refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
@@ -375,13 +375,15 @@ run_upgrade() {
   # this skills clone vs its public remote -- report only, never pull. It runs
   # first: the fetch also brings the hooks-v* tags the pin report compares to
   # FLOWKIT_SKILLS_CLONE: the suite points this at a throwaway clone so it never fetches into yours
-  local behind clone="${FLOWKIT_SKILLS_CLONE:-$REPO_DIR}"
+  local clone="${FLOWKIT_SKILLS_CLONE:-$REPO_DIR}"
   if git -C "$clone" fetch --quiet --tags origin 2>/dev/null; then
-    behind="$(git -C "$clone" rev-list --count HEAD..origin/main 2>/dev/null || echo "?")"
-    if [[ "$behind" == "0" ]]; then
+    if ! skills_clone_state "$clone"; then
+      echo "! skills repo: could not compare HEAD with origin/main -- run: git pull && make install"
+      UPGRADE_PENDING=1
+    elif [[ "$SK_BEHIND" == "0" ]]; then
       echo "ok skills repo: up to date with origin/main"
     else
-      echo "! skills repo: $behind commit(s) behind origin/main -- run: git pull && make install"
+      echo "! skills repo: $(skills_behind_msg) -- run: git pull && make install"
       UPGRADE_PENDING=1
     fi
   else

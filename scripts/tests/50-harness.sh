@@ -251,13 +251,15 @@ ok = (
     and "Bash" in matchers and "Edit|Write|MultiEdit|NotebookEdit" in matchers
     and "$HOME/.agents/hooks-harness/git-guard.sh" in cmds
     and "$HOME/.agents/hooks-harness/secret-guard.sh" in cmds
+    and [e.get("matcher") for e in d["hooks"].get("SessionStart", [])] == ["startup"]
+    and d["hooks"]["SessionStart"][0]["hooks"][0]["command"] == "$HOME/.agents/hooks-harness/session-notice.sh"
 )
 print("yes" if ok else "no")
 ' "$H_SETTINGS")"
   if [[ "$merged_ok" == "yes" ]] \
      && [[ "$(readlink "$HARNESS_TMP/hooks-harness")" == "$REPO_DIR/hooks/harness" ]] \
      && [[ -f "$H_SETTINGS.bak" ]]; then
-    ok "--harness: symlink + both guards merged, existing settings preserved, .bak written"
+    ok "--harness: symlink + both guards + SessionStart notice merged, existing settings preserved, .bak written"
   else
     nope "--harness: merge/link/backup incomplete (see $H_SETTINGS)"
   fi
@@ -271,10 +273,21 @@ print("yes" if ok else "no")
   if AGENTS_HOOKS_DIR="$HARNESS_TMP/hooks-harness" CLAUDE_SETTINGS_FILE="$H_SETTINGS" \
        AGENTS_SKILLS_DIR="$TMP/h-agents" CLAUDE_SKILLS_DIR="$TMP/h-claude" \
        FLOWKIT_BIN_DIR="$TMP/h-bin" bash "$REPO_DIR/scripts/install.sh" --check \
-       > "$TMP/out.log" 2>&1; grep -q "ok harness hooks" "$TMP/out.log"; then
+       > "$TMP/out.log" 2>&1; grep -q "ok harness hooks (link + 3 settings entries)" "$TMP/out.log"; then
     ok "--check: validates harness link + settings entries once installed"
   else
     nope "--check: harness validation line missing (see $TMP/out.log)"
+  fi
+  # an install from before the notice: --check names the missing entry and the fix
+  cp "$H_SETTINGS" "$TMP/harness-nonotice.json"
+  python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));del d["hooks"]["SessionStart"];json.dump(d,open(p,"w"))' "$TMP/harness-nonotice.json"
+  if ! AGENTS_HOOKS_DIR="$HARNESS_TMP/hooks-harness" CLAUDE_SETTINGS_FILE="$TMP/harness-nonotice.json" \
+       AGENTS_SKILLS_DIR="$TMP/h-agents" CLAUDE_SKILLS_DIR="$TMP/h-claude" \
+       FLOWKIT_BIN_DIR="$TMP/h-bin" bash "$REPO_DIR/scripts/install.sh" --check > "$TMP/out.log" 2>&1 \
+     && grep -q "harness settings entry missing: startup -> .*session-notice.sh -- run: flowkit harness" "$TMP/out.log"; then
+    ok "--check: a harness without the SessionStart notice fails and names flowkit harness"
+  else
+    nope "--check: missing SessionStart entry not reported (see $TMP/out.log)"
   fi
 else
   nope "--harness: install exited non-zero (see $TMP/err.log)"

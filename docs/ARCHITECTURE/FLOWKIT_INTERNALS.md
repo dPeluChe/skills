@@ -17,6 +17,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/stamp-shipconfig.sh` | the `## preship config` block: stack detection, template, parsing |
 | `lib/verify.sh` | `--verify`: effective hook state plus the canary panel |
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
+| `lib/notice.sh` | `--notice`: the SessionStart update notice; the clone-behind check shared with `--upgrade` |
 | `lib/repin-all.sh` | `--upgrade --repin --all`: plan and apply the hooks pin move across every repo under a folder; the remotes cache refresh shared with `--upgrade` |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
 | `lib/deps-scan.sh` + `lib/deps_scan.py` | `--deps-scan`: manifests and package-lock read offline, app-cost signals from source; `python3 -I`; never installs or calls the network (exit 0/1/2) |

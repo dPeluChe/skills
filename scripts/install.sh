@@ -43,6 +43,7 @@ case "${1:-}" in
     fi
     ;;
   --harness) MODE="harness"; shift ;;
+  --notice)  MODE="notice"; shift ;;
   --about)   MODE="about"; shift ;;
   --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan|--seo-scan)
     MODE="${1#--}"; shift
@@ -116,7 +117,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle repin-all lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle notice repin-all lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
   # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -127,6 +128,7 @@ case "$MODE" in
   unhook)  run_unhook ;;
   about)   run_about ;;
   harness) install_harness ;;
+  notice)  run_notice ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)
