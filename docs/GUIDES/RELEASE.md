@@ -37,6 +37,17 @@ The owner asks for it ("corta la version", "hagamos release"); the agent runs th
    git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z
    ```
 
+5. The agent publishes a GitHub Release for `vX.Y.Z`, so anyone watching the repo's releases
+   gets notified. Its notes are the version's `CHANGELOG.md` section plus a short "How to
+   update" block: `git pull && make install` always, and `flowkit upgrade --repin` (or
+   `--repin --all <dir>`) only when the release adds a `hooks-vX.Y.Z` tag.
+
+   ```bash
+   notes="$(mktemp)"
+   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > "$notes"  # + How to update
+   gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file "$notes" --latest
+   ```
+
 A tag is only created as the last step of a release the owner asked for, never on its own, and
 a pushed tag is never moved or deleted: a mistake is fixed by the next release. `flowkit
 changelog` exits 1 when `VERSION` names a version with no section in `CHANGELOG.md`, which
