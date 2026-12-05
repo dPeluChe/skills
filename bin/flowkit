@@ -42,6 +42,9 @@ Usage: flowkit <subcommand>
   upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 if pending);
              inside a wired repo it also refreshes that repo's lefthook remotes cache
              and reports its hooks pin; --repin moves it (docs/GUIDES/HOOKS.md)
+             --repin --all [DIR]: plan the pin move for every wired repo under DIR
+             (default .), dry run; --active <days> limits it to recent repos,
+             --tag <hooks-vX.Y.Z> picks the tag, --apply commits/pushes/opens PRs
   lint-health [path]  audit a JS/TS/React repo's lint gate for false greens: blanket
              eslint-disable, rules turned off in config, unreasoned/ignored source (advisory, exit 0)
              --measure '<rule>' [--list]: force <rule> on (no config change) + count what
