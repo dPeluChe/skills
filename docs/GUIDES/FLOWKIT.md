@@ -26,6 +26,9 @@ flowkit unhook     # clean removal from the current repo: stubs, OUR configs, OU
 flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pending);
                    # inside a wired repo it also refreshes that repo's lefthook remotes cache
                    # and reports its hooks pin; --repin moves it (GUIDES/HOOKS.md)
+flowkit upgrade --repin --all [DIR]  # plan the pin move for every wired repo under DIR
+                   # (default .): dry run table; --active <days>, --tag <hooks-vX.Y.Z>,
+                   # --apply commits, pushes or opens a PR per repo (GUIDES/HOOKS.md)
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed

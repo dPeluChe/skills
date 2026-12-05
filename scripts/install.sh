@@ -14,7 +14,7 @@ BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
-VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
 case "${1:-}" in
@@ -26,9 +26,21 @@ case "${1:-}" in
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --repin) REPIN=1; shift ;;
-        *) echo "x unknown upgrade option: $1 (usage: flowkit upgrade [--repin])" >&2; exit 1 ;;
+        --all)
+          REPIN_ALL=1; shift
+          if [[ $# -gt 0 && "$1" != -* ]]; then REPIN_DIR="$1"; shift; fi ;;
+        --apply)  REPIN_APPLY=1; shift ;;
+        --active) [[ "${2-}" =~ ^[0-9]+$ ]] || { echo "x upgrade: --active needs a number of days" >&2; exit 1; }
+                  REPIN_ACTIVE="$2"; shift 2 ;;
+        --tag)    [[ $# -ge 2 && "$2" != -* ]] || { echo "x upgrade: --tag needs a hooks-vX.Y.Z tag" >&2; exit 1; }
+                  REPIN_TAG="$2"; shift 2 ;;
+        *) echo "x unknown upgrade option: $1 (usage: flowkit upgrade [--repin [--all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--apply]]])" >&2; exit 1 ;;
       esac
     done
+    if [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
+       || [[ "$REPIN_ALL" != 1 && -n "$REPIN_ACTIVE$REPIN_TAG${REPIN_APPLY#0}" ]]; then
+      echo "x upgrade: --all goes with --repin, and --apply/--active/--tag go with --repin --all" >&2; exit 1
+    fi
     ;;
   --harness) MODE="harness"; shift ;;
   --about)   MODE="about"; shift ;;
@@ -104,7 +116,7 @@ esac
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle repin-all lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
   # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -116,7 +128,7 @@ case "$MODE" in
   about)   run_about ;;
   harness) install_harness ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
-  upgrade) run_upgrade ;;
+  upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)
     if [[ "$LINT_CANARY" -eq 1 ]]; then run_lint_canary "${TARGET_REPO:-.}"
     elif [[ -n "$LINT_MEASURE" ]]; then

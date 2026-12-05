@@ -326,7 +326,7 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
     echo "ok $name: hooks pinned to $cur; no hooks-v* tag published yet"
   elif [[ "$cur" == "$latest" ]]; then
     echo "ok $name: hooks pinned to $latest (latest)"
-  elif [[ "$cur" == hooks-v* ]] && ! hooks_tag_exists "$cur"; then
+  elif pin_off_tag_list "$cur"; then
     # never repin downward on a tag list that does not know the current pin
     echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
     UPGRADE_PENDING=1
@@ -340,6 +340,27 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
   else
     echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
     UPGRADE_PENDING=1
+  fi
+}
+
+refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
+  local root="$1" name gitdir
+  name="$(basename "$root")"
+  gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
+  # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
+  # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin
+  # a LOCAL hooksPath first, but never over a hooksPath the project set itself.
+  if local_tracked_hookspath "$root" >/dev/null; then
+    # versioned hooks dir: install --force would rewrite tracked files
+    echo "-- $name: tracked core.hooksPath -- remotes not refreshed here; run: flowkit hooks"
+  elif { [[ -n "$(git -C "$root" config --local --get core.hooksPath 2>/dev/null)" ]] \
+         || [[ -z "$(git config --global --get core.hooksPath 2>/dev/null)" ]] \
+         || git -C "$root" config core.hooksPath "$gitdir/hooks"; } \
+       && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
+    echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
+  else
+    echo "x $name: lefthook install failed -- remotes NOT refreshed"
+    return 1
   fi
 }
 
@@ -370,29 +391,14 @@ run_upgrade() {
 
   # standing inside a WIRED repo: report the hooks pin, then refresh the remotes
   # cache so a repin (or a just-merged change on a main pin) lands now, not in 24h
-  local cwd_root="" cwd_gitdir cwd_cfgs="" f
+  local cwd_root="" cwd_cfgs="" f
   cwd_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
-    cwd_gitdir="$(git -C "$cwd_root" rev-parse --absolute-git-dir)"
-    # same trap as repo-wire: lefthook 2.x ignores a GIT_CONFIG_* scope override
-    # and installs into the GLOBAL hooksPath, clobbering the chain wrappers. Pin
-    # a LOCAL hooksPath first, but never over a hooksPath the project set itself.
-    if local_tracked_hookspath "$cwd_root" >/dev/null; then
-      # versioned hooks dir: install --force would rewrite tracked files
-      echo "-- $(basename "$cwd_root"): tracked core.hooksPath -- remotes not refreshed here; run: flowkit hooks"
-    elif { [[ -n "$(git -C "$cwd_root" config --local --get core.hooksPath 2>/dev/null)" ]] \
-           || [[ -z "$(git config --global --get core.hooksPath 2>/dev/null)" ]] \
-           || git -C "$cwd_root" config core.hooksPath "$cwd_gitdir/hooks"; } \
-         && ( cd "$cwd_root" && lefthook install --force >/dev/null 2>&1 ); then
-      echo "ok $(basename "$cwd_root"): remotes refreshed (lefthook install re-synced this repo's cache)"
-    else
-      echo "x $(basename "$cwd_root"): lefthook install failed -- remotes NOT refreshed"
-      UPGRADE_PENDING=1
-    fi
+    refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1
   elif [[ "$REPIN" == 1 ]]; then
     echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move"
     UPGRADE_PENDING=1

@@ -195,21 +195,47 @@ Rolling back is the same move in reverse: set `ref:` to the previous tag by hand
 
 #### Moving many repos at once
 
-Run `flowkit upgrade --repin` in each repo, then land the repinned config files the way that
-repo accepts changes:
+```bash
+flowkit upgrade --repin --all ~/code              # dry run: the plan, nothing changes
+flowkit upgrade --repin --all ~/code --active 30  # only repos with a commit in the last 30 days
+flowkit upgrade --repin --all ~/code --active 30 --apply   # do it
+```
 
-| Repo state | What to do |
-|---|---|
-| The repinned files are untracked (`lefthook-local.yml`, or an ignored `lefthook.yml`) | Nothing; the pin already applies locally |
-| A repinned tracked file had other uncommitted edits | Commit the pin by hand so those edits do not ride along |
-| On a feature branch | Commit it there; it ships with that branch. If the branch is dropped, redo it on `main` |
-| On `main`, push allowed | Commit and push |
-| On `main`, protected | Commit on a `chore/pin-hooks-<tag>` branch, push it, open a PR |
+It walks every git repo under the folder (default: the current one, 4 levels deep, skipping
+`node_modules`, `_archive_` and `archived` folders, git worktrees (listed once, by their main
+checkout) and the skills repo itself; it does not descend into a repo except to find a
+workspace's sub-repos one level down) and prints one
+row per wired repo: current pin, last commit date and the action it would take. Repos whose
+lefthook config does not name this repo, or that have none, go to a separate **not wired**
+section and are never touched (run `flowkit hooks` inside one to wire it). With
+`--active <days>`, wired repos without a recent commit go to an **inactive** section and keep
+their pin. `--tag hooks-vX.Y.Z` picks the tag; the default is the newest. Without `--apply`
+it changes nothing: no commits, no pushes, only reads (plus `gh api` to tell a protected
+`main` when `gh` is logged in).
 
-The commit and push run that repo's own hooks, so a repo whose hooks fail blocks its own pin
-until it is fixed (most often `command not found` from a missing `npm ci`; from `hooks-v0.2.0`
-the pre-push gate says so and names the install command for the lockfile it finds). Keep the
-commit on its branch, install or fix, push again.
+With `--apply` it moves the `ref:` line in each repo and lands it the way that repo accepts
+changes:
+
+| Repo state | Action in the plan | What `--apply` does |
+|---|---|---|
+| Already on the tag | already pinned | Nothing |
+| The repinned files are untracked (`lefthook-local.yml`, or an ignored `lefthook.yml`) | untracked, local only | Repins; nothing to commit, the pin already applies locally |
+| A tracked config file has other uncommitted edits | skip: dirty | Nothing; commit or drop those edits, then rerun |
+| On a feature branch | commit on `<branch>` | Commits there, does not push; it ships with that branch. If the branch is dropped, redo it on `main` |
+| On `main`, push allowed | commit+push | Commits and pushes |
+| On `main`, protected (`gh api` sees branch protection or a ruleset that requires a PR) | PR (protected) | Commits on `chore/pin-<tag>`, pushes it, opens a PR, returns to `main` |
+| On `main`, protection unknown (no `gh`, not GitHub) | push (may become PR) | Pushes; if the push is refused, the commit moves to `chore/pin-<tag>`, `main` goes back, and that branch goes up as a PR |
+| `main` ahead of its upstream, no upstream, detached HEAD, merge or rebase in progress, pin newer than the tag | skip or commit only | Never pushes someone else's commits; the plan says why |
+
+The commit and push run that repo's own hooks; nothing bypasses them. A repo whose hooks fail
+blocks its own pin until it is fixed (most often `command not found` from a missing `npm ci`;
+from `hooks-v0.2.0` the pre-push gate says so and names the install command for the lockfile
+it finds):
+a failed commit restores the file and leaves the branch as it was, a failed push keeps the
+commit on `chore/pin-<tag>` with `main` untouched and is not pushed again, so a failing
+pre-push hook runs once. Each failure prints its first error
+line, and the run ends with counts per outcome, the PR URLs and the failures (exit 1 if any).
+For a single repo, `flowkit upgrade --repin` inside it still moves just that one.
 
 `make upgrade` (or `./scripts/install.sh --upgrade`) reports installed lefthook/gitleaks
 versions against the required minimums (plus `brew outdated` when brew exists) and how many

@@ -12,6 +12,7 @@
 #   30-ship-wrapper.sh     preship-config wrapper fixtures + gitleaks config + nudge/commit-msg
 #   40-install-repo.sh     install.sh --repo (workspace, hooksPath, --team, baseline, --upgrade)
 #   41-hooks-pin.sh        hooks pinned to a hooks-v* tag: wiring, fallback, upgrade --repin
+#   42-repin-all.sh        upgrade --repin --all: dry-run plan, --active, --apply outcomes
 #   50-harness.sh          Claude Code PreToolUse guards + settings merge
 #   60-flowkit.sh          flowkit CLI dispatch, symlink resolution, about, version
 #   70-field-feedback.sh   --verify, unhook, team portability, stack templates,
