@@ -43,8 +43,9 @@ The owner asks for it ("corta la version", "hagamos release"); the agent runs th
    `--repin --all <dir>`) only when the release adds a `hooks-vX.Y.Z` tag.
 
    ```bash
-   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md  # + How to update
-   gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file notes.md --latest
+   notes="$(mktemp)"
+   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > "$notes"  # + How to update
+   gh release create vX.Y.Z --verify-tag --title vX.Y.Z --notes-file "$notes" --latest
    ```
 
 A tag is only created as the last step of a release the owner asked for, never on its own, and
