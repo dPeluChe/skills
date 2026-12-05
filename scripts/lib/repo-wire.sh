@@ -46,9 +46,9 @@ pin_off_tag_list() { # $1 = pin; a hooks-v* tag the tag list does not know is ne
 
 hooks_pin_state() { # $1 = config file; sets PIN_CUR and PIN_STATE (none|untagged|latest|off-list|behind)
   PIN_CUR="$(cfg_pinned_ref "$1")"
+  if [[ -z "$PIN_CUR" ]]; then PIN_STATE=none; return 0; fi
   load_hooks_tags
-  if [[ -z "$PIN_CUR" ]]; then PIN_STATE=none
-  elif [[ -z "$HOOKS_LATEST" ]]; then PIN_STATE=untagged
+  if [[ -z "$HOOKS_LATEST" ]]; then PIN_STATE=untagged
   elif [[ "$PIN_CUR" == "$HOOKS_LATEST" ]]; then PIN_STATE=latest
   elif pin_off_tag_list "$PIN_CUR"; then PIN_STATE=off-list
   else PIN_STATE=behind

@@ -133,7 +133,10 @@ case "$cmd" in
   hooks)   exec bash "$INSTALL" --repo "$PWD" "$@" ;;
   unhook)  exec bash "$INSTALL" --unhook "$PWD" "$@" ;;
   harness) exec bash "$INSTALL" --harness "$@" ;;
-  notice)  exec bash "$INSTALL" --notice "$@" ;;
+  notice)
+    # sourced, not exec'd: one bash start fewer on every session start
+    # shellcheck source=scripts/install.sh
+    source "$INSTALL" --notice ;;
   gate)    exec bash "$REPO_DIR/scripts/gate.sh" "$@" ;;
   ci)      exec bash "$INSTALL" --ci "$PWD" "$@" ;;
   upgrade) exec bash "$INSTALL" --upgrade "$@" ;;

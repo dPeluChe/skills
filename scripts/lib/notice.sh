@@ -5,9 +5,11 @@
 
 NOTICE_TTL=86400
 
-skills_clone_state() { # $1 = clone; local refs only -> SK_BEHIND, SK_LOCAL_VER, SK_REMOTE_VER
+skills_clone_state() { # $1 = clone; local refs only -> SK_BEHIND, SK_LOCAL_VER, SK_REMOTE_VER (when behind)
   SK_BEHIND="$(git -C "$1" rev-list --count HEAD..origin/main 2>/dev/null)" || return 1
-  SK_LOCAL_VER="$(cat "$1/VERSION" 2>/dev/null || true)"
+  SK_LOCAL_VER="" SK_REMOTE_VER=""
+  [[ "$SK_BEHIND" == 0 ]] && return 0
+  SK_LOCAL_VER="$(< "$1/VERSION")" 2>/dev/null || true
   SK_REMOTE_VER="$(git -C "$1" show origin/main:VERSION 2>/dev/null || true)"
 }
 
@@ -20,52 +22,43 @@ skills_behind_msg() { # after skills_clone_state with SK_BEHIND > 0
   fi
 }
 
-git_common_dir() { # $1 = repo or worktree -> its shared .git dir, physical path
-  ( cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd -P )
-}
-
 notice_due() { # $1 = stamp file holding the epoch of the last check; 0 when older than the TTL
-  local last now
-  last="$(cat "$1" 2>/dev/null || true)"
+  local last=""
+  [[ -f "$1" ]] && last="$(< "$1")"
+  NOTICE_NOW="$(date +%s)"
   [[ "$last" =~ ^[0-9]+$ ]] || return 0
-  now="$(date +%s)"
-  (( now - last >= NOTICE_TTL ))
+  (( NOTICE_NOW - last >= NOTICE_TTL ))
 }
 
-notice_refresh() { # $1 = clone, $2 = cache dir; runs detached from the session
-  local clone="$1" dir="$2" lock="$2/notice.lock" now ssh
-  mkdir -p "$dir" || return 0
-  # a lock left by a killed refresh must not block every later check
-  find "$lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null
-  mkdir "$lock" 2>/dev/null || return 0
-  now="$(date +%s)"
-  ssh="$(git -C "$clone" config core.sshCommand 2>/dev/null || true)"
+notice_fetch() { # $1 = clone; runs detached, its outcome is read by the next session
+  local ssh
+  ssh="$(git -C "$1" config core.sshCommand 2>/dev/null || true)"
   GIT_TERMINAL_PROMPT=0 GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=20 \
     GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-${ssh:-ssh -o BatchMode=yes -o ConnectTimeout=10}}" \
-    git -C "$clone" fetch --quiet --tags origin
-  # stamped even when offline: one network attempt per TTL, never one per session start
-  printf '%s\n' "$now" > "$dir/notice-checked"
-  rmdir "$lock"
+    git -C "$1" fetch --quiet --tags origin
 }
 
 run_notice() { # silent on any error: a session start must never see a failure
   set +e +o pipefail
   exec 2>/dev/null
-  local clone="${FLOWKIT_SKILLS_CLONE:-$REPO_DIR}" dir root f
+  local clone="${FLOWKIT_SKILLS_CLONE:-$REPO_DIR}" dir common out root f q
   dir="${XDG_CACHE_HOME:-$HOME/.cache}/flowkit"
-  root="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --show-toplevel)" || exit 0
-  [[ -n "$root" ]] || exit 0
-  git -C "$clone" rev-parse --git-dir >/dev/null || exit 0
-  if notice_due "$dir/notice-checked"; then
-    ( notice_refresh "$clone" "$dir" ) </dev/null >/dev/null 2>&1 &
+  common="$(git -C "$clone" rev-parse --path-format=absolute --git-common-dir)" || exit 0
+  # stamped before the fetch: the stamp alone keeps it to one attempt per TTL, offline too
+  if notice_due "$dir/notice-checked" && mkdir -p "$dir" \
+     && printf '%s\n' "$NOTICE_NOW" > "$dir/notice-checked"; then
+    ( notice_fetch "$clone" ) </dev/null >/dev/null 2>&1 &
   fi
 
   if skills_clone_state "$clone" && [[ "$SK_BEHIND" =~ ^[1-9] ]]; then
-    echo "flowkit: $(skills_behind_msg): cd $clone && git pull && make install"
+    printf -v q '%q' "$clone"
+    echo "flowkit: $(skills_behind_msg): cd $q && git pull && make install"
   fi
 
+  out="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --show-toplevel --git-common-dir)" || exit 0
+  root="${out%%$'\n'*}"
   # the clone (or a worktree of it) runs its own tree, never a pin
-  [[ "$(git_common_dir "$root")" == "$(git_common_dir "$clone")" ]] && exit 0
+  [[ -n "$root" && "${out#*$'\n'}" != "$common" ]] || exit 0
   HOOKS_TAGS_LOCAL=1; HOOKS_TAG_SRC="$clone"
   for f in $(lefthook_cfg_files "$root"); do
     hooks_pin_state "$root/$f"

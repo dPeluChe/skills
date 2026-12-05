@@ -114,6 +114,15 @@ case "${1:-}" in
     ;;
 esac
 
+if [[ "$MODE" == notice ]]; then
+  # a session start waits on this: only the modules the notice reads
+  for _mod in util repo-wire verify notice; do
+    # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
+    source "$SCRIPT_DIR/lib/$_mod.sh"
+  done
+  run_notice
+fi
+
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
@@ -128,7 +137,6 @@ case "$MODE" in
   unhook)  run_unhook ;;
   about)   run_about ;;
   harness) install_harness ;;
-  notice)  run_notice ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)

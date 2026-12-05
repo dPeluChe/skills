@@ -170,7 +170,7 @@ EOF
 
 # ── Claude Code harness hooks (--harness): PreToolUse guards + SessionStart notice ──
 # git-guard.sh (matcher Bash), secret-guard.sh (matcher Edit|Write|MultiEdit|NotebookEdit) and
-# session-notice.sh (SessionStart, matcher startup) served through ~/.agents/hooks-harness and
+# session-notice.sh (SessionStart, matcher startup|resume|clear) served through ~/.agents/hooks-harness and
 # registered in ~/.claude/settings.json.
 
 ensure_harness_link() {
@@ -198,7 +198,7 @@ path, mode = sys.argv[1], sys.argv[2]
 wanted = [
     ("PreToolUse", "Bash", "$HOME/.agents/hooks-harness/git-guard.sh", set()),
     ("PreToolUse", "Edit|Write|MultiEdit|NotebookEdit", "$HOME/.agents/hooks-harness/secret-guard.sh", {"Edit|Write"}),
-    ("SessionStart", "startup", "$HOME/.agents/hooks-harness/session-notice.sh", set()),
+    ("SessionStart", "startup|resume|clear", "$HOME/.agents/hooks-harness/session-notice.sh", {"startup"}),
 ]
 
 data = {}
@@ -286,12 +286,19 @@ check_harness() { # --check: validate link + settings entries once installed;
     return 0
   fi
   [[ "$link_ok" -eq 1 ]] || bad "harness link missing/wrong ($link)"
-  if grep -q '^MISSING' <<<"$out"; then
-    while IFS= read -r line; do
-      [[ "$line" == MISSING\ * ]] && bad "harness settings entry missing: ${line#MISSING } -- run: flowkit harness"
-    done <<<"$out"
-  elif [[ "$link_ok" -eq 1 ]]; then
-    note "ok harness hooks (link + 3 settings entries)"
+  local guards_ok=1 notice_ok=1
+  while IFS= read -r line; do
+    case "$line" in
+      # the notice is a convenience: an install from before it warns, never fails
+      MISSING\ *session-notice.sh) notice_ok=0
+        note "! harness settings entry missing: ${line#MISSING } -- run: flowkit harness" ;;
+      MISSING\ *) guards_ok=0
+        bad "harness settings entry missing: ${line#MISSING } -- run: flowkit harness" ;;
+    esac
+  done <<<"$out"
+  if [[ "$guards_ok" -eq 1 && "$link_ok" -eq 1 ]]; then
+    if [[ "$notice_ok" -eq 1 ]]; then note "ok harness hooks (link + 3 settings entries)"
+    else note "ok harness guards (link + 2 settings entries)"; fi
   fi
 }
 

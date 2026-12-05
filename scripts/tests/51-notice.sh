@@ -25,13 +25,14 @@ run_notice() { # $1 = cwd, $2 = skills clone; output in $TMP/notice.log
   ( cd "$1" && env -u CLAUDE_PROJECT_DIR HOME="$NT/home" XDG_CACHE_HOME="$NT_CACHE" \
       FLOWKIT_SKILLS_CLONE="$2" bash "$FLOWKIT" notice ) > "$TMP/notice.log" 2>&1 < /dev/null
 }
-wait_stamp() { # $1 = value the stamp must leave; up to ~10 s for the detached refresh
+wait_until() { # $@ = condition; up to ~10 s for the detached fetch
   for _ in $(seq 1 50); do
-    [[ -s "$NT_STAMP" && "$(cat "$NT_STAMP")" != "$1" && ! -d "$NT_CACHE/flowkit/notice.lock" ]] && return 0
+    "$@" && return 0
     sleep 0.2
   done
   return 1
 }
+nt_fetched() { [[ "$(git -C "$NT_CLONE" rev-parse origin/main)" == "$(git -C "$NT_BARE" rev-parse main)" ]]; }
 ms_of() { # $@ = command; prints wall milliseconds, waiting for stdout to close like a hook runner
   python3 -c 'import subprocess,sys,time
 t=time.time(); subprocess.run(sys.argv[1:], stdin=subprocess.DEVNULL, capture_output=True)
@@ -51,7 +52,8 @@ fi
 
 # stale cache: answers now, refreshes in the background, the next session sees the release
 echo 0 > "$NT_STAMP"
-if run_notice "$NT_PLAIN" "$NT_CLONE" && [[ ! -s "$TMP/notice.log" ]] && wait_stamp 0 \
+if run_notice "$NT_PLAIN" "$NT_CLONE" && [[ ! -s "$TMP/notice.log" ]] \
+   && [[ "$(cat "$NT_STAMP")" -gt 0 ]] && wait_until nt_fetched \
    && run_notice "$NT_PLAIN" "$NT_CLONE" \
    && [[ "$(cat "$TMP/notice.log")" == "flowkit: skills 0.3.1 is out (you have 0.3.0): cd $NT_CLONE && git pull && make install" ]]; then
   ok "notice: stale cache refreshes in the background; next start names 0.3.1 and the command"
@@ -101,18 +103,30 @@ else
 fi
 rm -f "$NT_CLONE/lefthook.yml"
 
-# outside a git repo, or offline with nothing known: silent, exit 0
+# outside a git repo: the clone line still shows, the pin section is skipped
 mkdir -p "$NT/nogit"
+NT_BEHIND="$NT/behind-clone"; git clone -q "$NT_BARE" "$NT_BEHIND"
+git -C "$NT_BEHIND" checkout -q --detach HEAD~2
+date +%s > "$NT_STAMP"
+if run_notice "$NT/nogit" "$NT_CLONE" && [[ ! -s "$TMP/notice.log" ]] \
+   && run_notice "$NT/nogit" "$NT_BEHIND" \
+   && [[ "$(cat "$TMP/notice.log")" == "flowkit: skills 0.3.1 is out (you have 0.3.0): cd $NT_BEHIND && git pull && make install" ]]; then
+  ok "notice: outside a git repo, a current clone is silent and a clone behind still gets line 1"
+else
+  nope "notice: outside a git repo, line 1 wrong (see $TMP/notice.log)"
+fi
+NT_SP="$NT/my skills/clone"; git clone -q "$NT_BEHIND" "$NT_SP"
+git -C "$NT_SP" remote set-url origin "$NT_BARE"; git -C "$NT_SP" fetch -q origin
+if run_notice "$NT/nogit" "$NT_SP" \
+   && [[ "$(cat "$TMP/notice.log")" == "flowkit: skills 0.3.1 is out (you have 0.3.0): cd $NT/my\ skills/clone && git pull && make install" ]]; then
+  ok "notice: a clone path with a space is quoted in the printed command"
+else
+  nope "notice: clone path with a space not quoted (see $TMP/notice.log)"
+fi
 NT_OFF="$NT/offline-clone"; git clone -q "$NT_BARE" "$NT_OFF"
 git -C "$NT_OFF" remote set-url origin "$NT/no-such-remote.git"
 echo 0 > "$NT_STAMP"
-if run_notice "$NT/nogit" "$NT_CLONE" && [[ ! -s "$TMP/notice.log" ]]; then
-  ok "notice: outside a git repo it prints nothing and exits 0"
-else
-  nope "notice: outside a git repo should be silent (see $TMP/notice.log)"
-fi
-echo 0 > "$NT_STAMP"
-if run_notice "$NT_PLAIN" "$NT_OFF" && [[ ! -s "$TMP/notice.log" ]] && wait_stamp 0 \
+if run_notice "$NT_PLAIN" "$NT_OFF" && [[ ! -s "$TMP/notice.log" ]] \
    && [[ "$(cat "$NT_STAMP")" -gt 0 ]] \
    && run_notice "$NT_PLAIN" "$NT_OFF" && [[ ! -s "$TMP/notice.log" ]]; then
   ok "notice: offline is silent; the failed fetch still waits a full day before the next try"
@@ -127,7 +141,7 @@ else
 fi
 
 # a slow fetch never holds the session: the foreground returns while upload-pack still sleeps
-git -C "$NT_CLONE" config remote.origin.uploadpack "sleep 3; git-upload-pack"
+git -C "$NT_CLONE" config remote.origin.uploadpack "sleep 3; touch '$NT/slow-done'; git-upload-pack"
 echo 0 > "$NT_STAMP"
 NT_MS="$(cd "$NT_OLD" && ms_of env -u CLAUDE_PROJECT_DIR HOME="$NT/home" XDG_CACHE_HOME="$NT_CACHE" \
   FLOWKIT_SKILLS_CLONE="$NT_CLONE" bash "$FLOWKIT" notice)"
@@ -137,10 +151,10 @@ else
   nope "notice: foreground took ${NT_MS:-?} ms with a slow fetch (bound 1000)"
 fi
 NT_T0=$SECONDS
-if wait_stamp 0 && [[ $((SECONDS - NT_T0)) -ge 1 ]]; then
+if [[ ! -e "$NT/slow-done" ]] && wait_until test -e "$NT/slow-done" && [[ $((SECONDS - NT_T0)) -ge 1 ]]; then
   ok "notice: the slow fetch finished in the background after the session got its answer"
 else
-  nope "notice: slow background fetch did not finish or was not slow (stamp $(cat "$NT_STAMP" 2>/dev/null))"
+  nope "notice: slow background fetch did not finish or was not slow"
 fi
 git -C "$NT_CLONE" config --unset remote.origin.uploadpack
 
