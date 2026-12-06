@@ -350,8 +350,10 @@ list_child_repos() { # $1 = candidate workspace root; prints 1st-level dirs that
   local d
   for d in "$1"/*/; do
     [[ -e "${d}.git" ]] || continue
-    git -C "${d%/}" rev-parse --git-dir >/dev/null 2>&1 && printf '%s\n' "${d%/}"
+    [[ "$(git -C "${d%/}" rev-parse --show-toplevel 2>/dev/null)" == "$(cd "${d%/}" && pwd -P)" ]] \
+      && printf '%s\n' "${d%/}"
   done
+  return 0
 }
 
 install_repo() {
