@@ -206,9 +206,13 @@ It walks every git repo under the folder (default: the current one, 4 levels dee
 `node_modules`, `_archive_` and `archived` folders, git worktrees (listed once, by their main
 checkout) and the skills repo itself; it does not descend into a repo except to find a
 workspace's sub-repos one level down) and prints one
-row per wired repo: current pin, last commit date and the action it would take. Repos whose
-lefthook config does not name this repo, or that have none, go to a separate **not wired**
-section and are never touched (run `flowkit hooks` inside one to wire it). With
+row per wired repo: current pin, last commit date and the action it would take. A folder with
+only a stray `.git/` (say, just `hooks/`) belongs to its parent and is not a repo. Repos whose
+lefthook config does not name this repo, or that have none, are counted in one **not wired**
+line and never touched; `flowkit prompt hooks` lists them (next section). **Workspaces**, roots
+that hold sub-repos, get their own table (sub-repos, lock-root job yes/no) and are not counted
+as repos: their sub-repos are planned on their own, and the root only needs the lock-root job
+(`flowkit workspace-health`). With
 `--active <days>`, wired repos without a recent commit go to an **inactive** section and keep
 their pin. `--tag hooks-vX.Y.Z` picks the tag; the default is the newest. Without `--apply`
 it changes nothing: no commits, no pushes, only reads (plus `gh api` to tell a protected
@@ -308,6 +312,20 @@ faster too.
 On agent attribution: the first line of defense is `includeCoAuthoredBy: false` in Claude
 Code settings; the commit-msg hook is the net for configs that drift or agents that ignore
 it. If stripping would empty the whole message, the original is kept untouched.
+
+
+#### Wiring the repos that are not wired yet
+
+```bash
+flowkit prompt hooks ~/code --active 30   # the brief, most recent repo first
+```
+
+It walks the folder the same way and prints a brief to paste to an agent: the unwired repos
+(last commit, and a note when one already has its own lefthook config), the workspace roots with
+no lock-root job, and the steps for each repo: read its CLAUDE.md or AGENTS.md, start clean on
+the default branch or skip, `flowkit hooks` (`--team` when others commit there), `flowkit hooks
+--verify` must exit 0, commit through the repo's own flow. Re-running it is the check: a wired
+repo drops off the list, and the brief is done when nothing is left. It reads only.
 
 ### Lint health (JS/TS/React)
 

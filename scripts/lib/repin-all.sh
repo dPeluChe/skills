@@ -40,7 +40,7 @@ ra_newer() { # $1 = hooks-v* tag; true when the remote lists it above $RA_TAG (n
 ra_walk() { # $1 = dir, $2 = levels left; prints repo roots (a .git DIR; worktrees are skipped)
   local d="$1" left="$2" c tracked=""
   [[ -f "$d/.git" ]] && return 0
-  if [[ -d "$d/.git" ]]; then
+  if [[ -d "$d/.git" ]] && is_repo_root "$d"; then
     printf '%s\n' "$d"
     # a work tree's tracked folders hold no repos; untracked ones may (a workspace's sub-repos)
     tracked="$(git -C "$d" ls-tree --name-only HEAD 2>/dev/null || true)"
@@ -53,6 +53,28 @@ ra_walk() { # $1 = dir, $2 = levels left; prints repo roots (a .git DIR; worktre
     [[ -n "$tracked" ]] && grep -qxF -- "${c##*/}" <<<"$tracked" && continue
     ra_walk "$c" $((left - 1))
   done
+}
+
+ra_is_skills() { # $1 = repo root, $2 = this clone (pwd -P), $3 = remote_key; the skills repo is never planned
+  [[ "$(cd "$1" && pwd -P)" == "$2" ]] \
+    || [[ "$(url_norm "$(git -C "$1" config --get remote.origin.url 2>/dev/null || true)")" == "$3" ]]
+}
+
+ra_kind() { # $1 = repo, $2 = this clone, $3 = remote_key -> RA_KIND skills|wired|workspace|unwired
+  RA_CFGS=""; RA_KIDS=0; RA_LOCKED=no
+  if ra_is_skills "$1" "$2" "$3"; then RA_KIND=skills
+  elif RA_CFGS="$(lefthook_cfg_files "$1")"; then RA_KIND=wired
+  else
+    RA_KIDS="$(list_child_repos "$1" | grep -c . || true)"
+    if [[ "$RA_KIDS" -gt 0 ]]; then
+      RA_KIND=workspace; _wh_lock_root "$1" && RA_LOCKED=yes
+    else RA_KIND=unwired; fi
+  fi
+  return 0
+}
+
+ra_last_commit() { # $1 = repo -> "<epoch> <yyyy-mm-dd>", "0 -" with no commit
+  git -C "$1" log -1 --format='%ct %cs' 2>/dev/null || echo "0 -"
 }
 
 ra_pins() { # $1 = root, $2 = config files -> distinct pins joined by +
@@ -202,7 +224,7 @@ ra_count() { # newline list on stdin -> "n label, n label"
 
 run_repin_all() {
   local root rel d self key cfgs now cutoff ct date line out n=0 rc=0
-  local plan="" inactive="" notwired="" skipped="" kinds="" fails="" prs=""
+  local plan="" inactive="" workspaces="" skipped="" kinds="" fails="" prs="" nw=0 nw_recent=0
   local move track br remote upbr slug act i tmpd
   root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
   load_hooks_tags
@@ -221,21 +243,17 @@ run_repin_all() {
 
   while IFS= read -r d; do
     rel="${d#"$root"/}"; [[ "$d" == "$root" ]] && rel="."
-    if [[ "$(cd "$d" && pwd -P)" == "$self" ]] \
-       || [[ "$(url_norm "$(git -C "$d" config --get remote.origin.url 2>/dev/null || true)")" == "$key" ]]; then
-      skipped="${skipped}${rel}"$'\n'; continue
-    fi
-    if ! cfgs="$(lefthook_cfg_files "$d")"; then
-      if [[ -f "$d/lefthook.yml" || -f "$d/lefthook-local.yml" ]]; then
-        notwired="${notwired}${rel}"$'\t'"lefthook config without our remote"$'\n'
-      else
-        notwired="${notwired}${rel}"$'\t'"no lefthook config"$'\n'
-      fi
+    ra_kind "$d" "$self" "$key"
+    case "$RA_KIND" in
+      skills) skipped="${skipped}${rel}"$'\n'; continue ;;
+      workspace) workspaces="${workspaces}${rel}"$'\t'"$RA_KIDS"$'\t'"$RA_LOCKED"$'\n'; continue ;;
+    esac
+    line="$(ra_last_commit "$d")"; ct="${line%% *}"; date="${line#* }"
+    if [[ "$RA_KIND" == unwired ]]; then
+      nw=$((nw + 1)); [[ "$ct" -lt "$cutoff" ]] || nw_recent=$((nw_recent + 1))
       continue
     fi
-    line="$(git -C "$d" log -1 --format='%ct %cs' 2>/dev/null || true)"
-    ct="${line%% *}"; date="${line#* }"
-    [[ -n "$line" ]] || { ct=0; date="-"; }
+    cfgs="$RA_CFGS"
     if [[ "$ct" -lt "$cutoff" ]]; then
       inactive="${inactive}${rel}"$'\t'"$(ra_pins "$d" "$cfgs")"$'\t'"$date"$'\n'; continue
     fi
@@ -261,13 +279,19 @@ run_repin_all() {
     echo "-- inactive (no commit in the last $REPIN_ACTIVE days), left on their pin:"
     { printf 'repo\tpin\tlast commit\n'; printf '%s' "$inactive"; } | fk_table "  "
   fi
-  if [[ -n "$notwired" ]]; then
+  if [[ -n "$workspaces" ]]; then
     echo ""
-    echo "-- not wired (never touched; to wire one, run flowkit hooks inside it):"
-    printf '%s' "$notwired" | fk_table "  "
+    echo "-- workspaces (roots that hold sub-repos, not counted as repos; their sub-repos are listed on their own; the root only needs the lock-root job, see flowkit workspace-health):"
+    { printf 'workspace\tsub-repos\tlock-root\n'; printf '%s' "$workspaces"; } | fk_table "  "
+  fi
+  if [[ "$nw" -gt 0 ]]; then
+    echo ""
+    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days)"). The list and an agent brief to wire them: flowkit prompt hooks ${REPIN_DIR:-.}${REPIN_ACTIVE:+ --active $REPIN_ACTIVE}"
   fi
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
-  local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}${notwired:+; $(printf '%s' "$notwired" | grep -c .) not wired}"
+  local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}"
+  [[ "$nw" == 0 ]] || tail_counts="$tail_counts; $nw not wired"
+  [[ -z "$workspaces" ]] || tail_counts="$tail_counts; $(printf '%s' "$workspaces" | grep -c .) workspace(s)"
 
   echo ""
   if [[ "$REPIN_APPLY" != 1 ]]; then

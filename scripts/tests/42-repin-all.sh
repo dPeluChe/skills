@@ -93,6 +93,13 @@ EOF
   git_t "$RA_TREE/prepush" add lefthook.yml; git_t "$RA_TREE/prepush" commit -q -m wire
   ra_github "$RA_TREE/prepush" fake/prepush
 
+  # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
+  make_repo "$RA_TREE/ws"; printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: exit 1\n' > "$RA_TREE/ws/lefthook.yml"
+  make_repo "$RA_TREE/ws/inner"; mkdir -p "$RA_TREE/ws/stray/.git/hooks"
+  make_repo "$RA_TREE/ws2"; make_repo "$RA_TREE/ws2/sub"
+  make_repo "$RA_TREE/old-unwired"
+  GIT_COMMITTER_DATE="2020-01-01T00:00:00" git_t "$RA_TREE/old-unwired" commit -q --amend --allow-empty -m old
+
   ra_before="$(ra_snap)"
   ra_run "$RA_TREE" --repin --all
   ra_miss=""
@@ -108,12 +115,38 @@ EOF
   else
     nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"; ra_log
   fi
-  if grep -A3 -- "-- not wired" "$TMP/out.log" | grep -q "bare-unwired *no lefthook config" \
-     && grep -A3 -- "-- not wired" "$TMP/out.log" | grep -q "other-hooks *lefthook config without our remote" \
-     && ! grep -q "_archive_" "$TMP/out.log"; then
-    ok "repin --all dry run: unwired repos in their own section, _archive_ skipped"
+  if grep -q -- "^-- not wired: 5 repo(s), never touched. .*flowkit prompt hooks" "$TMP/out.log" \
+     && ! grep -qE "bare-unwired|other-hooks|inner|stray|_archive_" "$TMP/out.log" \
+     && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws +1 +yes$" \
+     && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws2 +1 +no$" \
+     && grep -q "^-- summary: .*; 5 not wired; 2 workspace(s)" "$TMP/out.log"; then
+    ok "repin --all dry run: unwired repos counted and pointed at prompt hooks, workspaces apart, stray .git and _archive_ skipped"
   else
-    nope "repin --all dry run: not-wired section wrong (see $TMP/out.log)"; ra_log
+    nope "repin --all dry run: not-wired / workspaces sections wrong (see $TMP/out.log)"; ra_log
+  fi
+
+  pr_run() { # rest = prompt args
+    ( cd "$RA_TREE" && REMOTE_URL="$RA_SRC" GIT_CONFIG_GLOBAL="$RA_GCFG" bash "$INSTALL" --prompt hooks "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
+  }
+  pr_run "$RA_TREE" --active 30; pr_rc=$?
+  if [[ "$pr_rc" == 0 ]] && grep -q "^-- prompt hooks: 4 repo(s) and 1 workspace root(s) .*(1 with no commit in the last 30 days left out)" "$TMP/out.log" \
+     && grep -qE "^  other-hooks +[0-9-]+ +has its own lefthook config$" "$TMP/out.log" \
+     && grep -qE "^  (bare-unwired|ws/inner|ws2/sub) " "$TMP/out.log" \
+     && grep -A1 "^Workspace roots" "$TMP/out.log" | grep -qx "  ws2" \
+     && ! grep -qE "main-open|old-unwired|stray|^  ws$" "$TMP/out.log" \
+     && grep -q "flowkit hooks --verify" "$TMP/out.log" \
+     && grep -qF "Done when \`flowkit prompt hooks $(cd "$RA_TREE" && pwd -P) --active 30\` lists none" "$TMP/out.log"; then
+    ok "prompt hooks: lists unwired repos and unlocked workspace roots as an agent brief, wired and old ones left out"
+  else
+    nope "prompt hooks: wrong brief rc=$pr_rc (see $TMP/out.log)"; ra_log
+  fi
+  pr_run "$RA_TREE/main-open"; pr_rc=$?
+  pr_out="$(cat "$TMP/out.log")"
+  pr_run "$RA_TREE" --bogus
+  if [[ "$pr_rc" == 0 && "$pr_out" == "-- prompt hooks: nothing left to wire under "* ]] && grep -q "unknown prompt option: --bogus" "$TMP/out.log"; then
+    ok "prompt hooks: a wired repo has nothing left, an unknown flag is refused"
+  else
+    nope "prompt hooks: wired repo or flag handling wrong ($pr_out)"; ra_log
   fi
 
   ra_run "$RA_TREE" --repin --all --active 30
