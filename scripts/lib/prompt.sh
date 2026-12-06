@@ -17,14 +17,17 @@ PH_STEPS='1. Read its CLAUDE.md or AGENTS.md: how changes land there (straight t
 5. Commit what step 3 left to track, the way the repo takes changes. Never --no-verify or
    LEFTHOOK=0.'
 
-ph_pin_note() { # $1 = repo, $2 = its config files -> what to do about the pin, "-" when current
-  hooks_pin_state "$1/${2%%$'\n'*}"
-  if [[ "$PIN_CUR" == main && -n "$HOOKS_LATEST" ]]; then echo "follows main: flowkit upgrade --repin pins $HOOKS_LATEST"
-  elif [[ "$PIN_STATE" == behind ]]; then echo "$HOOKS_LATEST is out: flowkit upgrade --repin"
-  else echo "-"; fi
+ph_pin_note() { # $1 = repo, $2 = its config files -> what to do about the pin, "-" when every file is current
+  local f
+  for f in $2; do
+    hooks_pin_state "$1/$f"
+    if [[ "$PIN_CUR" == main && -n "$HOOKS_LATEST" ]]; then echo "follows main: flowkit upgrade --repin pins $HOOKS_LATEST"; return 0
+    elif [[ "$PIN_STATE" == behind ]]; then echo "$HOOKS_LATEST is out: flowkit upgrade --repin"; return 0; fi
+  done
+  echo "-"
 }
 
-ph_state() { # $1 = repo -> "<hooks state>\t<last commit>\t<note>" for one sub-repo
+ph_state() { # $1 = repo -> "<hooks state>\t<last commit>\t<note>"
   local line
   line="$(ra_last_commit "$1")"
   case "$RA_KIND" in
@@ -35,49 +38,52 @@ ph_state() { # $1 = repo -> "<hooks state>\t<last commit>\t<note>" for one sub-r
   esac
 }
 
+ph_close() { # $1 = what to report, $2 = the re-run that says it is done
+  echo ""
+  echo "Report $1: verify (pass or fail), commit or PR, or skipped and why."
+  echo "Done when \`$2\` says nothing to do here."
+}
+
 run_prompt_hooks() {
-  local root self key c rows="" todo=0 total=0 qroot
+  local root self key c rows="" todo=0 total=0 qroot state pins note
   root="$(git -C "${REPIN_DIR:-.}" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x prompt hooks: not inside a git repo: ${REPIN_DIR:-.} (run it in the repo or workspace the agent works in)" >&2; return 2; }
   self="$(cd "$REPO_DIR" && pwd -P)"; key="$(remote_key)"
   printf -v qroot '%q' "$root"
   export GIT_OPTIONAL_LOCKS=0
   ra_kind "$root" "$self" "$key"
+  # load in this shell, and only for a wired repo: ph_state runs in a subshell that would refetch
 
   case "$RA_KIND" in
     skills) echo "-- prompt hooks: this is the skills repo; its hooks come from its own working tree"; return 0 ;;
     wired)
-      local note; note="$(ph_pin_note "$root" "$RA_CFGS")"
-      echo "-- prompt hooks: $root is wired (pin $(ra_pins "$root" "$RA_CFGS"))$([[ "$note" == - ]] && echo "; nothing to do" || echo "; $note"). Check it runs: flowkit hooks --verify"
+      load_hooks_tags
+      IFS=$'\t' read -r pins _ note <<<"$(ph_state "$root")"
+      echo "-- prompt hooks: $root is wired (pin $pins); $([[ "$note" == - ]] && echo "nothing to do" || echo "$note"). Check it runs: flowkit hooks --verify"
       return 0 ;;
     unwired)
       echo "-- prompt hooks: $root is not wired: no lefthook config names flowkit's hooks"
       echo ""
       echo "Next steps for the agent in this repo (only this repo), then report back:"
       printf '%s\n' "$PH_STEPS"
-      echo ""
-      echo "Report: verify (pass or fail), the commit or PR, or where you stopped and why."
-      echo "Done when \`flowkit prompt hooks\` run here says the repo is wired."
+      ph_close "for this repo" "flowkit prompt hooks"
       return 0 ;;
   esac
 
   # a workspace: its root and its direct sub-repos, nothing deeper
-  local locked="$RA_LOCKED" state
+  local locked="$RA_LOCKED"
   while IFS= read -r c; do
     ra_kind "$c" "$self" "$key"
     [[ "$RA_KIND" == skills ]] && continue
+    [[ "$RA_KIND" == wired ]] && load_hooks_tags
     state="$(ph_state "$c")"
     [[ "$state" == "not wired"* ]] && todo=$((todo + 1))
     rows="${rows}${c##*/}"$'\t'"${state}"$'\n'; total=$((total + 1))
   done < <(list_child_repos "$root")
 
   echo "-- prompt hooks: workspace $root: $todo of $total sub-repo(s) not wired; root lock-root job: $locked"
-  if [[ "$todo" == 0 && "$locked" == yes ]]; then
-    { printf 'sub-repo\thooks\tlast commit\tnote\n'; printf '%s' "$rows"; } | fk_table "  "
-    echo "-- nothing to do here"
-    return 0
-  fi
   { printf 'sub-repo\thooks\tlast commit\tnote\n'; printf '%s' "$rows"; } | fk_table "  "
+  if [[ "$todo" == 0 && "$locked" == yes ]]; then echo "-- nothing to do here"; return 0; fi
   echo ""
   echo "Next steps for the agent in this workspace (only this workspace and the sub-repos above, one at a time), then report back:"
   if [[ "$todo" -gt 0 ]]; then
@@ -90,7 +96,5 @@ run_prompt_hooks() {
     echo "The root holds sub-repos, so do not run flowkit hooks there: it has no lock-root job."
     echo "Run \`flowkit workspace-health\` at the root and add the lock-root job it names, through the root's own flow."
   fi
-  echo ""
-  echo "Report one row per sub-repo you touched (and the root): verify (pass or fail), commit or PR, or skipped and why."
-  echo "Done when \`flowkit prompt hooks $qroot\` says nothing to do here."
+  ph_close "one row per sub-repo you touched (and the root)" "flowkit prompt hooks $qroot"
 }

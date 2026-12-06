@@ -151,7 +151,7 @@ EOF
   pr_out="$(cat "$TMP/out.log")"
   pr_run "$RA_TREE"; pr_tree=$?
   pr_run "$RA_TREE/ws" --bogus
-  if [[ "$pr_rc" == 0 && "$pr_out" == *"/main-open is wired (pin hooks-v0.1.0); hooks-v0.2.0 is out: flowkit upgrade --repin"* \
+  if [[ "$pr_rc" == 0 && "$pr_out" == *"/main-open is wired (pin hooks-v0.1.0); hooks-v0.2.0 is out: flowkit upgrade --repin. Check it runs"* \
         && "$pr_tree" == 2 ]] && grep -q "unknown prompt option: --bogus" "$TMP/out.log"; then
     ok "prompt hooks: a wired repo reports its pin, a plain folder of repos is refused, an unknown flag is refused"
   else
