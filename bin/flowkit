@@ -49,9 +49,9 @@ Usage: flowkit <subcommand>
              --repin --all [DIR]: plan the pin move for every wired repo under DIR
              (default .), dry run; --active <days> limits it to recent repos,
              --tag <hooks-vX.Y.Z> picks the tag, --apply commits/pushes/opens PRs
-  prompt hooks [DIR] [--active <days>]  the repos under DIR that flowkit hooks never wired, and
-             workspace roots with no lock-root job, as a brief to paste to an agent (install,
-             verify, commit). Re-run it to check: a wired repo drops off. Read-only
+  prompt hooks [DIR]  a brief for the agent working in this repo (DIR, default .) to wire the
+             hooks, verify and report; in a workspace, for its direct sub-repos and the root's
+             lock-root job. Never a whole tree: one agent per project. Re-run it to check. Read-only
   lint-health [path]  audit a JS/TS/React repo's lint gate for false greens: blanket
              eslint-disable, rules turned off in config, unreasoned/ignored source (advisory, exit 0)
              --measure '<rule>' [--list]: force <rule> on (no config change) + count what

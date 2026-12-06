@@ -286,7 +286,7 @@ run_repin_all() {
   fi
   if [[ "$nw" -gt 0 ]]; then
     echo ""
-    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days)"). The list and an agent brief to wire them: flowkit prompt hooks ${REPIN_DIR:-.}${REPIN_ACTIVE:+ --active $REPIN_ACTIVE}"
+    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days)"). To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks"
   fi
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
   local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}"

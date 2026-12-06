@@ -203,7 +203,7 @@ if command -v lefthook >/dev/null 2>&1; then
   if ( cd "$LHC80" && lefthook run pre-commit ) > "$TMP/out.log" 2>&1; then
     if ! grep -q "lefthook v" "$TMP/out.log" \
        && ! grep -q "❯" "$TMP/out.log" \
-       && grep -q "summary:" "$TMP/out.log"; then
+       && grep -qE "summary:|[0-9]+ passed" "$TMP/out.log"; then  # lefthook 2.3 prints "N passed", not "summary:"
       ok "compact output live: no meta banner / job decoration, short summary kept"
     else
       nope "compact output live: banner or decoration leaked (see $TMP/out.log)"
