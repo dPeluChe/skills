@@ -13,7 +13,7 @@ _wh_scan() { # classify the direct children of $PWD into sub-repos and other fol
   for d in */; do
     d="${d%/}"
     [[ "$d" == "*" || -L "$d" ]] && continue
-    if [[ -e "$d/.git" ]]; then _WH_SUBS+=("$d"); else _WH_OTHERS+=("$d"); fi
+    if is_repo_root "$d"; then _WH_SUBS+=("$d"); else _WH_OTHERS+=("$d"); fi
   done
 }
 

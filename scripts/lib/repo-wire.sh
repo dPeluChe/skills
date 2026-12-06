@@ -346,12 +346,14 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
   print_agent_actions
 }
 
+is_repo_root() { # $1 = dir; a stray .git/ (say, only hooks/) resolves to the parent repo: not one
+  [[ -e "$1/.git" && "$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" == "$(cd "$1" && pwd -P)" ]]
+}
+
 list_child_repos() { # $1 = candidate workspace root; prints 1st-level dirs that are git repos
   local d
   for d in "$1"/*/; do
-    [[ -e "${d}.git" ]] || continue
-    [[ "$(git -C "${d%/}" rev-parse --show-toplevel 2>/dev/null)" == "$(cd "${d%/}" && pwd -P)" ]] \
-      && printf '%s\n' "${d%/}"
+    is_repo_root "${d%/}" && printf '%s\n' "${d%/}"
   done
   return 0
 }

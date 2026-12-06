@@ -1,25 +1,23 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # globals (PROMPT_DIR, PROMPT_ACTIVE, REPO_DIR) come from install.sh
+# shellcheck disable=SC2154  # globals (REPIN_DIR, REPIN_ACTIVE, REPO_DIR) come from install.sh
 # prompt hooks: the repos under a folder that flowkit hooks never wired, as a brief an agent follows.
 # Re-running it is the check: a wired repo drops off the list. Read-only. Guide: docs/GUIDES/HOOKS.md
 
 run_prompt_hooks() {
-  local root d rel line ct date self key cutoff=0 note kids
+  local root d rel line ct date self key cutoff=0 note
   local repos="" roots="" n=0 nws=0 old=0
-  root="$(cd "${PROMPT_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${PROMPT_DIR:-.}"
+  root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
   self="$(cd "$REPO_DIR" && pwd -P)"; key="$(remote_key)"
-  [[ -z "$PROMPT_ACTIVE" ]] || cutoff=$(( $(date +%s) - PROMPT_ACTIVE * 86400 ))
+  [[ -z "$REPIN_ACTIVE" ]] || cutoff=$(( $(date +%s) - REPIN_ACTIVE * 86400 ))
   export GIT_OPTIONAL_LOCKS=0
 
   while IFS= read -r d; do
     rel="${d#"$root"/}"; [[ "$d" == "$root" ]] && rel="."
-    ra_is_skills "$d" "$self" "$key" && continue
-    lefthook_cfg_files "$d" >/dev/null && continue
-    kids="$(list_child_repos "$d")"
-    if [[ -n "$kids" ]]; then
-      _wh_lock_root "$d" || { roots="${roots}  ${rel}"$'\n'; nws=$((nws + 1)); }
-      continue
-    fi
+    ra_kind "$d" "$self" "$key"
+    case "$RA_KIND" in
+      skills|wired) continue ;;
+      workspace) [[ "$RA_LOCKED" == yes ]] || { roots="${roots}  ${rel}"$'\n'; nws=$((nws + 1)); }; continue ;;
+    esac
     line="$(ra_last_commit "$d")"; ct="${line%% *}"; date="${line#* }"
     if [[ "$ct" -lt "$cutoff" ]]; then old=$((old + 1)); continue; fi
     note="-"
@@ -28,8 +26,10 @@ run_prompt_hooks() {
   done < <(ra_walk "$root" 3 | LC_ALL=C sort)
 
   local left_out=""
-  [[ -z "$PROMPT_ACTIVE" || "$old" == 0 ]] || left_out=" ($old with no commit in the last $PROMPT_ACTIVE days left out)"
-  local again="flowkit prompt hooks $root${PROMPT_ACTIVE:+ --active $PROMPT_ACTIVE}"
+  [[ -z "$REPIN_ACTIVE" || "$old" == 0 ]] || left_out=" ($old with no commit in the last $REPIN_ACTIVE days left out)"
+  local qroot again
+  printf -v qroot '%q' "$root"
+  again="flowkit prompt hooks $qroot${REPIN_ACTIVE:+ --active $REPIN_ACTIVE}"
   if [[ "$n" == 0 && "$nws" == 0 ]]; then
     echo "-- prompt hooks: nothing left to wire under $root$left_out"
     return 0

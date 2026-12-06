@@ -49,9 +49,9 @@ else
   nope "workspace-health: drift not caught (rc=$rc, missing:$m, see $TMP/wh3.log): $(tr "\n" "|" < "$TMP/wh3.log")"
 fi
 
-make_repo "$TMP/wh-plain"
+make_repo "$TMP/wh-plain"; mkdir -p "$TMP/wh-plain/leftover/.git/hooks"
 "$FLOWKIT" workspace-health "$TMP/wh-plain" > /dev/null 2>&1; rc=$?
-if [[ "$rc" -eq 2 ]]; then ok "workspace-health: a repo with no sub-repos exits 2 (not a workspace)"; else nope "workspace-health: plain repo exit $rc, want 2"; fi
+if [[ "$rc" -eq 2 ]]; then ok "workspace-health: a repo with no sub-repos exits 2 (not a workspace; a stray .git/hooks is no sub-repo)"; else nope "workspace-health: plain repo exit $rc, want 2"; fi
 
 make_repo "$TMP/wh-projects"; make_repo "$TMP/wh-projects/one"; make_repo "$TMP/wh-projects/two"
 printf 'pre-commit:\n  jobs:\n    - name: lock-root\n' > "$TMP/wh-projects/lefthook.yml"
