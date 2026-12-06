@@ -115,7 +115,7 @@ EOF
   else
     nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"; ra_log
   fi
-  if grep -q -- "^-- not wired: 5 repo(s), never touched. .*flowkit prompt hooks" "$TMP/out.log" \
+  if grep -q -- "^-- not wired: 5 repo(s), never touched. To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks$" "$TMP/out.log" \
      && ! grep -qE "bare-unwired|other-hooks|inner|stray|_archive_" "$TMP/out.log" \
      && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws +1 +yes$" \
      && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws2 +1 +no$" \
@@ -125,28 +125,37 @@ EOF
     nope "repin --all dry run: not-wired / workspaces sections wrong (see $TMP/out.log)"; ra_log
   fi
 
-  pr_run() { # rest = prompt args
-    ( cd "$RA_TREE" && REMOTE_URL="$RA_SRC" GIT_CONFIG_GLOBAL="$RA_GCFG" bash "$INSTALL" --prompt hooks "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
+  pr_run() { # $1 = cwd, rest = prompt args
+    local cwd="$1"; shift
+    ( cd "$cwd" && REMOTE_URL="$RA_SRC" HOOKS_TAG_SRC="$RA_SRC" GIT_CONFIG_GLOBAL="$RA_GCFG" \
+      bash "$INSTALL" --prompt hooks "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
   }
-  pr_run "$RA_TREE" --active 30; pr_rc=$?
-  if [[ "$pr_rc" == 0 ]] && grep -q "^-- prompt hooks: 4 repo(s) and 1 workspace root(s) .*(1 with no commit in the last 30 days left out)" "$TMP/out.log" \
-     && grep -qE "^  other-hooks +[0-9-]+ +has its own lefthook config$" "$TMP/out.log" \
-     && grep -qE "^  (bare-unwired|ws/inner|ws2/sub) " "$TMP/out.log" \
-     && grep -A1 "^Workspace roots" "$TMP/out.log" | grep -qx "  ws2" \
-     && ! grep -qE "main-open|old-unwired|stray|^  ws$" "$TMP/out.log" \
-     && grep -q "flowkit hooks --verify" "$TMP/out.log" \
-     && grep -qF "Done when \`flowkit prompt hooks $(cd "$RA_TREE" && pwd -P) --active 30\` lists none" "$TMP/out.log"; then
-    ok "prompt hooks: lists unwired repos and unlocked workspace roots as an agent brief, wired and old ones left out"
+  pr_run "$RA_TREE/ws"; pr_rc=$?
+  if [[ "$pr_rc" == 0 ]] && grep -q "^-- prompt hooks: workspace .*/ws: 1 of 1 sub-repo(s) not wired; root lock-root job: yes" "$TMP/out.log" \
+     && grep -qE "^  inner +not wired " "$TMP/out.log" \
+     && grep -q "^Next steps for the agent in this workspace" "$TMP/out.log" && grep -q "flowkit hooks --verify" "$TMP/out.log" \
+     && ! grep -qE "bare-unwired|other-hooks|main-open|stray|no lock-root job" "$TMP/out.log"; then
+    ok "prompt hooks in a workspace: only its own sub-repos, the unwired one gets the steps"
   else
-    nope "prompt hooks: wrong brief rc=$pr_rc (see $TMP/out.log)"; ra_log
+    nope "prompt hooks in a workspace: wrong scope or review rc=$pr_rc (see $TMP/out.log)"; ra_log
+  fi
+  pr_run "$RA_TREE/ws2/sub"; pr_sub="$(cat "$TMP/out.log")"
+  pr_run "$RA_TREE/ws2"
+  if grep -q "it has no lock-root job" "$TMP/out.log" && grep -qE "^  sub +not wired " "$TMP/out.log" \
+     && [[ "$pr_sub" == "-- prompt hooks: "*"/ws2/sub is not wired"* && "$pr_sub" == *"only this repo"* && "$pr_sub" != *"lock-root"* ]]; then
+    ok "prompt hooks: a workspace root without lock-root is named; inside a sub-repo the review covers that repo only"
+  else
+    nope "prompt hooks: ws2 root or sub-repo scope wrong (sub: $pr_sub)"; ra_log
   fi
   pr_run "$RA_TREE/main-open"; pr_rc=$?
   pr_out="$(cat "$TMP/out.log")"
-  pr_run "$RA_TREE" --bogus
-  if [[ "$pr_rc" == 0 && "$pr_out" == "-- prompt hooks: nothing left to wire under "* ]] && grep -q "unknown prompt option: --bogus" "$TMP/out.log"; then
-    ok "prompt hooks: a wired repo has nothing left, an unknown flag is refused"
+  pr_run "$RA_TREE"; pr_tree=$?
+  pr_run "$RA_TREE/ws" --bogus
+  if [[ "$pr_rc" == 0 && "$pr_out" == *"/main-open is wired (pin hooks-v0.1.0); hooks-v0.2.0 is out: flowkit upgrade --repin. Check it runs"* \
+        && "$pr_tree" == 2 ]] && grep -q "unknown prompt option: --bogus" "$TMP/out.log"; then
+    ok "prompt hooks: a wired repo reports its pin, a plain folder of repos is refused, an unknown flag is refused"
   else
-    nope "prompt hooks: wired repo or flag handling wrong ($pr_out)"; ra_log
+    nope "prompt hooks: wired / tree / flag handling wrong (wired: $pr_out, tree rc $pr_tree)"; ra_log
   fi
 
   ra_run "$RA_TREE" --repin --all --active 30

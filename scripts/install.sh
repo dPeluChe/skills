@@ -17,10 +17,6 @@ MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
 VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
-need_days() { # $1 = command, $2 = value given to --active
-  [[ "${2-}" =~ ^[0-9]+$ ]] || { echo "x $1: --active needs a number of days" >&2; exit 1; }
-}
-
 case "${1:-}" in
   --check)   MODE="check"; shift ;;
   --prune)   MODE="prune"; shift ;;
@@ -34,7 +30,8 @@ case "${1:-}" in
           REPIN_ALL=1; shift
           if [[ $# -gt 0 && "$1" != -* ]]; then REPIN_DIR="$1"; shift; fi ;;
         --apply)  REPIN_APPLY=1; shift ;;
-        --active) need_days upgrade "${2-}"; REPIN_ACTIVE="$2"; shift 2 ;;
+        --active) [[ "${2-}" =~ ^[0-9]+$ ]] || { echo "x upgrade: --active needs a number of days" >&2; exit 1; }
+                  REPIN_ACTIVE="$2"; shift 2 ;;
         --tag)    [[ $# -ge 2 && "$2" != -* ]] || { echo "x upgrade: --tag needs a hooks-vX.Y.Z tag" >&2; exit 1; }
                   REPIN_TAG="$2"; shift 2 ;;
         *) echo "x unknown upgrade option: $1 (usage: flowkit upgrade [--repin [--all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--apply]]])" >&2; exit 1 ;;
@@ -47,12 +44,11 @@ case "${1:-}" in
     ;;
   --prompt)
     MODE="prompt"; shift
-    [[ "${1:-}" == hooks ]] || { echo "x prompt: usage: flowkit prompt hooks [DIR] [--active <days>]" >&2; exit 1; }
+    [[ "${1:-}" == hooks ]] || { echo "x prompt: usage: flowkit prompt hooks [DIR]" >&2; exit 1; }
     shift
     while [[ $# -gt 0 ]]; do
       case "$1" in
-        --active) need_days prompt "${2-}"; REPIN_ACTIVE="$2"; shift 2 ;;
-        -*) echo "x unknown prompt option: $1 (usage: flowkit prompt hooks [DIR] [--active <days>])" >&2; exit 1 ;;
+        -*) echo "x unknown prompt option: $1 (usage: flowkit prompt hooks [DIR])" >&2; exit 1 ;;
         *)  REPIN_DIR="$1"; shift ;;
       esac
     done

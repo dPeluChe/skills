@@ -19,7 +19,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/notice.sh` | `--notice`: the SessionStart update notice; the clone-behind check shared with `--upgrade` |
 | `lib/repin-all.sh` | `--upgrade --repin --all`: plan and apply the hooks pin move across every repo under a folder; the remotes cache refresh shared with `--upgrade` |
-| `lib/prompt.sh` | `--prompt hooks`: the unwired repos and unlocked workspace roots under a folder, as an agent brief; reuses the repin-all walk |
+| `lib/prompt.sh` | `--prompt hooks`: one repo, or one workspace and its direct sub-repos: hooks state and the agent's next steps; reuses the repin-all classifier |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
 | `lib/deps-scan.sh` + `lib/deps_scan.py` | `--deps-scan`: manifests and package-lock read offline, app-cost signals from source; `python3 -I`; never installs or calls the network (exit 0/1/2) |
 | `lib/workspace-health.sh` | `--workspace-health`: root repo vs the sub-repos cloned in it: ignore, repos.txt, allowlist, lock-root, map, per-repo state (exit 0/1/2) |

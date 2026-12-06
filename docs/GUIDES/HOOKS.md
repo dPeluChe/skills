@@ -209,7 +209,7 @@ workspace's sub-repos one level down) and prints one
 row per wired repo: current pin, last commit date and the action it would take. A folder with
 only a stray `.git/` (say, just `hooks/`) belongs to its parent and is not a repo. Repos whose
 lefthook config does not name this repo, or that have none, are counted in one **not wired**
-line and never touched; `flowkit prompt hooks` lists them (next section). **Workspaces**, roots
+line and never touched; the agent in each one runs `flowkit prompt hooks` (next section). **Workspaces**, roots
 that hold sub-repos, get their own table (sub-repos, lock-root job yes/no) and are not counted
 as repos: their sub-repos are planned on their own, and the root only needs the lock-root job
 (`flowkit workspace-health`). With
@@ -317,15 +317,17 @@ it. If stripping would empty the whole message, the original is kept untouched.
 #### Wiring the repos that are not wired yet
 
 ```bash
-flowkit prompt hooks ~/code --active 30   # the brief, most recent repo first
+flowkit prompt hooks          # in the repo or workspace the agent works in
 ```
 
-It walks the folder the same way and prints a brief to paste to an agent: the unwired repos
-(last commit, and a note when one already has its own lefthook config), the workspace roots with
-no lock-root job, and the steps for each repo: read its CLAUDE.md or AGENTS.md, start clean on
-the default branch or skip, `flowkit hooks` (`--team` when others commit there), `flowkit hooks
---verify` must exit 0, commit through the repo's own flow. Re-running it is the check: a wired
-repo drops off the list, and the brief is done when nothing is left. It reads only.
+One agent per project: the agent working in a repo runs it there and reads back that repo's
+hooks state plus its own next steps: read its CLAUDE.md or AGENTS.md, start clean on the
+default branch or stop, `flowkit hooks` (`--team` when others commit there), `flowkit hooks
+--verify` must exit 0, commit through the repo's own flow, report. In a workspace root it covers
+the root and its direct sub-repos only (one table: pin, last commit, a note when a newer tag or
+`main` can be repinned) and names a missing lock-root job; a sub-repo that is itself a
+workspace gets its own run. It never walks a whole tree: a plain folder of repos is refused.
+Re-running it in the same place is the check. It reads only.
 
 ### Lint health (JS/TS/React)
 
