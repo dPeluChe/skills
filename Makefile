@@ -26,7 +26,7 @@ ifeq ($(REPO),)
 endif
 	./scripts/install.sh --repo $(REPO) $(if $(TEAM),--team)
 
-harness: ## wire the Claude Code harness hooks (PreToolUse git/secret guards) into ~/.claude/settings.json
+harness: ## wire the Claude Code harness hooks (PreToolUse git/secret guards, SessionStart notice) into ~/.claude/settings.json
 	./scripts/install.sh --harness
 
 upgrade: ## report lefthook/gitleaks vs minimums (+ brew outdated) and this clone vs origin/main (exit 1 if pending)

@@ -37,7 +37,11 @@ Usage: flowkit <subcommand>
   hooks      wire centralized git hooks into the repo you are standing in ($PWD) [--team] [--include-parent]
              --verify: check the EFFECTIVE hook state (config + hooksPath + merged jobs
              + gitleaks config in use + canary secret probe), exit 0/1
-  harness    wire the Claude Code harness guards (git-guard, secret-guard) into ~/.claude/settings.json
+  harness    wire the Claude Code harness hooks into ~/.claude/settings.json: the PreToolUse guards
+             (git-guard, secret-guard) and the SessionStart update notice
+  notice     what the SessionStart hook prints: one line when the skills clone is behind
+             origin/main, one when this repo pins an older hooks-v* tag; silent otherwise.
+             Local refs only; a fetch runs in the background at most once a day
   unhook     clean removal from $PWD: lefthook stubs, OUR config files, OUR exclude entries
   upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 if pending);
              inside a wired repo it also refreshes that repo's lefthook remotes cache
@@ -129,6 +133,10 @@ case "$cmd" in
   hooks)   exec bash "$INSTALL" --repo "$PWD" "$@" ;;
   unhook)  exec bash "$INSTALL" --unhook "$PWD" "$@" ;;
   harness) exec bash "$INSTALL" --harness "$@" ;;
+  notice)
+    # sourced, not exec'd: one bash start fewer on every session start
+    # shellcheck source=scripts/install.sh
+    source "$INSTALL" --notice ;;
   gate)    exec bash "$REPO_DIR/scripts/gate.sh" "$@" ;;
   ci)      exec bash "$INSTALL" --ci "$PWD" "$@" ;;
   upgrade) exec bash "$INSTALL" --upgrade "$@" ;;

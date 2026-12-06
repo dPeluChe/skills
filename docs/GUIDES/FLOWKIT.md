@@ -69,7 +69,11 @@ flowkit janitor    # read-only: extra worktrees and local branches in buckets (h
                    # hold-open-pr, verify-recent, safe, review, unanalyzed); prints the
                    # delete commands for safe rows, runs none (--base <ref>)
 flowkit ci         # opt-in: stamp .github/workflows/flowkit-gate.yml (CI runs flowkit gate per PR)
-flowkit harness    # wire the Claude Code harness guards into ~/.claude/settings.json
+flowkit harness    # wire the Claude Code harness hooks into ~/.claude/settings.json: the
+                   # PreToolUse guards and the SessionStart update notice (GUIDES/HOOKS.md)
+flowkit notice     # what that SessionStart hook prints: a line when the skills clone is
+                   # behind origin/main, one when this repo pins an older hooks-v* tag;
+                   # silent otherwise. Local refs only, a background fetch at most once a day
 flowkit about      # what flowkit is + this repo's detected flow status (for agents landing cold)
 flowkit version    # flowkit 0.1.x (<short sha>), also --version / -v
 ```
@@ -108,7 +112,7 @@ make install    # ./scripts/install.sh (also links ~/bin/flowkit)
 make check      # ./scripts/install.sh --check
 make prune      # ./scripts/install.sh --prune
 make upgrade    # ./scripts/install.sh --upgrade
-make harness    # ./scripts/install.sh --harness (Claude Code PreToolUse guards)
+make harness    # ./scripts/install.sh --harness (PreToolUse guards + SessionStart notice)
 make test       # bash scripts/test-hooks.sh
 ```
 

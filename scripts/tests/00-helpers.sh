@@ -82,6 +82,8 @@ git_t() { local d="$1"; shift; git -C "$d" -c user.email=t@t.t -c user.name=t -c
 make_repo() { # $1 = dir -- git repo with one commit
   mkdir -p "$1"
   git -C "$1" init -q
+  # CI runners have no init.defaultBranch: pin main so fixtures never depend on the machine
+  git -C "$1" symbolic-ref HEAD refs/heads/main
   git -C "$1" -c user.email=t@t.t -c user.name=t commit -q --allow-empty -m init
 }
 make_fixture() { # $1 = dir; CLAUDE.md content on stdin
