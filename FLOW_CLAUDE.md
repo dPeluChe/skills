@@ -1,5 +1,6 @@
 # Flow: session & PR rituals (dPeluChe repos)
 
+- Answer concisely.
 - Resuming work → `/kickoff` (resume mode: lightweight delta, not the full audit).
 - Closing a session → `/standup` micro (journal entry in `docs/JOURNAL/`).
 - Closing a PR cycle → `/preship` (gates + evidence table), then the built-in `/ship` drives the PR.
