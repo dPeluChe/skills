@@ -44,11 +44,15 @@ case "${1:-}" in
     ;;
   --prompt)
     MODE="prompt"; shift
-    [[ "${1:-}" == hooks ]] || { echo "x prompt: usage: flowkit prompt hooks [DIR]" >&2; exit 1; }
-    shift
+    PROMPT_USAGE="usage: flowkit prompt hooks [DIR] | flowkit prompt tools [DIR] [--days N]"
+    [[ "${1:-}" =~ ^(hooks|tools)$ ]] || { echo "x prompt: $PROMPT_USAGE" >&2; exit 1; }
+    PROMPT_TOPIC="$1"; PROMPT_DAYS=60; shift
     while [[ $# -gt 0 ]]; do
       case "$1" in
-        -*) echo "x unknown prompt option: $1 (usage: flowkit prompt hooks [DIR])" >&2; exit 1 ;;
+        --days) [[ "$PROMPT_TOPIC" == tools && "${2:-}" =~ ^[1-9][0-9]*$ ]] \
+                  || { echo "x prompt: --days takes a number of days and goes with tools ($PROMPT_USAGE)" >&2; exit 1; }
+                PROMPT_DAYS="$2"; shift 2 ;;
+        -*) echo "x unknown prompt option: $1 ($PROMPT_USAGE)" >&2; exit 1 ;;
         *)  REPIN_DIR="$1"; shift ;;
       esac
     done
@@ -148,7 +152,7 @@ case "$MODE" in
   unhook)  run_unhook ;;
   about)   run_about ;;
   harness) install_harness ;;
-  prompt)  run_prompt_hooks ;;
+  prompt)  "run_prompt_$PROMPT_TOPIC" ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)

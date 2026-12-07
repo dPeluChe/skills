@@ -30,13 +30,17 @@ flowkit upgrade --repin --all [DIR]  # plan the pin move for every wired repo un
                    # (default .): dry run table; --active <days>, --tag <hooks-vX.Y.Z>,
                    # --apply commits, pushes or opens a PR per repo (GUIDES/HOOKS.md)
 flowkit prompt hooks [DIR]  # this repo's (or workspace's) hooks state + the agent's next steps
+flowkit prompt tools [DIR] [--days N]  # work this repo's agent sessions keep rewriting (temp
+                   # scripts, inline programs, db queries, local calls), from claude, codex,
+                   # opencode, agy and devin; the repo's tools to extend first + next steps
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed
                    # file (--proofs alone runs just those; --range A..B, --secrets-only;
                    # --base <rev>: CI reads the config from the PR base, see HOOKS.md)
 flowkit docs-health  # links to nothing, docs/ files git ignores, `make` targets that do not
-                     # exist (exit 0/1/2; history folders skipped; prose paths are notes)
+                     # exist, code blocks in CLAUDE.md/AGENTS.md (exit 0/1/2; history folders
+                     # skipped; prose paths and tools folders their README misses are notes)
 flowkit deps-scan [path]  # offline: lockfiles, install scripts, non-registry sources, client-bundle
                      # secrets, remote fonts, privacy page; questions for billed APIs and SMS;
                      # lists what it could not assess (advisories, canary) (exit 0/1/2)

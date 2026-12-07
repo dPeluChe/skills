@@ -6,6 +6,7 @@
 - The bar: CS-06 to CS-08
 - Runtime hygiene: CS-09 to CS-15
 - Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
+- Agent work: CS-20
 
 Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
 them (one source of truth), the report routes them.
@@ -173,3 +174,16 @@ stop with `docker compose stop` for this project only, never `down -v`.
 Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
 Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
 this project.
+
+## Agent work
+
+**CS-20 Repeated agent work is a tool.** A script, query or call an agent writes in a temp dir
+and runs again in a later session (any agent: Claude, Codex, opencode, agy, Devin) becomes a
+tool of the repo: a script in its tools folder, a make target, or a subcommand of its own CLI.
+Before adding one, the existing tools are read first: a flag, an argument or an overload of one
+that does almost the same beats a second tool. Each tools folder has a README.md listing every
+tool (what, how to call it); CLAUDE.md and AGENTS.md only point to that README, with no code.
+Check: `flowkit prompt tools` (rows marked "todo"); `flowkit docs-health` (code in agent files,
+tools folders their README does not list).
+Not a finding: edits to files (a patch script is how an agent edits, not a tool); a one-off
+listed under "Not tools" in the README with its reason; a repeat inside one session only.

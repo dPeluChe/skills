@@ -52,6 +52,10 @@ Usage: flowkit <subcommand>
   prompt hooks [DIR]  a brief for the agent working in this repo (DIR, default .) to wire the
              hooks, verify and report; in a workspace, for its direct sub-repos and the root's
              lock-root job. Never a whole tree: one agent per project. Re-run it to check. Read-only
+  prompt tools [DIR] [--days N]  a brief for the agent in this repo: work its sessions keep
+             rewriting (temp scripts, inline programs, db queries, local calls), read from every
+             agent's local sessions (claude, codex, opencode, agy, devin), last N days (60), with
+             the repo's own tools to extend first. Re-run it to check. Read-only
   lint-health [path]  audit a JS/TS/React repo's lint gate for false greens: blanket
              eslint-disable, rules turned off in config, unreasoned/ignored source (advisory, exit 0)
              --measure '<rule>' [--list]: force <rule> on (no config change) + count what

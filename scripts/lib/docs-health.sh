@@ -2,7 +2,7 @@
 # shellcheck disable=SC2154  # globals come from install.sh
 # docs-health: do the docs still point at things that exist? Checks tracked Markdown for
 # relative links that resolve to nothing, docs/ files git ignores, and `make <target>`
-# mentions the Makefile lacks. Exit 0 clean, 1 findings, 2 not run. Backticked `docs/...md`
+# mentions the Makefile lacks, and code blocks in CLAUDE.md/AGENTS.md. Exit 0 clean, 1 findings, 2 not run. Backticked `docs/...md`
 # paths that resolve to nothing are listed as notes only: prose often names another repo's docs.
 # History is skipped (docs/ARCHIVED, docs/JOURNAL, docs/TASK_COMPLETED, CHANGELOG): it records
 # what was true then and may point at what is gone.
@@ -35,6 +35,46 @@ _dh_scan() { # md files on stdin (NUL-free, one per line); prints "kind<TAB>file
         if (t != "") printf "link\t%s:%d\t%s\n", FILENAME, FNR, t
       }
     }' "${files[@]}"
+}
+
+_dh_agent_code() { # agent instruction files on stdin -> "file:line<TAB>lang<TAB>lines" per code block
+  local -a files=()
+  local f
+  while IFS= read -r f; do [[ -f "$f" ]] && files+=("$f"); done
+  [[ ${#files[@]} -eq 0 ]] && return 0
+  # the preship config block is config preship reads, and a text/tree block is a layout, not code
+  awk '
+    FNR == 1 { fence = 0; head = "" }
+    !fence && /^#+[ \t]/ { head = tolower($0) }
+    /^[ \t]*(```|~~~)/ {
+      if (!fence) { fence = 1; at = FNR; n = 0; lang = $0; sub(/^[ \t]*(```|~~~)[ \t]*/, "", lang); sub(/[ \t].*$/, "", lang); next }
+      fence = 0
+      if (head ~ /(pre)?ship config/ || lang ~ /^(text|txt|tree|md|markdown)$/) next
+      printf "%s:%d\t%s\t%d\n", FILENAME, at, (lang == "" ? "plain" : lang), n
+      next
+    }
+    fence { n++ }' "${files[@]}"
+}
+
+_dh_tool_readmes() { # tool folders with no README, or a README that omits some of their files
+  local d readme f
+  local -a tools
+  for d in scripts tools; do
+    [[ -d "$d" ]] || continue
+    tools=()  # no mapfile: macOS ships bash 3.2
+    while IFS= read -r f; do tools+=("$f"); done < <(git ls-files -- "$d" | awk -F/ 'NF == 2 && $2 != "README.md" { print $2 }')
+    [[ ${#tools[@]} -gt 0 ]] || continue
+    readme="$d/README.md"
+    if [[ ! -f "$readme" ]]; then echo "$d/: ${#tools[@]} tool file(s) and no README.md listing them"; continue; fi
+    # a tool is listed when its name (extension optional) appears as a whole word in the README
+    local missing
+    missing="$(printf '%s\n' "${tools[@]}" | awk -v r="$readme" '
+      BEGIN { while ((getline l < r) > 0) txt = txt " " l " " }
+      { n = $0; sub(/\.[^.]*$/, "", n); if (txt !~ ("[^A-Za-z0-9_-]" n "[^A-Za-z0-9_-]")) c++ }
+      END { print c + 0 }')"
+    [[ "$missing" -gt 0 ]] && echo "$readme: $missing of ${#tools[@]} file(s) in $d/ not listed"
+  done
+  return 0
 }
 
 _dh_make_targets() { # every Makefile up to two levels down (members of a workspace too) -> targets
@@ -83,6 +123,13 @@ run_docs_health() {
     esac
   done <<<"$scan"
 
+  local where lang lines
+  while IFS=$'\t' read -r where lang lines; do
+    [[ -n "$where" ]] && found+=("$where: $lang code block ($lines lines) in an agent file: move it to docs/ or the tool's README and point to it")
+  done < <(git -c core.quotePath=false ls-files -- '*.md' | grep -E '(^|/)(CLAUDE|AGENTS)\.md$' | _dh_agent_code)
+  local -a tool_notes=()
+  while IFS= read -r where; do [[ -n "$where" ]] && tool_notes+=("$where"); done < <(_dh_tool_readmes)
+
   local ignored untracked
   ignored="$(git -c core.quotePath=false ls-files --others --ignored --exclude-standard -- 'docs/' 2>/dev/null \
     | { grep -E '\.mdx?$' || true; } | sort -u)"
@@ -92,7 +139,7 @@ run_docs_health() {
   untracked="$(git -c core.quotePath=false ls-files --others --exclude-standard -- 'docs/' 2>/dev/null | grep -cE '\.mdx?$' || true)"
 
   if [[ ${#found[@]} -eq 0 ]]; then
-    echo "ok docs-health: every link, doc path and make target resolves"
+    echo "ok docs-health: every link, doc path and make target resolves; no code in agent files"
   else
     printf '  x %s\n' "${found[@]}" | head -60
     [[ ${#found[@]} -gt 60 ]] && echo "  ... and $(( ${#found[@]} - 60 )) more"
@@ -101,6 +148,10 @@ run_docs_health() {
   if [[ ${#notes[@]} -gt 0 ]]; then
     echo "  note: ${#notes[@]} backticked doc path(s) name no file here (fine if they mean another repo):"
     printf '    %s\n' "${notes[@]}" | head -15
+  fi
+  if [[ ${#tool_notes[@]} -gt 0 ]]; then
+    echo "  note: tools folders whose README.md does not list every tool (CLAUDE.md/AGENTS.md point there):"
+    printf '    %s\n' "${tool_notes[@]}"
   fi
   [[ "$untracked" -gt 0 ]] && echo "  note: $untracked untracked doc(s) under docs/ not checked until added"
   [[ ${#found[@]} -eq 0 ]]

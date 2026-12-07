@@ -98,3 +98,13 @@ run_prompt_hooks() {
   fi
   ph_close "one row per sub-repo you touched (and the root)" "flowkit prompt hooks $qroot"
 }
+
+# prompt tools: the agent in ONE repo (or workspace) reads back the work its sessions, of every
+# agent, keep rewriting, and its next steps. Read-only. Logic in tools_scan.py (python3 -I).
+run_prompt_tools() {
+  local root
+  root="$(git -C "${REPIN_DIR:-.}" rev-parse --show-toplevel 2>/dev/null)" \
+    || { echo "x prompt tools: not inside a git repo: ${REPIN_DIR:-.} (run it in the repo or workspace the agent works in)" >&2; return 2; }
+  command -v python3 >/dev/null 2>&1 || { echo "-- prompt tools: not run: needs python3"; return 2; }
+  python3 -I "$SCRIPT_DIR/lib/tools_scan.py" "$(cd "$root" && pwd -P)" "${FLOWKIT_AGENT_HOME:-$HOME}" "${PROMPT_DAYS:-60}"
+}
