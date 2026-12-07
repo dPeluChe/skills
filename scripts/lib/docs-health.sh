@@ -47,7 +47,7 @@ _dh_agent_code() { # agent instruction files on stdin -> "file:line<TAB>lang<TAB
     FNR == 1 { fence = 0; head = "" }
     !fence && /^#+[ \t]/ { head = tolower($0) }
     /^[ \t]*(```|~~~)/ {
-      if (!fence) { fence = 1; at = FNR; n = 0; lang = $0; sub(/^[ \t]*(```|~~~)[ \t]*/, "", lang); sub(/[ \t].*$/, "", lang); next }
+      if (!fence) { fence = 1; at = FNR; n = 0; lang = $0; sub(/^[ \t]*(```|~~~)[ \t]*/, "", lang); sub(/[ \t].*$/, "", lang); lang = tolower(lang); next }
       fence = 0
       if (head ~ /(pre)?ship config/ || lang ~ /^(text|txt|tree|md|markdown)$/) next
       printf "%s:%d\t%s\t%d\n", FILENAME, at, (lang == "" ? "plain" : lang), n
@@ -70,7 +70,8 @@ _dh_tool_readmes() { # tool folders with no README, or a README that omits some 
     local missing
     missing="$(printf '%s\n' "${tools[@]}" | awk -v r="$readme" '
       BEGIN { while ((getline l < r) > 0) txt = txt " " l " " }
-      { n = $0; sub(/\.[^.]*$/, "", n); if (txt !~ ("[^A-Za-z0-9_-]" n "[^A-Za-z0-9_-]")) c++ }
+      { n = $0; sub(/\.[^.]*$/, "", n); gsub(/[][\\^$.|?*+(){}]/, "\\\\&", n)
+        if (txt !~ ("[^A-Za-z0-9_-]" n "[^A-Za-z0-9_-]")) c++ }
       END { print c + 0 }')"
     [[ "$missing" -gt 0 ]] && echo "$readme: $missing of ${#tools[@]} file(s) in $d/ not listed"
   done

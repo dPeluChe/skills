@@ -71,12 +71,15 @@ else
 fi
 
 mkdir -p "$PT_REPO/scripts"
-printf '# scripts\n- probe.py: lists items\n\n## Not tools\n- app.db queries and /api/items calls: one-off debugging\n' > "$PT_REPO/scripts/README.md"
+printf '# scripts\n- probe.py: lists items\n' > "$PT_REPO/scripts/README.md"
 pt_run "$PT_REPO" tools
-if grep -qE 'covered +probe.py' "$TMP/out.log" && grep -q 'nothing to do here' "$TMP/out.log"; then
-  ok "prompt tools: rows named in the tools README are covered; all covered says nothing to do"
+pt_states="$(grep -oE ' (todo|covered) ' "$TMP/out.log" | tr -d ' ' | paste -sd, -)"
+printf '\n## Not tools\n- app.db queries and /api/items calls: one-off debugging\n' >> "$PT_REPO/scripts/README.md"
+pt_run "$PT_REPO" tools
+if [[ "$pt_states" == todo,todo,covered ]] && grep -qE 'covered +probe.py' "$TMP/out.log" && grep -q 'nothing to do here' "$TMP/out.log"; then
+  ok "prompt tools: todo rows list before covered ones; README names make rows covered; all covered says nothing to do"
 else
-  nope "prompt tools: README coverage not applied (see $TMP/out.log)"
+  nope "prompt tools: README coverage or row order wrong (states=$pt_states, see $TMP/out.log)"
 fi
 
 pt_run "$TMP" tools; pt_rc=$?
@@ -97,7 +100,7 @@ cat > "$DA/CLAUDE.md" <<'MD'
 lint: true
 ```
 ## Layout
-```text
+```Text
 src/
 ```
 ## Deploy
@@ -109,18 +112,19 @@ MD
 # shellcheck disable=SC2016  # backticks are a Markdown fence, not an expansion
 printf '# Agents\n```python\nprint(1)\n```\n' > "$DA/AGENTS.md"
 echo 'echo hi' > "$DA/scripts/seed.sh"
+echo 'echo hi' > "$DA/scripts/seed.v2.sh"
 git -C "$DA" add -A
 "$FLOWKIT" docs-health "$DA" > "$TMP/dha.log" 2>&1; rc=$?
 if [[ "$rc" == 1 ]] && grep -q 'CLAUDE.md:11: bash code block (2 lines) in an agent file' "$TMP/dha.log" \
    && grep -q 'AGENTS.md:2: python code block (1 lines)' "$TMP/dha.log" \
    && ! grep -qE 'CLAUDE.md:(3|7):' "$TMP/dha.log" \
-   && grep -q 'scripts/: 1 tool file(s) and no README.md' "$TMP/dha.log"; then
+   && grep -q 'scripts/: 2 tool file(s) and no README.md' "$TMP/dha.log"; then
   ok "docs-health: code blocks in agent files are findings; preship config and text blocks pass; a tools folder without README is a note"
 else
   nope "docs-health: agent-file code check wrong (rc=$rc, see $TMP/dha.log)"
 fi
 printf '# Repo\nDeploy: see [scripts](scripts/README.md).\n' > "$DA/CLAUDE.md"; printf '# Agents\n' > "$DA/AGENTS.md"
-printf '# scripts\n- seed.sh: loads demo data\n' > "$DA/scripts/README.md"
+printf '# scripts\n- seed.sh: loads demo data\n- seed.v2.sh: the same with fixtures\n' > "$DA/scripts/README.md"
 git -C "$DA" add -A
 if "$FLOWKIT" docs-health "$DA" > "$TMP/dha2.log" 2>&1 && ! grep -q 'scripts/' "$TMP/dha2.log"; then
   ok "docs-health: agent files that point to the tools README pass"

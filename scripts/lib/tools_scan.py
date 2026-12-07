@@ -30,7 +30,6 @@ PSQL = re.compile(r"\b(psql|mongosh|redis-cli|mysql)\b")
 LOCAL_URL = re.compile(r"\bcurl\b[^|;&]*?https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(/[^\s'\"?]*)?")
 TMP_PATH = re.compile(r"(?:/private)?/(?:tmp|var/folders)/\S*/([^/\s'\"]+)")
 WAIT = re.compile(r"select\(undef|\bsleep\b|time\.sleep")
-CD = re.compile(r"^\s*cd\s+\S+\s*(?:&&|;)\s*")
 WRAP = re.compile(r"^(?:trs|time|command|exec)\s+")
 
 
@@ -70,8 +69,11 @@ def iso(t):
 
 
 def lines(path):
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        yield from fh
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            yield from fh
+    except OSError:  # a session rotated or removed after the glob is skipped, not fatal
+        return
 
 
 # ---- readers: each yields (session, ts, cwd, kind, text); kind is "cmd" or "write" ----
@@ -253,7 +255,7 @@ def unreadable(home):
 # ---- what counts as repeated work ----
 
 def strip(seg):
-    seg = CD.sub("", seg.strip())
+    seg = seg.strip()
     while WRAP.match(seg):
         seg = WRAP.sub("", seg, count=1)
     return seg
@@ -410,13 +412,13 @@ def main():
 
     ours = repo_basenames(root)
     rows = [(k, a) for k, a in acts.items() if keep(k, a, ours)]
-    rows.sort(key=lambda r: (-len(r[1]["sessions"]), -r[1]["n"], r[0]))
     if not rows:
         print("")
         print("-- nothing repeated: no temp script, inline program, db query or local call came back across sessions")
         return 0
     hay = tool_docs(root)
     rows = [(k, a, "covered" if covered(hay, k[1]) else "todo") for k, a in rows]
+    rows.sort(key=lambda r: (r[2] == "covered", -len(r[1]["sessions"]), -r[1]["n"], r[0]))
     todo = sum(1 for r in rows if r[2] == "todo")
     print("")
     print("repeated work (in 2+ sessions, or 5+ times in one):")
