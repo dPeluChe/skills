@@ -4,6 +4,26 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.4.0] - 2026-12-07
+
+No new hooks pin: repos on `hooks-v0.2.0` stay there. `git pull && make install` in the skills clone brings everything below; `make harness` adds the session notice.
+
+### Sessions and agents
+
+- A new Claude Code session tells you in one line when your skills clone is behind or the repo you open pins an older `hooks-v*` tag, and stays quiet when all is current. It is a SessionStart hook running the new `flowkit notice` (local refs, a background fetch at most once a day), wired by `make harness`. (#224)
+- Agents in every wired repo answer concisely: `FLOW_CLAUDE.md` gains the line "Answer concisely.", the reply rule that held up best in trs's output tests. (#228)
+
+### flowkit
+
+- `flowkit prompt hooks`: the agent runs it in its own repo, or in its workspace root (that root and its direct sub-repos only), and reads back the hooks state with its own next steps (wire, verify, commit, report), plus a note on repos whose pin can move to a newer tag. One agent per project: it never walks a whole folder of repos. (#225, #226)
+- `flowkit upgrade --repin --all` counts unwired repos in one line, shows workspace roots in their own table instead of counting them as repos, and no longer takes a folder with a stray `.git/` for a repo. (#225)
+- `flowkit prompt tools`: the agent runs it in its repo and gets back the work its sessions keep rewriting (temp scripts, inline programs, db queries, local calls), read from the local sessions of Claude, Codex, opencode, agy and Devin, plus the repo's own tools to extend before adding one. (#227)
+- `flowkit docs-health` fails on code blocks in CLAUDE.md or AGENTS.md (the preship config block excepted) and notes tools folders whose README does not list them. (#227)
+
+### Skills
+
+- coding-standards gains CS-20 (repeated agent work becomes a repo tool, after checking which tools exist to extend), and doctos and standup point to it. (#227)
+
 ## [0.3.0] - 2026-12-04
 
 ### Hooks (new pin `hooks-v0.2.0`)
