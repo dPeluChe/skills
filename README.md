@@ -147,7 +147,7 @@ What it sets up and why: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
 
 `FLOW_CLAUDE.md` is a short set of session and PR rules that `flowkit hooks` imports into each
 wired repo's `CLAUDE.md`: changes go through a PR with evidence, files stay small, existing code
-is reused before new code is written. It loads in every session of every wired repo, so each
+is reused before new code is written, replies stay concise. It loads in every session of every wired repo, so each
 rule is one line that points to the skill holding the detail (`coding-standards` rule ids CS-xx,
 `ui-review` ids UI-xx), and the suite caps its size.
 
