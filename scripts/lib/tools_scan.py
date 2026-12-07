@@ -1,0 +1,464 @@
+"""tools-scan: work agents keep rewriting in one repo, read from every agent's local sessions.
+
+argv: root, agent home, days. Prints the brief for `flowkit prompt tools`. Stdlib only.
+Formats per agent are in docs/ARCHITECTURE/FLOWKIT_INTERNALS.md.
+"""
+import glob
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from collections import defaultdict
+from contextlib import contextmanager
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fsutil  # noqa: E402
+
+EXTS = ("py", "sh", "js", "mjs", "cjs", "ts", "swift", "rb", "pl", "sql")
+SCRIPT_EXT = tuple("." + e for e in EXTS)
+EXT_RE = "|".join(EXTS)
+TMP = re.compile(r"(?:/private)?/tmp/|/scratchpad/|/var/folders/")
+INTERP = r"(?:python3?|node|bash|sh|zsh|tsx|ts-node|deno(?: run)?|bun|ruby|perl|swift)"
+SCRIPT_RUN = re.compile(INTERP + r"\s+(?:-\S+\s+)*(\S+\.(?:%s))\b" % EXT_RE)
+INLINE = re.compile(r"\b(python3?|node|ruby|perl|deno|bun)\s+(?:-c|-e|-I\s+-|-)\s")
+EDITS = re.compile(r"\.write\(|write_text|writeFileSync|\.replace\(|sed -i|open\([^)]*['\"][wa]['\"]")
+DB = re.compile(r"\b(sqlite3|duckdb)\b[^|;&]*?(\S+\.(?:db|sqlite3?|duckdb))\b")
+PSQL = re.compile(r"\b(psql|mongosh|redis-cli|mysql)\b")
+LOCAL_URL = re.compile(r"\bcurl\b[^|;&]*?https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(/[^\s'\"?]*)?")
+TMP_PATH = re.compile(r"(?:/private)?/(?:tmp|var/folders)/\S*/([^/\s'\"]+)")
+WAIT = re.compile(r"select\(undef|\bsleep\b|time\.sleep")
+WRAP = re.compile(r"^(?:trs|time|command|exec)\s+")
+
+
+def under(path, root):
+    return bool(path) and (path == root or path.startswith(root + "/"))
+
+
+def recent(path, cutoff):
+    try:
+        return os.path.getmtime(path) >= cutoff
+    except OSError:
+        return False
+
+
+@contextmanager
+def ro(path):
+    """Read-only, immutable; a locked or foreign db yields None instead of crashing the scan."""
+    try:
+        con = sqlite3.connect("file:%s?immutable=1" % path, uri=True)
+    except sqlite3.Error:
+        yield None
+        return
+    try:
+        yield con
+    except sqlite3.DatabaseError:
+        pass
+    finally:
+        con.close()
+
+
+def dbs(pattern, cutoff):
+    return [f for f in glob.glob(pattern) if recent(f, cutoff)]
+
+
+def iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t))
+
+
+def lines(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            yield from fh
+    except OSError:  # a session rotated or removed after the glob is skipped, not fatal
+        return
+
+
+# ---- readers: each yields (session, ts, cwd, kind, text); kind is "cmd" or "write" ----
+
+def claude(home, root, cutoff):
+    slug = re.sub(r"[^A-Za-z0-9-]", "-", root)
+    for d in glob.glob(os.path.join(home, ".claude", "projects", slug + "*")):
+        for f in glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True):
+            if not recent(f, cutoff):
+                continue
+            sid = os.path.basename(f)[:-6]
+            for line in lines(f):
+                if '"tool_use"' not in line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                cwd = o.get("cwd", "")
+                if not under(cwd, root):
+                    continue
+                for c in (o.get("message") or {}).get("content") or []:
+                    if not isinstance(c, dict) or c.get("type") != "tool_use":
+                        continue
+                    i = c.get("input") or {}
+                    if c.get("name") == "Bash" and i.get("command"):
+                        yield sid, o.get("timestamp", ""), cwd, "cmd", i["command"]
+                    elif c.get("name") == "Write" and i.get("file_path"):
+                        yield sid, o.get("timestamp", ""), cwd, "write", (i["file_path"], i.get("content", ""))
+
+
+CODEX_CMD = re.compile(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")')
+
+
+def codex(home, root, cutoff):
+    files = glob.glob(os.path.join(home, ".codex", "sessions", "**", "*.jsonl"), recursive=True)
+    files += glob.glob(os.path.join(home, ".codex", "archived_sessions", "*.jsonl"))
+    for f in files:
+        if not recent(f, cutoff):
+            continue
+        cwd, sid = None, os.path.basename(f)[:-6]
+        for line in lines(f):
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            p = o.get("payload") or {}
+            if o.get("type") == "session_meta":
+                cwd = p.get("cwd", "")
+                if not under(cwd, root):
+                    break
+                continue
+            if cwd is None or o.get("type") != "response_item":
+                continue
+            ts = o.get("timestamp", "")
+            if p.get("type") == "function_call":
+                try:
+                    a = json.loads(p.get("arguments") or "{}")
+                except ValueError:
+                    continue
+                c = a.get("cmd") or a.get("command")
+                if isinstance(c, list):
+                    c = c[-1] if c[:2] in (["bash", "-lc"], ["bash", "-c"], ["zsh", "-lc"]) else " ".join(c)
+                if c:
+                    yield sid, ts, a.get("workdir") or cwd, "cmd", c
+            elif p.get("type") == "custom_tool_call":
+                for m in CODEX_CMD.finditer(p.get("input") or ""):
+                    try:
+                        yield sid, ts, cwd, "cmd", json.loads(m.group(1))
+                    except ValueError:
+                        pass
+
+
+def opencode(home, root, cutoff):
+    db = os.path.join(home, ".local", "share", "opencode", "opencode.db")
+    if not os.path.isfile(db):
+        return
+    with ro(db) as con:
+        if con is None:
+            return
+        for sid, cwd, ts, data in con.execute(
+                "select s.id, s.directory, p.time_created, p.data from part p join session s on s.id = p.session_id"
+                " where s.time_updated >= ?", (int(cutoff * 1000),)):
+            if not under(cwd, root):
+                continue
+            try:
+                o = json.loads(data)
+            except ValueError:
+                continue
+            if o.get("type") != "tool":
+                continue
+            i = (o.get("state") or {}).get("input") or {}
+            if o.get("tool") == "bash" and i.get("command"):
+                yield sid, iso(ts / 1000), i.get("workdir") or cwd, "cmd", i["command"]
+            elif o.get("tool") == "write" and i.get("filePath"):
+                yield sid, iso(ts / 1000), cwd, "write", (i["filePath"], i.get("content", ""))
+
+
+AGY_WS = re.compile(rb"file://(/[^\x00-\x1f\"]+)")
+AGY_OBJ = re.compile(r'\{"(?:CommandLine|CodeContent)"')
+
+
+def agy(home, root, cutoff):
+    dec = json.JSONDecoder()
+    for f in dbs(os.path.join(home, ".gemini", "antigravity*", "conversations", "*.db"), cutoff):
+        with ro(f) as con:
+            if con is None:
+                continue
+            meta = b"".join(r[0] or b"" for r in con.execute("select data from trajectory_metadata_blob"))
+            m = AGY_WS.search(meta)
+            cwd = m.group(1).decode("utf-8", "replace") if m else ""
+            if not under(cwd, root):
+                continue
+            when, sid = iso(os.path.getmtime(f)), os.path.basename(f)[:-3]
+            for (blob,) in con.execute("select step_payload from steps order by idx"):
+                text, seen = (blob or b"").decode("utf-8", "replace"), set()
+                for mo in AGY_OBJ.finditer(text):
+                    try:
+                        o, _ = dec.raw_decode(text, mo.start())
+                    except ValueError:
+                        continue
+                    key = json.dumps(o, sort_keys=True)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    if o.get("CommandLine"):
+                        yield sid, when, o.get("Cwd") or cwd, "cmd", o["CommandLine"]
+                    elif o.get("TargetFile"):
+                        yield sid, when, cwd, "write", (o["TargetFile"], o.get("CodeContent", ""))
+
+
+def _commands(node):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in ("command", "cmd", "CommandLine") and isinstance(v, str):
+                yield v
+            else:
+                yield from _commands(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _commands(v)
+
+
+def devin(home, root, cutoff):
+    for f in dbs(os.path.join(home, "Library", "Application Support", "Devin", "User", "acp-messages", "*.db"), cutoff):
+        with ro(f) as con:
+            if con is None:
+                continue
+            meta = dict(con.execute("select key, value from meta"))
+            m = re.search(r'"cwd"\s*:\s*"([^"]+)"', meta.get("info", ""))
+            cwd = m.group(1) if m else ""
+            if not under(cwd, root):
+                continue
+            when, sid = iso(os.path.getmtime(f)), os.path.basename(f)[:-3]
+            for (payload,) in con.execute("select payload from messages order by position"):
+                try:
+                    o = json.loads(payload)
+                except ValueError:
+                    continue
+                for c in _commands(o):
+                    yield sid, when, cwd, "cmd", c
+
+
+READERS = [("claude", claude), ("codex", codex), ("opencode", opencode), ("agy", agy), ("devin", devin)]
+
+
+def unreadable(home):
+    """Stores this scan knows exist but cannot read (encrypted or empty), so the brief says so."""
+    out = []
+    pbs = glob.glob(os.path.join(home, ".gemini", "antigravity*", "conversations", "*.pb"))
+    if pbs:
+        out.append("agy IDE: %d conversation(s) in an encrypted format, not read" % len(pbs))
+    acp = os.path.join(home, "Library", "Application Support", "Devin", "User", "acp-messages")
+    if os.path.isdir(acp):
+        out.append("devin: only its local ACP sessions are read; cloud sessions are not on this machine")
+    return out
+
+
+# ---- what counts as repeated work ----
+
+def strip(seg):
+    seg = seg.strip()
+    while WRAP.match(seg):
+        seg = WRAP.sub("", seg, count=1)
+    return seg
+
+
+def inline_body(cmd, seg, body, m):
+    """A heredoc's program is the body; a -c/-e program runs past the first line, so read it from cmd."""
+    if "<<" in seg:
+        return body
+    at = cmd.find(seg)
+    return cmd[at + m.end():] if at >= 0 else seg[m.end():]
+
+
+def keys_for_cmd(cmd):
+    """The repeatable acts in one command: (kind, key). Edits and one-off shell are not tools."""
+    out = []
+    head, _, body = cmd.partition("\n")
+    for seg in re.split(r"&&|\|\||;", head):
+        seg = strip(seg)
+        m = SCRIPT_RUN.search(seg)
+        if m and TMP.search(m.group(1)):
+            out.append(("temp script", os.path.basename(m.group(1))))
+            continue
+        m = INLINE.search(seg)
+        if m:
+            prog = inline_body(cmd, seg, body, m)
+            if EDITS.search(prog):
+                continue
+            lines = (ln.strip().lstrip("'\"").strip() for ln in prog.splitlines())
+            first = next((ln for ln in lines if len(ln) > 3 and not ln.startswith(("#", "import ", "from ", "const ", "require("))), "")
+            first = TMP_PATH.sub(r"<tmp>/\1", first)[:60]
+            if first and not WAIT.search(first):
+                out.append(("inline " + m.group(1).rstrip("3"), first))
+            continue
+        m = DB.search(seg)
+        if m:
+            db = re.sub(r"^['\"]?(?:file:)?", "", m.group(2))
+            out.append(("db query", "%s %s" % (m.group(1), os.path.basename(db))))
+            continue
+        m = PSQL.search(seg)
+        if m:
+            out.append(("db query", m.group(1)))
+            continue
+        m = LOCAL_URL.search(seg)
+        if m:
+            path = re.sub(r"/\d+(?=/|$)", "/<id>", m.group(3) or "/")
+            out.append(("local http", "%s%s %s" % (m.group(1), m.group(2) or "", path)))
+    return out
+
+
+def keys_for_write(path, content):
+    if not TMP.search(path) or not path.endswith(SCRIPT_EXT) or EDITS.search(content or ""):
+        return []
+    return [("temp script", os.path.basename(path))]
+
+
+# ---- the repo's own tools, to extend before adding ----
+
+def inventory(root):
+    inv = []
+    targets = set()
+    for mk in ("Makefile", "makefile", "GNUmakefile", "justfile", "Justfile"):
+        for line in fsutil.read(os.path.join(root, mk)).splitlines():
+            m = re.match(r"^([A-Za-z0-9][\w.-]*)\s*:(?!=)", line)
+            if m and not m.group(1).startswith("."):
+                targets.add(m.group(1))
+    if targets:
+        inv.append(("make/just", sorted(targets)))
+    try:
+        pkg = json.loads(fsutil.read(os.path.join(root, "package.json")) or "{}")
+        if pkg.get("scripts"):
+            inv.append(("package.json scripts", sorted(pkg["scripts"])))
+        b = pkg.get("bin")
+        if b:
+            inv.append(("package bin", sorted(b) if isinstance(b, dict) else [pkg.get("name", "bin")]))
+    except ValueError:
+        pass
+    cargo = re.findall(r'\[\[bin\]\]\s*\n\s*name\s*=\s*"([^"]+)"', fsutil.read(os.path.join(root, "Cargo.toml")))
+    if cargo:
+        inv.append(("cargo bins", cargo))
+    for d in ("scripts", "bin", "tools"):
+        p = os.path.join(root, d)
+        if os.path.isdir(p):
+            names = sorted(n for n in os.listdir(p) if not n.startswith((".", "_")))
+            if names:
+                inv.append((d + "/", names))
+    return inv
+
+
+def tool_docs(root):
+    """Text of the files that name the repo's tools: Makefile, package.json, tools READMEs."""
+    out = []
+    for pat in ("Makefile", "justfile", "package.json", "scripts/**/README.md", "tools/**/README.md",
+                "bin/README.md", "docs/**/TOOLS*.md"):
+        out += [fsutil.read(f) for f in glob.glob(os.path.join(root, pat), recursive=True)]
+    return "\n".join(out)
+
+
+def covered(hay, key):
+    token = re.sub(r"\.(%s)$|/<id>" % EXT_RE, "", key.split()[-1])
+    if len(token) < 3 or token in ("psql", "mongosh", "redis-cli", "mysql"):
+        return False
+    return re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(token), hay) is not None
+
+
+def repo_basenames(root):
+    """Basenames of tracked files: a temp copy of one of them is the repo's own tool, run elsewhere."""
+    try:
+        out = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return {os.path.basename(x) for x in out.splitlines()}
+
+
+def keep(k, a, ours):
+    """Across sessions is the signal; inside one session only a 5x run of a named target counts."""
+    kind, key = k
+    if kind == "temp script" and key in ours:
+        return False
+    if len(a["sessions"]) >= 2:
+        return True
+    return not kind.startswith("inline") and a["n"] >= 5
+
+
+def main():
+    root, home, days = sys.argv[1], sys.argv[2], int(sys.argv[3])
+    cutoff = time.time() - days * 86400
+    acts = defaultdict(lambda: {"n": 0, "sessions": set(), "agents": set(), "where": set(), "last": ""})
+    per_agent = {}
+    for name, reader in READERS:
+        sess, last = set(), ""
+        for sid, ts, cwd, kind, text in reader(home, root, cutoff):
+            sess.add(sid)
+            last = max(last, ts or "")
+            ks = keys_for_cmd(text) if kind == "cmd" else keys_for_write(*text)
+            rel = os.path.relpath(cwd, root).split(os.sep)[0] if cwd != root else "."
+            for k in set(ks):
+                a = acts[k]
+                a["n"] += 1
+                a["sessions"].add((name, sid))
+                a["agents"].add(name)
+                a["where"].add(rel)
+                a["last"] = max(a["last"], ts or "")
+        per_agent[name] = (len(sess), last[:10] or "-")
+
+    total = sum(n for n, _ in per_agent.values())
+    print("-- prompt tools: %s (last %d days, %d session(s) read)" % (root, days, total))
+    print("  " + " · ".join("%s %d%s" % (a, n, " (last %s)" % l if n else "") for a, (n, l) in per_agent.items()))
+    for u in unreadable(home):
+        print("  note: " + u)
+    if total == 0:
+        print("-- no sessions of any agent ran in this repo in the window; nothing to review")
+        return 0
+
+    ours = repo_basenames(root)
+    rows = [(k, a) for k, a in acts.items() if keep(k, a, ours)]
+    if not rows:
+        print("")
+        print("-- nothing repeated: no temp script, inline program, db query or local call came back across sessions")
+        return 0
+    hay = tool_docs(root)
+    rows = [(k, a, "covered" if covered(hay, k[1]) else "todo") for k, a in rows]
+    rows.sort(key=lambda r: (r[2] == "covered", -len(r[1]["sessions"]), -r[1]["n"], r[0]))
+    todo = sum(1 for r in rows if r[2] == "todo")
+    print("")
+    print("repeated work (in 2+ sessions, or 5+ times in one):")
+    print("  %-5s %-8s %-18s %-12s %-10s %s" % ("runs", "sessions", "agents", "kind", "state", "what (where)"))
+    for (kind, key), a, state in rows[:20]:
+        where = ",".join(sorted(a["where"]))
+        print("  %-5d %-8d %-18s %-12s %-10s %s (%s)" % (a["n"], len(a["sessions"]), ",".join(sorted(a["agents"])),
+                                                       kind, state, key, where))
+    if len(rows) > 20:
+        print("  ... and %d more" % (len(rows) - 20))
+    if not todo:
+        print("-- nothing to do here: every repeated act is already a documented tool")
+        return 0
+
+    print("")
+    print("tools this repo already has (extend one before adding):")
+    inv = inventory(root)
+    for label, names in inv or [("none found", [])]:
+        shown = ", ".join(names[:25]) + (" ..." if len(names) > 25 else "")
+        print("  %s: %s" % (label, shown))
+    print("")
+    print(STEPS)
+    return 0
+
+
+STEPS = """Next steps for the agent in this repo (only this repo), then report back:
+1. For each "todo" row, read the sessions it came from if the key is unclear, and decide: a
+   tool (it will come back), or a one-off: list it under "Not tools" in that README with the
+   reason, so it stops showing here. Edits to files are never tools.
+2. Before writing anything new, check the tools listed above: a flag, a subcommand, a new
+   argument or an overload of an existing one beats a second tool that does almost the same.
+3. Put a new tool where the repo keeps them (a scripts/ folder, a make target, a subcommand
+   of the repo's own CLI), never in a temp dir, with its usage in --help or a header line.
+4. List it in that folder's README.md (one line: what it does, how to call it). CLAUDE.md
+   and AGENTS.md only point to that README; no code blocks there (flowkit docs-health).
+5. Land it the way the repo takes changes, with flowkit docs-health at exit 0.
+
+Report one line per row: tool added or extended (where), or skipped and why.
+Done when `flowkit prompt tools` says nothing to do here."""
+
+
+if __name__ == "__main__":
+    sys.exit(fsutil.run(main, "prompt tools"))

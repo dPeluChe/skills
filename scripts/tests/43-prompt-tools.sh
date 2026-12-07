@@ -1,0 +1,133 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # TMP/FLOWKIT come from 00-helpers.sh via the runner
+# ── prompt tools: repeated agent work from every agent's sessions; docs-health on agent files ──
+
+PT_HOME="$TMP/pt-home"; PT_REPO="$TMP/pt/app"
+make_repo "$PT_REPO"; make_repo "$TMP/pt/app-other"
+PT_REAL="$(cd "$PT_REPO" && pwd -P)"
+# one fixture per agent store, in each agent's own format (FLOWKIT_INTERNALS.md, tools_scan.py)
+python3 -I - "$PT_HOME" "$PT_REAL" "$(cd "$TMP/pt/app-other" && pwd -P)" <<'PY'
+import json, os, re, sqlite3, sys, time
+home, repo, other = sys.argv[1:4]
+def jl(path, rows):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write("\n".join(json.dumps(r) for r in rows) + "\n")
+def cl(cwd, uses):
+    return [{"cwd": cwd, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [dict(type="tool_use", name=n, input=i)]}} for n, i in uses]
+edit = {"command": "python3 - <<'EOF'\np='a.txt'; s=open(p).read()\nopen(p,'w').write(s.replace('a','b'))\nEOF"}
+proj = os.path.join(home, ".claude", "projects")
+slug = re.sub(r"[^A-Za-z0-9-]", "-", repo)
+jl(os.path.join(proj, slug, "s1.jsonl"), cl(repo, [
+    ("Bash", {"command": "cd sub && sqlite3 -header data/app.db 'select 1'"}),
+    ("Write", {"file_path": "/tmp/x/probe.py", "content": "print(1)\n"}),
+    ("Bash", edit)]))
+jl(os.path.join(proj, slug, "s2.jsonl"), cl(repo, [("Bash", {"command": "trs sqlite3 data/app.db .tables"}), ("Bash", edit)]))
+jl(os.path.join(proj, re.sub(r"[^A-Za-z0-9-]", "-", other), "s3.jsonl"), cl(other, [("Bash", {"command": "sqlite3 data/app.db x"})] * 6))
+cx = os.path.join(home, ".codex", "sessions", "2026", "12", "01", "rollout-c1.jsonl")
+jl(cx, [{"type": "session_meta", "payload": {"cwd": repo}},
+        {"type": "response_item", "payload": {"type": "custom_tool_call", "input": 'text(await tools.exec_command({cmd:"curl -s http://localhost:7100/api/items/42"}))'}},
+        {"type": "response_item", "payload": {"type": "function_call", "arguments": json.dumps({"cmd": ["bash", "-lc", "curl -s http://localhost:7100/api/items/7"]})}}])
+oc = os.path.join(home, ".local", "share", "opencode"); os.makedirs(oc)
+c = sqlite3.connect(os.path.join(oc, "opencode.db"))
+c.execute("create table session (id text, directory text, time_updated integer)")
+c.execute("create table part (session_id text, time_created integer, data text)")
+now = int(time.time() * 1000)
+c.execute("insert into session values ('o1', ?, ?)", (repo, now))
+c.execute("insert into part values ('o1', ?, ?)", (now, json.dumps({"type": "tool", "tool": "bash", "state": {"input": {"command": "curl http://localhost:7100/api/items/9"}}})))
+c.commit(); c.close()
+ag = os.path.join(home, ".gemini", "antigravity-cli", "conversations"); os.makedirs(ag)
+c = sqlite3.connect(os.path.join(ag, "a1.db"))
+c.execute("create table trajectory_metadata_blob (id text, data blob)")
+c.execute("create table steps (idx integer, step_payload blob)")
+c.execute("insert into trajectory_metadata_blob values ('main', ?)", (b"\x12Nfile://" + repo.encode() + b"\x00",))
+c.execute("insert into steps values (1, ?)", (b"\x0arun_command\x12" + json.dumps({"CommandLine": "sqlite3 data/app.db .schema"}).encode() + b"\x00",))
+c.commit(); c.close()
+open(os.path.join(ag, "enc.pb"), "wb").write(b"\x00")
+dv = os.path.join(home, "Library", "Application Support", "Devin", "User", "acp-messages"); os.makedirs(dv)
+c = sqlite3.connect(os.path.join(dv, "d1.db"))
+c.execute("create table meta (key text, value text)"); c.execute("create table messages (position integer, kind text, payload text)")
+c.execute("insert into meta values ('info', ?)", (json.dumps({"cwd": repo}),))
+c.execute("insert into messages values (1, 'tool', ?)", (json.dumps({"toolCall": {"rawInput": {"command": "python3 /tmp/q/probe.py"}}}),))
+c.commit(); c.close()
+PY
+
+pt_run() { # $1 = cwd, rest = prompt args
+  local d="$1"; shift
+  (cd "$d" && FLOWKIT_AGENT_HOME="$PT_HOME" "$FLOWKIT" prompt "$@") > "$TMP/out.log" 2>&1
+}
+printf 'seed:\n\ttrue\n' > "$PT_REPO/Makefile"
+pt_run "$PT_REPO" tools; pt_rc=$?
+if [[ "$pt_rc" == 0 ]] \
+   && grep -q 'claude 2 (last 2026-12-01) · codex 1 .* · opencode 1 .* · agy 1 .* · devin 1' "$TMP/out.log" \
+   && grep -qE '^  3 +3 +agy,claude +db query +todo +sqlite3 app.db' "$TMP/out.log" \
+   && grep -qE '^  3 +2 +codex,opencode +local http +todo +localhost:7100 /api/items/<id>' "$TMP/out.log" \
+   && grep -qE '^  2 +2 +claude,devin +temp script +todo +probe.py' "$TMP/out.log" \
+   && grep -q 'agy IDE: 1 conversation' "$TMP/out.log" && grep -q 'make/just: seed' "$TMP/out.log" \
+   && ! grep -qE 'inline python|app-other' "$TMP/out.log" && grep -q 'Next steps for the agent in this repo' "$TMP/out.log"; then
+  ok "prompt tools: reads claude, codex, opencode, agy and devin sessions of this repo only; edits and other repos left out"
+else
+  nope "prompt tools: wrong brief (rc=$pt_rc, see $TMP/out.log)"
+fi
+
+mkdir -p "$PT_REPO/scripts"
+printf '# scripts\n- probe.py: lists items\n' > "$PT_REPO/scripts/README.md"
+pt_run "$PT_REPO" tools
+pt_states="$(grep -oE ' (todo|covered) ' "$TMP/out.log" | tr -d ' ' | paste -sd, -)"
+printf '\n## Not tools\n- app.db queries and /api/items calls: one-off debugging\n' >> "$PT_REPO/scripts/README.md"
+pt_run "$PT_REPO" tools
+if [[ "$pt_states" == todo,todo,covered ]] && grep -qE 'covered +probe.py' "$TMP/out.log" && grep -q 'nothing to do here' "$TMP/out.log"; then
+  ok "prompt tools: todo rows list before covered ones; README names make rows covered; all covered says nothing to do"
+else
+  nope "prompt tools: README coverage or row order wrong (states=$pt_states, see $TMP/out.log)"
+fi
+
+pt_run "$TMP" tools; pt_rc=$?
+pt_run "$PT_REPO" tools --days 0; pt_days=$?
+pt_run "$PT_REPO" hooks --days 5; pt_hooks=$?
+if [[ "$pt_rc" == 2 && "$pt_days" == 1 && "$pt_hooks" == 1 ]]; then
+  ok "prompt tools: outside a repo exit 2; --days needs a number and goes with tools only"
+else
+  nope "prompt tools: bad args accepted (outside=$pt_rc days0=$pt_days hooks-days=$pt_hooks)"
+fi
+
+# ── docs-health: code in CLAUDE.md/AGENTS.md, tools folders without their README ──
+DA="$TMP/dh-agent"; make_repo "$DA"; mkdir -p "$DA/scripts"
+cat > "$DA/CLAUDE.md" <<'MD'
+# Repo
+## preship config
+```yaml
+lint: true
+```
+## Layout
+```Text
+src/
+```
+## Deploy
+```bash
+./deploy.sh --prod
+rm -rf dist
+```
+MD
+# shellcheck disable=SC2016  # backticks are a Markdown fence, not an expansion
+printf '# Agents\n```python\nprint(1)\n```\n' > "$DA/AGENTS.md"
+echo 'echo hi' > "$DA/scripts/seed.sh"
+echo 'echo hi' > "$DA/scripts/seed.v2.sh"
+git -C "$DA" add -A
+"$FLOWKIT" docs-health "$DA" > "$TMP/dha.log" 2>&1; rc=$?
+if [[ "$rc" == 1 ]] && grep -q 'CLAUDE.md:11: bash code block (2 lines) in an agent file' "$TMP/dha.log" \
+   && grep -q 'AGENTS.md:2: python code block (1 lines)' "$TMP/dha.log" \
+   && ! grep -qE 'CLAUDE.md:(3|7):' "$TMP/dha.log" \
+   && grep -q 'scripts/: 2 tool file(s) and no README.md' "$TMP/dha.log"; then
+  ok "docs-health: code blocks in agent files are findings; preship config and text blocks pass; a tools folder without README is a note"
+else
+  nope "docs-health: agent-file code check wrong (rc=$rc, see $TMP/dha.log)"
+fi
+printf '# Repo\nDeploy: see [scripts](scripts/README.md).\n' > "$DA/CLAUDE.md"; printf '# Agents\n' > "$DA/AGENTS.md"
+printf '# scripts\n- seed.sh: loads demo data\n- seed.v2.sh: the same with fixtures\n' > "$DA/scripts/README.md"
+git -C "$DA" add -A
+if "$FLOWKIT" docs-health "$DA" > "$TMP/dha2.log" 2>&1 && ! grep -q 'scripts/' "$TMP/dha2.log"; then
+  ok "docs-health: agent files that point to the tools README pass"
+else
+  nope "docs-health: clean agent files still flagged (see $TMP/dha2.log)"
+fi

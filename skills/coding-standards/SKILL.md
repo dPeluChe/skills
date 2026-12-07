@@ -3,8 +3,8 @@ name: coding-standards
 description: >
   Checks a repo or the current branch against code and structure rules, with evidence and a
   rule id per finding: code lines per file, comments, English code, reuse before writing
-  (components, hooks, functions, classes), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
-  stopping by PID. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
+  (components, hooks, functions), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
+  stopping by PID, reused agent scripts. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
   "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
   ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
@@ -51,6 +51,7 @@ clean.
 | Size and comments | `flowkit loc-health` | CS-01, CS-02 (code lines vs `loc_limit`, comment-heavy files) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
+| Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust) | CS-19 |
 

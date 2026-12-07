@@ -19,12 +19,13 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/lifecycle.sh` | `--unhook`, `--about`, `--harness`, `--upgrade` |
 | `lib/notice.sh` | `--notice`: the SessionStart update notice; the clone-behind check shared with `--upgrade` |
 | `lib/repin-all.sh` | `--upgrade --repin --all`: plan and apply the hooks pin move across every repo under a folder; the remotes cache refresh shared with `--upgrade` |
-| `lib/prompt.sh` | `--prompt hooks`: one repo, or one workspace and its direct sub-repos: hooks state and the agent's next steps; reuses the repin-all classifier |
+| `lib/prompt.sh` | `--prompt hooks`: one repo, or one workspace and its direct sub-repos: hooks state and the agent's next steps; reuses the repin-all classifier. `--prompt tools` runs `lib/tools_scan.py` (`python3 -I`) |
+| `lib/tools_scan.py` | `--prompt tools`: reads each agent's local sessions whose cwd is inside the repo, read-only: Claude `~/.claude/projects/<slug>*/**.jsonl` (Bash, Write), Codex `~/.codex/{sessions,archived_sessions}` (session_meta cwd; function_call and exec `cmd:`), opencode `~/.local/share/opencode/opencode.db` (session.directory; bash and write parts), agy `~/.gemini/antigravity*/conversations/*.db` (workspace URI; `CommandLine`/`TargetFile` JSON inside the step protobuf; the IDE's `.pb` files are encrypted and only counted), Devin `~/Library/Application Support/Devin/User/acp-messages/*.db` (meta cwd; command fields). SQLite opened `immutable=1`. `FLOWKIT_AGENT_HOME` replaces `$HOME` for tests |
 | `lib/lint-health*.sh`, `lib/loc-health.sh` | the advisory audits |
 | `lib/deps-scan.sh` + `lib/deps_scan.py` | `--deps-scan`: manifests and package-lock read offline, app-cost signals from source; `python3 -I`; never installs or calls the network (exit 0/1/2) |
 | `lib/workspace-health.sh` | `--workspace-health`: root repo vs the sub-repos cloned in it: ignore, repos.txt, allowlist, lock-root, map, per-repo state (exit 0/1/2) |
 | `lib/text-scan.sh` + `lib/text_scan.py` | `--text-scan`: one file or stdin, EN/ES; word tiers and structure frames read from the ```` ```tiers ```` and ```` ```structures ```` blocks in `skills/humanize/references`; `python3 -I` (exit 0/1/2; 1 follows humanize's precision rule) |
-| `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets (exit 0/1/2) |
+| `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets, code blocks in CLAUDE.md/AGENTS.md; tools folders their README misses as notes (exit 0/1/2) |
 | `lib/ui-scan.sh` | `--ui-scan`: read-only sign scan for the ui-review skill (exit 0/1/2) |
 | `lib/design-health.sh` | `--design-health`: read-only DESIGN.md check for the design-guide skill (exit 0/1/2) |
 | `lib/changelog.sh` | `--changelog`: read-only release status for the changelog skill (exit 0/1/2) |

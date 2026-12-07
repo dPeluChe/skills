@@ -13,6 +13,7 @@
 #   40-install-repo.sh     install.sh --repo (workspace, hooksPath, --team, baseline, --upgrade)
 #   41-hooks-pin.sh        hooks pinned to a hooks-v* tag: wiring, fallback, upgrade --repin
 #   42-repin-all.sh        upgrade --repin --all: dry-run plan, --active, --apply outcomes
+#   43-prompt-tools.sh     prompt tools across five agent stores; docs-health on agent files
 #   50-harness.sh          Claude Code PreToolUse guards + SessionStart entry, settings merge
 #   51-notice.sh           flowkit notice: stale/fresh cache, offline, pins, timing bound
 #   60-flowkit.sh          flowkit CLI dispatch, symlink resolution, about, version

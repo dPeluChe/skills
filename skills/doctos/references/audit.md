@@ -11,7 +11,7 @@ on (repo type, `.doctos.yml`, published site) are defined in SKILL.md and hold w
 1a. **Published-site guard**: apply the guard in SKILL.md before planning any move.
 2. **Scan docs/ folder**: check subfolder names, file names, structure
 3. **Check naming conventions**: find lowercase folders, inconsistent file names, .txt docs
-3b. **Broken references**: run `flowkit docs-health` when flowkit is installed; each line it prints (a relative link to nothing, a docs/ file git ignores so it never reaches the repo, a `make` target the Makefile lacks) is a finding with its location. Exit 2 = not run, say so. Without flowkit, skip it and say so rather than guessing
+3b. **Broken references**: run `flowkit docs-health` when flowkit is installed; each line it prints (a relative link to nothing, a docs/ file git ignores so it never reaches the repo, a `make` target the Makefile lacks, a code block in CLAUDE.md or AGENTS.md) is a finding with its location; its notes on tools folders whose README misses a tool are findings for the agent-files rule above. Exit 2 = not run, say so. Without flowkit, skip it and say so rather than guessing
 4. **Detect obsolete documents.** Start where the latest `docs/JOURNAL/` `KICKOFF_*`/`STANDUP_*`
    entries point: recently moved areas are where docs lie first. Signals:
    - **Age**: not modified in 90+ days (`git log -1 --format=%as -- <file>`); `docs/JOURNAL/` is excluded.
