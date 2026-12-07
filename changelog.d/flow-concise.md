@@ -1,1 +1,1 @@
-Every wired repo's agent now answers concisely: `FLOW_CLAUDE.md` gains the line "Answer concisely.", the only reply rule that held up in trs's output-saver tests (about half the output tokens of no instruction, and no longer rule block beat it). It reaches every session through the existing FLOW import, with no repin.
+Agents in every wired repo now answer concisely: `FLOW_CLAUDE.md` gains the line "Answer concisely.", the reply rule that held up best in trs's output tests.

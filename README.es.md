@@ -146,7 +146,7 @@ Qué instala y por qué: [docs/GUIDES/HOOKS.md](./docs/GUIDES/HOOKS.md).
 
 `FLOW_CLAUDE.md` es un juego corto de reglas de sesión y de PR que `flowkit hooks` importa en el
 `CLAUDE.md` de cada repo conectado: los cambios van por PR con evidencia, los archivos se quedan
-chicos, se reusa el código que existe antes de escribir uno nuevo. Se carga en cada sesión de
+chicos, se reusa el código que existe antes de escribir uno nuevo, las respuestas son concisas. Se carga en cada sesión de
 cada repo conectado, así que cada regla es una línea que apunta al skill que tiene el detalle
 (ids CS-xx de `coding-standards`, UI-xx de `ui-review`), y la suite limita su tamaño.
 
