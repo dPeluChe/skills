@@ -10,12 +10,12 @@ No new hooks pin: repos on `hooks-v0.2.0` stay there. `git pull && make install`
 
 ### Sessions and agents
 
-- A new Claude Code session tells you when an update is waiting: one line when your skills clone is behind (`flowkit: skills 0.4.1 is out (you have 0.4.0): cd <clone> && git pull && make install`) and one when the repo you open pins an older `hooks-v*` tag (`flowkit upgrade --repin`), and nothing when all is current. It comes from a SessionStart hook that runs the new `flowkit notice`, which reads local refs only and fetches in the background at most once a day. It needs `make harness` once; until then `make check` warns about the missing entry. (#224)
+- A new Claude Code session tells you in one line when your skills clone is behind or the repo you open pins an older `hooks-v*` tag, and stays quiet when all is current. It is a SessionStart hook running the new `flowkit notice` (local refs, a background fetch at most once a day), wired by `make harness`. (#224)
 - Agents in every wired repo answer concisely: `FLOW_CLAUDE.md` gains the line "Answer concisely.", the reply rule that held up best in trs's output tests. (#228)
 
 ### flowkit
 
-- `flowkit prompt hooks`: the agent runs it in its own repo, or in its workspace root (that root and its direct sub-repos only), and reads back the hooks state with its own next steps (wire, verify, commit, report), plus a note on repos whose pin can move to a newer tag. One agent per project: it never walks a whole folder of repos. (#225)
+- `flowkit prompt hooks`: the agent runs it in its own repo, or in its workspace root (that root and its direct sub-repos only), and reads back the hooks state with its own next steps (wire, verify, commit, report), plus a note on repos whose pin can move to a newer tag. One agent per project: it never walks a whole folder of repos. (#225, #226)
 - `flowkit upgrade --repin --all` counts unwired repos in one line, shows workspace roots in their own table instead of counting them as repos, and no longer takes a folder with a stray `.git/` for a repo. (#225)
 - `flowkit prompt tools`: the agent runs it in its repo and gets back the work its sessions keep rewriting (temp scripts, inline programs, db queries, local calls), read from the local sessions of Claude, Codex, opencode, agy and Devin, plus the repo's own tools to extend before adding one. (#227)
 - `flowkit docs-health` fails on code blocks in CLAUDE.md or AGENTS.md (the preship config block excepted) and notes tools folders whose README does not list them. (#227)
