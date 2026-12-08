@@ -48,7 +48,7 @@ EOF
       PATH="$RA_BIN:$PATH" bash "$INSTALL" --upgrade "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
   }
   ra_log() { sed 's/^/    | /' "$TMP/out.log"; } # the log path is gone once CI ends
-  ra_row() { grep -E "^  $1 +yes " "$TMP/out.log"; }
+  ra_row() { grep -E "^  $1 +(to move|up to date|skipped) " "$TMP/out.log"; }
   ra_snap() { # every fixture's refs, status, configs and the bares' refs
     local d
     for d in "$RA_TREE"/*/ "$RA_TREE"/*/*/ "$TMP"/ra-bare-*.git; do
@@ -112,7 +112,7 @@ EOF
   ra_miss=""
   for ra_pair in "main-open|commit+push" "main-prot|PR (protected)" "main-reject|commit+push" "main-policy|PR (repo policy)" \
                  "feature|commit on feat/x" "untracked|untracked, local only" "dirty|skip: dirty" \
-                 "pinned|already pinned" "hookfail|commit on feat/y" "old|commit only (no upstream)"; do
+                 "pinned|up to date" "hookfail|commit on feat/y" "old|commit only (no upstream)"; do
     ra_row "${ra_pair%%|*}" | grep -qF "${ra_pair#*|}" || ra_miss="$ra_miss ${ra_pair%%|*}"
   done
   if [[ -z "$ra_miss" && "$ra_before" == "$(ra_snap)" ]] \
@@ -122,16 +122,19 @@ EOF
   else
     nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"; ra_log
   fi
-  ra_nw="$(sed -n '/^-- not wired:/,/^$/p' "$TMP/out.log")"
-  if grep -q -- "^-- not wired: 5 repo(s), never touched. To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks$" "$TMP/out.log" \
-     && [[ "$(printf '%s\n' "$ra_nw" | grep -cE '^  (bare-unwired|other-hooks|old-unwired|ws/inner|ws2/sub) ')" == 5 ]] \
+  ra_blk() { sed -n "/^== $1  /,/^\$/p" "$TMP/out.log"; } # one folder's block
+  if grep -q "not wired: the agent in that repo or its workspace runs flowkit prompt hooks" "$TMP/out.log" \
+     && [[ "$(ra_blk '\.' | grep -cE '^  (bare-unwired|other-hooks|old-unwired) +not wired ')" == 3 ]] \
+     && ra_blk '\.' | grep -q '^== \.  \[repos right in this folder\] pending (' \
      && ! grep -qE "stray|_archive_" "$TMP/out.log" \
-     && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws +1 +yes$" \
-     && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws2 +1 +no$" \
+     && ra_blk ws | grep -q '^== ws  \[workspace, lock-root yes\] not wired (1 not wired)$' \
+     && ra_blk ws | grep -qE '^  inner +not wired ' \
+     && ra_blk ws2 | grep -q '^== ws2  \[workspace, lock-root no\] not wired (1 not wired)$' \
+     && grep -A12 -- "^-- by folder:" "$TMP/out.log" | grep -qE '^  ws2 +workspace, lock-root no +not wired' \
      && grep -q "^-- summary: .*; 5 not wired; 2 workspace(s)" "$TMP/out.log"; then
-    ok "repin --all dry run: unwired repos named and pointed at prompt hooks, workspaces apart, stray .git and _archive_ skipped"
+    ok "repin --all dry run: one block per top folder, workspaces carry lock-root and a state, stray .git and _archive_ skipped"
   else
-    nope "repin --all dry run: not-wired / workspaces sections wrong (see $TMP/out.log)"; ra_log
+    nope "repin --all dry run: folder blocks wrong (see $TMP/out.log)"; ra_log
   fi
 
   pr_run() { # $1 = cwd, rest = prompt args
@@ -168,9 +171,10 @@ EOF
   fi
 
   ra_run "$RA_TREE" --repin --all --active 30
-  if grep -A2 -- "-- inactive (no commit in the last 30 days)" "$TMP/out.log" | grep -q "old *hooks-v0.1.0 *2020-01-01" \
+  if grep -qE "^  old +inactive +hooks-v0.1.0 +2020-01-01 +left on its pin" "$TMP/out.log" \
+     && grep -q "(1 older not-wired repo(s) hidden)" "$TMP/out.log" && ! grep -qE "^  old-unwired " "$TMP/out.log" \
      && ! ra_row old >/dev/null; then
-    ok "repin --all --active 30: the old repo moves to the inactive section"
+    ok "repin --all --active 30: the old repo shows as inactive, the old unwired one is hidden and counted"
   else
     nope "repin --all --active: inactive section wrong (see $TMP/out.log)"; ra_log
   fi

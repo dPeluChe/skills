@@ -214,15 +214,17 @@ It walks every git repo under the folder (default: the current one, 4 levels dee
 `node_modules`, `_archive_` and `archived` folders, git worktrees (listed once, by their main
 checkout) and the skills repo itself; it does not descend into a repo except to find a
 workspace's sub-repos one level down) and prints one
-row per wired repo: current pin, last commit date and the action it would take. A folder with
-only a stray `.git/` (say, just `hooks/`) belongs to its parent and is not a repo. Repos whose
-lefthook config does not name this repo, or that have none, are counted in a **not wired**
-line, listed by name (only the recent ones with `--active`), and never touched; the agent in each one runs `flowkit prompt hooks` (next section). **Workspaces**, roots
-that hold sub-repos, get their own table (sub-repos, lock-root job yes/no) and are not counted
-as repos: their sub-repos are planned on their own, and the root only needs the lock-root job
-(`flowkit workspace-health`). With
-`--active <days>`, wired repos without a recent commit go to an **inactive** section and keep
-their pin. `--tag hooks-vX.Y.Z` picks the tag; the default is the newest. Without `--apply`
+one block per top-level folder, repos right in it first. Each block's header names the folder
+kind (a **workspace**, a root that holds sub-repos, with its lock-root job yes/no; or a plain
+folder) and its state: `up to date`, `pending` or `not wired`, with the counts. Each row is a
+repo with its state (`to move`, `skipped`, `up to date`, `inactive`, `not wired`), current pin,
+last commit date and the action it would take; a `-- by folder` table at the end lists the
+headers again. A folder with only a stray `.git/` (say, just `hooks/`) belongs to its parent
+and is not a repo. Repos whose lefthook config does not name this repo, or that have none, are
+**not wired**: listed (only the recent ones with `--active`) and never touched; the agent in
+each one runs `flowkit prompt hooks` (next section). A workspace root is not counted as a repo:
+it only needs the lock-root job (`flowkit workspace-health`). With `--active <days>`, wired
+repos without a recent commit show as **inactive** and keep their pin. `--tag hooks-vX.Y.Z` picks the tag; the default is the newest. Without `--apply`
 it changes nothing: no commits, no pushes, only reads (plus `gh api` to tell a protected
 `main` when `gh` is logged in).
 
