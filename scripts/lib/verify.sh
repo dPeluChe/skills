@@ -133,13 +133,19 @@ hookspath_pin_stale() { # $1 = target. 0 when wired before the local hooksPath p
   [[ -z "$(git -C "$1" config --local --get core.hooksPath 2>/dev/null || true)" ]]
 }
 
-hookspath_moved() { # $1 = target [$2 = its absolute git dir]; prints a LOCAL hooksPath that names another repo's .git/hooks
+own_hooks_dir() { # $1 = target; the shared .git/hooks (a linked worktree resolves to its main checkout's)
+  printf '%s/hooks\n' "$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+}
+
+hookspath_moved() { # $1 = target; prints a LOCAL hooksPath that names another repo's .git/hooks
   # An absolute pin survives moving the folder: git keeps running the old copy until it is deleted.
   local lp own
   lp="$(git -C "$1" config --local --get core.hooksPath 2>/dev/null || true)"
   case "$lp" in /*/.git/hooks) ;; *) return 1 ;; esac
-  own="${2:-$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)}/hooks"
+  own="$(own_hooks_dir "$1")"
   [[ "$lp" != "$own" ]] || return 1
+  # same folder reached through a symlink (/tmp vs /private/tmp) is not a move
+  [[ -d "$lp" && "$(cd "$lp" && pwd -P)" == "$(cd "$own" 2>/dev/null && pwd -P)" ]] && return 1
   printf '%s\n' "$lp"
 }
 
@@ -312,7 +318,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
     fi
   done
   local moved
-  if moved="$(hookspath_moved "$target" "$gitdir")"; then
+  if moved="$(hookspath_moved "$target")"; then
     echo "x moved repo: local core.hooksPath still points at $moved"
     echo "  (the folder this repo lived in before); deleting that folder would turn the hooks off. Re-run: flowkit hooks"
     rc=1

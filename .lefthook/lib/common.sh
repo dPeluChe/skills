@@ -99,7 +99,7 @@ fk_main_checkout_deps() { # $1 = repo root; prints the main checkout when $1 is 
   [ -n "$_cd" ] && [ "$_gd" != "$_cd" ] || return 1
   _m="${_cd%/.git}"
   [ -d "$_m/node_modules" ] || return 1
-  for _l in package-lock.json pnpm-lock.yaml yarn.lock bun.lock; do
+  for _l in package-lock.json pnpm-lock.yaml yarn.lock bun.lock bun.lockb; do
     [ -f "$1/$_l" ] || continue
     cmp -s "$1/$_l" "$_m/$_l" && { printf '%s\n' "$_m"; return 0; }
     return 1

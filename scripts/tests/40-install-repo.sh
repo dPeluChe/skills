@@ -193,6 +193,13 @@ EOF
          && grep -q "moved repo: local core.hooksPath pointed at" "$TMP/moved-heal.log" \
          && [[ "$(git -C "$CHAINED" config --local core.hooksPath)" == "$(git -C "$CHAINED" rev-parse --absolute-git-dir)/hooks" ]]; then
         ok "hooksPath moved: verify fails on a pin into the old folder, re-wiring points it at this repo"
+        git -C "$CHAINED" worktree add -q "$TMP/chained-wt" 2>/dev/null
+        run_install "$GCFG_CHAIN" --repo "$TMP/chained-wt" --verify || true
+        if ! grep -q "moved repo" "$TMP/out.log"; then
+          ok "hooksPath moved: a linked worktree sharing the main checkout's pin is not a move"
+        else
+          nope "hooksPath moved: false positive in a linked worktree (see $TMP/out.log)"
+        fi
       else
         nope "hooksPath moved: not reported or not healed (see $TMP/moved-v.log / moved-heal.log)"
       fi
