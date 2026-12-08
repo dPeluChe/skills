@@ -10,14 +10,15 @@ Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 
 A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.3.0`.
 
-- In a git worktree with no `node_modules`, the missing-dependencies hint of the pre-push gate also offers to reuse the main checkout's when the lockfile is the same. (#231)
+- In a git worktree with no `node_modules`, the missing-dependencies hint of the pre-push gate also offers to reuse the main checkout's `node_modules` when the lockfile is the same. (#231)
 
 ### flowkit
 
-- The `flowkit upgrade --repin --all` plan reads by folder: one block per top-level folder saying whether it is a workspace (with its lock-root job as the first row) and whether it is up to date, pending or not wired, then its repos with an icon per state (✓ up to date, → to move, ✗ not wired). The `hooks ref` column is the repo's hooks ref, not its branch, a closing `-- by folder` table repeats the headers, and `--md` prints it all as markdown tables. It also names the unwired repos it counts. (#231, #234, #235)
+- The `flowkit upgrade --repin --all` plan reads by folder: one block per top-level folder saying whether it is a workspace (with its lock-root job as the first row) and whether it is up to date, pending or not wired, then its repos with an icon per state (✓ up to date, → to move, ✗ not wired, ○ inactive). A closing `-- by folder` table repeats the headers. (#234, #235)
+- In that plan the `hooks ref` column is the repo's hooks ref, not its branch, the unwired repos are named instead of only counted, and `--md` prints the plan as markdown tables. (#231, #235)
 - `flowkit upgrade --repin --all --apply` pushes straight to `main` only in repos that opt in with `default_branch_ok: true` in their preship config; any other repo gets a PR, even when GitHub does not protect its branch. (#231)
 - A repo moved to another folder kept a `core.hooksPath` into the old one, so deleting that folder silently turned its hooks off: `flowkit hooks --verify` now fails on it, and `flowkit hooks` or `upgrade --repin` points it back at the repo. (#231)
-- Running `flowkit hooks` again no longer adds new gitleaks findings to `.gitleaks-baseline.json` on its own, which silenced them: a finding in history that the baseline lacks (a leak committed with hooks off, or a central rule added since) is listed for review, and `flowkit hooks --rebaseline` grandfathers it once reviewed. The reviewed baseline keeps its classifications and is not rewritten when nothing changed. (#233)
+- Running `flowkit hooks` again no longer adds new gitleaks findings to `.gitleaks-baseline.json` on its own, which hid them: a finding in history that the baseline lacks (a leak committed with hooks off, or a central rule added since) is listed for review, and `flowkit hooks --rebaseline` grandfathers it once reviewed. The reviewed baseline keeps its classifications and is not rewritten when nothing changed. (#233)
 
 ## [0.4.0] - 2026-12-07
 
