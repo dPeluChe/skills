@@ -8,6 +8,7 @@
 
 | Folder | Contents |
 |--------|----------|
+| [`ARCHITECTURE/`](./ARCHITECTURE/) | How flowkit is built inside (modules, data formats), for whoever changes it |
 | [`GUIDES/`](./GUIDES/) | How the tooling works and why, for a human reading it on purpose (flowkit, hooks, doctrine) |
 | [`FEATURES/`](./FEATURES/) | Design notes on one mechanism, written while it was decided |
 | [`RESEARCH/`](./RESEARCH/) | Surveys of outside tools and skills, with a proposal to decide on later |
@@ -23,6 +24,7 @@
 | To know what each skill does | the [README](../README.md) ([en español](../README.es.md)) |
 | To contribute | [CONTRIBUTING](../CONTRIBUTING.md) |
 | To use the CLI | [`GUIDES/FLOWKIT.md`](./GUIDES/FLOWKIT.md) |
+| To change flowkit itself | [`ARCHITECTURE/FLOWKIT_INTERNALS.md`](./ARCHITECTURE/FLOWKIT_INTERNALS.md) |
 | To understand what `flowkit hooks` wires into a repo | [`GUIDES/HOOKS.md`](./GUIDES/HOOKS.md) |
 | To know why the prose rules are what they are | [`GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) |
 | To cut a release or know what a version changed | [`GUIDES/RELEASE.md`](./GUIDES/RELEASE.md), then [CHANGELOG](../CHANGELOG.md) |

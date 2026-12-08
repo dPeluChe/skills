@@ -7,6 +7,7 @@ docs_root: docs
 naming: UPPERCASE_SNAKE
 
 folders:
+  ARCHITECTURE: how flowkit is built inside (modules, data formats), for whoever changes it
   GUIDES: how the tooling works and why, for a human reading it on purpose (flowkit, hooks, doctrine)
   FEATURES: design notes on one mechanism, written while it was decided
   RESEARCH: surveys of outside tools and skills, with a proposal to decide on later
