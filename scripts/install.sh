@@ -115,6 +115,7 @@ case "${1:-}" in
         --children-only)  INCLUDE_PARENT=0; shift ;;  # default; kept explicit
         --include-parent) INCLUDE_PARENT=1; shift ;;
         --verify)         VERIFY_ONLY=1; shift ;;
+        --rebaseline)     REBASELINE=1; shift ;;
         *) echo "x unknown --repo option: $1" >&2; exit 1 ;;
       esac
     done
