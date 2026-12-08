@@ -350,6 +350,16 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
   esac
 }
 
+refresh_local_pin() { # $1 = root, $2 = its absolute git dir; pins .git/hooks when a global
+  # hooksPath would catch lefthook, or when the local pin names a folder the repo moved out of
+  if hookspath_moved "$1" >/dev/null; then
+    git -C "$1" config core.hooksPath "$2/hooks"
+  elif [[ -z "$(git -C "$1" config --local --get core.hooksPath 2>/dev/null)" ]] \
+       && [[ -n "$(git config --global --get core.hooksPath 2>/dev/null)" ]]; then
+    git -C "$1" config core.hooksPath "$2/hooks"
+  fi
+}
+
 refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
   local root="$1" name gitdir
   name="$(basename "$root")"
@@ -360,9 +370,7 @@ refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefth
   if local_tracked_hookspath "$root" >/dev/null; then
     # versioned hooks dir: install --force would rewrite tracked files
     echo "-- $name: tracked core.hooksPath -- remotes not refreshed here; run: flowkit hooks"
-  elif { [[ -n "$(git -C "$root" config --local --get core.hooksPath 2>/dev/null)" ]] \
-         || [[ -z "$(git config --global --get core.hooksPath 2>/dev/null)" ]] \
-         || git -C "$root" config core.hooksPath "$gitdir/hooks"; } \
+  elif refresh_local_pin "$root" "$gitdir" \
        && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
     echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
   else

@@ -30,6 +30,11 @@ EOF
     remotes_yml "$1/$2" "$RA_SRC" hooks-v0.1.0
     if [[ "$3" == 1 ]]; then git_t "$1" add "$2"; git_t "$1" commit -q -m wire; fi
   }
+  ra_optin() { # $1 = repo: commits the default_branch_ok opt-in that allows a direct push to main
+    # shellcheck disable=SC2016  # literal markdown fence
+    printf '## preship config\n\n```yaml\ndefault_branch_ok: true\n```\n' > "$1/CLAUDE.md"
+    git_t "$1" add CLAUDE.md; git_t "$1" commit -q -m optin
+  }
   ra_github() { # $1 = repo, $2 = fake owner/repo: origin looks like github, pushes land in a local bare
     local bare="$TMP/ra-bare-${2#*/}.git"
     git init -q --bare "$bare"
@@ -53,9 +58,11 @@ EOF
     done
   }
 
-  ra_repo "$RA_TREE/main-open" lefthook.yml 1; ra_github "$RA_TREE/main-open" fake/open
+  ra_repo "$RA_TREE/main-open" lefthook.yml 1; ra_optin "$RA_TREE/main-open"; ra_github "$RA_TREE/main-open" fake/open
   ra_repo "$RA_TREE/main-prot" lefthook.yml 1; ra_github "$RA_TREE/main-prot" fake/prot
-  ra_repo "$RA_TREE/main-reject" lefthook.yml 1; ra_github "$RA_TREE/main-reject" fake/reject
+  ra_repo "$RA_TREE/main-reject" lefthook.yml 1; ra_optin "$RA_TREE/main-reject"; ra_github "$RA_TREE/main-reject" fake/reject
+  # unprotected, no opt-in in its CLAUDE.md: the plan opens a PR instead of pushing to main
+  ra_repo "$RA_TREE/main-policy" lefthook.yml 1; ra_github "$RA_TREE/main-policy" fake/policy
   cat > "$TMP/ra-bare-reject.git/hooks/pre-receive" <<'EOF'
 #!/bin/sh
 while read -r o n r; do [ "$r" = refs/heads/main ] && { echo "protected branch hook declined"; exit 1; }; done; exit 0
@@ -84,14 +91,14 @@ EOF
   ra_repo "$RA_TREE/resetfail" lefthook.yml 0
   printf 'post-commit:\n  commands:\n    dirty:\n      run: echo "# post" >> lefthook.yml\n' >> "$RA_TREE/resetfail/lefthook.yml"
   git_t "$RA_TREE/resetfail" add lefthook.yml; git_t "$RA_TREE/resetfail" commit -q -m wire
-  ra_github "$RA_TREE/resetfail" fake/resetfail
+  ra_optin "$RA_TREE/resetfail"; ra_github "$RA_TREE/resetfail" fake/resetfail
   cp "$TMP/ra-bare-reject.git/hooks/pre-receive" "$TMP/ra-bare-resetfail.git/hooks/pre-receive"
   # the repo's own pre-push hook fails: it must run once, never again for the branch
   RA_COUNT="$TMP/ra-prepush.count"; : > "$RA_COUNT"
   ra_repo "$RA_TREE/prepush" lefthook.yml 0
   printf 'pre-push:\n  commands:\n    gate:\n      run: '"'"'echo run >> %s; echo "tsc: command not found"; exit 1'"'"'\n' "$RA_COUNT" >> "$RA_TREE/prepush/lefthook.yml"
   git_t "$RA_TREE/prepush" add lefthook.yml; git_t "$RA_TREE/prepush" commit -q -m wire
-  ra_github "$RA_TREE/prepush" fake/prepush
+  ra_optin "$RA_TREE/prepush"; ra_github "$RA_TREE/prepush" fake/prepush
 
   # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
   make_repo "$RA_TREE/ws"; printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: exit 1\n' > "$RA_TREE/ws/lefthook.yml"
@@ -103,7 +110,7 @@ EOF
   ra_before="$(ra_snap)"
   ra_run "$RA_TREE" --repin --all
   ra_miss=""
-  for ra_pair in "main-open|commit+push" "main-prot|PR (protected)" "main-reject|commit+push" \
+  for ra_pair in "main-open|commit+push" "main-prot|PR (protected)" "main-reject|commit+push" "main-policy|PR (repo policy)" \
                  "feature|commit on feat/x" "untracked|untracked, local only" "dirty|skip: dirty" \
                  "pinned|already pinned" "hookfail|commit on feat/y" "old|commit only (no upstream)"; do
     ra_row "${ra_pair%%|*}" | grep -qF "${ra_pair#*|}" || ra_miss="$ra_miss ${ra_pair%%|*}"
@@ -115,12 +122,14 @@ EOF
   else
     nope "repin --all dry run: wrong rows [$ra_miss] or state changed (see $TMP/out.log)"; ra_log
   fi
+  ra_nw="$(sed -n '/^-- not wired:/,/^$/p' "$TMP/out.log")"
   if grep -q -- "^-- not wired: 5 repo(s), never touched. To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks$" "$TMP/out.log" \
-     && ! grep -qE "bare-unwired|other-hooks|inner|stray|_archive_" "$TMP/out.log" \
+     && [[ "$(printf '%s\n' "$ra_nw" | grep -cE '^  (bare-unwired|other-hooks|old-unwired|ws/inner|ws2/sub) ')" == 5 ]] \
+     && ! grep -qE "stray|_archive_" "$TMP/out.log" \
      && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws +1 +yes$" \
      && grep -A4 -- "-- workspaces" "$TMP/out.log" | grep -qE "^  ws2 +1 +no$" \
      && grep -q "^-- summary: .*; 5 not wired; 2 workspace(s)" "$TMP/out.log"; then
-    ok "repin --all dry run: unwired repos counted and pointed at prompt hooks, workspaces apart, stray .git and _archive_ skipped"
+    ok "repin --all dry run: unwired repos named and pointed at prompt hooks, workspaces apart, stray .git and _archive_ skipped"
   else
     nope "repin --all dry run: not-wired / workspaces sections wrong (see $TMP/out.log)"; ra_log
   fi
@@ -185,6 +194,9 @@ EOF
   grep -q "  main-reject: PR https://github.com/fake/reject/pull/1" "$TMP/out.log" \
     && [[ "$(git -C "$RA_TREE/main-reject" rev-parse main)" == "$(git -C "$TMP/ra-bare-reject.git" rev-parse main)" ]] \
     && [[ -z "$(git -C "$RA_TREE/main-reject" status --porcelain)" ]] || ra_bad="$ra_bad main-reject"
+  grep -q "  main-policy: PR https://github.com/fake/policy/pull/1" "$TMP/out.log" \
+    && [[ "$(git -C "$RA_TREE/main-policy" rev-parse main)" == "$(git -C "$TMP/ra-bare-policy.git" rev-parse main)" ]] \
+    || ra_bad="$ra_bad main-policy"
   grep -q "  feature: committed on feat/x (not pushed)" "$TMP/out.log" && [[ "$(ra_pin feature)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad feature"
   grep -q "  untracked: repinned, untracked (no commit)" "$TMP/out.log" && [[ "$(ra_pin untracked)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad untracked"
   [[ "$(ra_pin dirty)" == hooks-v0.1.0 && "$(ra_pin old)" == hooks-v0.1.0 ]] || ra_bad="$ra_bad dirty/old"
@@ -192,8 +204,8 @@ EOF
     && [[ "$(ra_pin hookfail)" == hooks-v0.1.0 && -z "$(git -C "$RA_TREE/hookfail" status --porcelain)" ]] || ra_bad="$ra_bad hookfail"
   ! grep -q "feature-wt" "$TMP/out.log" || ra_bad="$ra_bad worktree-listed"
   if [[ -z "$ra_bad" && "$ra_rc" == 1 ]] && grep -q "PRs opened:" "$TMP/out.log" \
-     && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*2 PR opened" "$TMP/out.log"; then
-    ok "repin --all --apply: push, protected PR, rejected push to PR, branch commit, untracked, hook failure restored"
+     && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*3 PR opened" "$TMP/out.log"; then
+    ok "repin --all --apply: push, protected PR, policy PR, rejected push to PR, branch commit, untracked, hook failure restored"
   else
     nope "repin --all --apply: wrong outcome for [$ra_bad] rc=$ra_rc (see $TMP/out.log)"; ra_log
   fi

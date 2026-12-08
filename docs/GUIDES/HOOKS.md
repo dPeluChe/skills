@@ -109,7 +109,9 @@ exactly that state); which gitleaks config is in use (repo-local `.gitleaks.toml
 central); and a **canary probe**: a synthetic AWS-style key is staged in an *isolated*
 temporary index (`GIT_INDEX_FILE`: the real index is never touched, the temp index is
 removed) and the **effective pre-commit hook**: the exact file git executes
-(`core.hooksPath` local > global > `.git/hooks`), is run against it. The verdict is the
+(`core.hooksPath` local > global > `.git/hooks`), is run against it. A local `core.hooksPath`
+that names another folder's `.git/hooks` (the repo was moved and the old copy still answers)
+fails verify; `flowkit hooks` points it back at this repo. The verdict is the
 hook's: exit ≠ 0 **plus** explicit "leaks found" evidence (a crash without evidence is not a
 working gate; exit 0 means the commit would have sailed through). One pass covers
 config → hooksPath → lefthook → merged jobs → gitleaks, so a placebo state (stubs wired,
@@ -208,8 +210,8 @@ checkout) and the skills repo itself; it does not descend into a repo except to 
 workspace's sub-repos one level down) and prints one
 row per wired repo: current pin, last commit date and the action it would take. A folder with
 only a stray `.git/` (say, just `hooks/`) belongs to its parent and is not a repo. Repos whose
-lefthook config does not name this repo, or that have none, are counted in one **not wired**
-line and never touched; the agent in each one runs `flowkit prompt hooks` (next section). **Workspaces**, roots
+lefthook config does not name this repo, or that have none, are counted in a **not wired**
+line, listed by name (only the recent ones with `--active`), and never touched; the agent in each one runs `flowkit prompt hooks` (next section). **Workspaces**, roots
 that hold sub-repos, get their own table (sub-repos, lock-root job yes/no) and are not counted
 as repos: their sub-repos are planned on their own, and the root only needs the lock-root job
 (`flowkit workspace-health`). With
@@ -227,9 +229,10 @@ changes:
 | The repinned files are untracked (`lefthook-local.yml`, or an ignored `lefthook.yml`) | untracked, local only | Repins; nothing to commit, the pin already applies locally |
 | A tracked config file has other uncommitted edits | skip: dirty | Nothing; commit or drop those edits, then rerun |
 | On a feature branch | commit on `<branch>` | Commits there, does not push; it ships with that branch. If the branch is dropped, redo it on `main` |
-| On `main`, push allowed | commit+push | Commits and pushes |
+| On `main`, unprotected, and the repo opts in with `default_branch_ok: true` in its preship config | commit+push | Commits and pushes |
+| On `main`, unprotected, no opt-in (an unprotected branch is not consent) | PR (repo policy) | Same as PR (protected) |
 | On `main`, protected (`gh api` sees branch protection or a ruleset that requires a PR) | PR (protected) | Commits on `chore/pin-<tag>`, pushes it, opens a PR, returns to `main` |
-| On `main`, protection unknown (no `gh`, not GitHub) | push (may become PR) | Pushes; if the push is refused, the commit moves to `chore/pin-<tag>`, `main` goes back, and that branch goes up as a PR |
+| On `main`, protection unknown (no `gh`, not GitHub), opted in | push (may become PR) | Pushes; if the push is refused, the commit moves to `chore/pin-<tag>`, `main` goes back, and that branch goes up as a PR |
 | `main` ahead of its upstream, no upstream, detached HEAD, merge or rebase in progress, pin newer than the tag | skip or commit only | Never pushes someone else's commits; the plan says why |
 
 The commit and push run that repo's own hooks; nothing bypasses them. A repo whose hooks fail

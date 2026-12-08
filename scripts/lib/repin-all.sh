@@ -86,14 +86,22 @@ ra_pins() { # $1 = root, $2 = config files -> distinct pins joined by +
   printf '%s\n' "$pins"
 }
 
-ra_push_action() { # $1 = github owner/repo or empty, $2 = branch -> the plan's push action
-  local n
-  if [[ -z "$1" || "$RA_GH" != 1 ]]; then echo "push (may become PR)"; return 0; fi
-  # classic protection or a ruleset that demands a PR; a ruleset is not visible in /protection
-  if gh api "repos/$1/branches/$2/protection" --silent >/dev/null 2>&1; then echo "PR (protected)"; return 0; fi
-  n="$(gh api "repos/$1/rules/branches/$2" \
-       --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null || true)"
-  if [[ "${n:-0}" =~ ^[1-9] ]]; then echo "PR (protected)"; else echo "commit+push"; fi
+ra_push_action() { # $1 = github owner/repo or empty, $2 = branch, $3 = root -> the plan's push action
+  local n prot=0
+  if [[ -n "$1" && "$RA_GH" == 1 ]]; then
+    # classic protection or a ruleset that demands a PR; a ruleset is not visible in /protection
+    if gh api "repos/$1/branches/$2/protection" --silent >/dev/null 2>&1; then prot=1
+    else
+      n="$(gh api "repos/$1/rules/branches/$2" \
+           --jq '[.[] | select(.type == "pull_request")] | length' 2>/dev/null || true)"
+      [[ "${n:-0}" =~ ^[1-9] ]] && prot=1
+    fi
+  fi
+  if [[ "$prot" == 1 ]]; then echo "PR (protected)"
+  # unprotected is not consent: only the opt-in the default-branch nudge honors allows a direct push
+  elif [[ "$(fk_config_get default_branch_ok "$3")" != "true" ]]; then echo "PR (repo policy)"
+  elif [[ -z "$1" || "$RA_GH" != 1 ]]; then echo "push (may become PR)"
+  else echo "commit+push"; fi
 }
 
 ra_classify() { # $1 = root, $2 = config files -> one record: move track br remote upbr slug act
@@ -130,9 +138,9 @@ ra_classify() { # $1 = root, $2 = config files -> one record: move track br remo
   # pushing now would publish those commits too
   [[ "$ahead" == 0 ]] || { ra_rec "skip: $br ahead of $up by $ahead"; return 0; }
   slug="$(ra_gh_slug "$(git -C "$root" config --get "remote.$remote.url" 2>/dev/null || true)")"
-  act="$(ra_push_action "$slug" "$br")"
+  act="$(ra_push_action "$slug" "$br" "$root")"
   # an earlier attempt left its branch: a second PR would collide with it
-  if [[ "$act" == "PR (protected)" ]] && git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then
+  if [[ "$act" == "PR ("* ]] && git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then
     act="skip: branch $RA_PRBR exists (earlier attempt)"
   fi
   ra_rec "$act"
@@ -180,7 +188,7 @@ ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (l
     untracked*) echo "repinned, untracked (no commit)" ;;
     "commit on "*) ra_commit "$root" "$track" || return 1; echo "committed on $br (not pushed)" ;;
     "commit only"*) ra_commit "$root" "$track" || return 1; echo "committed on $br (no upstream, not pushed)" ;;
-    "PR (protected)")
+    "PR ("*)
       ra_git "$root" switch -q -c "$RA_PRBR" || { ra_restore "$root" "$track"; return 1; }
       if ! ra_commit "$root" "$track"; then
         ra_git "$root" switch -q "$br" && ra_git "$root" branch -q -D "$RA_PRBR"
@@ -224,7 +232,7 @@ ra_count() { # newline list on stdin -> "n label, n label"
 
 run_repin_all() {
   local root rel d self key cfgs now cutoff ct date line out n=0 rc=0
-  local plan="" inactive="" workspaces="" skipped="" kinds="" fails="" prs="" nw=0 nw_recent=0
+  local plan="" inactive="" workspaces="" skipped="" kinds="" fails="" prs="" unwired="" nw=0 nw_recent=0
   local move track br remote upbr slug act i tmpd
   root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
   load_hooks_tags
@@ -250,7 +258,8 @@ run_repin_all() {
     esac
     line="$(ra_last_commit "$d")"; ct="${line%% *}"; date="${line#* }"
     if [[ "$RA_KIND" == unwired ]]; then
-      nw=$((nw + 1)); [[ "$ct" -lt "$cutoff" ]] || nw_recent=$((nw_recent + 1))
+      nw=$((nw + 1))
+      [[ "$ct" -lt "$cutoff" ]] || { nw_recent=$((nw_recent + 1)); unwired="${unwired}${rel}"$'\t'"$date"$'\n'; }
       continue
     fi
     cfgs="$RA_CFGS"
@@ -286,7 +295,8 @@ run_repin_all() {
   fi
   if [[ "$nw" -gt 0 ]]; then
     echo ""
-    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days)"). To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks"
+    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days, listed)"). To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks"
+    [[ -z "$unwired" ]] || { printf 'repo\tlast commit\n'; printf '%s' "$unwired"; } | fk_table "  "
   fi
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
   local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}"

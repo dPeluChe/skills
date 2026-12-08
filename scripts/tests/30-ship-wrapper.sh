@@ -128,6 +128,22 @@ CFG
   # one lockfile table (fk_install_cmd) for the hint and the CI setup; Berry is --immutable
   INST="$TMP/fix-install"; mkdir -p "$INST"; echo '{}' > "$INST/package.json"; : > "$INST/yarn.lock"
   inst_classic="$(sh -c '. "$1/common.sh"; fk_install_cmd "$2"' _ "$HOOKS/lib" "$INST")"
+  # a fresh worktree has no node_modules: point at the main checkout's when the lockfile matches
+  WT_MAIN="$TMP/wt-main"; make_repo "$WT_MAIN"
+  echo '{}' > "$WT_MAIN/package.json"; echo '{"v":1}' > "$WT_MAIN/package-lock.json"
+  git -C "$WT_MAIN" add package.json package-lock.json
+  git -C "$WT_MAIN" -c user.email=t@t.t -c user.name=t commit -q -m deps
+  mkdir "$WT_MAIN/node_modules"; git -C "$WT_MAIN" worktree add -q "$TMP/wt-linked" 2>/dev/null
+  # shellcheck source=/dev/null
+  wt_of() { ( . "$HOOKS/lib/common.sh"; fk_main_checkout_deps "$1" ) 2>/dev/null; }
+  wt_same="$(wt_of "$TMP/wt-linked")"; wt_main="$(wt_of "$WT_MAIN")"
+  echo '{"v":2}' > "$TMP/wt-linked/package-lock.json"; wt_diff="$(wt_of "$TMP/wt-linked")"
+  if [[ "$wt_same" == "$(cd "$WT_MAIN" && pwd -P)" && -z "$wt_main" && -z "$wt_diff" ]]; then
+    ok "deps hint: a linked worktree with the main checkout's lockfile is pointed at its node_modules"
+  else
+    nope "deps hint: worktree reuse wrong (same='$wt_same' main='$wt_main' diff='$wt_diff')"
+  fi
+
   # shellcheck disable=SC1091  # both libs are shellchecked as their own input
   ci_cmd_of() { ( . "$HOOKS/lib/common.sh"; . "$REPO_DIR/scripts/lib/ci.sh"; ci_setup_cmd "$1" ); }
   ci_classic="$(ci_cmd_of "$INST")"

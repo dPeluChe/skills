@@ -133,6 +133,16 @@ hookspath_pin_stale() { # $1 = target. 0 when wired before the local hooksPath p
   [[ -z "$(git -C "$1" config --local --get core.hooksPath 2>/dev/null || true)" ]]
 }
 
+hookspath_moved() { # $1 = target; prints a LOCAL hooksPath that names another repo's .git/hooks
+  # An absolute pin survives moving the folder: git keeps running the old copy until it is deleted.
+  local lp own
+  lp="$(git -C "$1" config --local --get core.hooksPath 2>/dev/null || true)"
+  case "$lp" in /*/.git/hooks) ;; *) return 1 ;; esac
+  own="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)/hooks"
+  [[ "$lp" != "$own" ]] || return 1
+  printf '%s\n' "$lp"
+}
+
 lefthook_cfg_files() { # $1 = target; prints every config file referencing our remote, 1 if none
   local target="$1" f key found=1
   key="$(remote_key)"
@@ -303,6 +313,12 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
   done
   # staleness, not failure: the wiring works, it is just the older convention and
   # it costs ~30 lines of lefthook noise on every git operation in this repo
+  local moved
+  if moved="$(hookspath_moved "$target")"; then
+    echo "x moved repo: local core.hooksPath still points at $moved"
+    echo "  (the folder this repo lived in before); deleting that folder would turn the hooks off. Re-run: flowkit hooks"
+    rc=1
+  fi
   if hookspath_pin_stale "$target"; then
     echo "! stale wiring: no local core.hooksPath pin; on a hooks pin older than hooks-v0.2.0 lefthook"
     echo "  retries its sync every run (the repeated 'core.hooksPath is set globally' block). Re-run: flowkit hooks"
