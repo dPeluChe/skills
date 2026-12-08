@@ -31,8 +31,8 @@ run_gitleaks_baseline() { # $1 = target repo, $2 = team (0/1)
   # a re-wire never adds findings on its own: one missing from an existing baseline
   # (a leak committed with hooks off, or a central rule added since) is listed for
   # review, and only --rebaseline grandfathers it
-  local merged added=0
-  if merged="$(python3 - "$report" "${REBASELINE:-0}" "${fresh[@]}" <<'PY' 2>/dev/null
+  local merged added=0 mrc=0
+  merged="$(python3 - "$report" "${REBASELINE:-0}" "${fresh[@]}" <<'PY' 2>/dev/null
 import json, os, sys
 p, rebase, data = sys.argv[1], sys.argv[2] == "1", []
 for i, f in enumerate(sys.argv[3:]):
@@ -47,6 +47,8 @@ if had:
     try:
         prior = {key(x): x for x in json.load(open(p))}
     except Exception:
+        if not rebase:
+            raise SystemExit(2)   # rebuilding an unreadable ledger would grandfather everything: only on --rebaseline
         prior, had = {}, False
 seen, out, new = set(), [], []
 for x in data:
@@ -61,7 +63,7 @@ for x in data:
     x["classification"] = old.get("classification", "")   # real-rotate | public-by-design | false-positive
     x["note"] = old.get("note", "")
     out.append(x)
-same = had and sorted(map(key, out)) == sorted(prior) and all(
+same = had and set(map(key, out)) == set(prior) and all(
     prior[key(x)].get(f) == x.get(f) for x in out for f in ("classification", "note"))
 if not same:
     # trailing newline: a tracked baseline without it shows as modified on every re-wire
@@ -71,7 +73,10 @@ if not same:
 for line in new:
     print(line)
 PY
-)"; then
+)" || mrc=$?
+  if [[ "$mrc" == 2 ]]; then
+    bad "baseline: .gitleaks-baseline.json is not valid JSON (a merge conflict?) -- left as is; fix it, or rebuild it after review with: flowkit hooks --rebaseline"
+  elif [[ "$mrc" == 0 ]]; then
     added="$(printf '%s' "$merged" | grep -c . || true)"
   else
     [[ -f "$report" ]] || cp "${fresh[0]}" "$report"

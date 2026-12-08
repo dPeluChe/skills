@@ -356,6 +356,14 @@ PY
     else
       nope "baseline re-wire: later leak grandfathered or reviewed baseline changed (see $TMP/bl-rewire.log)"
     fi
+    printf '[{"RuleID": <<<<<<< ours\n' > "$TMP/bl-broken.json"; cp "$TMP/bl-broken.json" "$LEAKY/.gitleaks-baseline.json"
+    run_install "$GCFG_NONE" --repo "$LEAKY" || true
+    if cmp -s "$LEAKY/.gitleaks-baseline.json" "$TMP/bl-broken.json" && grep -q "x baseline: .gitleaks-baseline.json is not valid JSON" "$TMP/out.log"; then
+      ok "baseline re-wire: an unreadable baseline is reported and left as is, nothing grandfathered"
+    else
+      nope "baseline re-wire: unreadable baseline rewritten or not reported (see $TMP/out.log)"
+    fi
+    cp "$TMP/bl-reviewed.json" "$LEAKY/.gitleaks-baseline.json"
     run_install "$GCFG_NONE" --repo "$LEAKY" --rebaseline || true
     if python3 -c "import json,sys; d={x['File']: x for x in json.load(open(sys.argv[1]))}; sys.exit(0 if (set(d)=={'historic.txt','later.txt'} and d['historic.txt']['classification']=='false-positive') else 1)" "$LEAKY/.gitleaks-baseline.json" \
        && ! grep -q "were NOT added" "$TMP/out.log"; then
