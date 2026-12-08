@@ -94,10 +94,10 @@ fk_deps_hint() { # $1 = repo root, $2 = exit code, $3 = command output file, $4 
 
 fk_main_checkout_deps() { # $1 = repo root; prints the main checkout when $1 is a linked worktree
   # whose main checkout has node_modules installed from the same lockfile
-  _gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 1
-  _cd="$(cd "$1" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || return 1
-  [ "$_gd" != "$_cd" ] || return 1
-  _m="$(dirname "$_cd")"
+  _d="$(git -C "$1" rev-parse --path-format=absolute --absolute-git-dir --git-common-dir 2>/dev/null)" || return 1
+  _gd="$(printf '%s\n' "$_d" | sed -n 1p)"; _cd="$(printf '%s\n' "$_d" | sed -n 2p)"
+  [ -n "$_cd" ] && [ "$_gd" != "$_cd" ] || return 1
+  _m="${_cd%/.git}"
   [ -d "$_m/node_modules" ] || return 1
   for _l in package-lock.json pnpm-lock.yaml yarn.lock bun.lock; do
     [ -f "$1/$_l" ] || continue

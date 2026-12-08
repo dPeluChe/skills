@@ -305,7 +305,7 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
     # current convention: this is the moment the recurring warning stops, and
     # `flowkit hooks` is the entry point everyone already runs
     local moved
-    if moved="$(hookspath_moved "$target")"; then
+    if moved="$(hookspath_moved "$target" "$gitdir")"; then
       note "-> moved repo: local core.hooksPath pointed at $moved; re-pinning to this repo's .git/hooks"
     elif [[ -z "$(git -C "$target" config --local --get core.hooksPath 2>/dev/null)" ]]; then
       note "-> wired before the local pin existed: pinning now (this is what stops the repeated lefthook sync warning)"

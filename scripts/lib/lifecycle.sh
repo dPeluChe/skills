@@ -352,10 +352,7 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
 
 refresh_local_pin() { # $1 = root, $2 = its absolute git dir; pins .git/hooks when a global
   # hooksPath would catch lefthook, or when the local pin names a folder the repo moved out of
-  if hookspath_moved "$1" >/dev/null; then
-    git -C "$1" config core.hooksPath "$2/hooks"
-  elif [[ -z "$(git -C "$1" config --local --get core.hooksPath 2>/dev/null)" ]] \
-       && [[ -n "$(git config --global --get core.hooksPath 2>/dev/null)" ]]; then
+  if hookspath_moved "$1" "$2" >/dev/null || hookspath_pin_stale "$1"; then
     git -C "$1" config core.hooksPath "$2/hooks"
   fi
 }
