@@ -213,7 +213,7 @@ flowkit upgrade --repin --all ~/code --active 30 --apply   # do it
 It walks every git repo under the folder (default: the current one, 4 levels deep, skipping
 `node_modules`, `_archive_` and `archived` folders, git worktrees (listed once, by their main
 checkout) and the skills repo itself; it does not descend into a repo except to find a
-workspace's sub-repos one level down) and prints one
+workspace's sub-repos one level down) and prints
 one block per top-level folder, repos right in it first. Each block's header names the folder
 kind (a **workspace**, a root that holds sub-repos, with its lock-root job yes/no; or a plain
 folder) and its state: `up to date`, `pending` or `not wired`, with the counts. Each row is a
