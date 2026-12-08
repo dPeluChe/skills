@@ -31,8 +31,8 @@ run_gitleaks_baseline() { # $1 = target repo, $2 = team (0/1)
   # a re-wire never adds findings on its own: one missing from an existing baseline
   # (a leak committed with hooks off, or a central rule added since) is listed for
   # review, and only --rebaseline grandfathers it
-  local merged added=""
-  merged="$(python3 - "$report" "${REBASELINE:-0}" "${fresh[@]}" <<'PY' 2>/dev/null
+  local merged added=0
+  if merged="$(python3 - "$report" "${REBASELINE:-0}" "${fresh[@]}" <<'PY' 2>/dev/null
 import json, os, sys
 p, rebase, data = sys.argv[1], sys.argv[2] == "1", []
 for i, f in enumerate(sys.argv[3:]):
@@ -68,18 +68,15 @@ if not same:
     with open(p, "w") as fh:
         json.dump(out, fh, indent=2)
         fh.write("\n")
-print(len(out), len(new))
 for line in new:
     print(line)
 PY
-)" || merged=""
-  if [[ -n "$merged" ]]; then
-    n="${merged%%$'\n'*}"; added="${n#* }"; n="${n%% *}"
-    [[ "$merged" == *$'\n'* ]] && merged="${merged#*$'\n'}" || merged=""
+)"; then
+    added="$(printf '%s' "$merged" | grep -c . || true)"
   else
     [[ -f "$report" ]] || cp "${fresh[0]}" "$report"
-    n="$(grep -c '"RuleID"' "$report" || echo "?")"
   fi
+  n="$(grep -c '"RuleID"' "$report" 2>/dev/null || true)"; n="${n:-0}"
   rm -f "${fresh[@]}"
   # these are HISTORICAL (full-history scan). Check whether the CURRENT working
   # tree is clean, so nobody "re-fixes" already-fixed/annotated code (field: 4
@@ -88,7 +85,7 @@ PY
   for c in "${cfgs[@]}"; do
     ( cd "$target" && fk_gitleaks_pass "$c" detect --no-git --redact --exit-code 1 >/dev/null 2>&1 ) || wt_clean=0
   done
-  if [[ -n "$added" && "$added" != 0 ]]; then
+  if [[ "$added" -gt 0 ]]; then
     bad "baseline: $added finding(s) in history are NOT in .gitleaks-baseline.json and were NOT added (review, then flowkit hooks --rebaseline):"
     printf '%s\n' "$merged" | head -20 | sed 's/^/  | /'
     agent_action "$added gitleaks finding(s) in this repo's history are missing from .gitleaks-baseline.json (committed with hooks off, or a central rule added since): $(printf '%s' "$merged" | head -6 | tr '\n' ';' | sed 's/;$//; s/;/; /g'). Review each like a new leak: rotate a real secret, or mark the line gitleaks:allow if it is a placeholder. Only after that review, grandfather what remains with: flowkit hooks --rebaseline"
