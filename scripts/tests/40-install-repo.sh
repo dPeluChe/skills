@@ -180,6 +180,30 @@ EOF
         nope "hooksPath stale: warning or healing missing (see $TMP/stale-v.log / stale-heal.log)"
       fi
 
+      # moved repo: the absolute local pin still names the folder it used to live in, so
+      # git runs that old copy and deleting the folder would silently turn the hooks off
+      mkdir -p "$TMP/old-home/.git/hooks"
+      git -C "$CHAINED" config core.hooksPath "$TMP/old-home/.git/hooks"
+      run_install "$GCFG_CHAIN" --repo "$CHAINED" --verify || true
+      cp "$TMP/out.log" "$TMP/moved-v.log"
+      run_install "$GCFG_CHAIN" --repo "$CHAINED" || true
+      cp "$TMP/out.log" "$TMP/moved-heal.log"
+      if grep -q "x moved repo: local core.hooksPath still points at $TMP/old-home/.git/hooks" "$TMP/moved-v.log" \
+         && grep -q "verify: FAIL" "$TMP/moved-v.log" \
+         && grep -q "moved repo: local core.hooksPath pointed at" "$TMP/moved-heal.log" \
+         && [[ "$(git -C "$CHAINED" config --local core.hooksPath)" == "$(git -C "$CHAINED" rev-parse --absolute-git-dir)/hooks" ]]; then
+        ok "hooksPath moved: verify fails on a pin into the old folder, re-wiring points it at this repo"
+        git -C "$CHAINED" worktree add -q "$TMP/chained-wt" 2>/dev/null
+        run_install "$GCFG_CHAIN" --repo "$TMP/chained-wt" --verify || true
+        if ! grep -q "moved repo" "$TMP/out.log"; then
+          ok "hooksPath moved: a linked worktree sharing the main checkout's pin is not a move"
+        else
+          nope "hooksPath moved: false positive in a linked worktree (see $TMP/out.log)"
+        fi
+      else
+        nope "hooksPath moved: not reported or not healed (see $TMP/moved-v.log / moved-heal.log)"
+      fi
+
       # pinned AND a config changed after install (a merged base, a refetch):
       # lefthook's auto-sync refused under the global hooksPath, never rewrote
       # its checksum, and reprinted the hooksPath box on every commit

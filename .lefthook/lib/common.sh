@@ -87,6 +87,24 @@ fk_deps_hint() { # $1 = repo root, $2 = exit code, $3 = command output file, $4 
   fi
   [ -f "$1/package.json" ] && [ ! -d "$1/node_modules" ] && [ ! -f "$1/.pnp.cjs" ] || return 1
   fk_warn "dependencies not installed (package.json, no node_modules): run \`$(fk_install_cmd "$1")\`, then $4"
+  _main="$(fk_main_checkout_deps "$1")" \
+    && fk_warn "  or, in this worktree, reuse the main checkout's (same lockfile): ln -s \"$_main/node_modules\" node_modules"
+  return 0
+}
+
+fk_main_checkout_deps() { # $1 = repo root; prints the main checkout when $1 is a linked worktree
+  # whose main checkout has node_modules installed from the same lockfile
+  _d="$(git -C "$1" rev-parse --path-format=absolute --absolute-git-dir --git-common-dir 2>/dev/null)" || return 1
+  _gd="$(printf '%s\n' "$_d" | sed -n 1p)"; _cd="$(printf '%s\n' "$_d" | sed -n 2p)"
+  [ -n "$_cd" ] && [ "$_gd" != "$_cd" ] || return 1
+  _m="${_cd%/.git}"
+  [ -d "$_m/node_modules" ] || return 1
+  for _l in package-lock.json pnpm-lock.yaml yarn.lock bun.lock bun.lockb; do
+    [ -f "$1/$_l" ] || continue
+    cmp -s "$1/$_l" "$_m/$_l" && { printf '%s\n' "$_m"; return 0; }
+    return 1
+  done
+  return 1
 }
 
 fk_gitleaks_central() {

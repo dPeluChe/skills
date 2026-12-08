@@ -107,7 +107,7 @@ run_cmd() { # $1 = label, $2 = command; keeps only the output's last 200 lines
     tail -n 15 "$RUN_LOG" | sed 's/^/    /'
     if [[ -z "$DEPS_HINTED" ]] \
        && hint="$(fk_deps_hint "$ROOT" "$rc" "$RUN_LOG" "run the gate again" 2>&1)"; then
-      printf '    %s\n' "${hint#\[hooks\] }"
+      printf '%s\n' "$hint" | sed 's/^\[hooks\] /    /'
       DEPS_HINTED=1
     fi
     report x "$1: $2"
