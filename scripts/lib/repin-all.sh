@@ -230,20 +230,22 @@ ra_count() { # newline list on stdin -> "n label, n label"
   grep -v '^$' | sort | uniq -c | awk '{ n = $1; $1 = ""; sub(/^ /, ""); printf "%s%d %s", (NR > 1 ? ", " : ""), n, $0 }'
 }
 
-ra_vrow() { # group order name state pin date action -> one row of the grouped view
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$@"
-}
+RA_STATES="to move|skipped|up to date|inactive|not wired"
 
-ra_split() { # $1 = path under the root -> RA_G (top folder, "." for repos right in it), RA_N (rest)
-  case "$1" in */*) RA_G="${1%%/*}"; RA_N="${1#*/}" ;; *) RA_G="."; RA_N="$1" ;; esac
+ra_addrow() { # $1 = path under the root, state pin date action -> appended to the caller's $rows
+  local g="." n="$1" o
+  case "$1" in */*) g="${1%%/*}"; n="${1#*/}" ;; esac
+  case "$2" in "to move") o=1 ;; skipped) o=2 ;; "up to date") o=3 ;; inactive) o=4 ;; *) o=5 ;; esac
+  printf -v n '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$g" "$o" "$n" "$2" "$3" "$4" "$5"
+  rows="$rows$n"
 }
 
 ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root): one block per top folder
   local g sel counts kind lock idx=""
   while IFS= read -r g; do
     sel="$(printf '%s' "$1" | awk -F'\t' -v g="$g" '$1 == g')"
-    counts="$(printf '%s\n' "$sel" | awk -F'\t' '{ c[$4]++; t++ } END {
-      n = split("to move|skipped|up to date|inactive|not wired", o, "|")
+    counts="$(printf '%s\n' "$sel" | awk -F'\t' -v states="$RA_STATES" '{ c[$4]++; t++ } END {
+      n = split(states, o, "|")
       for (i = 1; i <= n; i++) if (c[o[i]]) s = s (s ? ", " : "") c[o[i]] " " o[i]
       v = (c["not wired"] == t) ? "not wired" : (c["to move"] + c["skipped"] == 0 && !c["not wired"]) ? "up to date" : "pending"
       print v " (" s ")" }')"
@@ -264,7 +266,7 @@ ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root): one block per t
 
 run_repin_all() {
   local root rel d self key cfgs now cutoff ct date line out n=0 rc=0
-  local plan="" inactive="" workspaces="" skipped="" kinds="" fails="" prs="" rows="" nw=0 nw_recent=0
+  local plan="" ni=0 workspaces="" skipped="" kinds="" fails="" prs="" rows="" nw=0 nw_recent=0
   local move track br remote upbr slug act i tmpd
   root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
   load_hooks_tags
@@ -292,14 +294,12 @@ run_repin_all() {
     if [[ "$RA_KIND" == unwired ]]; then
       nw=$((nw + 1))
       [[ "$ct" -lt "$cutoff" ]] && continue
-      nw_recent=$((nw_recent + 1)); ra_split "$rel"
-      rows="${rows}$(ra_vrow "$RA_G" 5 "$RA_N" "not wired" "-" "$date" "-")"$'\n'
+      nw_recent=$((nw_recent + 1)); ra_addrow "$rel" "not wired" "-" "$date" "-"
       continue
     fi
     cfgs="$RA_CFGS"
     if [[ "$ct" -lt "$cutoff" ]]; then
-      inactive="${inactive}${rel}"$'\n'; ra_split "$rel"
-      rows="${rows}$(ra_vrow "$RA_G" 4 "$RA_N" inactive "$(ra_pins "$d" "$cfgs")" "$date" "left on its pin")"$'\n'
+      ni=$((ni + 1)); ra_addrow "$rel" inactive "$(ra_pins "$d" "$cfgs")" "$date" "left on its pin"
       continue
     fi
     # gh api round trips dominate: classify 8 repos at a time, each into its own file
@@ -314,11 +314,10 @@ run_repin_all() {
 
   while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act; do
     [[ -n "$rel" ]] || continue
-    ra_split "$rel"
     case "$act" in
-      "already pinned") rows="${rows}$(ra_vrow "$RA_G" 3 "$RA_N" "up to date" "$line" "$date" "-")"$'\n' ;;
-      skip:*) rows="${rows}$(ra_vrow "$RA_G" 2 "$RA_N" skipped "$line" "$date" "$act")"$'\n' ;;
-      *) rows="${rows}$(ra_vrow "$RA_G" 1 "$RA_N" "to move" "$line" "$date" "$act")"$'\n' ;;
+      "already pinned") ra_addrow "$rel" "up to date" "$line" "$date" "-" ;;
+      skip:*) ra_addrow "$rel" skipped "$line" "$date" "$act" ;;
+      *) ra_addrow "$rel" "to move" "$line" "$date" "$act" ;;
     esac
   done <<<"${plan%$'\n'}"
   echo "-- repin plan: $n wired repo(s) under $root -> $RA_TAG$([[ "$REPIN_APPLY" == 1 ]] || echo " (dry run, nothing changes; --apply executes)")"
@@ -326,7 +325,8 @@ run_repin_all() {
   echo "   not wired: the agent in that repo or its workspace runs flowkit prompt hooks$([[ -z "$REPIN_ACTIVE" ]] || echo "; only repos with a commit in the last $REPIN_ACTIVE days are listed ($((nw - nw_recent)) older not-wired repo(s) hidden), inactive ones keep their pin")"
   [[ -z "$rows" ]] || ra_render "$rows" "$workspaces"
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
-  local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}"
+  local tail_counts=""
+  [[ "$ni" == 0 ]] || tail_counts="; $ni inactive (left alone)"
   [[ "$nw" == 0 ]] || tail_counts="$tail_counts; $nw not wired"
   [[ -z "$workspaces" ]] || tail_counts="$tail_counts; $(printf '%s' "$workspaces" | grep -c .) workspace(s)"
 
