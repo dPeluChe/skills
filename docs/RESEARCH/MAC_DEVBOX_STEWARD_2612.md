@@ -22,7 +22,9 @@ Magnitudes reales de esta máquina. El orden importa: lo de arriba se regenera s
 | Caches de toolchains | `~/go/pkg/mod`, `~/Library/Caches/go-build`, `~/.nvm/.cache`, `~/.cache/uv` | 2 a 10 GB cada uno | Builds y installs | `nvm cache clear` no liberó nada: hubo que borrar `~/.nvm/.cache/{bin,src}` |
 | Docker | build cache, volúmenes anónimos | decenas de GB | `docker compose up` repetidos | Solo build cache y volúmenes **sin nombre**. Las imágenes y los volúmenes con nombre los decide el dueño (pruebas que se retoman) |
 | Xcode | `~/Library/Developer/Xcode/iOS DeviceSupport`, `CoreSimulator/Devices`, `/Library/Developer/CoreSimulator/Caches/dyld` | 5.6 GB por versión de iOS; 21 GB de simuladores; 3.8 GB de dyld | Conectar un iPhone, correr simuladores | Ciclo completo y trampas en la sección 6.1 |
-| Versiones viejas del CLI de agentes | `~/.local/share/claude/versions` y similares | ~200 MB por versión | Autoupdate | Conservar las dos últimas y solo con las sesiones cerradas |
+| Versiones viejas del CLI de agentes | `~/.local/share/claude/versions`, `~/.local/share/devin/cli/_versions`, `~/.local/bin/*.old` | 200 a 250 MB por versión; cuatro versiones guardadas por CLI | Autoupdate | Las sesiones vivas pueden seguir en una versión que ya no es `current` (ver regla 11). Claude Code rota las suyas solo |
+| VM del modo agente de la app de escritorio | `~/Library/Application Support/Claude/vm_bundles/claudevm.bundle` | 12 GB (`rootfs.img` y `sessiondata.img`, 10 GB cada uno) | La app la descarga y la actualiza con cada versión, se use o no | Se borra con la app cerrada y se vuelve a descargar al primer uso. Preguntar si se usa: aquí la última sesión tenía meses |
+| Caches huérfanos | `~/.npm` | 536 MB | `npm` antes de mover su cache (`npm config get cache` apuntaba a otro lado) y `bun`, que guarda ahí sus manifiestos | `npm cache clean` limpia el cache **configurado**, no este. Comparar la ruta real antes de prometer espacio |
 | Descargas | `~/Downloads` | DMGs, zips de cursos, dumps de bases | Humanos | Listar por tipo y antigüedad; el humano decide |
 
 Lección: **preguntar "quién"**, no solo "qué". El reporte útil fue "el repo X creció 40 GB desde
@@ -117,6 +119,53 @@ Procedimiento:
 7. **Verificar**: `which -a` de cada herramienta, `compaudit` sin carpetas inseguras, tiempo de
    arranque del shell y `brew doctor` del nativo.
 
+Trampas que aparecieron en el paso 2, cada una con un comando que la detecta:
+
+- **Un comando puede ser obligatorio aunque nadie lo llame**: `git config --global --get
+  filter.lfs.required` en `true` hace que cada `git clone` y `checkout` falle sin `git-lfs`.
+- **Entornos virtuales construidos sobre el Python de Intel**: un `.venv` cuyo `pyvenv.cfg`
+  apunta a `/usr/local` deja de arrancar al irse el prefijo. Buscar con `rg -u` sobre los
+  `pyvenv.cfg` y guardar un `pip freeze` de cada uno antes de tocar nada. Si el proyecto es de
+  otro equipo, el desinstalador espera a que lo recreen; aquí eso bloqueó el paso 5.
+- **`rg` no ve nada si la raíz del árbol de código tiene un `.gitignore` que lo ignora todo**:
+  usar `rg -u` para estas búsquedas.
+- **Herramientas que no son de brew aunque vivan ahí**: el AWS CLI oficial se instala como
+  `.pkg` en `/usr/local/aws-cli` (recibo `com.amazon.aws.cli2`); se reemplaza con el nativo y
+  se borra con sudo más `pkgutil --forget`.
+- **Bases de datos viejas**: no se arrancan sobre los datos originales. Copiar el directorio,
+  `chmod 700` a la copia, levantarla bajo Rosetta en un puerto libre y sacar `pg_dumpall`.
+- **Lo que se necesitará después**: un proyecto Expo que vaya a probar en Android necesita el
+  SDK (`~/Library/Android/sdk`, cuyo `adb` ya es universal) y `ANDROID_HOME`. Anotarlo antes de
+  borrar las herramientas Android viejas de Intel.
+
+### 4.2 Lo que no es de Homebrew en `/usr/local`
+
+Al quitar las fórmulas queda otra capa: instaladores `.pkg`, scripts de `pip` y `gem` de 2016,
+gestores como `n`. Cada uno dejó cosas **fuera** de `/usr/local`, así que borrar solo los
+binarios deja restos. El método es la documentación oficial de cada herramienta más una búsqueda
+de sus dependencias: `pkgutil --pkgs`, `/Library/LaunchDaemons`, `/Library/PreferencePanes`,
+`/Library/Filesystems`, `/etc/apache2/other` y las carpetas ocultas del home.
+
+| Herramienta | Método oficial | Restos que aparecieron fuera |
+|---|---|---|
+| Node con `n` | `n uninstall` quita el Node activo con `npm`, `npx`, `corepack`, headers y man pages; las versiones guardadas en `/usr/local/n` van a mano | Archivos de root dentro de `include/node` y `corepack`: necesitan sudo |
+| Python de python.org | Borrar el framework, `/Applications/Python 3.x` y los enlaces de `/usr/local/bin` | La carpeta de `/Applications` sobrevivió al framework |
+| PHP empaquetado (2016) | Borrar `php5-*` y su enlace | `/etc/apache2/other/+php-osx.conf` carga un módulo que ya no existe: Apache fallaría al arrancar |
+| Meteor | `rm -rf ~/.meteor` y el script de `/usr/local/bin` | `~/.meteor`, 1.1 GB |
+| Docker Toolbox | Borrar los `docker-*.backup` | `~/.docker/machine` con una VM de VirtualBox. Solo esa subcarpeta: el resto de `~/.docker` es de Docker Desktop |
+| MySQL `.pkg` | | `/Library/PreferencePanes/MySQL.prefPane` |
+| macFUSE | Botón "Remove" en su panel o `uninstall_macfuse.app` dentro de `/Library/Filesystems/macfuse.fs` | Librerías y panel de OSXFUSE de años anteriores |
+
+Antes de borrar, comprobar el reemplazo: `yarn` y `corepack` ya existían en el Node nativo. Y
+tres detalles del sistema de archivos:
+
+- `/usr/local` es de root. Aunque el contenido sea del usuario, las carpetas de primer nivel solo
+  se pueden quitar con sudo: el `rm` sin sudo las vacía y las deja.
+- Un binario de 2014 compilado para i386 y PowerPC (`file` lo dice) no corre desde hace años: se
+  borra sin preguntar por su uso.
+- Una dependencia reciente puede no tener a nadie que la use: macFUSE estaba instalado del año
+  anterior y lo único que lo llamaba era un `sshfs` muerto. Preguntar al dueño antes de quitarla.
+
 ## 5. El shell: PATH y tiempo de arranque
 
 El `.zshrc` lo carga cada terminal **y cada sesión de agente** (los harnesses toman una copia del
@@ -127,6 +176,15 @@ entorno interactivo). Un segundo de más se paga cientos de veces al día.
   no existían (apps desinstaladas, SDKs movidos) y 2 duplicadas.
 - **Líneas de instaladores** que quedan cuando la app se va: OrbStack en `.zprofile`, rvm en
   `.zlogin` y `.bashrc`, integraciones de terminales que ya no están.
+- **Duplicados que solo aparecen al combinar archivos**: `.zshenv` agrega `~/.local/bin` con
+  guarda, luego `/etc/zprofile` corre `path_helper`, que reordena el PATH y manda esa entrada al
+  final, y después `.zprofile` (bloque de un instalador) la antepone sin guarda. Ninguna línea
+  está repetida y aun así sale dos veces. Arreglo que sobrevive al próximo instalador:
+  `typeset -U path PATH` al final de `.zprofile`.
+- **Cargas repetidas**: `cargo/env` y `~/.local/bin/env` se cargaban en `.zshenv` y otra vez en
+  `.zshrc`; instaladores que agregan su línea sin guarda también en `.bash_profile` y `.profile`.
+- Entradas de `/etc/paths.d` que no existen (`10-cryptex`, `10-pmk-global`) las pone macOS: no se
+  tocan.
 - **Perfilar antes de opinar**: `zmodload zsh/zprof` al inicio de `.zshrc` y `zprof` al final.
 - **Dos causas de 500 ms**, ninguna obvia:
   1. Un instalador agregaba `autoload -Uz compinit && compinit -C` al final del `.zshrc`, después
@@ -140,8 +198,15 @@ entorno interactivo). Un segundo de más se paga cientos de veces al día.
 - Los avisos `can't change option: monitor` y `gitstatus failed to initialize` en un shell sin
   TTY son ruido de la prueba, no del cambio: comparar contra la config vieja con
   `ZDOTDIR=<respaldo>` antes de culpar al cambio.
+- **Medir el arranque desde un entorno limpio**: medido desde la sesión de un agente, el shell
+  hereda `FPATH` y otras variables, el dump de completados se reconstruye y el arranque parece
+  el doble de lento. `env -i HOME=$HOME USER=$USER TERM=xterm-256color zsh -i -c exit` da el
+  número real.
 - **Secretos en el rc**: un `export API_KEY=...` en `.zshrc` viaja a todos los procesos y a las
-  copias de entorno de los agentes. Señalarlo, no moverlo sin permiso.
+  copias de entorno de los agentes. Señalarlo, no moverlo sin permiso. Con permiso: a un archivo
+  `600` en una carpeta `700` que el rc carga si existe. Eso no basta: buscar el valor (sin
+  imprimirlo) en las configs de MCP de cada agente y en sus snapshots del shell, que guardan el
+  entorno completo. Si aparece en sitios que no se controlan, la única limpieza real es rotarla.
 - oh-my-zsh no depende de qué terminal se use: si zsh lo carga, lo usan todas. Medir su costo
   antes de proponer quitarlo; en este caso pesaba ~40 ms y se quedó.
 
@@ -237,6 +302,10 @@ iOS 27.2), en el orden en que conviene hacerlo:
    resultado, no el código de salida del bucle.
 10. **Un comando que borra y reinstala no va encadenado con `&&`** cuando la reinstalación
     depende de un servicio externo: si la segunda mitad falla, queda solo el borrado.
+11. **Versiones de agentes: preguntar a los procesos, no al enlace `current`**. Con sesiones
+    abiertas en un orquestador, 12 procesos seguían en la versión anterior a `current`, y un
+    `.old` de otro CLI tenía 5 archivos abiertos. `lsof -a -p <pid> -d txt` dice qué versión usa
+    cada proceso; `lsof +D <carpeta>` vacío confirma que una versión se puede borrar.
 
 ## 8. Propuesta: skill `devbox-steward`
 
@@ -246,7 +315,7 @@ Una skill con tres modos, todos con reporte antes de actuar.
 |---|---|---|
 | **audit** | "revisa el disco", "qué está creciendo", "acabo de actualizar macOS" | Solo lectura: secciones 1 a 6 en un reporte con tamaños medidos por `df`, quién lo genera y propuesta por bloques |
 | **clean** | "borra lo aprobado", "haz A y E" | Ejecuta solo bloques aprobados, rutas literales, mide el delta y entrega la lista de comandos sudo para el humano |
-| **watch** | "otra vez se llenó", revisión semanal | Delta contra la medición anterior guardada (por repo, por cache, por agente) y a quién pedirle que limpie |
+| **watch** | "otra vez se llenó", revisión semanal | Delta contra la medición anterior guardada (por repo, por cache, por agente) y a quién pedirle que limpie. Incluye versiones de CLIs de agentes, la VM del modo agente y caches huérfanos |
 
 Lo determinista (inventario, medidas, PATH, `compaudit`, checklist de seguridad) conviene como
 script que la skill invoca, para que el reporte no dependa del modelo. Dónde vive ese script es la
