@@ -240,28 +240,54 @@ ra_addrow() { # $1 = path under the root, state pin date action -> appended to t
   rows="$rows$n"
 }
 
-ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root): one block per top folder
-  local g sel counts kind lock idx=""
+ra_icons() { # TSV on stdin: column $1 gets the icon of its state, so the eye finds what needs work
+  awk -F'\t' -v OFS='\t' -v c="$1" 'NR > 1 { s = $c
+    if (s == "up to date" || s == "lock-root") $c = "✓ " s
+    else if (s == "to move" || s == "pending") $c = "→ " s
+    else if (s == "not wired" || s == "no lock-root") $c = "✗ " s
+    else if (s == "inactive") $c = "○ " s
+    else if (s == "skipped") $c = "‼ " s } { print }'
+}
+
+ra_table() { # TSV with a header on stdin -> aligned columns, or a markdown table with --md
+  if [[ "${REPIN_MD:-0}" == 1 ]]; then
+    awk -F'\t' '{ l = "|"; for (i = 1; i <= NF; i++) l = l " " $i " |"; print l
+      if (NR == 1) { l = "|"; for (i = 1; i <= NF; i++) l = l " --- |"; print l } }'
+  else fk_table "  "; fi
+}
+
+ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root date): one block per top folder
+  local g sel counts verdict kind lock date idx=""
   while IFS= read -r g; do
     sel="$(printf '%s' "$1" | awk -F'\t' -v g="$g" '$1 == g')"
     counts="$(printf '%s\n' "$sel" | awk -F'\t' -v states="$RA_STATES" '{ c[$4]++; t++ } END {
       n = split(states, o, "|")
       for (i = 1; i <= n; i++) if (c[o[i]]) s = s (s ? ", " : "") c[o[i]] " " o[i]
       v = (c["not wired"] == t) ? "not wired" : (c["to move"] + c["skipped"] == 0 && !c["not wired"]) ? "up to date" : "pending"
-      print v " (" s ")" }')"
-    lock="$(printf '%s' "$2" | awk -F'\t' -v g="$g" '$1 == g { print $3; exit }')"
-    if [[ "$g" == "." ]]; then kind="repos right in this folder"
-    elif [[ -n "$lock" ]]; then kind="workspace, lock-root $lock"
+      print v "\t" s }')"
+    verdict="${counts%%$'\t'*}"; counts="${counts#*$'\t'}"
+    lock="$(printf '%s' "$2" | awk -F'\t' -v g="$g" '$1 == g { print $3 "\t" $4; exit }')"
+    date="${lock#*$'\t'}"; lock="${lock%%$'\t'*}"
+    if [[ -n "$lock" ]]; then kind="workspace, lock-root $lock"
+    elif [[ "$g" == "." ]]; then kind="repos right in this folder"
     else kind="folder"; fi
-    idx="${idx}${g}"$'\t'"${kind}"$'\t'"${counts}"$'\n'
+    idx="${idx}${g}"$'\t'"${kind}"$'\t'"${verdict}"$'\t'"${counts}"$'\n'
     echo ""
-    echo "== $g  [$kind] $counts"
-    { printf 'repo\tstate\tpin\tlast commit\taction\n'
-      printf '%s\n' "$sel" | LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | fk_table "  "
+    if [[ "${REPIN_MD:-0}" == 1 ]]; then
+      printf '## %s\n\n%s · %s (%s)\n\n' "$g" "$kind" "$(printf 'h\th\nx\t%s\n' "$verdict" | ra_icons 2 | sed -n 2p | cut -f2)" "$counts"
+    else
+      echo "== $g  [$kind] $verdict ($counts)"
+    fi
+    { printf 'repo\tstate\thooks ref\tlast commit\taction\n'
+      # the workspace root itself: it only needs the lock-root job
+      [[ -z "$lock" ]] || printf '%s\t%s\t-\t%s\t%s\n' "(root)$([[ "$g" == . ]] || echo " $g")" \
+        "$([[ "$lock" == yes ]] && echo lock-root || echo "no lock-root")" \
+        "${date:--}" "$([[ "$lock" == yes ]] && echo - || echo "add the lock-root job: flowkit workspace-health")"
+      printf '%s\n' "$sel" | LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | ra_icons 2 | ra_table
   done < <(printf '%s' "$1" | cut -f1 | LC_ALL=C sort -u)
   echo ""
-  echo "-- by folder:"
-  { printf 'folder\tkind\tstate\n'; printf '%s' "$idx"; } | fk_table "  "
+  if [[ "${REPIN_MD:-0}" == 1 ]]; then printf '## By folder\n\n'; else echo "-- by folder:"; fi
+  { printf 'folder\tkind\tstate\trepos\n'; printf '%s' "$idx"; } | ra_icons 3 | ra_table
 }
 
 run_repin_all() {
@@ -288,7 +314,8 @@ run_repin_all() {
     ra_kind "$d" "$self" "$key"
     case "$RA_KIND" in
       skills) skipped="${skipped}${rel}"$'\n'; continue ;;
-      workspace) workspaces="${workspaces}${rel}"$'\t'"$RA_KIDS"$'\t'"$RA_LOCKED"$'\n'; continue ;;
+      workspace) line="$(ra_last_commit "$d")"
+                 workspaces="${workspaces}${rel}"$'\t'"$RA_KIDS"$'\t'"$RA_LOCKED"$'\t'"${line#* }"$'\n'; continue ;;
     esac
     line="$(ra_last_commit "$d")"; ct="${line%% *}"; date="${line#* }"
     if [[ "$RA_KIND" == unwired ]]; then
@@ -321,7 +348,8 @@ run_repin_all() {
     esac
   done <<<"${plan%$'\n'}"
   echo "-- repin plan: $n wired repo(s) under $root -> $RA_TAG$([[ "$REPIN_APPLY" == 1 ]] || echo " (dry run, nothing changes; --apply executes)")"
-  echo "-- one block per top folder: [workspace, lock-root yes|no] is a root that holds sub-repos (it only needs the lock-root job, flowkit workspace-health)."
+  echo "-- one block per top folder; a workspace (a root that holds sub-repos) shows its own row first: it only needs the lock-root job."
+  echo "   hooks ref: the ref: in the repo's lefthook config (main = follows the skills main branch, not a release; a+b = two config files that disagree). Not the repo's branch."
   echo "   not wired: the agent in that repo or its workspace runs flowkit prompt hooks$([[ -z "$REPIN_ACTIVE" ]] || echo "; only repos with a commit in the last $REPIN_ACTIVE days are listed ($((nw - nw_recent)) older not-wired repo(s) hidden), inactive ones keep their pin")"
   [[ -z "$rows" ]] || ra_render "$rows" "$workspaces"
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
