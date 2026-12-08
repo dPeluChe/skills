@@ -44,6 +44,12 @@ detector/fixture]` and shows its REAL line in the report, everything else stays 
 The closing agent copy-block carries full detail per item: fence counts per file, baseline
 `file:line` + label, and the stack's suggested preship-config commands ready to paste.
 
+**A re-wire never grows the baseline on its own.** Running `flowkit hooks` again keeps the
+entries already there with their `classification` and `note`, and does not rewrite the file
+when nothing changed. A finding in history that the baseline lacks (a leak committed while the
+hooks were off, or a central rule added since) is listed as a problem and left out: review it
+like a new leak, then grandfather what remains with `flowkit hooks --rebaseline`.
+
 **What a baseline cannot see (field lesson).** A clean baseline means "no secret in THIS
 repo's history", not "no secret to rotate". A real leak that lived in a *base* repo you
 forked or split from never appears here, so scanning this repo forever marks it resolved. If

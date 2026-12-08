@@ -14,7 +14,7 @@ BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
-VERIFY_ONLY=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
 case "${1:-}" in
@@ -115,6 +115,7 @@ case "${1:-}" in
         --children-only)  INCLUDE_PARENT=0; shift ;;  # default; kept explicit
         --include-parent) INCLUDE_PARENT=1; shift ;;
         --verify)         VERIFY_ONLY=1; shift ;;
+        --rebaseline)     REBASELINE=1; shift ;;
         *) echo "x unknown --repo option: $1" >&2; exit 1 ;;
       esac
     done

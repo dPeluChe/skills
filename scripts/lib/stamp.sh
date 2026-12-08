@@ -28,43 +28,60 @@ run_gitleaks_baseline() { # $1 = target repo, $2 = team (0/1)
     bad "gitleaks baseline scan produced no report -- run it manually"
     return 0
   fi
-  # rewrite, not count: dedup by (File, StartLine, RuleID), since history scans
-  # repeat a leak per commit, and add classification/note fields that persist
-  n="$(python3 - "$report" "${fresh[@]}" <<'PY' 2>/dev/null || { [[ -f "$report" ]] || cp "${fresh[0]}" "$report"; grep -c '"RuleID"' "$report"; } || echo "?"
+  # a re-wire never adds findings on its own: one missing from an existing baseline
+  # (a leak committed with hooks off, or a central rule added since) is listed for
+  # review, and only --rebaseline grandfathers it
+  local merged added=0 mrc=0
+  merged="$(python3 - "$report" "${REBASELINE:-0}" "${fresh[@]}" <<'PY' 2>/dev/null
 import json, os, sys
-p, data = sys.argv[1], []
-for i, f in enumerate(sys.argv[2:]):
+p, rebase, data = sys.argv[1], sys.argv[2] == "1", []
+for i, f in enumerate(sys.argv[3:]):
     try:
         data += json.load(open(f))
     except Exception:
         if i == 0:
             raise SystemExit(1)
 key = lambda x: (x.get("File"), x.get("StartLine"), x.get("RuleID"))
-prior = {}
-if os.path.exists(p):
+prior, had = {}, os.path.exists(p)
+if had:
     try:
         prior = {key(x): x for x in json.load(open(p))}
     except Exception:
-        prior = {}
-seen, out = set(), []
+        if not rebase:
+            raise SystemExit(2)   # rebuilding an unreadable ledger would grandfather everything: only on --rebaseline
+        prior, had = {}, False
+seen, out, new = set(), [], []
 for x in data:
     k = key(x)
     if k in seen:
         continue
     seen.add(k)
+    if had and k not in prior and not rebase:
+        new.append(f"{x.get('File', '?')}:{x.get('StartLine', '?')} {x.get('RuleID', '?')}")
+        continue
     old = prior.get(k, {})
     x["classification"] = old.get("classification", "")   # real-rotate | public-by-design | false-positive
     x["note"] = old.get("note", "")
     out.append(x)
-# trailing newline: without it a TRACKED baseline shows as modified on every
-# re-wire even when the findings are identical, which is exactly the kind of
-# no-op churn that trains people to ignore a dirty working tree
-with open(p, "w") as fh:
-    json.dump(out, fh, indent=2)
-    fh.write("\n")
-print(len(out))
+same = had and set(map(key, out)) == set(prior) and all(
+    prior[key(x)].get(f) == x.get(f) for x in out for f in ("classification", "note"))
+if not same:
+    # trailing newline: a tracked baseline without it shows as modified on every re-wire
+    with open(p, "w") as fh:
+        json.dump(out, fh, indent=2)
+        fh.write("\n")
+for line in new:
+    print(line)
 PY
-)"
+)" || mrc=$?
+  if [[ "$mrc" == 2 ]]; then
+    bad "baseline: .gitleaks-baseline.json is not valid JSON (a merge conflict?) -- left as is; fix it, or rebuild it after review with: flowkit hooks --rebaseline"
+  elif [[ "$mrc" == 0 ]]; then
+    added="$(printf '%s' "$merged" | grep -c . || true)"
+  else
+    [[ -f "$report" ]] || cp "${fresh[0]}" "$report"
+  fi
+  n="$(grep -c '"RuleID"' "$report" 2>/dev/null || true)"; n="${n:-0}"
   rm -f "${fresh[@]}"
   # these are HISTORICAL (full-history scan). Check whether the CURRENT working
   # tree is clean, so nobody "re-fixes" already-fixed/annotated code (field: 4
@@ -73,6 +90,11 @@ PY
   for c in "${cfgs[@]}"; do
     ( cd "$target" && fk_gitleaks_pass "$c" detect --no-git --redact --exit-code 1 >/dev/null 2>&1 ) || wt_clean=0
   done
+  if [[ "$added" -gt 0 ]]; then
+    bad "baseline: $added finding(s) in history are NOT in .gitleaks-baseline.json and were NOT added (review, then flowkit hooks --rebaseline):"
+    printf '%s\n' "$merged" | head -20 | sed 's/^/  | /'
+    agent_action "$added gitleaks finding(s) in this repo's history are missing from .gitleaks-baseline.json (committed with hooks off, or a central rule added since): $(printf '%s' "$merged" | head -6 | tr '\n' ';' | sed 's/;$//; s/;/; /g'). Review each like a new leak: rotate a real secret, or mark the line gitleaks:allow if it is a placeholder. Only after that review, grandfather what remains with: flowkit hooks --rebaseline"
+  fi
   if [[ "$n" == "0" || "$n" == "?" ]]; then
     echo "  baseline: $n findings"
   else

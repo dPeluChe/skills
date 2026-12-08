@@ -335,6 +335,42 @@ EOF
     else
       nope "baseline: findings/agent action lines missing (see $TMP/out.log)"
     fi
+    # re-wire: a leak added to history later is listed, never grandfathered on its own;
+    # a reviewed entry keeps its classification, an unchanged baseline is not rewritten
+    python3 - "$LEAKY/.gitleaks-baseline.json" <<'PY'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d[0]["classification"] = "false-positive"; d[0]["note"] = "fixture"
+open(p, "w").write(json.dumps(d, indent=2) + "\n")
+PY
+    cp "$LEAKY/.gitleaks-baseline.json" "$TMP/bl-reviewed.json"
+    printf 'token = "dpat_%s"\n' "$(printf 'b%.0s' {1..64})" > "$LEAKY/later.txt"
+    git -C "$LEAKY" add later.txt
+    git -C "$LEAKY" -c core.hooksPath=/dev/null -c user.email=t@t.t -c user.name=t commit -q -m "later leak, hooks off"
+    run_install "$GCFG_NONE" --repo "$LEAKY" || true
+    cp "$TMP/out.log" "$TMP/bl-rewire.log"
+    if cmp -s "$LEAKY/.gitleaks-baseline.json" "$TMP/bl-reviewed.json" \
+       && grep -q "x baseline: 1 finding(s) in history are NOT in .gitleaks-baseline.json and were NOT added" "$TMP/bl-rewire.log" \
+       && grep -q "  | later.txt:1 " "$TMP/bl-rewire.log" \
+       && grep -q "flowkit hooks --rebaseline" "$TMP/bl-rewire.log"; then
+      ok "baseline re-wire: a later leak is listed and left out; the reviewed baseline is untouched"
+    else
+      nope "baseline re-wire: later leak grandfathered or reviewed baseline changed (see $TMP/bl-rewire.log)"
+    fi
+    printf '[{"RuleID": <<<<<<< ours\n' > "$TMP/bl-broken.json"; cp "$TMP/bl-broken.json" "$LEAKY/.gitleaks-baseline.json"
+    run_install "$GCFG_NONE" --repo "$LEAKY" || true
+    if cmp -s "$LEAKY/.gitleaks-baseline.json" "$TMP/bl-broken.json" && grep -q "x baseline: .gitleaks-baseline.json is not valid JSON" "$TMP/out.log"; then
+      ok "baseline re-wire: an unreadable baseline is reported and left as is, nothing grandfathered"
+    else
+      nope "baseline re-wire: unreadable baseline rewritten or not reported (see $TMP/out.log)"
+    fi
+    cp "$TMP/bl-reviewed.json" "$LEAKY/.gitleaks-baseline.json"
+    run_install "$GCFG_NONE" --repo "$LEAKY" --rebaseline || true
+    if python3 -c "import json,sys; d={x['File']: x for x in json.load(open(sys.argv[1]))}; sys.exit(0 if (set(d)=={'historic.txt','later.txt'} and d['historic.txt']['classification']=='false-positive') else 1)" "$LEAKY/.gitleaks-baseline.json" \
+       && ! grep -q "were NOT added" "$TMP/out.log"; then
+      ok "baseline --rebaseline: the reviewed later leak joins, earlier classifications kept"
+    else
+      nope "baseline --rebaseline: wrong merge (see $TMP/out.log)"
+    fi
     if ! grep -q "┌" "$TMP/out.log" && ! grep -q "─" "$TMP/out.log" \
        && ! grep -q "hallazgos" "$TMP/out.log" && ! grep -q "bloques" "$TMP/out.log"; then
       ok "--repo output: ASCII-only and English (no ┌/─ box-drawing, no Spanish)"

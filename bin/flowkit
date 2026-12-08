@@ -35,6 +35,8 @@ Usage: flowkit <subcommand>
   check      doctor mode -- validate every link, change nothing (exit 0/1)
   prune      sync + remove orphan links left by renamed/deleted skills
   hooks      wire centralized git hooks into the repo you are standing in ($PWD) [--team] [--include-parent]
+             --rebaseline: also grandfather history findings missing from .gitleaks-baseline.json
+             (a re-wire lists them and leaves them out until reviewed)
              --verify: check the EFFECTIVE hook state (config + hooksPath + merged jobs
              + gitleaks config in use + canary secret probe), exit 0/1
   harness    wire the Claude Code harness hooks into ~/.claude/settings.json: the PreToolUse guards
