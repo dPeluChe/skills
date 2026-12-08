@@ -216,10 +216,13 @@ checkout) and the skills repo itself; it does not descend into a repo except to 
 workspace's sub-repos one level down) and prints
 one block per top-level folder, repos right in it first. Each block's header names the folder
 kind (a **workspace**, a root that holds sub-repos, with its lock-root job yes/no; or a plain
-folder) and its state: `up to date`, `pending` or `not wired`, with the counts. Each row is a
-repo with its state (`to move`, `skipped`, `up to date`, `inactive`, `not wired`), current pin,
+folder) and its state: `up to date`, `pending` or `not wired`, with the counts. A workspace's
+first row is the root itself (`✓ lock-root`, or `✗ no lock-root` with the fix). Each other row
+is a repo with its state (`→ to move`, `‼ skipped`, `✓ up to date`, `○ inactive`,
+`✗ not wired`), its **hooks ref** (the `ref:` in its lefthook config, not the repo's branch:
+`main` follows this repo's `main` instead of a release, `a+b` means two config files disagree),
 last commit date and the action it would take; a `-- by folder` table at the end lists the
-headers again. A folder with only a stray `.git/` (say, just `hooks/`) belongs to its parent
+headers again. `--md` prints the same blocks as markdown tables, to save and read per folder. A folder with only a stray `.git/` (say, just `hooks/`) belongs to its parent
 and is not a repo. Repos whose lefthook config does not name this repo, or that have none, are
 **not wired**: listed (only the recent ones with `--active`) and never touched; the agent in
 each one runs `flowkit prompt hooks` (next section). A workspace root is not counted as a repo:

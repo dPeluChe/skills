@@ -1,0 +1,1 @@
+The `flowkit upgrade --repin --all` plan is easier to scan: each state carries an icon (✓ up to date, → to move, ✗ not wired), a workspace's first row is the root itself with its lock-root job, the pin column is now `hooks ref` with a legend (it is the repo's hooks ref, not its branch), and `--md` prints the plan as markdown tables.
