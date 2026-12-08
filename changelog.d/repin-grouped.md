@@ -1,0 +1,1 @@
+`flowkit upgrade --repin --all` now prints one block per top-level folder instead of one flat list: each block says whether the folder is a workspace (and has its lock-root job) and whether it is up to date, pending or not wired, and lists its repos with a state (to move, up to date, inactive, not wired). A closing `-- by folder` table repeats the headers.

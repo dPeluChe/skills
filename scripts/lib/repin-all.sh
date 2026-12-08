@@ -230,9 +230,43 @@ ra_count() { # newline list on stdin -> "n label, n label"
   grep -v '^$' | sort | uniq -c | awk '{ n = $1; $1 = ""; sub(/^ /, ""); printf "%s%d %s", (NR > 1 ? ", " : ""), n, $0 }'
 }
 
+RA_STATES="to move|skipped|up to date|inactive|not wired"
+
+ra_addrow() { # $1 = path under the root, state pin date action -> appended to the caller's $rows
+  local g="." n="$1" o
+  case "$1" in */*) g="${1%%/*}"; n="${1#*/}" ;; esac
+  case "$2" in "to move") o=1 ;; skipped) o=2 ;; "up to date") o=3 ;; inactive) o=4 ;; *) o=5 ;; esac
+  printf -v n '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$g" "$o" "$n" "$2" "$3" "$4" "$5"
+  rows="$rows$n"
+}
+
+ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root): one block per top folder
+  local g sel counts kind lock idx=""
+  while IFS= read -r g; do
+    sel="$(printf '%s' "$1" | awk -F'\t' -v g="$g" '$1 == g')"
+    counts="$(printf '%s\n' "$sel" | awk -F'\t' -v states="$RA_STATES" '{ c[$4]++; t++ } END {
+      n = split(states, o, "|")
+      for (i = 1; i <= n; i++) if (c[o[i]]) s = s (s ? ", " : "") c[o[i]] " " o[i]
+      v = (c["not wired"] == t) ? "not wired" : (c["to move"] + c["skipped"] == 0 && !c["not wired"]) ? "up to date" : "pending"
+      print v " (" s ")" }')"
+    lock="$(printf '%s' "$2" | awk -F'\t' -v g="$g" '$1 == g { print $3; exit }')"
+    if [[ "$g" == "." ]]; then kind="repos right in this folder"
+    elif [[ -n "$lock" ]]; then kind="workspace, lock-root $lock"
+    else kind="folder"; fi
+    idx="${idx}${g}"$'\t'"${kind}"$'\t'"${counts}"$'\n'
+    echo ""
+    echo "== $g  [$kind] $counts"
+    { printf 'repo\tstate\tpin\tlast commit\taction\n'
+      printf '%s\n' "$sel" | LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | fk_table "  "
+  done < <(printf '%s' "$1" | cut -f1 | LC_ALL=C sort -u)
+  echo ""
+  echo "-- by folder:"
+  { printf 'folder\tkind\tstate\n'; printf '%s' "$idx"; } | fk_table "  "
+}
+
 run_repin_all() {
   local root rel d self key cfgs now cutoff ct date line out n=0 rc=0
-  local plan="" inactive="" workspaces="" skipped="" kinds="" fails="" prs="" unwired="" nw=0 nw_recent=0
+  local plan="" ni=0 workspaces="" skipped="" kinds="" fails="" prs="" rows="" nw=0 nw_recent=0
   local move track br remote upbr slug act i tmpd
   root="$(cd "${REPIN_DIR:-.}" 2>/dev/null && pwd -P)" || die "not a directory: ${REPIN_DIR:-.}"
   load_hooks_tags
@@ -259,12 +293,14 @@ run_repin_all() {
     line="$(ra_last_commit "$d")"; ct="${line%% *}"; date="${line#* }"
     if [[ "$RA_KIND" == unwired ]]; then
       nw=$((nw + 1))
-      [[ "$ct" -lt "$cutoff" ]] || { nw_recent=$((nw_recent + 1)); unwired="${unwired}${rel}"$'\t'"$date"$'\n'; }
+      [[ "$ct" -lt "$cutoff" ]] && continue
+      nw_recent=$((nw_recent + 1)); ra_addrow "$rel" "not wired" "-" "$date" "-"
       continue
     fi
     cfgs="$RA_CFGS"
     if [[ "$ct" -lt "$cutoff" ]]; then
-      inactive="${inactive}${rel}"$'\t'"$(ra_pins "$d" "$cfgs")"$'\t'"$date"$'\n'; continue
+      ni=$((ni + 1)); ra_addrow "$rel" inactive "$(ra_pins "$d" "$cfgs")" "$date" "left on its pin"
+      continue
     fi
     # gh api round trips dominate: classify 8 repos at a time, each into its own file
     ( printf '%s\n' "${rel}${RA_US}${d}${RA_US}$(ra_pins "$d" "$cfgs")${RA_US}${date}${RA_US}$(ra_classify "$d" "$cfgs")" \
@@ -276,30 +312,21 @@ run_repin_all() {
   for ((i = 0; i < n; i++)); do plan="${plan}$(cat "$tmpd/$i")"$'\n'; done
   rm -rf "$tmpd"
 
+  while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act; do
+    [[ -n "$rel" ]] || continue
+    case "$act" in
+      "already pinned") ra_addrow "$rel" "up to date" "$line" "$date" "-" ;;
+      skip:*) ra_addrow "$rel" skipped "$line" "$date" "$act" ;;
+      *) ra_addrow "$rel" "to move" "$line" "$date" "$act" ;;
+    esac
+  done <<<"${plan%$'\n'}"
   echo "-- repin plan: $n wired repo(s) under $root -> $RA_TAG$([[ "$REPIN_APPLY" == 1 ]] || echo " (dry run, nothing changes; --apply executes)")"
-  if [[ "$n" -gt 0 ]]; then
-    { printf 'repo\twired\tpin\tlast commit\taction\n'
-      while IFS="$RA_US" read -r rel d line date move track br remote upbr slug act; do
-        printf '%s\tyes\t%s\t%s\t%s\n' "$rel" "$line" "$date" "$act"
-      done <<<"${plan%$'\n'}"; } | fk_table "  "
-  fi
-  if [[ -n "$inactive" ]]; then
-    echo ""
-    echo "-- inactive (no commit in the last $REPIN_ACTIVE days), left on their pin:"
-    { printf 'repo\tpin\tlast commit\n'; printf '%s' "$inactive"; } | fk_table "  "
-  fi
-  if [[ -n "$workspaces" ]]; then
-    echo ""
-    echo "-- workspaces (roots that hold sub-repos, not counted as repos; their sub-repos are listed on their own; the root only needs the lock-root job, see flowkit workspace-health):"
-    { printf 'workspace\tsub-repos\tlock-root\n'; printf '%s' "$workspaces"; } | fk_table "  "
-  fi
-  if [[ "$nw" -gt 0 ]]; then
-    echo ""
-    echo "-- not wired: $nw repo(s), never touched$([[ -z "$REPIN_ACTIVE" ]] || echo " ($nw_recent with a commit in the last $REPIN_ACTIVE days, listed)"). To wire one, the agent in that repo or its workspace runs: flowkit prompt hooks"
-    [[ -z "$unwired" ]] || { printf 'repo\tlast commit\n'; printf '%s' "$unwired"; } | fk_table "  "
-  fi
+  echo "-- one block per top folder: [workspace, lock-root yes|no] is a root that holds sub-repos (it only needs the lock-root job, flowkit workspace-health)."
+  echo "   not wired: the agent in that repo or its workspace runs flowkit prompt hooks$([[ -z "$REPIN_ACTIVE" ]] || echo "; only repos with a commit in the last $REPIN_ACTIVE days are listed ($((nw - nw_recent)) older not-wired repo(s) hidden), inactive ones keep their pin")"
+  [[ -z "$rows" ]] || ra_render "$rows" "$workspaces"
   [[ -z "$skipped" ]] || { echo ""; printf '%s' "$skipped" | sed 's/^/-- skipped: /; s/$/ (the skills repo itself)/'; }
-  local tail_counts="${inactive:+; $(printf '%s' "$inactive" | grep -c .) inactive (left alone)}"
+  local tail_counts=""
+  [[ "$ni" == 0 ]] || tail_counts="; $ni inactive (left alone)"
   [[ "$nw" == 0 ]] || tail_counts="$tail_counts; $nw not wired"
   [[ -z "$workspaces" ]] || tail_counts="$tail_counts; $(printf '%s' "$workspaces" | grep -c .) workspace(s)"
 
