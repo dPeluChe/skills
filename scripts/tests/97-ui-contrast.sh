@@ -22,12 +22,13 @@ body = """<p style="color:oklab(0.25 0 0)">OKLAB</p>
 out = "document.body.insertAdjacentHTML('beforeend','<pre id=out>'+JSON.stringify(%s)+'</pre>')" % js
 open(sys.argv[2], "w").write('<!doctype html><body style="margin:0;background:#fff"><p>alive</p>%s<script>%s</script>' % (body, out))
 PY
-  # python's timeout SIGKILLs a Chrome that hangs (no dbus, no sandbox); <p>alive</p> renders without JS
+  # python's timeout SIGKILLs a Chrome that hangs (no dbus, no sandbox); <p>alive</p> renders without JS.
+  # A healthy Chrome renders in a few seconds, so a hung one costs 20s, not a minute.
   python3 -c 'import subprocess, sys
 with open(sys.argv[3], "wb") as out:
     try: subprocess.run([sys.argv[1], "--headless=new", "--disable-gpu", "--user-data-dir=" + sys.argv[4],
-                         "--dump-dom", "file://" + sys.argv[2]], stdout=out, stderr=subprocess.DEVNULL, timeout=60)
-    except subprocess.TimeoutExpired: pass' "$CHROME" "$UCT/t.html" "$UCT/dom.html" "$UCT/profile"
+                         "--dump-dom", "file://" + sys.argv[2]], stdout=out, stderr=subprocess.DEVNULL, timeout=int(sys.argv[5]))
+    except subprocess.TimeoutExpired: pass' "$CHROME" "$UCT/t.html" "$UCT/dom.html" "$UCT/profile" "${FLOWKIT_CHROME_TIMEOUT:-20}"
 fi
 if [[ -n "${UCT:-}" ]] && ! grep -q '<p>alive</p>' "$UCT/dom.html"; then
   echo "· headless Chrome did not render the page here -- contrast snippet test skipped (non-fatal)"

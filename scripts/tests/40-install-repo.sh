@@ -9,7 +9,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
 
   run_install() { # $1 = global gitconfig file, rest = install.sh args
     local gcfg="$1"; shift
-    AGENTS_SKILLS_DIR="$ENV_AGENTS" CLAUDE_SKILLS_DIR="$ENV_CLAUDE" \
+    FLOWKIT_CANARY_SHAPES=1 AGENTS_SKILLS_DIR="$ENV_AGENTS" CLAUDE_SKILLS_DIR="$ENV_CLAUDE" \
       GIT_CONFIG_GLOBAL="$gcfg" bash "$INSTALL" "$@" \
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
   }

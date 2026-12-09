@@ -46,14 +46,59 @@
 #   99-tool-skips.sh       lefthook/gitleaks modules
 #                          rerun nested with both tools hidden
 #
-# Modules are sourced here in lexical order, in ONE shell, so they share the
-# helpers and accumulate into the same counters. Output contract (consumed by
-# the Makefile and habit): final line "test-hooks: N passed, M failed",
-# exit 0 = all green, 1 = at least one failure.
+# Modules are sourced in lexical order, in ONE shell per worker, so they share the
+# helpers and accumulate into the same counters. Workers: FLOWKIT_TEST_JOBS (default
+# the CPU count, at most 4); each runs a balanced group of modules with its own $TMP,
+# and the runner sums their verdicts. FLOWKIT_TEST_JOBS=1 is the old serial run.
+# Output contract (consumed by the Makefile and habit): final line
+# "test-hooks: N passed, M failed", exit 0 = all green, 1 = at least one failure.
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 TESTS_DIR="$REPO_DIR/scripts/tests"
+
+_mod_weight() { # seconds a module took in a serial run; groups are balanced on these
+  case "$1" in
+    90-*) echo 73 ;; 40-*|70-*) echo 50 ;; 41-*) echo 47 ;; 97-ui-contrast*) echo 30 ;;
+    42-*) echo 20 ;; 99-tool-skips*) echo 15 ;; 95-ui-scan*|98-*|10-*|50-*) echo 11 ;; *) echo 3 ;;
+  esac
+}
+
+_run_parallel() { # $1 = workers; prints each worker's output in turn, then the summed verdict
+  local jobs="$1" out m w i min sum_ok=0 sum_ko=0 rc=0 v
+  local -a load=() group=() pids=()
+  out="$(mktemp -d)"
+  for ((i = 0; i < jobs; i++)); do load[i]=0; group[i]=""; done
+  while read -r w m; do # longest first, each to the lightest worker
+    min=0; for ((i = 1; i < jobs; i++)); do (( load[i] < load[min] )) && min=$i; done
+    load[min]=$((load[min] + w)); group[min]="${group[min]} $m"
+  done < <(for m in "$TESTS_DIR"/[1-9]*.sh; do m="${m##*/}"; echo "$(_mod_weight "$m") $m"; done | sort -k1,1rn -k2)
+  for ((i = 0; i < jobs; i++)); do
+    [[ -n "${group[i]}" ]] || continue
+    FLOWKIT_TEST_MODULES="${group[i]# }" bash "$0" > "$out/$i.log" 2>&1 < /dev/null &
+    pids[i]=$!
+  done
+  for ((i = 0; i < jobs; i++)); do
+    [[ -n "${pids[i]:-}" ]] || continue
+    wait "${pids[i]}" || rc=1
+    echo "── worker $((i + 1)):${group[i]}"
+    grep -v '^test-hooks: ' "$out/$i.log"
+    v="$(grep -E '^test-hooks: [0-9]+ passed, [0-9]+ failed$' "$out/$i.log" | tail -1)"
+    if [[ -z "$v" ]]; then echo "✗ worker $((i + 1)) ended without a verdict"; sum_ko=$((sum_ko + 1)); continue; fi
+    v="${v#test-hooks: }"; sum_ok=$((sum_ok + ${v%% passed*})); v="${v#*passed, }"; sum_ko=$((sum_ko + ${v%% failed}))
+  done
+  rm -rf "$out"
+  echo "──"
+  echo "test-hooks: $sum_ok passed, $sum_ko failed"
+  [[ "$sum_ko" -eq 0 && "$rc" -eq 0 ]]
+}
+
+if [[ -z "${FLOWKIT_TEST_MODULES:-}" ]]; then
+  _jobs="${FLOWKIT_TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+  [[ "$_jobs" =~ ^[0-9]+$ && "$_jobs" -ge 1 ]] || _jobs=1
+  (( _jobs > 4 && ${FLOWKIT_TEST_JOBS:-0} == 0 )) && _jobs=4
+  if (( _jobs > 1 )); then _run_parallel "$_jobs"; exit $?; fi
+fi
 
 # shellcheck disable=SC1091  # helpers are shellchecked as their own input
 source "$TESTS_DIR/00-helpers.sh"

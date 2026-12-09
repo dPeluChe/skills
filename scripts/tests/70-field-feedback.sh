@@ -8,7 +8,8 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   git config --file "$FF_GCFG" core.excludesFile "$TMP/ff-global-ignore"
 
   run_ff() { # isolated env, everything into $TMP; args = install.sh args
-    AGENTS_SKILLS_DIR="$TMP/ff-agents" CLAUDE_SKILLS_DIR="$TMP/ff-claude" \
+    # the canary panel is 90-gitleaks-scope's subject; one shape keeps the real hook path here
+    FLOWKIT_CANARY_SHAPES=1 AGENTS_SKILLS_DIR="$TMP/ff-agents" CLAUDE_SKILLS_DIR="$TMP/ff-claude" \
       GIT_CONFIG_GLOBAL="$FF_GCFG" bash "$INSTALL" "$@" \
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
   }

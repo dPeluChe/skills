@@ -36,9 +36,11 @@ run_loc_health() {
       -o -type f -print 2>/dev/null)
   fi
 
-  local over="" heavy="" code com
+  local over="" heavy="" code com skip
   for f in ${files[@]+"${files[@]}"}; do
-    printf '%s\n' "$f" | grep -qiE "$FK_LOC_SKIP" && continue
+    # a [[ =~ ]] match instead of a grep per file: forks were most of the run time
+    shopt -s nocasematch; skip=0; [[ "$f" =~ $FK_LOC_SKIP ]] && skip=1; shopt -u nocasematch
+    (( skip )) && continue
     [[ -f "$target/$f" ]] || continue
     read -r code com < <(fk_code_lines "$f" < "$target/$f" 2>/dev/null)
     [[ "$code" =~ ^[0-9]+$ && "$com" =~ ^[0-9]+$ ]] || continue

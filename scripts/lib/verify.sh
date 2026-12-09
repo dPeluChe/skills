@@ -113,7 +113,8 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
       CANARY_REPORT+="  - $label: UNSEEN (hook failed without a leak verdict)"$'\n'
       unseen+=("$label")
     fi
-  done < <(canary_panel)
+  # FLOWKIT_CANARY_SHAPES: test suites that do not test the canary probe fewer shapes
+  done < <(canary_panel | head -n "${FLOWKIT_CANARY_SHAPES:-99}")
   rm -f "$tmpidx"
 
   # ${arr[*]:-} not ${arr[*]}: an EMPTY array (all shapes caught -> success) under
@@ -272,7 +273,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
     else
       canary_secret_scan "$target"
       case "$?" in
-        0) echo "ok canary: panel of synthetic secrets (one per central rule) ALL blocked by the effective pre-commit hook ($(gitleaks_config_label "$target"))"
+        0) echo "ok canary: panel of synthetic secrets (one per central rule) ALL blocked by the effective pre-commit hook ($(gitleaks_config_label "$target"))${FLOWKIT_CANARY_SHAPES:+ [first $FLOWKIT_CANARY_SHAPES shape(s) only]}"
            printf '%s' "$CANARY_REPORT"
            canary_scope="$(gitleaks_allowlist_paths "$target")"
            [[ -n "$canary_scope" ]] && echo "  scope: NOT scanned at all -- $canary_scope(allowlisted by file TYPE, not by whether the value is an example: a REAL key pasted there commits clean)" ;;
