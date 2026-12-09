@@ -9,7 +9,7 @@ if [[ -z "$CHROME" ]] || [[ ! -x "$CHROME" ]] || ! command -v python3 >/dev/null
   echo "· Google Chrome or python3 not found -- contrast snippet test skipped (non-fatal)"
 else
   UCT="$TMP/ui-contrast"; mkdir -p "$UCT"
-  python3 - "$REPO_DIR/skills/ui-review/references/rendered.md" "$UCT/t.html" <<'PY'
+  python3 - "$REPO_DIR/skills/ui-review/references/rendered.md" "$UCT/t.html" "$UCT/dark.html" <<'PY'
 import json, re, sys
 js = re.search(r"```js\n(.*?)```", open(sys.argv[1]).read(), re.S).group(1)
 body = """<p style="color:oklab(0.25 0 0)">OKLAB</p>
@@ -18,23 +18,34 @@ body = """<p style="color:oklab(0.25 0 0)">OKLAB</p>
 <div style="background:url(x.png) #000"><p style="color:#fff">IMAGE</p></div>
 <div style="background:rgb(37 99 235 / 0.2)"><div style="background:rgb(37 99 235 / 0.2)"><p style="color:rgb(37 99 235)">TWICE</p></div></div>
 <div style="opacity:0.4"><p style="color:#000">FADING</p></div>
-<div style="background:url(x.png) #fff"><div style="background:linear-gradient(#000,#000)"><p style="color:#fff">OPAQUEGRAD</p></div></div>"""
+<div style="background:url(x.png) #fff"><div style="background:linear-gradient(#000,#000)"><p style="color:#fff">OPAQUEGRAD</p></div></div>
+<style>.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.ph::placeholder{color:#999}.bf::before{content:"BEFORE";color:#c00}</style>
+<span class="sr" style="color:#fff">SRONLY</span>
+<p style="background:linear-gradient(90deg,#000,#777);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">GRADTEXT</p>
+<button disabled style="color:#aaa;background:#fff;border:0">DISABLED</button>
+<input class="ph" placeholder="PLACEHOLDER" style="background:#fff;border:1px solid #000">
+<span class="bf"></span>"""
 out = "document.body.insertAdjacentHTML('beforeend','<pre id=out>'+JSON.stringify(%s)+'</pre>')" % js
 open(sys.argv[2], "w").write('<!doctype html><body style="margin:0;background:#fff"><p>alive</p>%s<script>%s</script>' % (body, out))
+# a dark color-scheme with no background of its own: the canvas is dark, not white
+open(sys.argv[3], "w").write('<!doctype html><html style="color-scheme:dark"><body style="margin:0"><p>alive</p><p style="color:#555">DARK</p><script>%s</script>' % out)
 PY
   # python's timeout SIGKILLs a Chrome that hangs (no dbus, no sandbox); <p>alive</p> renders without JS.
   # A healthy Chrome renders in a few seconds, so a hung one costs 20s, not a minute.
-  python3 -c 'import subprocess, sys
+  for page in t dark; do
+    python3 -c 'import subprocess, sys
 with open(sys.argv[3], "wb") as out:
     try: subprocess.run([sys.argv[1], "--headless=new", "--disable-gpu", "--user-data-dir=" + sys.argv[4],
                          "--dump-dom", "file://" + sys.argv[2]], stdout=out, stderr=subprocess.DEVNULL, timeout=int(sys.argv[5]))
-    except subprocess.TimeoutExpired: pass' "$CHROME" "$UCT/t.html" "$UCT/dom.html" "$UCT/profile" "${FLOWKIT_CHROME_TIMEOUT:-20}"
+    except subprocess.TimeoutExpired: pass' "$CHROME" "$UCT/$page.html" "$UCT/$page.dom" "$UCT/profile" "${FLOWKIT_CHROME_TIMEOUT:-20}"
+    grep -q '<p>alive</p>' "$UCT/$page.dom" || break
+  done
 fi
-if [[ -n "${UCT:-}" ]] && ! grep -q '<p>alive</p>' "$UCT/dom.html"; then
+if [[ -n "${UCT:-}" ]] && ! grep -q '<p>alive</p>' "$UCT/t.dom"; then
   echo "· headless Chrome did not render the page here -- contrast snippet test skipped (non-fatal)"
 elif [[ -n "${UCT:-}" ]]; then
-  sed -n 's:.*<pre id="out">\(.*\)</pre>.*:\1:p' "$UCT/dom.html" > "$UCT/out.txt"
-  got="$(python3 -c 'import html,json,sys; print(" ".join("%s=%s" % (r["sample"], r["ratio"]) for r in json.loads(html.unescape(open(sys.argv[1]).read()))))' "$UCT/out.txt" 2>/dev/null)"
+  got="$(for page in t dark; do sed -n 's:.*<pre id="out">\(.*\)</pre>.*:\1:p' "$UCT/$page.dom" 2>/dev/null \
+    | python3 -c 'import html,json,sys; print(" ".join("%s=%s" % (r["sample"], r["ratio"]) for r in json.loads(html.unescape(sys.stdin.read()))))' 2>/dev/null; done | tr '\n' ' ')"
   # hand-computed: oklab 16.0, blue on its 20% tint 3.89, on two stacked tints 3.04 (canvas
   # rounds to 8 bits, hence 3.0 prefix), white over the light gradient stop 1.26
   if [[ "$got" == *"OKLAB=15.9"* && "$got" == *"SEMI=3.89"* && "$got" == *"GRADIENT=1.25"* && "$got" == *"IMAGE=image"* \
@@ -43,5 +54,12 @@ elif [[ -n "${UCT:-}" ]]; then
     ok "ui-review contrast snippet: oklab, semi-transparent layers, stacked translucent layers, gradient stops (an opaque one stops the walk), image and fading rows"
   else
     nope "ui-review contrast snippet: unexpected ratios: $got"
+  fi
+  # gradient text measures its own stops (#777 on white 4.48); dark canvas #555 on Chrome's #121212 ~2.5
+  if [[ "$got" != *SRONLY* && "$got" == *"GRADTEXT=4.48"* && "$got" == *"DISABLED=inactive"* \
+     && "$got" == *"PLACEHOLDER=2.85"* && "$got" == *"BEFORE=5.8"* && "$got" =~ DARK=(1\.|2\.|3\.|4\.[0-4]) ]]; then
+    ok "ui-review contrast snippet: sr-only skipped, gradient text, disabled as inactive, placeholder, ::before text, dark color-scheme canvas"
+  else
+    nope "ui-review contrast snippet: new cases wrong: $got"
   fi
 fi

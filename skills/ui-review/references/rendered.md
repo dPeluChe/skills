@@ -78,9 +78,18 @@ with the ratio already computed against what is painted behind the text:
   point from a screenshot;
 - text under `opacity` below 1 (itself or an ancestor) is usually mid-entrance animation:
   the row says `opacity` and is not measured. Run again once animations settle; a row still
-  at `opacity` is a permanent fade, checked from a screenshot.
+  at `opacity` is a permanent fade, checked from a screenshot;
+- text clipped to a gradient (`background-clip: text`, UI-02) is measured by its own color
+  stops against what is behind the element;
+- the base under everything is the page canvas, so `color-scheme: dark` with no background of
+  its own measures against the dark canvas, not white;
+- placeholders and `::before` / `::after` text are rows of their own (`input::placeholder`);
+- visually hidden text (clipped to a pixel, `sr-only`) is skipped;
+- disabled controls (`:disabled`, `aria-disabled="true"`) say `inactive`: WCAG 1.4.3 exempts
+  them, so they are listed last and never counted as failures.
 
-`mix-blend-mode` is not modeled; check those rows by eye.
+Not modeled, check by eye: `mix-blend-mode`, `text-shadow` and outlines that carry the
+contrast, a background on the pseudo-element itself, and text drawn in a canvas or image.
 
 ```js
 ((w = window) => {
@@ -96,10 +105,15 @@ with the ratio already computed against what is painted behind the text:
   const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const STOP = /(rgba?|hsla?|oklab|oklch|lab|lch|color)\([^()]*\)|#[0-9a-f]{3,8}\b/gi;
+  const cs = (n, p) => w.getComputedStyle(n, p);
+  // the page canvas follows color-scheme: dark with no background is not white
+  const probe = d.createElement('div');
+  probe.style.background = 'Canvas'; (d.body || d.documentElement).append(probe);
+  const base = rgba(cs(probe).backgroundColor); probe.remove();
   const behind = (el) => {
     const layers = [];
     for (let n = el; n; n = n.parentElement) {
-      const s = w.getComputedStyle(n), img = s.backgroundImage, bg = rgba(s.backgroundColor);
+      const s = cs(n), img = s.backgroundImage, bg = rgba(s.backgroundColor);
       if (img && img !== 'none') {
         if (/url\(/.test(img)) return null;
         const stops = (img.match(STOP) || []).map(rgba);
@@ -109,32 +123,52 @@ with the ratio already computed against what is painted behind the text:
       if (bg[3] > 0) layers.push([bg]);
       if (bg[3] === 1) break;
     }
-    let out = [[255, 255, 255, 1]];
+    let out = [base];
     for (const opts of layers.reverse()) out = out.flatMap((b) => opts.map((t) => over(t, b))).slice(0, 64);
     return out;
   };
   const rows = new Map();
-  for (const el of d.querySelectorAll('body *')) {
-    if (!el.getClientRects().length || w.getComputedStyle(el).visibility === 'hidden') continue;
-    if (![...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
-    let op = 1;
-    for (let n = el; n; n = n.parentElement) op *= +w.getComputedStyle(n).opacity;
-    const s = w.getComputedStyle(el), px = parseFloat(s.fontSize);
+  const add = (name, s, sample, fgs, bgs, tag) => {
+    const px = parseFloat(s.fontSize);
     const need = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
-    const bgs = op < 1 ? null : behind(el), fg = rgba(s.color);
-    const worst = bgs && Math.min(...bgs.map((b) => ratio(over(fg, b), b)));
-    const tag = op < 1 ? 'opacity' : 'image';
-    const key = [s.color, px, s.fontWeight, worst ? worst.toFixed(2) : tag].join('|');
-    const r = rows.get(key) || { sample: el.textContent.trim().slice(0, 40), tag: el.tagName.toLowerCase(),
-      px, ratio: worst ? +worst.toFixed(2) : tag, need, count: 0 };
+    const worst = bgs && fgs.length && Math.min(...fgs.flatMap((f) => bgs.map((b) => ratio(over(f, b), b))));
+    const key = [fgs.join(';'), px, s.fontWeight, worst ? worst.toFixed(2) : tag].join('|');
+    const r = rows.get(key) || { sample: sample.trim().slice(0, 40), tag: name, px,
+      ratio: worst ? +worst.toFixed(2) : tag, need, count: 0 };
     r.count++; rows.set(key, r);
+  };
+  for (const el of d.querySelectorAll('body *')) {
+    const s = cs(el), box = el.getBoundingClientRect(), name = el.tagName.toLowerCase();
+    if (!el.getClientRects().length || s.visibility === 'hidden') continue;
+    // sr-only text is clipped to a pixel: a screen reader reads it, nobody sees it
+    if ((box.width <= 1 && box.height <= 1) || /rect\(0px,? 0px,? 0px,? 0px\)/.test(s.clip)) continue;
+    let op = 1;
+    for (let n = el; n; n = n.parentElement) op *= +cs(n).opacity;
+    const bgsOf = (n) => (op < 1 ? null : behind(n)), tag = op < 1 ? 'opacity' : 'image';
+    // WCAG 1.4.3 exempts inactive components: reported, never failed
+    const inactive = el.closest(':disabled, [aria-disabled="true"]');
+    const text = [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
+    if (text.trim()) {
+      const clipped = /text/.test(s.backgroundClip + s.webkitBackgroundClip) && rgba(s.webkitTextFillColor)[3] === 0;
+      if (inactive) add(name, s, text, [], null, 'inactive');
+      else if (clipped) add(name, s, text, (s.backgroundImage.match(STOP) || []).map(rgba), bgsOf(el.parentElement), tag);
+      else add(name, s, text, [rgba(s.webkitTextFillColor || s.color)], bgsOf(el), tag);
+    }
+    if (el.placeholder && !el.value) {
+      const ps = cs(el, '::placeholder');
+      add(name + '::placeholder', ps, el.placeholder, inactive ? [] : [rgba(ps.color)], inactive ? null : bgsOf(el), inactive ? 'inactive' : tag);
+    }
+    for (const p of ['::before', '::after']) {
+      const ps = cs(el, p), m = /^"(.*)"$/.exec(ps.content);
+      if (m && m[1].trim()) add(name + p, ps, m[1], inactive ? [] : [rgba(ps.color)], inactive ? null : bgsOf(el), inactive ? 'inactive' : tag);
+    }
   }
-  const score = (r) => (typeof r.ratio === 'string' ? 0 : r.ratio / r.need);
+  const score = (r) => (r.ratio === 'inactive' ? Infinity : typeof r.ratio === 'string' ? 0 : r.ratio / r.need);
   return [...rows.values()].sort((a, b) => score(a) - score(b));
 })()
 ```
 
-A row fails when `ratio` is under `need`; report failures with their sample text.
+A row fails when `ratio` is a number under `need`; report failures with their sample text.
 
 ## Impeccable (optional)
 
