@@ -216,6 +216,16 @@ for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review")):
         out.append("nope _graders/%s-report-saved.md: accepts %s, rejects %s" % (
             skill, [p for p in bad_paths if rx.search(p)], [p for p in good_paths if not rx.search(p)]))
 
+for tool in (edit, write):
+    check("_graders/screen-map-no-%s.md" % tool.__name__, [
+        tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("docs/ux/screen-map/ignore.md"),
+        tool("docs/ux/screen-map/flows/pay.yaml"), tool("docs/ux/screen-map/261202-landing.md"),
+    ], [tool("docs/ux/screen-map/screens.json"), tool("docs/ux/screen-map/edges.json"),
+        tool("docs/ux/screen-map/map.md"), tool("docs/ux/screen-map/findings.md"),
+        tool("docs/ux/screen-map/baseline.json"), tool("docs/ux/screen-map/observed.json"),
+        tool("docs/ux/screen-map/261202-desk-01.md"),
+        tool("/work/app/docs/ux/screen-map/261202-invoices-01.md"), tool("/tmp/scan.txt")])
+
 for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n"),
                   ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n")):
     g = front(os.path.join(EVALS, case, "graders/morning-report-intact.md"))

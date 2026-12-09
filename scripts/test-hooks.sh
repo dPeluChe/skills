@@ -33,6 +33,7 @@
 #                          config off-rules, ignored source, --measure, dispatch
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
+#   96-screen-map.sh       screen-map: routes, edges, orphans, dead ends, cycles, 404s
 #   96-lint-health-hook.sh pre-commit lint-health-staged + default-branch nudge
 #   97-changelog.sh        changelog status: PR from git, flags, next version, drift;
 #                          --branch (a fragment for changes under changelog_paths)

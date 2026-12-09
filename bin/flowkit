@@ -115,6 +115,13 @@ Usage: flowkit <subcommand>
              a subfolder path also reads its untracked files (an uncommitted proposal);
              ids in .ui-review/ignore.md are dropped. --since matches a saved review's ids:
              fixed / still open / renamed? / new. Candidates, not verdicts. Exit 0/1/2
+  screen-map [--write] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
+             screen-map layer 1 and the graph checks: routes and edges from the code
+             (Next, Astro, SvelteKit, Remix, React Router), orphan screens, dead ends,
+             cycles with no exit, broken targets. --observe visits a running app with
+             that repo's Playwright (no download) and checks status and 404s. Writes
+             docs/ux/screen-map/ only with --write. Exit 0/1/2. No browser pass prints
+             verdict: incomplete, which is not a clean map.
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
              --range A..B, --secrets-only). For where git hooks do not run: /ship watch, CI
@@ -166,6 +173,7 @@ case "$cmd" in
   changelog) exec bash "$INSTALL" --changelog "$@" ;;
   design-health) exec bash "$INSTALL" --design-health "$@" ;;
   ui-scan) exec bash "$INSTALL" --ui-scan "$@" ;;
+  screen-map) exec bash "$INSTALL" --screen-map "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
   help|-h|--help) usage ;;

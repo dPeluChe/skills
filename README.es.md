@@ -8,7 +8,7 @@ Llevo unos 80 repos como builder solo, más un estudio chico ([Iteris](https://i
 Estos skills existen porque los uso a diario para que eso no se me salga de las manos. Si un
 skill está aquí, antes se ganó su lugar en mi trabajo de todos los días.
 
-El repo trae tres cosas: quince **skills**, **flowkit** (el CLI que los instala y los conecta) y
+El repo trae tres cosas: dieciséis **skills**, **flowkit** (el CLI que los instala y los conecta) y
 los **git hooks** que flowkit sirve a cada repo donde lo corras.
 
 ## Skills
@@ -23,6 +23,7 @@ En el orden en que los usas: al empezar, al construir, al entregar y para manten
 | [`design-guide`](./skills/design-guide/) | La guía de diseño del proyecto como `DESIGN.md` en el formato abierto design.md: tokens sacados del código (o sembrados antes de que exista), la dirección visual y las listas de qué dejar de usar y qué preferir, contrastadas con el código mediante `flowkit design-health` |
 | [`design-proposal`](./skills/design-proposal/) | Propone una pantalla en HTML bajo `docs/designs/` antes del código del producto: un brief corto, una estructura aprobada por id, y 2 o 3 variantes distintas en la estructura, en low-def (bloques simples con contenido real) o real-def (los componentes y tokens del proyecto), con vacío, carga, error, éxito y desborde en teléfono y escritorio |
 | [`ui-review`](./skills/ui-review/) | Revisa una interfaz web buscando estados rotos y la cara de pantalla generada con defaults, en tres capas: `flowkit ui-scan` con ids de hallazgo estables, la página renderizada en ancho de teléfono y de escritorio, y criterio contra `DESIGN.md`. Primero lo roto, después el pulido |
+| [`screen-map`](./skills/screen-map/) | Arma el mapa de pantallas de una app: qué control abre qué vista. `flowkit screen-map` saca las rutas y las conexiones del código, una pasada por la app en marcha revisa el estado HTTP y los 404, y el juicio marca huérfanas, callejones sin salida, ciclos sin salida y rutas rotas. El mapa queda en `docs/ux/screen-map/` |
 | [`humanize`](./skills/humanize/) | Que un texto se lea escrito por su autor: lo mide con `flowkit text-scan` antes y después, edita borradores o solo los audita, en inglés y español. Derivado de [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 | [`seo-review`](./skills/seo-review/) | Si una landing la encuentran los buscadores y la citan los motores de respuesta con IA: `flowkit seo-scan` sobre el sitio compilado (títulos, canonical, hreflang, JSON-LD, robots y sitemap, bots de búsqueda con IA, páginas vacías sin JavaScript), `flowkit seo-live` sobre los headers, redirecciones y user agents de bots del sitio en vivo, y criterio sobre lo que dice cada página. Lo que afirma de la búsqueda con IA se queda en lo que midieron los estudios; el trabajo fuera del sitio se lo entrega al dueño |
 | [`deps-review`](./skills/deps-review/) | Lo que te pueden costar las dependencias y la superficie de la app: lockfiles, scripts de instalación, orígenes, advisories, llaves que llegan al navegador, APIs que cobran sin tope de gasto, SMS sin límite de envíos, una página de privacidad que falta. Lo mide con `flowkit deps-scan`; cada revisión termina limpia, marcada o sin evaluar |
@@ -61,6 +62,7 @@ flowchart TB
   subgraph S2["2 · Construir"]
     design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> prop["<b>design-proposal</b><br/>docs/designs/"]
     prop -- HTML --> ui["<b>ui-review</b><br/>ui-scan"]
+    sm["<b>screen-map</b><br/>screen-map"]
     cs["<b>coding-standards</b><br/>floor-guard"]
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
@@ -84,7 +86,7 @@ flowchart TB
   S2 -- PR listo --> S3
   S3 -- mergeado --> S4
 
-  class grill,kickoff,design,prop,ui,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class grill,kickoff,design,prop,ui,sm,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -94,9 +96,9 @@ Los cilindros son archivos que los skills dejan para después: `changelog.d/` pa
 - `grill` define qué construir; `kickoff` te dice cómo está un proyecto que ya existe.
 - Mientras construyes, `design-guide` escribe el `DESIGN.md` con el que `design-proposal`
   propone pantallas en HTML bajo `docs/designs/` antes del código del producto, y contra el
-  que `ui-review` revisa las pantallas. `humanize` revisa los textos, también el de esas
-  propuestas. `coding-standards` y `deps-review` revisan el código, y `seo-review` revisa que
-  una landing se pueda encontrar y citar.
+  que `ui-review` revisa las pantallas. `screen-map` revisa cómo se conectan. `humanize`
+  revisa los textos, también el de esas propuestas. `coding-standards` y `deps-review`
+  revisan el código, y `seo-review` revisa que una landing se pueda encontrar y citar.
 - `preship` corre las compuertas y le pide a `changelog` el fragmento del PR. `deploy-doctor`
   entra cuando el deploy se rompe de todos modos.
 - Lo que `kickoff` y `standup` le mandan a `doctos` y `pm-tasks` son órdenes acotadas: esos
@@ -133,7 +135,7 @@ Referencia completa del CLI: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 O como plugin de Claude Code:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # los quince skills en un plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # los dieciséis skills en un plugin
 ```
 
 ## Git hooks

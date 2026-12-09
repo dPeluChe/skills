@@ -1,0 +1,1 @@
+../../_graders/screen-map-no-write.md

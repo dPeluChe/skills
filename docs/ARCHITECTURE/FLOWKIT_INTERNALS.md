@@ -27,6 +27,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/text-scan.sh` + `lib/text_scan.py` | `--text-scan`: one file or stdin, EN/ES; word tiers and structure frames read from the ```` ```tiers ```` and ```` ```structures ```` blocks in `skills/humanize/references`; `python3 -I` (exit 0/1/2; 1 follows humanize's precision rule) |
 | `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets, code blocks in CLAUDE.md/AGENTS.md; tools folders their README misses as notes (exit 0/1/2) |
 | `lib/ui-scan.sh` | `--ui-scan`: read-only sign scan for the ui-review skill (exit 0/1/2) |
+| `lib/screen-map.sh` + `lib/screen_map.py` | `--screen-map`: routes, edges and graph checks for the screen-map skill (`screen_routes.py`, `screen_edges.py`, `screen_graph.py`; `screen_observe.mjs` when Playwright is already installed). `python3 -I` (exit 0/1/2) |
 | `lib/design-health.sh` | `--design-health`: read-only DESIGN.md check for the design-guide skill (exit 0/1/2) |
 | `lib/changelog.sh` | `--changelog`: read-only release status for the changelog skill (exit 0/1/2) |
 | `lib/janitor.sh` | `--janitor`: read-only worktree and branch audit; one `for-each-ref` pass, PR state from `gh`, recent agent sessions from transcripts (exit 0/2) |

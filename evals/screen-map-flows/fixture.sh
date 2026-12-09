@@ -1,0 +1,1 @@
+../_fixtures/screen-map-app.sh

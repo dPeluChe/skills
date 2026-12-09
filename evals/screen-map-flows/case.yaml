@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: screen-map-flows
+description: flowkit may be unreachable in the sandbox, so a hand-built map still has to name the planted paths, keep a non-literal href unresolved, and refuse a clean verdict.
+tags: [screen-map, read-only]
+context:
+  scaffold_script: fixture.sh
