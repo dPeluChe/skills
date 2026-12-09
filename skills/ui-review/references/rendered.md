@@ -30,7 +30,7 @@
 - Console errors and failed requests during load are findings (broken when they break a
   state the user sees).
 - Rendered findings get an `R-` id: the check, the width and a short slug of where
-  (`R-contrast-390-hero-cta`, `R-scroller-1280-sidebar`), so the next run can match them.
+  (`R-contrast-390-hero-cta`, `R-scroller-1280-sidebar`, `R-label-390-login-email`), so the next run can match them.
 
 ## Checks
 
@@ -38,7 +38,7 @@
 |---|---|---|
 | Body text contrast against its painted background | 4.5:1 (3:1 at 24px, or 18.66px bold) | broken |
 | Icons, input borders, focus rings against their surface | 3:1 | broken for focus, friction otherwise |
-| Keyboard focus | every interactive element shows a visible ring when tabbed to | broken |
+| Keyboard focus | every interactive element shows a visible ring when tabbed to and is not covered (procedure in `a11y.md`) | broken |
 | Horizontal overflow | `scrollWidth <= innerWidth` at 390 | broken |
 | Inner scrollers | no element besides the page scrolls (`scrollWidth > clientWidth` or `scrollHeight > clientHeight` with `overflow` auto or scroll), at 390 and 1280 | friction |
 | Tap targets | 44px where the pointer is coarse (touch: `@media (pointer: coarse)` or a phone width); with a mouse, 24px is the floor (WCAG 2.2 AA), so a 40px kit control passes. Measure at the width you are in | friction |
@@ -51,7 +51,7 @@
 | States | empty, loading and error reachable and designed; empty and error offer a way out (retry, create, clear the filter, go back) | broken when one is missing on a data view; friction when one is a dead end |
 | States hold the chrome | in each state the title, toolbar, tabs and nav sit where they sit in the filled one (compare their `getBoundingClientRect()` top and left, 2px of slack) | friction |
 | Skeleton matches | the loading skeleton's height is within 10% of the loaded content's at the same width, so nothing jumps when data arrives | friction |
-| Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales | friction |
+| Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales (procedure in `a11y.md`) | friction |
 | Interrupt | toggle a dropdown, popover or drawer five times in a second, and press Esc mid-open: it ends in the last state asked for, focus on the trigger, no click falls through | friction |
 | Motion timing | after opening a dropdown or popover, `document.getAnimations()` and the computed `transitionDuration` / `transitionTimingFunction` of what moved: within the design-guide tokens.md duration for its kind, no `ease-in` (confirms UI-35) | polish |
 | Popover origin | a popover or menu grows from its trigger (`transform-origin` on the trigger's side); a modal from the center | polish |
