@@ -63,17 +63,16 @@ def res(v, d=0):
     return res(vals.get(m.group(1)), d + 1) if d < 8 else None
 def num(s, scale=1.0):
     s = s.strip()
-    return float(s[:-1]) / 100 * scale if s.endswith("%") else float(s.rstrip("deg"))
+    return float(s[:-1]) / 100 * scale if s.endswith("%") else float(re.sub(r"deg$", "", s))
 def enc(c):
     c = min(max(c, 0.0), 1.0)
     return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
 def color(v):
     v = v.strip().lower()
-    m = re.fullmatch(r"#([0-9a-f]{3,8})", v)
+    m = re.fullmatch(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})", v)
     if m:
         h = m.group(1)
         if len(h) in (3, 4): h = "".join(c * 2 for c in h)
-        if len(h) not in (6, 8): return None
         p = [int(h[i:i + 2], 16) / 255 for i in range(0, len(h), 2)]
         return (p + [1.0])[:4]
     m = re.fullmatch(r"(rgba?|hsla?|oklch|oklab)\((.*)\)", v)
@@ -247,7 +246,7 @@ run_design_health() {
       @) if [[ "$b" == /* || "$b" == ../* || "$b" == */../* ]]; then echo "  x $file:$a @$b points outside the DESIGN.md folder"; findings=1
          elif [[ ! -e "$base/$b" ]]; then echo "  x $file:$a @$b does not exist"; findings=1; fi ;;
     esac
-  done < <(_dg_body "$file"; [[ -n "$pairs" ]] && printf '%s\n' "$pairs")
+  done < <(_dg_body "$file"; printf '%s\n' "$pairs")
 
   local colors corpus found
   colors="$(awk -F$'\037' '$1 ~ /^colors\./ && $2 != "" && $2 !~ /^\{/ { v = tolower($2); gsub(/[ \t]/, "", v); print $1 "\037" $2 "\037" v }' <<<"$vals")"
