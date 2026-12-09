@@ -53,8 +53,7 @@ it to Stop using with its rule (the format is in the design-guide skill), so the
 
 Open the target at 390px and 1280px, in light and dark when both exist (Chrome, an embedded
 browser pane, or Playwright if the repo has it). Load `references/rendered.md` and run its
-checks and contrast snippet, then `references/a11y.md` on every surface, apps included: the
-semantics snippet, the keyboard walk, 320 and 768 widths and text at 200%. If the browser cannot resize, use the iframe method there; load the
+checks and contrast snippet, then `references/a11y.md` on every surface, apps included. If the browser cannot resize, use the iframe method there; load the
 page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
@@ -92,7 +91,7 @@ designer notices). Broken outranks everything, including the most obvious slop.
 ```
 ## UI review: <target> (<date>)
 Surface: landing | app | both (<which routes are which>)
-Ran: ui-scan (exit N) · rendered at 390/1280 light/dark | not run: <why> · a11y (320/768, 200%, keyboard) · judgment
+Ran: ui-scan (exit N) · rendered at 390/1280 light/dark, a11y 320/768/200%/keyboard | not run: <why> · judgment
 Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
 DESIGN.md: <used: N stop-using rules, N preferences> | none
 Verdict: clean | clean but template | slop (<N> sign categories)

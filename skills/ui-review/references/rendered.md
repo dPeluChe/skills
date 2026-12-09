@@ -30,7 +30,7 @@
 - Console errors and failed requests during load are findings (broken when they break a
   state the user sees).
 - Rendered findings get an `R-` id: the check, the width and a short slug of where
-  (`R-contrast-390-hero-cta`, `R-scroller-1280-sidebar`), so the next run can match them.
+  (`R-contrast-390-hero-cta`, `R-scroller-1280-sidebar`, `R-label-390-login-email`), so the next run can match them.
 
 ## Checks
 
