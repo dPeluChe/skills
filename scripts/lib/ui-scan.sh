@@ -37,6 +37,9 @@ UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
 UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(@FONTS@)\b|\b(@FONTS@)\b[^;]*(next/font/google|@fontsource|geist/font)|^[[:space:]]*(sans|serif|display|heading|body|mono)[[:space:]]*:[[:space:]]*\[[[:space:]]*["'](@FONTS@)\b
 UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top-|(^|[^-a-z])top-[^"'`]*[[:space:]]sticky([^-a-z]|$)	self-(start|end|center|baseline)|align-self|<header|<nav|<thead|<th[[:space:]>]|(^|[^-a-z])(h|max-h)-(screen|dvh|svh|\[)
+UI-35	ease-in on UI motion	(^|[^-a-z])ease-in([^-a-z]|$)|ease:[[:space:]]*["']easeIn["']
+UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:space:]]*0([,}[:space:]]|$)
+UI-38	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
 RULES
 _UI_RULES="${_UI_RULES//@FONTS@/$_UI_FONTS}"
 

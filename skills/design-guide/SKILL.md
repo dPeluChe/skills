@@ -29,6 +29,13 @@ same file works for this skill, for ui-review, and for tools that already read i
 | **seed** | no tokens, no components, no rendered UI yet; "define la paleta" for a new project | a directional DESIGN.md marked as a seed |
 | **check** | "la guia esta desactualizada", or before a UI change in a repo with a guide | nothing; a report |
 | **update** | a check found drift, or a design decision changed | the sections that changed, nothing else |
+| **learn** | "aprende de esta sesion", "guarda lo que corregi", after a review where the owner rejected or kept things | proposed Stop using / Preferences lines; writes only the approved ones |
+
+**Learn mode.** Collect from this session what the owner corrected out loud, edited by hand
+after an agent's change, or reverted. Propose each as one Stop using or Preferences line with
+its reason, marked as the owner's words or *inferred*, with a `ban:` or `ban-text:` rule when
+the pattern can be matched in code (a check beats a sentence). Stop and wait for approval;
+write only what is approved, each line followed by its provenance comment (`references/format.md`).
 
 Load `references/format.md` before writing or updating (the frontmatter schema, section order,
 the template). Load `references/tokens.md` when choosing or validating values (seed mode, a

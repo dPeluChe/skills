@@ -58,14 +58,16 @@ page has:
 - Transitions between states of the same thing (a pricing toggle, a tab) instead of a cut.
 
 Always transform and opacity only (UI-13), `prefers-reduced-motion` respected (UI-20), no idle
-loops (UI-14), and never the same fade-up on every section: that is its own tell.
+loops (UI-14), and never the same fade-up on every section: that is its own tell. A stagger
+steps 30 to 80ms, uneven, and never blocks a click while it plays.
 
 ## App: what a dashboard or internal flow needs instead
 
 The States, Actions, Modals, Errors, Tables and Loading entries in `signs.md` apply in full.
 On top of them:
 
-- Speed over show: optimistic updates, no entrance animation on data.
+- Speed over show: optimistic updates, no entrance animation on data. Nothing opened from the
+  keyboard animates, nor what is used a hundred times a day (tabs, rows, internal routes).
 - Forms: five fields or fewer fit a modal; more is a page.
 - Keyboard: every action reachable, shortcuts for repeated work.
 - Navigation that keeps the user's place: filters and pagination in the URL, back returns to
