@@ -48,4 +48,5 @@ other repos. The README has the list of skills and what each one does.
   (`docs/GUIDES/SKILL_EVALS.md`); put the scores in the PR body.
 - A new skill is registered everywhere the suite checks: see "Adding a skill" in
   `CONTRIBUTING.md`.
+- A review files issues and does not change code. See "Reviews" in `CONTRIBUTING.md`.
 - `README.md` and `README.es.md` change together.
