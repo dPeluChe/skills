@@ -11,24 +11,23 @@ suite_out="${1:?usage: collect-fixture-logs.sh <suite.out> <dst>}"
 dst="${2:?usage: collect-fixture-logs.sh <suite.out> <dst>}"
 
 mkdir -p "$dst"
-# the suite prints "[keep-tmp] TMP=<path>" once (00-helpers.sh)
-base="$(grep '\[keep-tmp\] TMP=' "$suite_out" 2>/dev/null | sed 's/.*TMP=//' | head -1)"
-
-if [ -n "$base" ] && [ -d "$base" ]; then
+# each suite process prints "[keep-tmp] TMP=<path>" (00-helpers.sh): one per parallel worker
+found=0; n=0
+while IFS= read -r base; do
+  n=$((n + 1))
+  [ -n "$base" ] && [ -d "$base" ] || continue
+  found=1
   # take everything small rather than an allow-list: on a failure-only path
   # completeness beats artifact size, and a pattern nobody remembered to add is
-  # exactly the "red run with no evidence" this script exists to prevent. The
-  # list had already grown 4 -> 7 patterns while still missing the extensionless
-  # hook stubs, the evidence for the largest failure class here.
+  # exactly the "red run with no evidence" this script exists to prevent.
   find "$base" -type d -name objects -prune -o -type f -size -128k -print0 2>/dev/null \
     | while IFS= read -r -d '' f; do
-        rel="${f#"$base"/}"
+        rel="w$n/${f#"$base"/}"
         mkdir -p "$dst/$(dirname "$rel")"
         cp "$f" "$dst/$rel" 2>/dev/null || true
       done
-else
-  echo "no fixture dir found (suite may have wiped it: green run without FLOWKIT_KEEP_TMP)"
-fi
+done < <(grep '\[keep-tmp\] TMP=' "$suite_out" 2>/dev/null | sed 's/.*TMP=//')
+[ "$found" -eq 1 ] || echo "no fixture dir found (suite may have wiped it: green run without FLOWKIT_KEEP_TMP)"
 
 cp "$suite_out" "$dst/suite.out" 2>/dev/null || true
 echo "collected file count: $(find "$dst" -type f 2>/dev/null | wc -l | tr -d ' ')"

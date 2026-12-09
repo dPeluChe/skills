@@ -66,6 +66,9 @@ skill has all of these:
   `[<skill>, negative]` where the skill must stay silent.
 - The skill's name in `evals/no-skill-on-bugfix/graders/no-skill.md`.
 - A row in both `README.md` and `README.es.md`.
+- A `skill:<name>` label on GitHub (`gh label create "skill:<name>" --color c5def5
+  --description "Skill <name>"`), so its issues can be filtered from the first report. The suite
+  cannot check this one.
 
 Also the skill's name in the descriptions of `.claude-plugin/plugin.json` and
 `.claude-plugin/marketplace.json`, and the count written in both READMEs,
