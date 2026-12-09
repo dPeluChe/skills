@@ -55,8 +55,11 @@ print_agent_actions() {
   echo "---- end ----"
 }
 
+is_version() { [[ "$1" =~ ^[0-9]+(\.[0-9]+)*$ ]]; }
+
 # ver_ge <have> <need> -- numeric dotted-version compare
 ver_ge() {
+  is_version "$1" && is_version "$2" || return 1
   [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -t. -k1,1n -k2,2n -k3,3n | head -1)" == "$2" ]]
 }
 
