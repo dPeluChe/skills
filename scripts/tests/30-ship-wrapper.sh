@@ -73,6 +73,16 @@ EOF
   else
     nope "skip: docs-only push should exit 0"
   fi
+  if run_wrapper "$TMP/fix-failing" "lefthook.yml .gitleaks-baseline.json README.md"; then
+    ok "skip: a push of hooks config and docs only (a repin) exits 0 without running lint"
+  else
+    nope "skip: hooks-config-only push should exit 0"
+  fi
+  if ! run_wrapper "$TMP/fix-failing" "lefthook.yml src/app.ts"; then
+    ok "gate: hooks config plus code still runs lint"
+  else
+    nope "gate: hooks config plus code skipped lint"
+  fi
 
   # skip: empty push (branch deletion / tag move) is a total skip
   if run_wrapper "$TMP/fix-failing" ""; then

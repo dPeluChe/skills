@@ -7,12 +7,14 @@ set -u
 # args = the pushed files. Blocks BY DESIGN when lint/typecheck fail; a crash
 # while reading the config falls through to the warning, never a stray 127.
 [ "$#" -eq 0 ] && exit 0
+# hooks config is read by lefthook and gitleaks, never by lint or the build
 only_md=1
 for f in "$@"; do
-  case "$f" in *.md) ;; *) only_md=0; break ;; esac
+  case "$f" in *.md|lefthook.yml|lefthook-local.yml|.gitleaks-baseline.json) ;;
+    *) only_md=0; break ;; esac
 done
 if [ "$only_md" -eq 1 ]; then
-  fk_warn "docs-only push -- lint/typecheck skipped"
+  fk_warn "docs-only push (docs and hooks config) -- lint/typecheck skipped"
   exit 0
 fi
 root="$(fk_root)"

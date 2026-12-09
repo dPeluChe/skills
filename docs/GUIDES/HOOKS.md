@@ -204,6 +204,9 @@ Rolling back is the same move in reverse: set `ref:` to the previous tag by hand
 
 #### Moving many repos at once
 
+The dry run doubles as the drift audit of a workspace; plain `flowkit upgrade` checks only the
+repo you stand in.
+
 ```bash
 flowkit upgrade --repin --all ~/code              # dry run: the plan, nothing changes
 flowkit upgrade --repin --all ~/code --active 30  # only repos with a commit in the last 30 days
@@ -274,7 +277,7 @@ Four layers, increasing cost:
 |---|---|---|
 | commit-msg | <1s | strips agent attribution trailers (Co-authored-by / Generated with / 🤖 footers), authorship stays human: the person is the author, agents are tools |
 | pre-commit | <2s | gitleaks on staged (central config, plus the repo-local `.gitleaks.toml` when present) · hard block on staged `.env*` (except `.env.example`) · loc-warning: files THIS commit grows past `loc_limit` (preship config, default 500; never blocks) · lint-health advisory on the staged diff, a blanket eslint-disable or a newly-off config rule (never blocks) |
-| pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent; docs-only and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
+| pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent; pushes of only docs and hooks config (a repin) and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
 | `/preship` | minutes | full gate ritual: lint 0 warnings, build/tests, LOC, secret scan on the diff, quality pass, evidence table |
 | `flowkit gate` | seconds | the same gates as ONE command: gitleaks over the commits since the default branch + `lint:` / `typecheck:` (`--full` adds build/test). Called by the /ship watch (via the stamped `.claude/skills/steward/SKILL.md`) and by CI |
 | CI | async | opt-in `flowkit ci` stamps a caller of the reusable `flowkit-gate` workflow (runs `flowkit gate --base <PR base>` on every PR); make it a required check. Whatever else the repo's pipeline adds sits on top |
