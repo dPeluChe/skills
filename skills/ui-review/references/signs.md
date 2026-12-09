@@ -57,9 +57,9 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
-| UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`): it starts slow, right when the user is watching | polish | ease-out to enter and exit, ease-in-out to move (design-guide tokens.md) |
-| UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`): nothing in the real world appears from nothing | polish | start at 0.9 to 0.97 with opacity 0 |
-| UI-38 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
+| UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | polish | design-guide tokens.md Motion |
+| UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | polish | design-guide tokens.md Motion |
+| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
 | UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
@@ -151,10 +151,9 @@ Each needs a location and a reason in the finding.
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
   An icon next to a label adds meaning or goes; one icon set, no emoji. Filled and outline
   icons do not mix at the same level, and the stroke width is the same everywhere.
-- **Motion by frequency.** What the keyboard triggers or people see a hundred times a day does
-  not animate; what they see a few times a day barely does (color or opacity, 150ms or less).
-  State never waits for an animation to end: `onAnimationEnd`, `onTransitionEnd`,
-  `AnimatePresence mode="wait"` or an `isAnimating` guard driving state are leads to read.
+- **Motion by frequency.** The rule is in design-guide tokens.md (Motion); what people see a
+  few times a day barely moves (color or opacity, 150ms or less). Leads to read: `onAnimationEnd`,
+  `onTransitionEnd`, `AnimatePresence mode="wait"` or an `isAnimating` guard driving state.
 - **Swap test.** Put a competitor's name on it. If it still fits, the screen is template.
 
 ## Not signs on their own

@@ -66,8 +66,7 @@ steps 30 to 80ms, uneven, and never blocks a click while it plays.
 The States, Actions, Modals, Errors, Tables and Loading entries in `signs.md` apply in full.
 On top of them:
 
-- Speed over show: optimistic updates, no entrance animation on data. Nothing opened from the
-  keyboard animates, nor what is used a hundred times a day (tabs, rows, internal routes).
+- Speed over show: optimistic updates, no entrance animation on data.
 - Forms: five fields or fewer fit a modal; more is a page.
 - Keyboard: every action reachable, shortcuts for repeated work.
 - Navigation that keeps the user's place: filters and pagination in the URL, back returns to

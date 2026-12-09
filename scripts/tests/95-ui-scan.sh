@@ -460,6 +460,6 @@ git_t "$UM" add -A; git_t "$UM" commit -qm init
 if grep -q 'UI-35-.*M.tsx:1 ' "$TMP/us23.log" && grep -q 'UI-35-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-35-' "$TMP/us23.log")" -eq 2 ]] \
    && grep -q 'UI-36-.*M.tsx:3 ' "$TMP/us23.log" && grep -q 'UI-36-.*M.tsx:5 ' "$TMP/us23.log" && grep -q 'UI-36-.*m.css:1 ' "$TMP/us23.log" \
    && [[ "$(grep -c 'UI-36-' "$TMP/us23.log")" -eq 3 ]] \
-   && grep -q 'UI-38-.*M.tsx:7 ' "$TMP/us23.log" && grep -q 'UI-38-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-38-' "$TMP/us23.log")" -eq 2 ]]; then
-  ok "ui-scan: ease-in (UI-35), scale(0) entrances (UI-36) and 100vh/h-screen (UI-38) found; ease-in-out, scale 0.95, scale-95 and dvh/svh lines are clean"
+   && grep -q 'UI-37-.*M.tsx:7 ' "$TMP/us23.log" && grep -q 'UI-37-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-37-' "$TMP/us23.log")" -eq 2 ]]; then
+  ok "ui-scan: ease-in (UI-35), scale(0) entrances (UI-36) and 100vh/h-screen (UI-37) found; ease-in-out, scale 0.95, scale-95 and dvh/svh lines are clean"
 else nope "ui-scan: motion/viewport rules (see $TMP/us23.log)"; fi
