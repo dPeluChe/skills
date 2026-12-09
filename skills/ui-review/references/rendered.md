@@ -105,8 +105,9 @@ contrast, a background on the pseudo-element itself, and text drawn in a canvas 
   const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const STOP = /(rgba?|hsla?|oklab|oklch|lab|lch|color)\([^()]*\)|#[0-9a-f]{3,8}\b/gi;
+  const stops = (img) => (img.match(STOP) || []).map(rgba);
   const cs = (n, p) => w.getComputedStyle(n, p);
-  // the page canvas follows color-scheme: dark with no background is not white
+  // color-scheme: dark with no background of its own paints a dark canvas, not white
   const probe = d.createElement('div');
   probe.style.background = 'Canvas'; (d.body || d.documentElement).append(probe);
   const base = rgba(cs(probe).backgroundColor); probe.remove();
@@ -116,9 +117,9 @@ contrast, a background on the pseudo-element itself, and text drawn in a canvas 
       const s = cs(n), img = s.backgroundImage, bg = rgba(s.backgroundColor);
       if (img && img !== 'none') {
         if (/url\(/.test(img)) return null;
-        const stops = (img.match(STOP) || []).map(rgba);
-        if (stops.length) layers.push(stops);
-        if (stops.length && stops.every((c) => c[3] === 1)) break;
+        const st = stops(img);
+        if (st.length) layers.push(st);
+        if (st.length && st.every((c) => c[3] === 1)) break;
       }
       if (bg[3] > 0) layers.push([bg]);
       if (bg[3] === 1) break;
@@ -133,34 +134,33 @@ contrast, a background on the pseudo-element itself, and text drawn in a canvas 
     const need = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
     const worst = bgs && fgs.length && Math.min(...fgs.flatMap((f) => bgs.map((b) => ratio(over(f, b), b))));
     const key = [fgs.join(';'), px, s.fontWeight, worst ? worst.toFixed(2) : tag].join('|');
-    const r = rows.get(key) || { sample: sample.trim().slice(0, 40), tag: name, px,
+    const r = rows.get(key) || { sample: sample.slice(0, 40), tag: name, px,
       ratio: worst ? +worst.toFixed(2) : tag, need, count: 0 };
     r.count++; rows.set(key, r);
   };
   for (const el of d.querySelectorAll('body *')) {
+    if (!el.getClientRects().length) continue;
     const s = cs(el), box = el.getBoundingClientRect(), name = el.tagName.toLowerCase();
-    if (!el.getClientRects().length || s.visibility === 'hidden') continue;
     // sr-only text is clipped to a pixel: a screen reader reads it, nobody sees it
-    if ((box.width <= 1 && box.height <= 1) || /rect\(0px,? 0px,? 0px,? 0px\)/.test(s.clip)) continue;
+    if (s.visibility === 'hidden' || (box.width <= 1 && box.height <= 1)) continue;
     let op = 1;
     for (let n = el; n; n = n.parentElement) op *= +cs(n).opacity;
-    const bgsOf = (n) => (op < 1 ? null : behind(n)), tag = op < 1 ? 'opacity' : 'image';
     // WCAG 1.4.3 exempts inactive components: reported, never failed
     const inactive = el.closest(':disabled, [aria-disabled="true"]');
-    const text = [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('');
-    if (text.trim()) {
-      const clipped = /text/.test(s.backgroundClip + s.webkitBackgroundClip) && rgba(s.webkitTextFillColor)[3] === 0;
-      if (inactive) add(name, s, text, [], null, 'inactive');
-      else if (clipped) add(name, s, text, (s.backgroundImage.match(STOP) || []).map(rgba), bgsOf(el.parentElement), tag);
-      else add(name, s, text, [rgba(s.webkitTextFillColor || s.color)], bgsOf(el), tag);
+    const put = (n, st, sample, fgs, from = el) => (inactive ? add(n, st, sample, [], null, 'inactive')
+      : op * st.opacity < 1 ? add(n, st, sample, fgs, null, 'opacity') : add(n, st, sample, fgs, behind(from), 'image'));
+    const text = [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join('').trim();
+    if (text) {
+      const clipped = s.backgroundClip === 'text' && rgba(s.webkitTextFillColor)[3] === 0;
+      put(name, s, text, clipped ? stops(s.backgroundImage) : [rgba(s.webkitTextFillColor)], clipped ? el.parentElement : el);
     }
     if (el.placeholder && !el.value) {
       const ps = cs(el, '::placeholder');
-      add(name + '::placeholder', ps, el.placeholder, inactive ? [] : [rgba(ps.color)], inactive ? null : bgsOf(el), inactive ? 'inactive' : tag);
+      put(name + '::placeholder', ps, el.placeholder.trim(), [rgba(ps.color)]);
     }
     for (const p of ['::before', '::after']) {
-      const ps = cs(el, p), m = /^"(.*)"$/.exec(ps.content);
-      if (m && m[1].trim()) add(name + p, ps, m[1], inactive ? [] : [rgba(ps.color)], inactive ? null : bgsOf(el), inactive ? 'inactive' : tag);
+      const ps = cs(el, p), m = /^"\s*(.*?)\s*"$/.exec(ps.content);
+      if (m && m[1]) put(name + p, ps, m[1], [rgba(ps.color)]);
     }
   }
   const score = (r) => (r.ratio === 'inactive' ? Infinity : typeof r.ratio === 'string' ? 0 : r.ratio / r.need);

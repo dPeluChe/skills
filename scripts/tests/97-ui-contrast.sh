@@ -41,7 +41,7 @@ with open(sys.argv[3], "wb") as out:
     grep -q '<p>alive</p>' "$UCT/$page.dom" || break
   done
 fi
-if [[ -n "${UCT:-}" ]] && ! grep -q '<p>alive</p>' "$UCT/t.dom"; then
+if [[ -n "${UCT:-}" ]] && ! { grep -q '<p>alive</p>' "$UCT/t.dom" && grep -q '<p>alive</p>' "$UCT/dark.dom"; } 2>/dev/null; then
   echo "· headless Chrome did not render the page here -- contrast snippet test skipped (non-fatal)"
 elif [[ -n "${UCT:-}" ]]; then
   got="$(for page in t dark; do sed -n 's:.*<pre id="out">\(.*\)</pre>.*:\1:p' "$UCT/$page.dom" 2>/dev/null \
@@ -55,9 +55,9 @@ elif [[ -n "${UCT:-}" ]]; then
   else
     nope "ui-review contrast snippet: unexpected ratios: $got"
   fi
-  # gradient text measures its own stops (#777 on white 4.48); dark canvas #555 on Chrome's #121212 ~2.5
+  # gradient text measures its own stops (#777 on white 4.48); dark canvas #555 on Chrome's #121212 2.51 (7.46 on white)
   if [[ "$got" != *SRONLY* && "$got" == *"GRADTEXT=4.48"* && "$got" == *"DISABLED=inactive"* \
-     && "$got" == *"PLACEHOLDER=2.85"* && "$got" == *"BEFORE=5.8"* && "$got" =~ DARK=(1\.|2\.|3\.|4\.[0-4]) ]]; then
+     && "$got" == *"PLACEHOLDER=2.85"* && "$got" == *"BEFORE=5.8"* && "$got" == *"DARK=2.5"* ]]; then
     ok "ui-review contrast snippet: sr-only skipped, gradient text, disabled as inactive, placeholder, ::before text, dark color-scheme canvas"
   else
     nope "ui-review contrast snippet: new cases wrong: $got"
