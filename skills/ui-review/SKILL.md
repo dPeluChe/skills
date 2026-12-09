@@ -1,15 +1,16 @@
 ---
 name: ui-review
 description: >
-  Reviews a web UI for defects and for signs it was generated on defaults ("AI slop"), in
-  three layers: a deterministic scan of the source (flowkit ui-scan, stable finding ids), the
+  Reviews a web UI for defects, accessibility included, and for signs it was generated on
+  defaults ("AI slop"), in three layers: a deterministic scan of the source (flowkit ui-scan, stable finding ids), the
   rendered page at phone and desktop widths, and a judgment pass against the project's
   DESIGN.md. Reports a ledger with severity broken / friction / polish, a verdict (clean,
   clean but template, slop), and what changed since the last review. Read-only unless the user
   picks fixes. Trigger from informal prose and typos: "revisa la UI", "se ve generado por IA",
   "se ve muy generico", "que le falla a esta pantalla", "audita el diseño", "ui review",
   "review the UI", "does this look AI-made", "revisa la landing", "checa el contraste", "esta
-  pantalla se ve rara". Not design-guide (writes the guide this reads), not humanize (prose
+  pantalla se ve rara", "revisa la accesibilidad", "a11y", "WCAG", "se ve mal en el celular",
+  "navegacion con teclado". Not design-guide (writes the guide this reads), not humanize (prose
   only), not coding-standards (code rules), not preship (PR gates).
 allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
@@ -52,7 +53,8 @@ it to Stop using with its rule (the format is in the design-guide skill), so the
 
 Open the target at 390px and 1280px, in light and dark when both exist (Chrome, an embedded
 browser pane, or Playwright if the repo has it). Load `references/rendered.md` and run its
-checks and contrast snippet. If the browser cannot resize, use the iframe method there; load the
+checks and contrast snippet, then `references/a11y.md` on every surface, apps included: the
+semantics snippet, the keyboard walk, 320 and 768 widths and text at 200%. If the browser cannot resize, use the iframe method there; load the
 page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
 
 No browser and no dev server: say "rendered checks not run" in the report and list them as
@@ -90,7 +92,7 @@ designer notices). Broken outranks everything, including the most obvious slop.
 ```
 ## UI review: <target> (<date>)
 Surface: landing | app | both (<which routes are which>)
-Ran: ui-scan (exit N) · rendered at 390/1280 light/dark | not run: <why> · judgment
+Ran: ui-scan (exit N) · rendered at 390/1280 light/dark | not run: <why> · a11y (320/768, 200%, keyboard) · judgment
 Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
 DESIGN.md: <used: N stop-using rules, N preferences> | none
 Verdict: clean | clean but template | slop (<N> sign categories)
@@ -101,6 +103,7 @@ Verdict: clean | clean but template | slop (<N> sign categories)
 Waived by DESIGN.md: <id: preference quoted> | none
 Dropped as false positives: <id: why> | none
 Not verified: <checks that could not run>
+Accessibility: automated checks cover part of WCAG 2.2 AA; this is not a conformance audit
 Since last run: <id: fixed | still open | not verifiable> | first run
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
