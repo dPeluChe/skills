@@ -24,6 +24,9 @@
 - **One load per theme.** Switch the theme, reload, then measure. Measuring right after a
   live switch reads colors mid-transition and reports false failures.
 - Measure what the screen shows, not what the class says: a 42px button can render at 37px.
+- **Reaching a state.** Use the app's own switch when it has one (a `?state=` param, a story,
+  a mock flag); otherwise empty a filter, block the request in devtools (error) or throttle the
+  network (loading). A state that cannot be reached is reported as not checked, never as passing.
 - Console errors and failed requests during load are findings (broken when they break a
   state the user sees).
 - Rendered findings get an `R-` id: the check, the width and a short slug of where
@@ -45,7 +48,9 @@
 | Nested cards | no bordered or shadowed box inside another | polish |
 | Nested controls | `document.querySelectorAll('a button, a a, button a, button button').length` is 0. A whole clickable card is one stretched link (a `::after` over the card) with any button placed above it, never a button inside a link. In source: a `<button>` inside `<a>` or `<Link>` | broken |
 | Sticky that sticks | every `position: sticky` element is shorter than its parent; equal heights mean it never sticks (UI-34 candidates are confirmed here) | friction |
-| States | empty, loading and error reachable and designed | broken when one is missing on a data view |
+| States | empty, loading and error reachable and designed; empty and error offer a way out (retry, create, clear the filter, go back) | broken when one is missing on a data view; friction when one is a dead end |
+| States hold the chrome | in each state the title, toolbar, tabs and nav sit where they sit in the filled one (compare their `getBoundingClientRect()` top and left, 2px of slack) | friction |
+| Skeleton matches | the loading skeleton's height is within 10% of the loaded content's at the same width, so nothing jumps when data arrives | friction |
 | Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales | friction |
 
 Text over a gradient or an image: the worst point behind the text, never the average (the

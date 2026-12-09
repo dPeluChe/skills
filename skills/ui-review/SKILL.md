@@ -43,8 +43,10 @@ Run `flowkit ui-scan [path]`. Each line is a candidate with a rule id (`UI-07`),
 
 Confirm every candidate by reading the code around it. Drop the false positive and say why in
 one line; a hit is a lead, not a verdict. Apply DESIGN.md: a candidate a Preference covers is
-listed as waived with the Preference quoted; a pattern under Stop using that the scan does not
-know is searched for and reported with its own `DG-` id.
+listed as waived with the Preference quoted. Stop using lines with `` `ban:` `` or `` `ban-text:` ``
+come back from the scan as UI-40; any other Stop using line is searched for by hand and
+reported with its own `DG-` id. When the owner rejects something in this review, offer to add
+it to Stop using with its rule (the format is in the design-guide skill), so the scan catches it next time.
 
 ## Step 2: rendered page (layer 2, when a browser is available)
 

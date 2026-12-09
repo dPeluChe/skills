@@ -57,6 +57,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
+| UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
 

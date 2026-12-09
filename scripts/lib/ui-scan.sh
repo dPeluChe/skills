@@ -65,6 +65,18 @@ _ui_tables() { # files with a table not hidden from assistive tech
       print "$ARGV\n" unless @t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t' "$@"
 }
 
+_ui_bans() { # $1 DESIGN.md -> rows shaped like _UI_RULES (UI-40), one per `ban:` / `ban-text:` under ### Stop using
+  awk '/^#+[[:space:]]/ { on = ($0 ~ /^###[[:space:]]+Stop using/); next }
+    on { s = $0
+      while (match(s, /`ban(-text)?:[^`]+`/)) {
+        r = substr(s, RSTART + 1, RLENGTH - 2); s = substr(s, RSTART + RLENGTH)
+        k = r; sub(/:.*/, "", k); sub(/^[^:]*:[[:space:]]*/, "", r); sub(/[[:space:]]+$/, "", r)
+        if (r == "") continue
+        e = r; if (k == "ban-text") gsub(/[][\\.*^$(){}?+|]/, "\\\\&", e)
+        print "UI-40\tDESIGN.md Stop using (" k ": " r ")\t" e "\t"
+      } }' "$1"
+}
+
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
 
 # Old report rows (| id | severity | where | ...) against this run's marks. A UI- id gone from
@@ -150,7 +162,9 @@ run_ui_scan() { # [--since <report.md>] [path]
     printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
   }
-  local id label re unless ln text out grc broke=""
+  local id label re unless ln text out grc broke="" bans=""
+  # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
+  [[ -f DESIGN.md ]] && bans="$(_ui_bans DESIGN.md)"
   # UI-25 also flags an image with no aspect ratio or size: the layout jumps when it loads.
   # next/image and astro:assets render <Image>, which sizes itself and never matches <img.
   local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
@@ -168,7 +182,7 @@ run_ui_scan() { # [--since <report.md>] [path]
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
-  done <<<"$_UI_RULES"
+  done <<<"$_UI_RULES"$'\n'"$bans"
 
   # UI-15, bare rating: a product card's rating is data, so only marketing files count, and
   # not where the line renders ratings from data. Lines with the "from N users" claim are done.
@@ -286,8 +300,12 @@ run_ui_scan() { # [--since <report.md>] [path]
     (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
   done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
 
-  [[ -f DESIGN.md ]] && echo "   DESIGN.md: present (the skill applies its Stop using / Preferences)" \
-    || echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
+  if [[ -f DESIGN.md ]]; then
+    local nban=0; [[ -n "$bans" ]] && nban="$(grep -c . <<<"$bans")"
+    echo "   DESIGN.md: present, $nban Stop using rule(s) checked (UI-40); the skill applies the other lines and Preferences"
+  else
+    echo "   DESIGN.md: none (generic rules only; the design-guide skill writes one)"
+  fi
   (( ignored > 0 )) && echo "   ignored: $ignored finding(s) listed in $ignore"
   [[ -n "$since" ]] && _ui_since "$since" "$marks"
   if [[ -n "$broke" ]]; then
