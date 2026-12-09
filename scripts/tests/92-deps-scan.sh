@@ -40,6 +40,7 @@ printf 'export const k = import.meta.env.VITE_OPENAI_API_KEY;\n' > "$DF/lib/src/
 printf 'expect(process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY).toBeDefined(); // fonts.googleapis.com\n' > "$DF/lib/src/__tests__/env.test.ts"
 printf '[project]\nname = "svc"\ndependencies = ["httpx==0.27.0"]\n[project.urls]\nHomepage = "https://example.test"\n' > "$DF/py/pyproject.toml"
 "$FLOWKIT" deps-scan "$DF" > "$TMP/ds5.log" 2>&1
-if grep -q 'x A1 secret in the client bundle.*VITE_OPENAI_API_KEY' "$TMP/ds5.log" && ! grep -qE 'A3|A2|STRIPE|example.test' "$TMP/ds5.log"; then
+if grep -q 'x A1 secret in the client bundle.*VITE_OPENAI_API_KEY' "$TMP/ds5.log" && ! grep -qE '^ *[x?] A[23] |STRIPE|example\.test' "$TMP/ds5.log"; then
   ok "deps-scan: src/api in an SPA is client code; tests, peer-only React and project URLs are not findings"
+# finding lines only: a bare A2 also matched the random tmp dir name in the log header
 else nope "deps-scan: false positives or negatives (see $TMP/ds5.log)"; fi
