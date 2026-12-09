@@ -113,7 +113,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
       CANARY_REPORT+="  - $label: UNSEEN (hook failed without a leak verdict)"$'\n'
       unseen+=("$label")
     fi
-  # FLOWKIT_CANARY_SHAPES: test suites that do not test the canary probe fewer shapes
+  # FLOWKIT_CANARY_SHAPES: test suites that do not test the canary probe fewer shapes (99: the whole panel)
   done < <(canary_panel | head -n "${FLOWKIT_CANARY_SHAPES:-99}")
   rm -f "$tmpidx"
 

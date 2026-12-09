@@ -59,13 +59,13 @@ TESTS_DIR="$REPO_DIR/scripts/tests"
 
 _mod_weight() { # seconds a module took in a serial run; groups are balanced on these
   case "$1" in
-    90-*) echo 73 ;; 40-*|70-*) echo 50 ;; 41-*) echo 47 ;; 97-ui-contrast*) echo 30 ;;
-    42-*) echo 20 ;; 99-tool-skips*) echo 15 ;; 95-ui-scan*|98-*|10-*|50-*) echo 11 ;; *) echo 3 ;;
+    90-*) echo 73 ;; 40-*|70-*) echo 50 ;; 41-*) echo 47 ;; 97-ui-contrast.sh) echo 30 ;;
+    42-*) echo 20 ;; 99-tool-skips.sh) echo 15 ;; 95-ui-scan.sh|98-*|10-*|50-*) echo 11 ;; *) echo 3 ;;
   esac
 }
 
 _run_parallel() { # $1 = workers; prints each worker's output in turn, then the summed verdict
-  local jobs="$1" out m w i min sum_ok=0 sum_ko=0 rc=0 v
+  local jobs="$1" out m w i min sum_ok=0 sum_ko=0 rc=0 v ok ko
   local -a load=() group=() pids=()
   out="$(mktemp -d)"
   for ((i = 0; i < jobs; i++)); do load[i]=0; group[i]=""; done
@@ -75,17 +75,19 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
   done < <(for m in "$TESTS_DIR"/[1-9]*.sh; do m="${m##*/}"; echo "$(_mod_weight "$m") $m"; done | sort -k1,1rn -k2)
   for ((i = 0; i < jobs; i++)); do
     [[ -n "${group[i]}" ]] || continue
-    FLOWKIT_TEST_MODULES="${group[i]# }" bash "$0" > "$out/$i.log" 2>&1 < /dev/null &
+    FLOWKIT_TEST_MODULES="${group[i]}" bash "$0" > "$out/$i.log" 2>&1 < /dev/null &
     pids[i]=$!
   done
   for ((i = 0; i < jobs; i++)); do
     [[ -n "${pids[i]:-}" ]] || continue
     wait "${pids[i]}" || rc=1
     echo "── worker $((i + 1)):${group[i]}"
-    grep -v '^test-hooks: ' "$out/$i.log"
-    v="$(grep -E '^test-hooks: [0-9]+ passed, [0-9]+ failed$' "$out/$i.log" | tail -1)"
-    if [[ -z "$v" ]]; then echo "✗ worker $((i + 1)) ended without a verdict"; sum_ko=$((sum_ko + 1)); continue; fi
-    v="${v#test-hooks: }"; sum_ok=$((sum_ok + ${v%% passed*})); v="${v#*passed, }"; sum_ko=$((sum_ko + ${v%% failed}))
+    v="$(tail -n 1 "$out/$i.log")"
+    if [[ ! "$v" =~ ^test-hooks:\ [0-9]+\ passed,\ [0-9]+\ failed$ ]]; then
+      cat "$out/$i.log"; echo "✗ worker $((i + 1)) ended without a verdict"; sum_ko=$((sum_ko + 1)); continue
+    fi
+    sed '$d' "$out/$i.log"
+    read -r _ ok _ ko _ <<< "$v"; sum_ok=$((sum_ok + ok)); sum_ko=$((sum_ko + ko))
   done
   rm -rf "$out"
   echo "──"
@@ -94,9 +96,9 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
 }
 
 if [[ -z "${FLOWKIT_TEST_MODULES:-}" ]]; then
-  _jobs="${FLOWKIT_TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)}"
+  _cpu="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"; (( _cpu > 4 )) && _cpu=4
+  _jobs="${FLOWKIT_TEST_JOBS:-$_cpu}"
   [[ "$_jobs" =~ ^[0-9]+$ && "$_jobs" -ge 1 ]] || _jobs=1
-  (( _jobs > 4 && ${FLOWKIT_TEST_JOBS:-0} == 0 )) && _jobs=4
   if (( _jobs > 1 )); then _run_parallel "$_jobs"; exit $?; fi
 fi
 
