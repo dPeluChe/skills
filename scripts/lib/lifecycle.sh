@@ -339,7 +339,8 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       UPGRADE_PENDING=1 ;;
     *)
       if [[ "$REPIN" != 1 ]]; then
-        echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
+        echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin (not moved: this run only reports)"
+        echo "   a workspace or folder of repos: flowkit upgrade --repin --all <dir> plans them all, --apply moves them"
         UPGRADE_PENDING=1
       elif set_pinned_ref "$root/$cfg" "$latest"; then
         echo "ok $name: hooks repinned $cur -> $latest in $cfg (commit it if the file is tracked)"
@@ -416,8 +417,12 @@ run_upgrade() {
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
     refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1
   elif [[ "$REPIN" == 1 ]]; then
-    echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move"
+    echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move,"
+    echo "   or flowkit upgrade --repin --all <dir> for every wired repo under a folder"
     UPGRADE_PENDING=1
+  else
+    # the pin check is per repo: say so, so a run from a workspace root is not read as "all current"
+    echo "-- hooks pin: not checked (not inside a wired repo); every repo under a folder: flowkit upgrade --repin --all <dir>"
   fi
 
   if [[ "$UPGRADE_PENDING" -gt 0 ]]; then

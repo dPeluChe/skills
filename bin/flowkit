@@ -49,9 +49,9 @@ Usage: flowkit <subcommand>
              inside a wired repo it also refreshes that repo's lefthook remotes cache
              and reports its hooks pin; --repin moves it (docs/GUIDES/HOOKS.md)
              --repin --all [DIR]: plan the pin move for every wired repo under DIR
-             (default .), dry run; --active <days> limits it to recent repos,
-             --tag <hooks-vX.Y.Z> picks the tag, --md prints markdown tables,
-             --apply commits/pushes/opens PRs
+             (default .), dry run: also the audit of pins drifting between repos;
+             --active <days> limits it to recent repos, --tag <hooks-vX.Y.Z> picks
+             the tag, --md prints markdown tables, --apply commits/pushes/opens PRs
   prompt hooks [DIR]  a brief for the agent working in this repo (DIR, default .) to wire the
              hooks, verify and report; in a workspace, for its direct sub-repos and the root's
              lock-root job. Never a whole tree: one agent per project. Re-run it to check. Read-only

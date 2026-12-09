@@ -155,7 +155,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
 
   run_pin "$TMP" --upgrade --repin
-  if grep -q "x --repin: not inside a repo wired" "$TMP/out.log"; then
+  if grep -q "x --repin: not inside a repo wired" "$TMP/out.log" && grep -q "upgrade --repin --all <dir>" "$TMP/out.log"; then
     ok "upgrade --repin outside a wired repo: says so instead of doing nothing"
   else
     nope "upgrade --repin outside a wired repo: no message (see $TMP/out.log)"
