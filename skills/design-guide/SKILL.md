@@ -79,7 +79,8 @@ Use the template in `references/format.md`. Rules that hold in every mode:
 - Overview opens with the direction: Product, Character, World, Signature, and a one-sentence
   concept that would rule out at least one thing the team would do by default.
 - `## Do's and Don'ts` holds two lists: `### Stop using` (patterns this project rejects; ui-review
-  reports them as findings) and `### Preferences` (choices it keeps; ui-review treats them as
+  reports them as findings, and a line with `` `ban:` `` or `` `ban-text:` `` is checked by
+  `flowkit ui-scan` on every run, references/format.md) and `### Preferences` (choices it keeps; ui-review treats them as
   waivers, so a brand gradient a generic rule would flag is written here with its reason).
 - Seed mode adds `<!-- SEED: written before the code; rerun scan once UI exists -->` under the
   title, and every value is a starting point, not a measurement.

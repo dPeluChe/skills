@@ -417,3 +417,26 @@ if [[ "$rc" -eq 1 ]] && grep -q 'UI-01-.*zz.tsx' "$TMP/us19.log" && grep -q 'UI-
    && grep -q 'UI-24-.*zz.tsx' "$TMP/us19.log" && cmp -s "$TMP/us19.log" "$TMP/us20.log"; then
   ok "ui-scan: with batches of 2 files, rule greps and the table scan reach the last batch; output equals one batch"
 else nope "ui-scan: batching changed the output (rc=$rc, see $TMP/us19.log vs $TMP/us20.log)"; fi
+
+# UI-40: `ban:` / `ban-text:` under DESIGN.md ### Stop using become rules; other sections do not
+UD="$TMP/ui-design-ban"; make_repo "$UD"; mkdir -p "$UD/src"
+cat > "$UD/DESIGN.md" <<'MD'
+## Do's and Don'ts
+
+### Stop using
+- Glass panels (`ban: backdrop-(filter|blur)`)
+- The stock CTA: `ban-text: Get started`
+- A prose line with no rule
+
+### Preferences
+- `ban: keptonpurpose`
+MD
+printf '<div className="backdrop-blur-md">x</div>\n<button>Get Started</button>\n<p>keptonpurpose</p>\n' > "$UD/src/A.tsx"
+printf '.card { backdrop-filter: blur(8px); }\n' > "$UD/src/a.css"
+git_t "$UD" add -A; git_t "$UD" commit -qm init
+"$FLOWKIT" ui-scan "$UD" > "$TMP/us22.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && [[ "$(grep -c 'UI-40-' "$TMP/us22.log")" -eq 3 ]] && grep -q 'UI-40-.*A.tsx:2 .*ban-text: Get started' "$TMP/us22.log" \
+   && grep -q 'UI-40-.*a.css:1 ' "$TMP/us22.log" && ! grep -q 'keptonpurpose' "$TMP/us22.log" \
+   && grep -q '2 Stop using rule(s) checked' "$TMP/us22.log"; then
+  ok "ui-scan: DESIGN.md Stop using \`ban:\` (regex) and \`ban-text:\` (literal, any case) lines become UI-40 findings; prose lines and other sections are not rules"
+else nope "ui-scan: DESIGN.md ban rules (rc=$rc, see $TMP/us22.log)"; fi

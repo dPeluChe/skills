@@ -117,7 +117,8 @@ never goes, how much of a screen it may cover.>
 ## Do's and Don'ts
 
 ### Stop using
-- <pattern this project rejects> (why, if not obvious)
+- <pattern this project rejects> (why, if not obvious) `ban: <regex in the source>`
+- <copy this project rejects> `ban-text: <text on screen>`
 - Cards for items people compare by a number or a name (plans, prices, specs): rows or a
   table line the values up (seed default; drop it when the product has no such list)
 
@@ -128,7 +129,12 @@ never goes, how much of a screen it may cover.>
 ## What ui-review reads
 
 - Frontmatter tokens: a raw value in code that matches no token is a finding.
-- `### Stop using`: each line becomes an extra rule for this project.
+- `### Stop using`: each line becomes an extra rule for this project. A line that carries
+  `` `ban: <regex>` `` (grep -E, any case, over the UI source) or `` `ban-text: <text>` ``
+  (literal, any case) is checked by `flowkit ui-scan` as UI-40 on every run, so the next screen
+  that repeats it fails without anyone rereading the guide. When the owner rejects something
+  during a review, write it here both ways: the reason in prose and the rule in backticks.
+  A line without one is still searched by the skill, by hand.
 - `### Preferences`: each line waives the generic rule it contradicts, and the review says so
   ("waived by DESIGN.md: brand gradient on the hero"). A preference with no reason is reported
   as unexplained, never silently applied.
