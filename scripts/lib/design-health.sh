@@ -2,8 +2,9 @@
 # shellcheck disable=SC2154  # globals come from install.sh
 # design-health: does DESIGN.md (google-labs-code/design.md format) still tell the truth?
 # Findings: frontmatter missing, unparseable or without name, duplicate or out-of-order sections,
-# token refs and @-file refs that resolve to nothing. Notes: colors no tracked style or token
-# file contains, missing colors/typography, no Do's and Don'ts, a guide over 300 lines.
+# token refs and @-file refs that resolve to nothing, component text/background pairs under WCAG
+# contrast. Notes: colors no tracked style or token file contains, missing colors/typography,
+# half a text/background pair, no Do's and Don'ts, a guide over 300 lines.
 # Exit 0 clean, 1 findings, 2 not run (no DESIGN.md, no YAML parser, not a repo).
 
 # Frontmatter through a real YAML parser (PyYAML, else Ruby's stdlib Psych). Prints
@@ -50,6 +51,91 @@ w = lambda do |v, p|
   end
 end
 w.call(d, "")
+'
+
+# Component pairs: VAL lines on stdin -> "x<US>msg" (under WCAG) and "n<US>msg" (half a pair, unreadable).
+_DG_CONTRAST_PY='
+import math, re, sys
+vals = dict(l.rstrip("\n").split("\x1f", 1) for l in sys.stdin if "\x1f" in l)
+def res(v, d=0):
+    m = re.fullmatch(r"\{([A-Za-z0-9_.-]+)\}", (v or "").strip())
+    if not m: return (v or "").strip() or None
+    return res(vals.get(m.group(1)), d + 1) if d < 8 else None
+def num(s, scale=1.0):
+    s = s.strip()
+    return float(s[:-1]) / 100 * scale if s.endswith("%") else float(re.sub(r"deg$", "", s))
+def enc(c):
+    c = min(max(c, 0.0), 1.0)
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+def color(v): # channels clamped: an out-of-range rgb() must not reach lum() as a negative power
+    c = parse(v)
+    return c and [min(max(x, 0.0), 1.0) for x in c]
+def parse(v):
+    v = v.strip().lower()
+    m = re.fullmatch(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})", v)
+    if m:
+        h = m.group(1)
+        if len(h) in (3, 4): h = "".join(c * 2 for c in h)
+        p = [int(h[i:i + 2], 16) / 255 for i in range(0, len(h), 2)]
+        return (p + [1.0])[:4]
+    m = re.fullmatch(r"(rgba?|hsla?|oklch|oklab)\((.*)\)", v)
+    if not m: return None
+    f, body = m.groups()
+    parts = re.split(r"[\s,/]+", body.strip())
+    if len(parts) not in (3, 4): return None
+    try:
+        a = num(parts[3]) if len(parts) > 3 else 1.0
+        if f.startswith("rgb"): return [num(x, 255) / 255 for x in parts[:3]] + [a]
+        if f.startswith("hsl"):
+            h, s, l = num(parts[0]) % 360, num(parts[1]), num(parts[2])
+            k = lambda n: (n + h / 30) % 12
+            c = s * min(l, 1 - l)
+            return [l - c * max(-1, min(k(n) - 3, 9 - k(n), 1)) for n in (0, 8, 4)] + [a]
+        L = num(parts[0])
+        if f == "oklch":
+            C, H = num(parts[1], 0.4), num(parts[2])
+            A, B = C * math.cos(math.radians(H)), C * math.sin(math.radians(H))
+        else: A, B = num(parts[1], 0.4), num(parts[2], 0.4)
+        l_ = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3
+        m_ = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3
+        s_ = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3
+        lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+               -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+               -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+        return [enc(c) for c in lin] + [a]
+    except (ValueError, IndexError): return None
+def over(t, b): return [t[i] * t[3] + b[i] * (1 - t[3]) for i in range(3)] + [1.0]
+def lum(c):
+    g = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c[:3]]
+    return 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
+def px(v):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)(px|rem|em)?", (v or "").strip())
+    return float(m.group(1)) * (16 if m.group(2) in ("rem", "em") else 1) if m else 0.0
+comps = sorted({k.split(".")[1] for k in vals if k.startswith("components.") and k.count(".") >= 2})
+for n in comps:
+    if n.endswith("-disabled"): continue
+    p = "components." + n
+    fg_v, bg_v = vals.get(p + ".textColor"), vals.get(p + ".backgroundColor")
+    if not fg_v and not bg_v: continue
+    if not (fg_v and bg_v):
+        has, lacks = ("textColor", "backgroundColor") if fg_v else ("backgroundColor", "textColor")
+        print("n\x1f%s has %s but no %s: contrast not checked" % (p, has, lacks)); continue
+    fg_r, bg_r = res(fg_v), res(bg_v)
+    if fg_r is None or bg_r is None: continue
+    fg, bg = color(fg_r), color(bg_r)
+    if not fg or not bg:
+        print("n\x1f%s: %s on %s is not a color this check reads: contrast not checked" % (p, fg_r, bg_r)); continue
+    bg = over(bg, [1.0, 1.0, 1.0, 1.0])
+    x, y = sorted((lum(over(fg, bg)), lum(bg)), reverse=True)
+    ratio = (x + 0.05) / (y + 0.05)
+    t = (vals.get(p + ".typography") or "").strip()
+    t = t[1:-1] if t.startswith("{") else ""
+    size = px(res(vals.get(p + ".fontSize")) or res(vals.get(t + ".fontSize")))
+    w = str(res(vals.get(p + ".fontWeight")) or res(vals.get(t + ".fontWeight")) or "400").lower()
+    w = 700 if w == "bold" else float(w) if re.fullmatch(r"[\d.]+", w) else 400
+    need = 3.0 if size >= 24 or (size >= 18.66 and w >= 700) else 4.5
+    if ratio < need:
+        print("x\x1f%s: text %s on %s is %.2f:1, under %g:1 (WCAG 1.4.3)" % (p, fg_r, bg_r, ratio, need))
 '
 
 _dg_tokens() { # $1 = DESIGN.md; exit 3 when no parser is available
@@ -148,6 +234,13 @@ run_design_health() {
     while IFS= read -r p; do echo "  x token ref {$p} resolves to nothing"; done <<<"$refs"; findings=1
   fi
 
+  local pairs
+  if command -v python3 >/dev/null 2>&1; then
+    pairs="$(python3 -c "$_DG_CONTRAST_PY" <<<"$vals")"
+  else
+    pairs=$'n\037component contrast not checked: needs python3'
+  fi
+
   local kind a b base
   base="$(dirname "$file")"
   while IFS=$'\037' read -r kind a b; do
@@ -157,7 +250,7 @@ run_design_health() {
       @) if [[ "$b" == /* || "$b" == ../* || "$b" == */../* ]]; then echo "  x $file:$a @$b points outside the DESIGN.md folder"; findings=1
          elif [[ ! -e "$base/$b" ]]; then echo "  x $file:$a @$b does not exist"; findings=1; fi ;;
     esac
-  done < <(_dg_body "$file")
+  done < <(_dg_body "$file"; printf '%s\n' "$pairs")
 
   local colors corpus found
   colors="$(awk -F$'\037' '$1 ~ /^colors\./ && $2 != "" && $2 !~ /^\{/ { v = tolower($2); gsub(/[ \t]/, "", v); print $1 "\037" $2 "\037" v }' <<<"$vals")"

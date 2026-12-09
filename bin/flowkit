@@ -108,7 +108,8 @@ Usage: flowkit <subcommand>
              --branch: fails when the branch changed a path under changelog_paths (preship
              config) with no fragment and no 'Changelog: none' commit line; no key, no check
   design-health [path]  does DESIGN.md still tell the truth: frontmatter, spec section
-             order, token refs, @-file refs; notes for colors no style file has. Exit 0/1/2
+             order, token refs, @-file refs, component text/background contrast (WCAG);
+             notes for colors no style file has. Exit 0/1/2
   ui-scan [--since <report.md>] [path]  layer 1 of the ui-review skill: greps tracked UI
              source for signs of default-generated screens, each with a stable finding id;
              ids in .ui-review/ignore.md are dropped. --since matches a saved review's ids:

@@ -28,7 +28,8 @@ fixed without breaking the others.
 - At most 3 neutral families, one temperature. Never pure grey with R=G=B next to tinted ones.
 - L by role, light: page 0.975, card 0.995, raised 0.945, text 0.22 / 0.44 / 0.52. Dark: page
   0.19, card 0.215, raised 0.255, text 0.94 / 0.72 / 0.645. These steps keep muted text at
-  4.5:1 or better in both modes.
+  4.5:1 or better on those three surfaces only; a surface in between (hover, selected row,
+  zebra) gets its own component pair so `design-health` measures it.
 
 **Accent**: hue from the World (warm 30 to 70, cool 200 to 260, natural 120 to 150). Avoid the
 violet-to-indigo family (H 250 to 310 with high chroma) unless the brand already owns it. It

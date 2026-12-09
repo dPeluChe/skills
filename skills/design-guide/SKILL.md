@@ -97,8 +97,10 @@ Use the template in `references/format.md`. Rules that hold in every mode:
 
 Run `flowkit design-health` when flowkit is installed. Findings (no frontmatter, sections out
 of order or duplicated, token refs or `@` files that resolve to nothing) are fixed before
-reporting. Notes (a color no style file contains, no Do's and Don'ts) are listed in the report,
-not hidden. Exit 2 means it did not run: say so; never report a run that did not happen.
+reporting. A component whose `textColor` on `backgroundColor` is under WCAG contrast is a
+finding too: in seed mode change the pair until it passes before writing; in scan mode keep the
+values the code uses and list the pair with its ratio under "Drift found". Notes (a color no
+style file contains, no Do's and Don'ts) are listed in the report, not hidden. Exit 2 means it did not run: say so; never report a run that did not happen.
 
 Report in this template:
 
