@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: design-proposal-build
+tags: [design-proposal]
+context:
+  scaffold_script: fixture.sh
