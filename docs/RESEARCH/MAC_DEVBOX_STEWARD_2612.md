@@ -2,8 +2,8 @@
 
 > Estado: **material de campo, sin implementar**. Sale de cuatro semanas (4 nov a 1 dic 2026)
 > cuidando el disco, el arranque y el sistema de una Mac Apple Silicon de 1 TB donde corren
-> varios agentes de código en paralelo. La sección final propone una skill; la decisión queda
-> para quien mantenga este repo.
+> varios agentes de código en paralelo. La sección 8 propone una skill; la decisión queda
+> para quien mantenga este repo. La sección 9 compara una herramienta externa del mismo problema.
 
 El problema no es "limpiar la Mac" una vez. Es que con varios agentes trabajando a la vez el
 disco crece decenas de GB por semana sin que nadie lo note, cada agente cree que su basura es
@@ -327,3 +327,40 @@ decisión abierta:
 
 La skill debe leer los límites del dueño desde su config (qué no tocar, qué login items son
 obligatorios, qué contenedores conservar), no traerlos escritos.
+
+## 9. Referencia externa: SpaceGuard (revisado 9 dic 2026)
+
+[wjayesh/spaceguard](https://github.com/wjayesh/spaceguard), MIT, en Go, solo macOS (APFS). Al
+revisarlo tenía 5 días y 2 estrellas. Resuelve el mismo problema que esta propuesta: un CLI
+determinista que la skill invoca (`spaceguard scan --summary`). Es referencia, no dependencia.
+
+**Coincide con lo de arriba:** escaneo antes de borrar (regla 1); medir con `statfs` antes y
+después, no sumando `du` (sección 2); separar lo redundante, lo regenerable y lo que es dato del
+usuario. Detecta `target/` de Rust, `node_modules` en worktrees, `DerivedData`, stores de Docker
+y OrbStack, snapshots locales de APFS y worktrees ya mergeados. Este último se cruza con
+`flowkit janitor`, que audita ramas y worktrees de un repo, no el disco.
+
+**Ideas que vale tomar para `devbox-steward`:**
+
+- **Operaciones sin pérdida**, candidatas al bloque que se puede aprobar de una vez:
+  - dedupe con `clonefile(2)` de APFS: no borra nada;
+  - compresión transparente de APFS para `.jsonl` y logs fríos: las rutas no cambian, y aplica
+    a los transcripts de `~/.claude/projects`;
+  - *freeze-dry*: quita solo los entornos regenerables de un worktree inactivo;
+  - *compost*: empaqueta una carpeta fría en `.tar.zst`, la verifica antes de quitar el original
+    y nunca borra sola.
+- **Memoria de lo desconocido** (*dark matter*): `classify <ruta> "<nota>"` guarda qué es una
+  carpeta grande sin regla e `ignore <ruta>` la saca para siempre, así el reporte semanal no
+  pregunta lo mismo. Encaja con el modo watch.
+- **Acta de nacimiento**: en cada carpeta nueva de más de 50 MB escribe con atributos extendidos
+  (xattr) el repo, la rama y la fecha que la originaron. No registra el agente, pero acerca la
+  pregunta de la sección 1 ("quién") al origen.
+- **Registro por corrida**: la limpieza nocturna deja un JSON por corrida en `runs.jsonl`.
+- **Basura de git**: borra `tmp_pack_*` y `tmp_obj_*` de packs abortados y audita packs grandes.
+
+**Lo que no se toma:** `spaceguard init --apply` escribe un bloque propio en `~/.claude/CLAUDE.md`
+y `~/.codex/AGENTS.md`; esta propuesta no escribe en la config global. Instala daemons de
+`launchd` (seguimiento de picos cada 5 minutos y limpieza nocturna) y compila una app de barra de
+menú con clang: demasiada superficie para un repo tan nuevo. Su guía pide al agente bajar el
+binario con `curl | tar`. Para probarlo basta `spaceguard scan --summary`, sin `init`, sin
+daemons y sin `--apply`.
