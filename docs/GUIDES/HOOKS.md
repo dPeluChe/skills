@@ -204,9 +204,8 @@ Rolling back is the same move in reverse: set `ref:` to the previous tag by hand
 
 #### Moving many repos at once
 
-The dry run is also the audit of a workspace: it shows which repos drifted to another pin or
-still follow `main`. Plain `flowkit upgrade` checks only the repo you stand in, and says so
-when you run it from a folder that is not a wired repo.
+The dry run doubles as the drift audit of a workspace; plain `flowkit upgrade` checks only the
+repo you stand in.
 
 ```bash
 flowkit upgrade --repin --all ~/code              # dry run: the plan, nothing changes

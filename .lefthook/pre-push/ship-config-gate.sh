@@ -10,7 +10,7 @@ set -u
 # hooks config is read by lefthook and gitleaks, never by lint or the build
 only_md=1
 for f in "$@"; do
-  case "${f##*/}" in *.md|lefthook.yml|lefthook.yaml|.lefthook.yml|.lefthook.yaml|lefthook-local.yml|lefthook-local.yaml|.gitleaks-baseline.json|.gitleaks.toml) ;;
+  case "$f" in *.md|lefthook.yml|lefthook-local.yml|.gitleaks-baseline.json) ;;
     *) only_md=0; break ;; esac
 done
 if [ "$only_md" -eq 1 ]; then

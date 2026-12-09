@@ -339,7 +339,7 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       UPGRADE_PENDING=1 ;;
     *)
       if [[ "$REPIN" != 1 ]]; then
-        echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin (not moved: this run only reports)"
+        echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
         echo "   a workspace or folder of repos: flowkit upgrade --repin --all <dir> plans them all, --apply moves them"
         UPGRADE_PENDING=1
       elif set_pinned_ref "$root/$cfg" "$latest"; then
