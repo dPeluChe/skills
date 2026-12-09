@@ -36,7 +36,7 @@ print(ti.get("file_path") or ti.get("notebook_path") or "")
 base="$(basename "${FILE_PATH:-x}")"
 case "$base" in
   .env | .env.*)
-    if ! printf '%s\n' "$base" | grep -Eiq "^$FK_ENV_TEMPLATE_RE"; then
+    if ! grep -Eiq "^$FK_ENV_TEMPLATE_RE" <<<"$base"; then
       echo "[secret-guard] blocked: writing to $FILE_PATH -- agents never write .env files; put placeholders in .env.example and let a human fill the real one" >&2
       exit 2
     fi
