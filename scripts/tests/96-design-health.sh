@@ -6,14 +6,14 @@ DH="$TMP/design-health"
 make_repo "$DH"
 dc() { git -C "$DH" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null "$@"; }
 mkdir -p "$DH/src/styles" "$DH/components"
-printf ':root { --ink: #1C1B1A; --accent: oklch(62%% 0.14 45); }\n' > "$DH/src/styles/tokens.css"
+printf ':root { --ink: #1C1B1A; --accent: oklch(70%% 0.14 45); }\n' > "$DH/src/styles/tokens.css"
 printf '<button>x</button>\n' > "$DH/components/button.html"
 cat > "$DH/DESIGN.md" <<'MD'
 ---
 name: Shelf
 colors:
   ink: "#1c1b1a"   # body text
-  accent: "oklch(62% 0.14 45)"
+  accent: "oklch(70% 0.14 45)"
 typography:
   body:
     fontFamily: "Source Serif 4, serif"
@@ -23,6 +23,7 @@ rounded:
 components:
   button-primary:
     backgroundColor: "{colors.accent}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     typography: "{typography.body}"
 ---
@@ -115,6 +116,30 @@ if [[ "$rc" -eq 1 ]] && grep -q 'x frontmatter does not parse' "$TMP/dh6.log"; t
   ok "design-health: frontmatter that is not valid YAML is a finding"
 else
   nope "design-health: bad YAML not reported (rc=$rc, see $TMP/dh6.log)"
+fi
+
+# component pairs: WCAG 1.4.3 from the frontmatter, any CSS color form, large text at 3:1
+dh_pair() { # $1 = components YAML (2-space indented); prints rc, output in $TMP/dhc.log
+  printf -- '---\nname: Shelf\ncolors:\n  paper: "#fff"\n  ok: "oklch(0.52 0.02 250)"\n  soft: "oklch(0.945 0.01 250)"\ntypography:\n  body: { fontSize: 16px }\n  hero: { fontSize: 32px }\n  lead: { fontSize: 19px, fontWeight: 700 }\ncomponents:\n%s\n---\n\n## Do'"'"'s and Don'"'"'ts\n- x\n' "$1" > "$DH/DESIGN.md"
+  "$FLOWKIT" design-health "$DH" > "$TMP/dhc.log" 2>&1; echo "$?"
+}
+r_fail="$(dh_pair '  label: { backgroundColor: "{colors.paper}", textColor: "#999" }')"; l_fail="$(cat "$TMP/dhc.log")"
+r_pass="$(dh_pair '  label: { backgroundColor: "{colors.paper}", textColor: "#595959" }')"; l_pass="$(cat "$TMP/dhc.log")"
+r_mix="$(dh_pair '  muted: { backgroundColor: "{colors.soft}", textColor: "{colors.ok}" }
+  scrim: { backgroundColor: "#ffffff", textColor: "rgb(0 0 0 / 0.5)" }
+  hero: { backgroundColor: "#fff", textColor: "#888", typography: "{typography.hero}" }
+  lead: { backgroundColor: "#fff", textColor: "#888", typography: "{typography.lead}" }
+  small: { backgroundColor: "#fff", textColor: "#888", typography: "{typography.body}" }
+  button-disabled: { backgroundColor: "#fff", textColor: "#ddd" }
+  tag: { backgroundColor: "#fff" }')"; l_mix="$(cat "$TMP/dhc.log")"
+if [[ "$r_fail" == 1 && "$l_fail" == *"components.label: text #999 on #fff is 2.85:1, under 4.5:1"* && "$r_pass" == 0 \
+   && "$r_mix" == 1 && "$l_mix" == *"components.scrim: text rgb(0 0 0 / 0.5) on #ffffff is 3.98:1"* \
+   && "$l_mix" == *"components.small: text #888 on #fff is 3.54:1, under 4.5:1"* \
+   && "$l_mix" == *"components.tag has backgroundColor but no textColor"* \
+   && "$l_mix" != *components.muted* && "$l_mix" != *components.hero:* && "$l_mix" != *components.lead:* && "$l_mix" != *disabled* ]]; then
+  ok "design-health: component contrast (#999 on #fff fails, #595959 passes; oklch, alpha, large and bold-large text at 3:1, -disabled skipped, half a pair is a note)"
+else
+  nope "design-health: component contrast wrong (fail rc=$r_fail, pass rc=$r_pass, mix rc=$r_mix): $l_fail | $l_pass | $l_mix"
 fi
 
 rm -f "$DH/DESIGN.md"
