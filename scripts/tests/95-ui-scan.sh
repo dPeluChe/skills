@@ -249,7 +249,7 @@ printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-a
 git_t "$US" add -A; git_t "$US" commit -qm init
 "$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
 if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
-   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'Carousel.tsx|Layout.tsx|Shell.tsx|Select.tsx' "$TMP/us8.log"; then
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'UI-3[01]-.*(Carousel|Layout|Shell|Select).tsx' "$TMP/us8.log"; then
   ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas (flex-1 or calc height) and listbox are clean"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
 
@@ -440,3 +440,26 @@ if [[ "$rc" -eq 1 ]] && [[ "$(grep -c 'UI-40-' "$TMP/us22.log")" -eq 3 ]] && gre
    && grep -q '2 Stop using rule(s) checked' "$TMP/us22.log"; then
   ok "ui-scan: DESIGN.md Stop using \`ban:\` (regex) and \`ban-text:\` (literal, any case) lines become UI-40 findings; prose lines and other sections are not rules"
 else nope "ui-scan: DESIGN.md ban rules (rc=$rc, see $TMP/us22.log)"; fi
+
+# motion and viewport rules: ease-in (not ease-in-out), scale(0) (not 0.95), 100vh (not dvh)
+UM="$TMP/ui-motion"; make_repo "$UM"; mkdir -p "$UM/src"
+cat > "$UM/src/M.tsx" <<'TSX'
+<div className="transition-opacity ease-in duration-150">a</div>
+<div className="transition-transform ease-in-out">b</div>
+<motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} />
+<motion.div initial={{ scale: 0.95, opacity: 0 }} />
+<div className="scale-0 data-[open]:scale-100">c</div>
+<div className="scale-95">d</div>
+<main className="min-h-screen">e</main>
+<main className="h-screen h-dvh">f</main>
+<main className="min-h-svh">g</main>
+TSX
+printf '.p { transition: opacity 120ms ease-in; transform: scale(0); height: 100vh; }\n.q { transition: transform 200ms ease-in-out; }\n' > "$UM/src/m.css"
+git_t "$UM" add -A; git_t "$UM" commit -qm init
+"$FLOWKIT" ui-scan "$UM" > "$TMP/us23.log" 2>&1
+if grep -q 'UI-35-.*M.tsx:1 ' "$TMP/us23.log" && grep -q 'UI-35-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-35-' "$TMP/us23.log")" -eq 2 ]] \
+   && grep -q 'UI-36-.*M.tsx:3 ' "$TMP/us23.log" && grep -q 'UI-36-.*M.tsx:5 ' "$TMP/us23.log" && grep -q 'UI-36-.*m.css:1 ' "$TMP/us23.log" \
+   && [[ "$(grep -c 'UI-36-' "$TMP/us23.log")" -eq 3 ]] \
+   && grep -q 'UI-37-.*M.tsx:7 ' "$TMP/us23.log" && grep -q 'UI-37-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-37-' "$TMP/us23.log")" -eq 2 ]]; then
+  ok "ui-scan: ease-in (UI-35), scale(0) entrances (UI-36) and 100vh/h-screen (UI-37) found; ease-in-out, scale 0.95, scale-95 and dvh/svh lines are clean"
+else nope "ui-scan: motion/viewport rules (see $TMP/us23.log)"; fi

@@ -118,6 +118,7 @@ never goes, how much of a screen it may cover.>
 
 ### Stop using
 - <pattern this project rejects> (why, if not obvious) `ban: <regex in the source>`
+  <!-- YYYY-MM-DD: "the owner's words when they rejected it" -->
 - <copy this project rejects> `ban-text: <text on screen>`
 - Cards for items people compare by a number or a name (plans, prices, specs): rows or a
   table line the values up (seed default; drop it when the product has no such list)
@@ -134,7 +135,8 @@ never goes, how much of a screen it may cover.>
   (literal, any case) is checked by `flowkit ui-scan` as UI-40 on every run, so the next screen
   that repeats it fails without anyone rereading the guide. When the owner rejects something
   during a review, write it here both ways: the reason in prose and the rule in backticks.
-  A line without one is still searched by the skill, by hand.
+  A line without one is still searched by the skill, by hand. A line added from a review or
+  a learn session carries the provenance comment shown above.
 - `### Preferences`: each line waives the generic rule it contradicts, and the review says so
   ("waived by DESIGN.md: brand gradient on the hero"). A preference with no reason is reported
   as unexplained, never silently applied.

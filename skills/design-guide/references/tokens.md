@@ -83,10 +83,23 @@ with blur over 28px or opacity over 0.16. Shadows only on what truly floats.
 ## Motion
 
 Name tokens by purpose and keep durations by size of change: press, hover, color 100 to
-150ms; tooltip 125ms; dropdown 150 to 250ms; modal, drawer, toast 200 to 300ms; page or shared
-element 300 to 400ms; a rare moment up to 500ms. Exits 20 to 30% shorter than entries. Enter
-with ease-out, exit with ease-in, stay with ease-in-out. Animate transform and opacity, never
-width, height, top, left or margin. Honor `prefers-reduced-motion`.
+160ms; tooltip 125 to 200ms; dropdown 150 to 250ms; modal and drawer 200 to 500ms; toast about
+400ms; page or shared element 300 to 400ms. Anything else stays under 300ms. Exits 20 to 30%
+shorter than entries.
+
+- Easing: enter and exit with ease-out, move on screen with ease-in-out, hover and color with
+  `ease`, constant motion linear. Never ease-in: it starts slow, right when the user is
+  watching. Seed curves: `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`,
+  `--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)`, `--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1)`.
+- Scale from 0.9 to 0.97 with opacity 0, never from `scale(0)`; a press scales to about 0.97.
+  Popovers grow from their trigger (`transform-origin`), modals from the center.
+- Nothing triggered from the keyboard animates (shortcuts, command palette, focus, arrows),
+  nor what people see a hundred times a day (tabs, rows, internal routes), nor data unless a
+  value really changed by the user's action.
+- Fast, repeatable UI uses transitions, which can be redirected mid-way; keyframes restart
+  from zero when interrupted. No state waits for an animation to end.
+- Animate transform and opacity, never width, height, top, left or margin. Honor
+  `prefers-reduced-motion`: keep opacity and color, drop the movement.
 
 ## Checks before writing
 

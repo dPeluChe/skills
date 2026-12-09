@@ -52,6 +52,13 @@
 | States hold the chrome | in each state the title, toolbar, tabs and nav sit where they sit in the filled one (compare their `getBoundingClientRect()` top and left, 2px of slack) | friction |
 | Skeleton matches | the loading skeleton's height is within 10% of the loaded content's at the same width, so nothing jumps when data arrives | friction |
 | Reduced motion | with `prefers-reduced-motion: reduce`, nothing slides or scales | friction |
+| Interrupt | toggle a dropdown, popover or drawer five times in a second, and press Esc mid-open: it ends in the last state asked for, focus on the trigger, no click falls through | friction |
+| Motion timing | after opening a dropdown or popover, `document.getAnimations()` and the computed `transitionDuration` / `transitionTimingFunction` of what moved: within the design-guide tokens.md duration for its kind, no `ease-in` (confirms UI-35) | polish |
+| Popover origin | a popover or menu grows from its trigger (`transform-origin` on the trigger's side); a modal from the center | polish |
+| Keyboard does not animate | opening the command palette or a menu by shortcut, moving focus or rows with the arrows: no transition plays | friction |
+| Extreme content | a 60-character name, a 7-digit count, a one-letter name and an empty list in the same view at 390: nothing overflows, overlaps or cuts without an ellipsis | friction |
+| Input zoom | every `input`, `select` and `textarea` computes `font-size` of at least 16px at 390, or iOS zooms the page on focus | friction |
+| Layout shift | `new PerformanceObserver((l) => l.getEntries().forEach((e) => e.hadRecentInput \|\| (cls += e.value))).observe({ type: 'layout-shift', buffered: true })` during load and one interaction: CLS under 0.1 | friction over 0.1, broken over 0.25 |
 
 Text over a gradient or an image: the worst point behind the text, never the average (the
 snippet does it for gradients; images go by screenshot).

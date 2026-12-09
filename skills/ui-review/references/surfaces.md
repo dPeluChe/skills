@@ -58,7 +58,8 @@ page has:
 - Transitions between states of the same thing (a pricing toggle, a tab) instead of a cut.
 
 Always transform and opacity only (UI-13), `prefers-reduced-motion` respected (UI-20), no idle
-loops (UI-14), and never the same fade-up on every section: that is its own tell.
+loops (UI-14), and never the same fade-up on every section: that is its own tell. A stagger
+steps 30 to 80ms, uneven, and never blocks a click while it plays.
 
 ## App: what a dashboard or internal flow needs instead
 

@@ -57,12 +57,16 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
+| UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | polish | design-guide tokens.md Motion |
+| UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | polish | design-guide tokens.md Motion |
+| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
 | UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
 
 See `rendered.md`: contrast, focus, overflow, tap targets, line length, type steps, nested
-cards, centered body text, identical card grids, controls nested in controls, sticky that never sticks.
+cards, centered body text, identical card grids, controls nested in controls, sticky that never sticks,
+interrupted animations, motion timing, extreme content, input zoom and layout shift.
 
 ## Judgment
 
@@ -74,7 +78,9 @@ Each needs a location and a reason in the finding.
   big number, gradient headline and pill badge?
 - **One memorable move.** Boldness spent in one place, everything else quiet. Seven card
   treatments on one page is the opposite.
-- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page?
+- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page? Plurals
+  agree ("1 member", not "1 members"; `Intl.PluralRules`), and a date older than a week is
+  absolute, not "340 days ago".
 - **Structural devices.** Numbers only on a real sequence, eyebrows only when they say
   something, dividers where space would do.
 - **Three-up feature grid** of icon tile, heading and two lines, repeated; stat strips; FAQ
@@ -143,7 +149,11 @@ Each needs a location and a reason in the finding.
   whether the page can be found and quoted is the seo-review skill. An app needs neither.
 - **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
-  An icon next to a label adds meaning or goes; one icon set, no emoji.
+  An icon next to a label adds meaning or goes; one icon set, no emoji. Filled and outline
+  icons do not mix at the same level, and the stroke width is the same everywhere.
+- **Motion by frequency.** The rule is in design-guide tokens.md (Motion); what people see a
+  few times a day barely moves (color or opacity, 150ms or less). Leads to read: `onAnimationEnd`,
+  `onTransitionEnd`, `AnimatePresence mode="wait"` or an `isAnimating` guard driving state.
 - **Swap test.** Put a competitor's name on it. If it still fits, the screen is template.
 
 ## Not signs on their own
