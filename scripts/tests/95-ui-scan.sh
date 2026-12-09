@@ -478,3 +478,11 @@ git_t "$UM" commit -qam guard
 if grep -q 'UI-20-.*hero.css' "$TMP/us-motion.log" && ! grep -q 'UI-20' "$TMP/us-motion2.log"; then
   ok "ui-scan: @keyframes without a reduced-motion guard is a UI-20 candidate; a prefers-reduced-motion block clears it"
 else nope "ui-scan: UI-20 keyframes (see $TMP/us-motion.log, $TMP/us-motion2.log)"; fi
+UG="$TMP/ui-gsap"; make_repo "$UG"; mkdir -p "$UG/src"
+printf '{ "dependencies": { "gsap": "3.12.5" } }\n' > "$UG/package.json"
+printf 'export const H = () => <h1>Hi</h1>;\n' > "$UG/src/Hero.tsx"
+git_t "$UG" add -A; git_t "$UG" commit -qm init
+"$FLOWKIT" ui-scan "$UG" > "$TMP/us-gsap.log" 2>&1
+if grep -q 'UI-20-.*package.json' "$TMP/us-gsap.log"; then
+  ok "ui-scan: GSAP with no reduced-motion guard is a UI-20 candidate"
+else nope "ui-scan: UI-20 gsap (see $TMP/us-gsap.log)"; fi

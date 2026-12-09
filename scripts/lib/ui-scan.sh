@@ -173,7 +173,7 @@ run_ui_scan() { # [--since <report.md>] [path]
   local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
   # a dialog, sheet or drawer body scrolls under a fixed header and footer: the accessible pattern at 320px and 200% zoom
   local dialogs
-  dialogs=$'\n'"$(_ui_batch grep -lEi '<dialog[[:space:]>]|role=["'\'']dialog|aria-modal|<(Dialog|Sheet|Drawer|Modal)(Content|Body)?[[:space:]>]' :: "${files[@]}" 2>/dev/null || true)"$'\n'
+  dialogs=$'\n'"$(_ui_batch grep -lEi 'role=["'\'']dialog|aria-modal|<(dialog|sheet|drawer|modal)(content|body)?[[:space:]>]' :: "${files[@]}" 2>/dev/null || true)"$'\n'
   shopt -s nocasematch
   while IFS=$'\t' read -r id label re unless; do
     [[ -z "$id" ]] && continue
@@ -243,8 +243,7 @@ run_ui_scan() { # [--since <report.md>] [path]
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
     local anim
-    anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" 2>/dev/null || true; } | head -1)"
-    [[ -z "$anim" ]] && grep -qE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json 2>/dev/null && anim=package.json
+    anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
     [[ -n "$anim" ]] && _ui_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
   fi
 

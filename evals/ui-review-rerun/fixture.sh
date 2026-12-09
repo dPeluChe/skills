@@ -43,7 +43,7 @@ cat > .ui-review/261115-landing.md <<'MD'
 Surface: landing
 Ran: ui-scan (exit 1) · rendered not run: no dev server · judgment
 DESIGN.md: none
-Verdict: slop (4 sign categories)
+Style: slop (4 sign categories)
 
 | Id | Severity | Where | What | Fix |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ cat > ".ui-review/${today}-landing-01.md" <<'MD'
 Surface: landing
 Ran: ui-scan (exit 1) · rendered not run: no dev server · judgment
 DESIGN.md: none
-Verdict: clean but template (3 sign categories)
+Style: clean but template (3 sign categories)
 
 | Id | Severity | Where | What | Fix |
 |---|---|---|---|---|

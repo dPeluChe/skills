@@ -109,12 +109,11 @@ Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 No cap on findings and no grouping that hides one: every row is one defect in one place. Sort by
-severity, then by how much of the screen it touches. Defects and Style are separate axes: a
-screen with 0 sign categories and a broken row reads `Defects: broken 1` and `Style: clean`,
-and any broken row makes the Status `DONE_WITH_CONCERNS`. Style counts sign categories, not
-raw hits: 0 to 1 is clean, 2 to 3 is clean but template, 4 or more is slop. These cuts are
-working thresholds, not measured ones; a project may set its own in DESIGN.md. A failed swap
-test turns clean into clean but template; nothing else changes the bucket.
+severity, then by how much of the screen it touches. Defects and Style are separate axes: Style
+never speaks for defects, and any broken row makes the Status `DONE_WITH_CONCERNS`. Style
+counts sign categories, not raw hits: 0 to 1 is clean, 2 to 3 is clean but template, 4 or more
+is slop (working thresholds, not measured ones). A failed swap test turns clean into clean but
+template; nothing else changes the bucket.
 
 Save the report as `.ui-review/<YYMMDD>-<target-slug>-<NN>.md`, `NN` the next free two-digit
 number for that day and target (`01`, `02`): a second review the same day never overwrites the

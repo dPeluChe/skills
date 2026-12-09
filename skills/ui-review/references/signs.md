@@ -44,7 +44,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-19 | More than 4 distinct radii in the project | polish | 1 to 3 radii by role |
 | UI-20 | Animation with no reduced-motion guard: a motion library without its config, or `@keyframes`, GSAP or Lottie with no `prefers-reduced-motion` anywhere (a candidate; confirm in the browser) | friction | `<MotionConfig reducedMotion="user">`; a `prefers-reduced-motion: reduce` block or `motion-safe:` that swaps slides and scales for a fade |
 | UI-21 | Native `title` tooltip on an element | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
-| UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | polish | keep both and mark the icon `aria-hidden="true"`; an icon with a visible label is easier to recognize than either alone. The real defect is an icon-only button with no name (`a11y.md`) |
+| UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
 | UI-23 | Table rows without zebra striping | polish | alternate row backgrounds (`even:bg-*`), in the kit's table |
 | UI-24 | Table or list with no empty state | friction | a state that names what is empty, why, and one action |
 | UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
@@ -52,7 +52,7 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
-| UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | friction | wrap into rows or a grid; a carousel keeps a visible cue that more is there (arrows, dots, a cut-off next item); a wide data table keeps its scroll wrapper with `tabindex="0"`, `role="region"` and an `aria-label`. See **Scrolling** below |
+| UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | friction | wrap into rows or a grid; carousels and wide data tables: see **Scrolling** below |
 | UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` (dialog, sheet and drawer bodies excepted) | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
@@ -110,12 +110,12 @@ Each needs a location and a reason in the finding.
   takes from the user.
 - **Scrolling.** The page is the main thing that scrolls. Content that does not fit wraps; a
   gallery is a carousel that still shows more is there (arrows, dots, a cut-off next item). A
-  wide data table keeps two-way scroll (WCAG 1.4.10 allows it for tables) inside a wrapper
+  wide data table keeps two-way scroll inside a wrapper
   with `tabindex="0"`, `role="region"` and an `aria-label`, so a keyboard can scroll it; stacking
   rows as cards on a phone only works when each cell keeps its header. No second vertical
   scroller inside the page: a sidebar that runs long collapses its groups or sticks and fits,
-  a panel grows with its content. A dialog, sheet or drawer is the exception: its body scrolls
-  under a fixed header and footer, because at 320px or 200% zoom any dialog overflows. Other
+  a panel grows with its content. A dialog, sheet or drawer body scrolls under a fixed header
+  and footer, since any dialog overflows at 320px or 200% zoom. Other
   exceptions get a waiver: a chat transcript, a log or code viewer, a select's option list.
 - **Typography.** On a landing, the font is the first thing that says whose page it is, and
   the defaults (UI-32) say nobody's. Choose from Google Fonts by what the brand is: its trade,
