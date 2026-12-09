@@ -131,13 +131,16 @@ r_mix="$(dh_pair '  muted: { backgroundColor: "{colors.soft}", textColor: "{colo
   lead: { backgroundColor: "#fff", textColor: "#888", typography: "{typography.lead}" }
   small: { backgroundColor: "#fff", textColor: "#888", typography: "{typography.body}" }
   button-disabled: { backgroundColor: "#fff", textColor: "#ddd" }
-  tag: { backgroundColor: "#fff" }')"; l_mix="$(cat "$TMP/dhc.log")"
+  tag: { backgroundColor: "#fff" }
+  odd: { backgroundColor: "#fff", textColor: "rgb(1, 2)" }
+  hot: { backgroundColor: "#fff", textColor: "rgb(-10 300 0)" }')"; l_mix="$(cat "$TMP/dhc.log")"
 if [[ "$r_fail" == 1 && "$l_fail" == *"components.label: text #999 on #fff is 2.85:1, under 4.5:1"* && "$r_pass" == 0 \
    && "$r_mix" == 1 && "$l_mix" == *"components.scrim: text rgb(0 0 0 / 0.5) on #ffffff is 3.98:1"* \
    && "$l_mix" == *"components.small: text #888 on #fff is 3.54:1, under 4.5:1"* \
    && "$l_mix" == *"components.tag has backgroundColor but no textColor"* \
+   && "$l_mix" == *"components.odd: rgb(1, 2) on #fff is not a color this check reads"* && "$l_mix" == *"components.hot:"* \
    && "$l_mix" != *components.muted* && "$l_mix" != *components.hero:* && "$l_mix" != *components.lead:* && "$l_mix" != *disabled* ]]; then
-  ok "design-health: component contrast (#999 on #fff fails, #595959 passes; oklch, alpha, large and bold-large text at 3:1, -disabled skipped, half a pair is a note)"
+  ok "design-health: component contrast (#999 on #fff fails, #595959 passes; oklch, alpha, large and bold-large text at 3:1, -disabled skipped, half a pair and a malformed color are notes, out-of-range channels clamp)"
 else
   nope "design-health: component contrast wrong (fail rc=$r_fail, pass rc=$r_pass, mix rc=$r_mix): $l_fail | $l_pass | $l_mix"
 fi

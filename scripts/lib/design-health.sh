@@ -67,7 +67,10 @@ def num(s, scale=1.0):
 def enc(c):
     c = min(max(c, 0.0), 1.0)
     return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
-def color(v):
+def color(v): # channels clamped: an out-of-range rgb() must not reach lum() as a negative power
+    c = parse(v)
+    return c and [min(max(x, 0.0), 1.0) for x in c]
+def parse(v):
     v = v.strip().lower()
     m = re.fullmatch(r"#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})", v)
     if m:
@@ -79,6 +82,7 @@ def color(v):
     if not m: return None
     f, body = m.groups()
     parts = re.split(r"[\s,/]+", body.strip())
+    if len(parts) not in (3, 4): return None
     try:
         a = num(parts[3]) if len(parts) > 3 else 1.0
         if f.startswith("rgb"): return [num(x, 255) / 255 for x in parts[:3]] + [a]
@@ -105,7 +109,7 @@ def lum(c):
     g = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c[:3]]
     return 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]
 def px(v):
-    m = re.fullmatch(r"([\d.]+)(px|rem|em)?", (v or "").strip())
+    m = re.fullmatch(r"(\d+(?:\.\d+)?|\.\d+)(px|rem|em)?", (v or "").strip())
     return float(m.group(1)) * (16 if m.group(2) in ("rem", "em") else 1) if m else 0.0
 comps = sorted({k.split(".")[1] for k in vals if k.startswith("components.") and k.count(".") >= 2})
 for n in comps:
