@@ -11,6 +11,10 @@ skills_clone_state() { # $1 = clone; local refs only -> SK_BEHIND, SK_LOCAL_VER,
   [[ "$SK_BEHIND" == 0 ]] && return 0
   SK_LOCAL_VER="$(< "$1/VERSION")" 2>/dev/null || true
   SK_REMOTE_VER="$(git -C "$1" show origin/main:VERSION 2>/dev/null || true)"
+  # the line reaches the agent's context: a VERSION that is not a bare version is never echoed
+  local re='^[0-9]+(\.[0-9]+){1,2}$'
+  [[ "$SK_LOCAL_VER" =~ $re ]] || SK_LOCAL_VER=""
+  [[ "$SK_REMOTE_VER" =~ $re ]] || SK_REMOTE_VER=""
 }
 
 skills_behind_msg() { # after skills_clone_state with SK_BEHIND > 0
