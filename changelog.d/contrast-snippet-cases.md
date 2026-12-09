@@ -1,0 +1,1 @@
+ui-review's contrast snippet measures gradient text, placeholders and `::before`/`::after` text, uses the page's dark canvas under `color-scheme: dark` instead of white (a false pass before), skips screen-reader-only text and reports disabled controls as `inactive` instead of failing them.
