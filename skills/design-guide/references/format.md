@@ -136,8 +136,7 @@ never goes, how much of a screen it may cover.>
   that repeats it fails without anyone rereading the guide. When the owner rejects something
   during a review, write it here both ways: the reason in prose and the rule in backticks.
   A line without one is still searched by the skill, by hand. A line added from a review or
-  a learn session carries its provenance on the next line, `<!-- YYYY-MM-DD: "quote" -->`, so
-  a later reader can tell a decision from a guess.
+  a learn session carries the provenance comment shown above.
 - `### Preferences`: each line waives the generic rule it contradicts, and the review says so
   ("waived by DESIGN.md: brand gradient on the hero"). A preference with no reason is reported
   as unexplained, never silently applied.
