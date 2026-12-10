@@ -28,7 +28,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
   }
 
-  # browv2-style CSPRNG token: 40 hex chars, shape invisible to the default +
+  # App-minted CSPRNG token: 40 hex chars, shape invisible to the default +
   # central rules (entropy below the generic threshold) -- assembled at runtime
   # so this source file never carries a secret-shaped literal
   GS_TOK="$(printf '4f9d8c2b1e%.0s' {1..4})"

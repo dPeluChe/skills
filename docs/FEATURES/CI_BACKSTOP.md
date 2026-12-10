@@ -35,9 +35,9 @@ CI consume is the only structure that cannot diverge.
 
 ## Why it matters most for team repos
 
-Local hooks protect only whoever installed them. In henri/skysset the
+Local hooks protect only whoever installed them. In a team repo the
 contributors who never ran `flowkit hooks` are unprotected client-side; CI is
-the only gate that applies to everyone who pushes. Priority when Antonio wires
+the only gate that applies to everyone who pushes. Priority when the owner wires
 those repos with `--team`.
 
 ## Nuance from the same field report: scope which gates by cost AND value

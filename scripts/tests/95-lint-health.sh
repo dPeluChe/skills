@@ -3,8 +3,8 @@
 # ── lint-health: alert on false-green lint gates in JS/TS/React repos ──
 # Doctrine mirror of gitleaks:allow: a scoped REASONED eslint-disable is fine; a
 # BLANKET or config-wide OFF rule is a false green. The check ALERTS (exit 0),
-# never auto-fixes, never blocks. Field cases baked in: tennispro (no-explicit-any
-# off in flat config) + ligamx (blanket /* eslint-disable */ vs one good scoped one).
+# never auto-fixes, never blocks. Field cases baked in: no-explicit-any
+# off in a flat config, and a blanket /* eslint-disable */ vs one good scoped one.
 # All code-with-disable fixtures are assembled AT RUNTIME (source stays clean).
 
 # The doctrine + the --measure use must be documented, and reachable from the README.
@@ -34,7 +34,7 @@ else
   nope "flowkit help: lint-health not listed"
 fi
 
-# ── (1) blanket /* eslint-disable */ -> flagged, ALERT, exit 0 (ligamx case) ─
+# ── (1) blanket /* eslint-disable */ -> flagged, ALERT, exit 0 (field case) ─
 LH_BLANK="$TMP/lh-blanket"
 mkdir -p "$LH_BLANK/src"
 printf 'export default []\n' > "$LH_BLANK/eslint.config.js"
@@ -77,7 +77,7 @@ else
   nope "scoped-reasoned: reasoned scoped disable should NOT be flagged (see $TMP/lh-clean.log)"
 fi
 
-# ── (3) config with no-explicit-any off -> rule reported (tennispro case) ────
+# ── (3) config with no-explicit-any off -> rule reported (field case) ────
 LH_CFG="$TMP/lh-cfg-off"
 mkdir -p "$LH_CFG"
 cat > "$LH_CFG/eslint.config.js" <<'EOF'
@@ -101,7 +101,7 @@ fi
 
 # ── (3b) authoritative scope: a rule that the config text shows "off" but is
 # actually ON for source (a scoped `files:` override) must NOT be reported as
-# repo-wide off. Field bug (tennispro): text read can't see flat-config scope;
+# repo-wide off. Field bug: text read can't see flat-config scope;
 # `eslint --print-config` can. Stub eslint reports the candidate as severity 2.
 LH_SCOPED="$TMP/lh-scoped"
 mkdir -p "$LH_SCOPED/src" "$LH_SCOPED/node_modules/.bin"

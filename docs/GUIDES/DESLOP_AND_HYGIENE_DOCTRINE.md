@@ -13,7 +13,7 @@ Almost no human reaches for an em dash while writing, so it is the single strong
 this" marker and it reads badly to nearly everyone. The ban is universal, not a per-author
 preference: it holds for prose everywhere, including this repo's own docs, the skills' own text,
 and Claude's replies. Enforced in `skills/humanize/SKILL.md` (Formatting slop) and declared for
-Antonio's content in `dpeluche.dev/docs/profile/10-editorial-rules.md`.
+the owner's content in their private editorial rules.
 
 Carve-out: an em dash is not always prose. A UI glyph or empty-value marker (`{x || "—"}`), a
 cell marker, code, and code comments are out of scope; converting them is a bug. See
