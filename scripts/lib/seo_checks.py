@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 import time
 import zlib
 from collections import Counter
@@ -128,3 +129,43 @@ def vitals(root, rep):
     rep.notes.append("Core Web Vitals, lab numbers from %s (Lighthouse %s, %s, %s): %s"
                      % (rel, r["lighthouseVersion"], r.get("finalDisplayedUrl") or r.get("finalUrl") or "url unknown", when, ", ".join(parts)))
     rep.gaps.append(field)
+
+
+# Share card weight: X drops cards over 5 MB; chats give up on slow images well before that.
+CARD_MAX, CARD_WARN = 5 * 2**20, 2**20
+
+
+def card_weight(size):
+    """("finding" | "note" | None, text) for an og:image of this many bytes."""
+    if size > CARD_MAX:
+        return "finding", "weighs %.1f MB; X drops cards over 5 MB" % (size / 2**20)
+    if size > CARD_WARN:
+        return "note", "weighs %.1f MB; under 1 MB loads before the chat gives up" % (size / 2**20)
+    return None, ""
+
+
+def image_size(path):
+    """(width, height) of a PNG or JPEG from its header, or None; no imaging library needed."""
+    try:
+        return _image_size(path)
+    except (OSError, struct.error):
+        return None
+
+
+def _image_size(path):
+    with open(path, "rb") as f:
+        head = f.read(26)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return struct.unpack(">II", head[16:24])
+        if head[:2] != b"\xff\xd8":
+            return None
+        f.seek(2)
+        while True:
+            b = f.read(4)
+            if len(b) < 4 or b[0] != 0xFF:
+                return None
+            marker, seg = b[1], struct.unpack(">H", b[2:4])[0]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                h, w = struct.unpack(">HH", f.read(5)[1:5])
+                return w, h
+            f.seek(seg - 2, 1)

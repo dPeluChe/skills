@@ -214,7 +214,7 @@ full='<meta property="og:image:width" content="1200"><meta property="og:image:he
 og good good.png "$full"; og square square.png "$full"; og vector card.svg "$full"; og heavy heavy.png "$full"; og bare good.png ""
 "$FLOWKIT" seo-scan "$SO" > "$TMP/ss-og.log" 2>&1
 m="$(missing_lines "$TMP/ss-og.log" 'square.html: og:image is 400x400' 'vector.html: og:image https://e.example/card.svg is SVG' \
-  'heavy.html: og:image /heavy.png weighs 6.0 MB' 'bare.html: no twitter:card' 'bare.html: no og:image:width')"
+  'heavy.html: og:image https://e.example/heavy.png weighs 6.0 MB' 'bare.html: no twitter:card' 'bare.html: no og:image:width')"
 if [[ -z "$m" ]] && ! grep -q 'good.html' "$TMP/ss-og.log"; then
   ok "seo-scan: share card checks (400x400, SVG, 6 MB, no twitter:card or size metas); a 1200x630 PNG with its metas is clean"
 else nope "seo-scan: share card checks (missing:$m, see $TMP/ss-og.log)"; fi
