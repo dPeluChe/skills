@@ -85,3 +85,17 @@ if [[ "$flow_bytes" -le "$cap" ]]; then
 else
   nope "FLOW_CLAUDE.md: $flow_bytes bytes, over the $cap-byte cap (move detail to the skill it points to)"
 fi
+
+# skills, evals and templates name no vetted person, client or private project, and no personal home path (#249)
+if command -v python3 >/dev/null 2>&1; then
+  PT="$REPO_DIR/scripts/lib/public_terms.py"; PH="$REPO_DIR/scripts/tests/public-terms.sha256"
+  pub=()
+  while IFS= read -r f; do pub+=("$REPO_DIR/$f"); done < <(git -C "$REPO_DIR" ls-files skills evals template | grep -v '^evals/results/')
+  printf 'Built for Zorblax Quintano.\nRun it from /Users/jdoe/src, or /Users/<you>/src.\n' > "$TMP/pt-bad.md"
+  if out="$(python3 -I "$PT" "$PH" "${pub[@]}")" && ! python3 -I "$PT" "$PH" "$TMP/pt-bad.md" > "$TMP/pt-bad.log" \
+     && [[ "$(grep -c 'a vetted term' "$TMP/pt-bad.log")" == 1 ]] && grep -q ':2: a personal home path' "$TMP/pt-bad.log"; then
+    ok "skills, evals, templates: ${#pub[@]} files name no vetted term (hashed list) and no personal home path"
+  else
+    nope "public files: vetted term or home path: $(tr '\n' ';' <<<"${out//$REPO_DIR\//}") $(tr '\n' ';' < "$TMP/pt-bad.log")"
+  fi
+fi
