@@ -77,7 +77,6 @@ def url_route(u):
     return (urlsplit(u).path.rstrip("/") or "/") if u else ""
 
 
-
 class Scan(Report):
     def __init__(self, base, files, ignore=""):
         super().__init__(ignore)

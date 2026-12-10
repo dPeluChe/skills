@@ -164,7 +164,12 @@ def _image_size(path):
             b = f.read(4)
             if len(b) < 4 or b[0] != 0xFF:
                 return None
+            if b[1] == 0xFF:  # fill byte before a marker
+                f.seek(-3, 1)
+                continue
             marker, seg = b[1], struct.unpack(">H", b[2:4])[0]
+            if seg < 2:
+                return None
             if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
                 h, w = struct.unpack(">HH", f.read(5)[1:5])
                 return w, h
