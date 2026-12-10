@@ -68,6 +68,7 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
   local jobs="$1" out m w i min sum_ok=0 sum_ko=0 rc=0 v ok ko
   local -a load=() group=() pids=()
   out="$(mktemp -d)"
+  trap 'kill ${pids[*]:-} 2>/dev/null; rm -rf "$out"; exit 130' INT TERM
   for ((i = 0; i < jobs; i++)); do load[i]=0; group[i]=""; done
   while read -r w m; do # longest first, each to the lightest worker
     min=0; for ((i = 1; i < jobs; i++)); do (( load[i] < load[min] )) && min=$i; done
@@ -89,6 +90,7 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
     sed '$d' "$out/$i.log"
     read -r _ ok _ ko _ <<< "$v"; sum_ok=$((sum_ok + ok)); sum_ko=$((sum_ko + ko))
   done
+  trap - INT TERM
   rm -rf "$out"
   echo "──"
   echo "test-hooks: $sum_ok passed, $sum_ko failed"
