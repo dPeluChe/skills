@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fsutil import read, run, walk as walk_dirs  # noqa: E402
-from seo_checks import Report, ignore_file, vitals  # noqa: E402
+from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
 from seo_parse import (SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page, can_fetch, has_group,  # noqa: E402
                        image_urls, ld_nodes, noindex, robots_groups, types)
 
@@ -240,11 +240,38 @@ class Scan(Report):
                    " use a stable path such as /og.png" % iu.path, "hashed")
         if not iu.scheme:
             self.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
-        elif "/api/" not in img and not iu.query and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) \
-                and not os.path.exists(os.path.join(self.base, iu.path.lstrip("/"))):
+        f = None if "/api/" in img or iu.query else os.path.join(self.base, iu.path.lstrip("/"))
+        if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
             self.gaps.append("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path)
         if not pg.meta.get("og:image:alt"):
             self.notes.append("SEO-10 %s: og:image has no og:image:alt" % rel)
+        if not (pg.meta.get("og:image:width") and pg.meta.get("og:image:height")):
+            self.notes.append("SEO-10 %s: no og:image:width and og:image:height; scrapers download the image to size the card" % rel)
+        if not pg.meta.get("twitter:card"):
+            self.notes.append("SEO-10 %s: no twitter:card; X shows a small card or none (summary_large_image)" % rel)
+        if f:
+            self.card(rel, img, f)
+
+    def card(self, rel, img, f):
+        """The card a chat or social app draws: size, shape, format and weight of the image in the build."""
+        if f.lower().endswith(".svg"):
+            self.notes.append("SEO-10 %s: og:image %s is SVG; Facebook, X and LinkedIn do not draw SVG cards (use PNG or JPEG)"
+                              % (rel, img))
+            return
+        if not os.path.isfile(f):
+            return
+        kind, why = card_weight(os.path.getsize(f))
+        if kind == "finding":
+            self.x("SEO-10", rel, "og:image %s %s" % (img, why), "weight")
+        elif kind:
+            self.notes.append("SEO-10 %s: og:image %s %s" % (rel, img, why))
+        wh = image_size(f)
+        if not wh:
+            return
+        w, h = wh
+        if min(w, h) < 600 or not 1.6 <= w / float(h) <= 2.1:
+            self.notes.append("SEO-10 %s: og:image is %dx%d; cards are drawn at 1.91:1, 1200x630 is the documented size"
+                              % (rel, w, h))
 
     def jsonld(self, rel, pg):
         for i, raw in enumerate(pg.ld, 1):

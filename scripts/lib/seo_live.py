@@ -14,10 +14,11 @@ from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fsutil import run  # noqa: E402
-from seo_checks import Report, ignore_file  # noqa: E402
+from seo_checks import CARD_MAX, Report, card_weight, ignore_file  # noqa: E402
 from seo_parse import SEARCH_BOTS, SITEMAP_LINE, Page, as_list, image_urls, ld_nodes, noindex  # noqa: E402
 
-TIMEOUT, MAX_HOPS, BUDGET, BODY_MAX = 10, 5, 180, 5_000_000
+TIMEOUT, MAX_HOPS, BUDGET, BODY_MAX = 10, 5, 180, CARD_MAX
+TOO_BIG = "larger than the %d MB download cap" % (BODY_MAX // 2**20)
 BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 MISSING_PATH = "/seo-live-missing-page-check"
 CHALLENGE = re.compile(r"cf-chl|challenge-platform|Just a moment\.\.\.|captcha-delivery|Attention Required", re.I)
@@ -69,6 +70,8 @@ class Live(Report):
                                capture_output=True, encoding="utf-8", errors="replace", timeout=TIMEOUT + 5)
         except subprocess.TimeoutExpired:
             return None, {}, "", "timed out"
+        if p.returncode == 63:  # curl: --max-filesize exceeded
+            return None, {}, "", TOO_BIG
         if p.returncode:
             return None, {}, "", (p.stderr.strip().splitlines() or ["curl exit %d" % p.returncode])[-1]
         out, _, code = p.stdout.rpartition("\n")
@@ -199,8 +202,17 @@ class Live(Report):
         for k, u in dict(imgs).items():
             hops, h, _, err = self.chain(urljoin(self.base + "/", u.split(",")[0].strip()))
             ct = h.get("content-type", "")
+            if err == TOO_BIG:
+                self.x("L-08", k, "%s weighs over 5 MB; X drops cards over 5 MB" % u, k + "weight")
+                continue
             if err or hops[-1][1] != 200 or not ct.startswith("image/"):
                 self.x("L-08", k, "%s answers %s%s" % (u, err or hops[-1][1], ", " + ct if ct else ""), k)
+                continue
+            kind, why = card_weight(int(h["content-length"]) if h.get("content-length", "").isdigit() else 0)
+            if kind:
+                self.notes.append("L-08 %s: %s %s" % (k, u, why))
+            if "svg" in ct:
+                self.notes.append("L-08 %s: %s is SVG; Facebook, X and LinkedIn do not draw SVG cards" % (k, u))
         if not imgs:
             self.notes.append("L-08 no og:image on the home page (seo-scan SEO-10)")
         hops, _, _, err = self.chain(self.base + "/favicon.ico")

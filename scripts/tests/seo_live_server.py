@@ -16,9 +16,10 @@ def home(port):
     canon = "http://%s127.0.0.1:%d/" % ("www." if BROKEN else "", port)
     og = "/og-missing.png" if BROKEN else "/og.png"
     return ('<!doctype html><html lang="en"><head><title>T</title><link rel="canonical" href="%s">'
-            '<meta property="og:image" content="%s"><script type="application/ld+json">'
+            '<meta property="og:image" content="%s">%s<script type="application/ld+json">'
             '{"@context":"https://schema.org","@type":"Organization","url":"http://127.0.0.1:%d/","logo":"http://127.0.0.1:%d/logo.png"}'
-            '</script></head><body><h1>T</h1><a href="/about">About</a></body></html>' % (canon, og, port, port))
+            '</script></head><body><h1>T</h1><a href="/about">About</a></body></html>'
+            % (canon, og, '<meta name="twitter:image" content="/og-heavy.png">' if BROKEN else "", port, port))
 
 
 class H(BaseHTTPRequestHandler):
@@ -61,6 +62,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, "text/html" if BROKEN else "text/plain", body)
         if path == "/sitemap.xml":
             return self.send(200, "application/xml", '<?xml version="1.0"?><urlset/>')
+        if path == "/og-heavy.png":
+            return self.send(200, "image/png", "p" * (6 * 1048576))
         if path in ("/og.png", "/favicon.ico", "/logo.png") and not BROKEN:
             return self.send(200, "image/png", "png")
         return self.send(200, body=home(port)) if BROKEN else self.send(404, body="not found")

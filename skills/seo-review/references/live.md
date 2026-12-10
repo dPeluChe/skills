@@ -46,7 +46,7 @@ not a pass.
 | L-05 | robots, sitemap, llms.txt | answers 200 with `text/html` (the SPA's `index.html`) instead of `text/plain` or `application/xml`; Lighthouse still scores SEO 100 | blocks for the sitemap and robots, polish for `llms.txt` |
 | L-06 | HSTS | no `Strict-Transport-Security` on the canonical https host | polish |
 | L-07 | trailing slash | both forms answer 200: one is canonical, the other 301/308 | weakens |
-| L-08 | social image | `og:image` (and `twitter:image`) is not 200 with an `image/` type | weakens; a 404 `favicon.ico` is polish |
+| L-08 | social image | `og:image` (and `twitter:image`) is not 200 with an `image/` type, or weighs over 5 MB (a note over 1 MB, and for SVG) | weakens; a 404 `favicon.ico` is polish |
 | L-09 | one host everywhere | canonical, hreflang, JSON-LD `url` / `sameAs` / `logo` use a host other than the one the redirects settle on (www vs apex, http) | weakens |
 | L-10 | bots refused | a search bot user-agent gets 403, 429 or a challenge page where the browser line gets 200 | blocks for that engine |
 

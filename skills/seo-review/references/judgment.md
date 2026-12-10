@@ -42,6 +42,10 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   not on every build; Google ignores dates that are always "today".
 - **Internal links name the target.** "See pricing" over "click here"; every indexable page
   reachable from another page, not only from the sitemap.
+- **The share card reads at thumbnail size.** The scan measures the image; judge what it shows.
+  At 300 px wide, as a chat draws it, the title or the product is still legible and not cut by
+  the 1.91:1 crop; text sits inside the middle area. `og:image:alt` says what the card shows
+  ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
 
 ## One entity, across pages and sites
