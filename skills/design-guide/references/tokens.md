@@ -56,8 +56,8 @@ bold = wide L span, one high-C accent; quiet = field L at least 0.95, accent C a
   ui-review's UI-32: propose two or three open-licensed faces, each with the reason it fits
   this brand, and let the owner choose. The reason goes in Typography. Serve faces from the
   project's own domain (`@fontsource`, `next/font`, files in the repo), not hotlinked from
-  fonts.googleapis.com: it is faster, and a German court fined a site for sending visitors'
-  IPs to Google that way (LG München I, 2022). In an app, Inter or the system stack is fine.
+  fonts.googleapis.com: it is faster, and hotlinking sends each visitor's IP to Google, which
+  a German court found unlawful (LG München I, 3 O 17493/20, 2022). In an app, Inter or the system stack is fine.
 - One family, or two that are clearly different. Check `tabular-nums`, weights 400 and 500, and
   the language's glyphs (accents, ñ) before choosing.
 - **Type scale.** At most 5 sizes per screen. Starting scale: meta 12/16, secondary 14/20, body
@@ -79,7 +79,7 @@ bold = wide L span, one high-C accent; quiet = field L at least 0.95, accent C a
   |---|---|---|
   | Tag, badge | 4 to 6px | |
   | Input, button | 6 to 10px | |
-  | Card | 8 to 16px ("exact" Character 2 to 6, "soft" up to 24 or pill) | from the Character, never from the card's size; one line says why |
+  | Card | 8 to 16px | from the Character ("exact" 2 to 6, "soft" up to 24 or pill), never the card's size |
   | Panel, dialog | 12 to 20px | |
   | Radii in a project | at most 4 values, `0` and pill aside | ui-scan UI-19 counts them |
   | Padding | at least the radius | ui-scan UI-33 |

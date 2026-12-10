@@ -6,7 +6,7 @@
 # Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
 # --since <report> also matches a saved ui-review report's ids against this run (fixed/open/new).
 
-_UI_FONTS='Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces'
+_UI_FONTS='Inter|Geist(Sans)?(Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces'
 # id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
 _UI_RULES=""
 IFS= read -r -d '' _UI_RULES <<'RULES' || true
@@ -41,7 +41,6 @@ UI-35	ease-in on UI motion	(^|[^-a-z])ease-in([^-a-z]|$)|ease:[[:space:]]*["']ea
 UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:space:]]*0([,}[:space:]]|$)
 UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
 RULES
-_UI_RULES="${_UI_RULES//@FONTS@/$_UI_FONTS}"
 
 _ui_files() { # tracked UI sources, minus generated, vendored and test files
   # public/ holds hand-written static landings; only its scripts are usually generated or vendored
@@ -78,6 +77,18 @@ _ui_bans() { # $1 DESIGN.md -> rows shaped like _UI_RULES (UI-40), one per `ban:
         e = r; if (k == "ban-text") gsub(/[][\\.*^$(){}?+|]/, "\\\\&", e)
         print "UI-40\tDESIGN.md Stop using (" k ": " r ")\t" e "\t"
       } }' "$1"
+}
+
+_ui_fonts() { # $1 DESIGN.md or "" -> _UI_FONTS minus the faces its frontmatter declares
+  # awk, not design-health's YAML reader: ui-scan runs without python. _UI_FONTS keeps no | inside groups
+  awk -v all="$_UI_FONTS" 'NR == 1 && !/^---/ { exit } NR > 1 && /^---/ { exit }
+    /fontFamily/ { s = $0; sub(/.*fontFamily[^:]*:/, "", s); n = split(s, p, /[],"\047[{}]/)
+      for (i = 1; i <= n; i++) { f = tolower(p[i]); gsub(/[^a-z]/, "", f); if (f != "") d[f] = 1 } }
+    END { n = split(all, a, "|"); out = ""
+      for (i = 1; i <= n; i++) { c = tolower(a[i]); sub(/[(].*/, "", c); gsub(/[^a-z]/, "", c)
+        if ((c in d) || ((c "sans") in d) || ((c "mono") in d)) continue
+        out = out (out == "" ? "" : "|") a[i] }
+      print (out == "" ? "@none@" : out) }' "${1:-/dev/null}"
 }
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
@@ -165,12 +176,12 @@ run_ui_scan() { # [--since <report.md>] [path]
     printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
   }
-  local id label re unless ln text out grc m broke="" bans=""
+  local id label re unless ln text out grc broke="" bans=""
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
-  [[ -f DESIGN.md ]] && bans="$(_ui_bans DESIGN.md)"
-  # UI-32: a face DESIGN.md declares is the project's choice, not a default (letters only, any case)
-  local declared=""
-  [[ -f DESIGN.md ]] && declared="$(awk 'NR == 1 && !/^---/ { exit } NR > 1 && /^---/ { exit } /fontFamily/ { sub(/.*fontFamily/, ""); print }' DESIGN.md | tr -cd '[:alpha:]\n' | tr '[:upper:]' '[:lower:]')"
+  # UI-32: a face DESIGN.md declares is the project's choice, not a default
+  local design="" rules
+  [[ -f DESIGN.md ]] && { design=DESIGN.md; bans="$(_ui_bans DESIGN.md)"; }
+  rules="${_UI_RULES//@FONTS@/$(_ui_fonts "$design")}"
   # UI-25 also flags an image with no aspect ratio or size: the layout jumps when it loads.
   # next/image and astro:assets render <Image>, which sizes itself and never matches <img.
   local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
@@ -190,14 +201,9 @@ run_ui_scan() { # [--since <report.md>] [path]
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
-      if [[ "$id" == UI-32 && -n "$declared" ]]; then
-        m="$(grep -oEi -m1 "\\b($_UI_FONTS)\\b" <<<"$text" | head -1 | tr -cd '[:alpha:]' | tr '[:upper:]' '[:lower:]')"
-        m="${m%sans}"; m="${m%mono}"
-        [[ -n "$m" && "$declared" == *"$m"* ]] && continue
-      fi
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
-  done <<<"$_UI_RULES"$'\n'"$bans"
+  done <<<"$rules"$'\n'"$bans"
 
   # UI-15, bare rating: a product card's rating is data, so only marketing files count, and
   # not where the line renders ratings from data. Lines with the "from N users" claim are done.

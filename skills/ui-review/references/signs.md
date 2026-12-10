@@ -23,7 +23,8 @@ Each row has a kind. A **defect** has an objective test (the WCAG criterion or t
 failure named in its cell) and keeps its severity anywhere. A **signal** is taste: a default
 generators reach for, observed when the catalog is refreshed (date above); **house** marks a
 preference of this catalog's owner. A signal never goes above polish on its own: a cluster
-shows in the Style line, and a Stop using line (UI-40) sets its own severity.
+shows in the Style line. **owner** is a rule the project wrote in DESIGN.md (UI-40), at the
+severity it set.
 
 ## Auto (flowkit ui-scan)
 
@@ -34,13 +35,13 @@ shows in the Style line, and a Stop using line (UI-40) sets its own severity.
 | UI-03 | Colored stripe on one edge of a card | signal | polish | drop it, or let it carry status |
 | UI-04 | Colored glow shadow | signal | polish | neutral shadow tinted to the surface, or none |
 | UI-05 | Blur orbs, glass blobs behind content | signal | polish | remove; real overlays only |
-| UI-06 | Emoji in a heading, button, nav or list item | defect: read aloud by name, drawn differently per OS | friction | one icon set, `currentColor` |
+| UI-06 | Emoji in a heading, button, nav or list item | defect: screen readers read its name aloud (WCAG 1.1.1) | friction | one icon set, `currentColor` |
 | UI-07 | Hype words (seamless, next-gen, supercharge). Stricter than humanize, which waits for 2 in a paragraph: UI copy is a headline or a button, so one such word is the whole claim | signal | polish | say what it does, with a number |
 | UI-08 | Filler copy (lorem ipsum, "Feature one") | defect: content | broken in a release | real content |
 | UI-09 | Placeholder images (unsplash, picsum) | defect: content | friction | real product images or none |
 | UI-10 | `href="#"`, empty click handler | defect: WCAG 2.1.1 | broken | wire it or remove it |
 | UI-11 | Focus outline removed with no replacement | defect: WCAG 2.4.7 | broken | `focus-visible` ring, 2px, 3:1 |
-| UI-12 | `transition-all` | defect: animates layout no one meant to | polish | list the properties that change |
+| UI-12 | `transition-all` | signal | polish | list the properties that change |
 | UI-13 | Animating width, height, top, left, margin | defect: layout reflow on every frame | friction | transform and opacity |
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | signal | polish | motion only in answer to an action |
 | UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | defect: an invented claim | broken if invented | sourced number or none |
@@ -54,13 +55,13 @@ shows in the Style line, and a Stop using line (UI-40) sets its own severity.
 | UI-23 | Table rows without zebra striping or row dividers | signal (house) | polish | alternate rows (`even:bg-*`) or dividers with a hover; a tinted row is its own component pair, so muted text keeps 4.5:1 on it |
 | UI-24 | Table or list with no empty state | defect: dead end | friction | a state that names what is empty, why, and one action |
 | UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | defect: layout shift (CLS) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
-| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | defect: drift from tokens | polish | a class or token from the project's CSS or theme |
+| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | signal | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | defect: page weight | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | signal | polish | see **Cards** below: one of the alternatives, chosen by what the content has |
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | signal | polish | make the page do the step, see **Process strips** below |
 | UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | defect: WCAG 1.4.10 | friction | wrap into rows or a grid; carousels and wide data tables: see **Scrolling** below |
 | UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` (dialog, sheet and drawer bodies excepted) | defect: scroll trap | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
-| UI-32 | A face agents reach for on a landing: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces. Skipped when DESIGN.md declares it in its typography tokens | signal | by surface (surfaces.md) | the brand's face, or one chosen for it, self-hosted, with the reason in DESIGN.md. See **Typography** below |
+| UI-32 | A face agents reach for on a landing (the list is `_UI_FONTS` in flowkit's ui-scan); a face DESIGN.md's typography tokens declare is skipped | signal | polish; by surface in surfaces.md | the brand's face, or one chosen for it, self-hosted, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | signal | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | defect: never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
 | UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | signal | polish | design-guide tokens.md Motion |
@@ -175,9 +176,5 @@ weights 400 to 500 for headings. Flag them only inside a cluster or against a DE
 
 ## Sources
 
-- Signals: screens generated from one-line prompts at each catalog refresh (date above).
-- Defects: the WCAG 2.2 criterion or the measured failure in the row's Kind cell.
 - Card rules (UI-33, UI-34, UI-25 reserved space, nested controls, compare in rows, the doubt
   next to the button): https://iamsajid.com/ui-cards/
-- Self-hosted fonts: LG München I, 3 O 17493/20 (2022), damages for loading Google Fonts
-  from Google's servers.

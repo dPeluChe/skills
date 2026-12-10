@@ -15,7 +15,7 @@ work done. The same sign weighs differently on each, and some checks only belong
 
 | Topic | Landing | App, dashboard, internal flow |
 |---|---|---|
-| Font (UI-32) | polish, and it counts toward the Style verdict: the face carries the brand | not a sign: Inter or the system stack is fine; the font should disappear. Drop UI-32 hits here |
+| Font (UI-32) | polish, part of the Style verdict: the face carries the brand | not a sign: Inter or the system stack is fine; drop UI-32 hits here |
 | Motion | suggested: one signature moment, below | only in answer to an action; nothing enters on load or scroll |
 | Lighthouse, react-doctor | measured, below | not a gate; measure a slow screen only when asked |
 | SEO and AI search | the seo-review skill (`flowkit seo-scan` on the build) | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
