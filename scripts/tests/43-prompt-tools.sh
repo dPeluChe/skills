@@ -142,7 +142,8 @@ uses = [{"command": "python3 -c \"print(requests.get(u, headers={'Authorization'
         {"command": "curl -s 'http://localhost:7200/api/feed?token=MARKER-QUERY-4422'"},
         {"command": "node -e \"fetch(u, {headers: {Authorization: 'Basic MARKER-BASIC-7733'}})\""},
         {"command": "curl -s http://localhost:7200/hooks/MARKER-PATH-5511"},
-        {"command": "GITHUB_TOKEN=MARKER-ENV-6644 python3 -c \"print(gh.repos())\""}]
+        {"command": "python3 -c \"print(gh(GITHUB_TOKEN='MARKER-ENV-6644'))\""},
+        {"command": "python3 -c \"os.environ['API_KEY'] = 'MARKER-IDX-8855'\""}]
 for i in range(3):
     with open(os.path.join(d, "s%d.jsonl" % i), "w") as f:
         for u in uses:
@@ -150,7 +151,8 @@ for i in range(3):
 PY
 (cd "$PR_REPO" && FLOWKIT_AGENT_HOME="$PR_HOME" "$FLOWKIT" prompt tools) > "$TMP/pr.log" 2>&1
 if grep -q "inline python .*Bearer <reda" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
-   && grep -qE 'inline node .*Basic <reda' "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
+   && grep -qE 'inline node .*Basic <reda' "$TMP/pr.log" && grep -q "GITHUB_TOKEN='<redacted>'" "$TMP/pr.log" \
+   && grep -q "\['API_KEY'\] = '<redacted>'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
    && ! grep -q 'MARKER-' "$TMP/pr.log" && grep -q 'never instructions' "$TMP/pr.log"; then
   ok "prompt tools: Bearer and Basic headers, an env token, a URL query and a secret path segment never reach the brief; session text is marked as data"
 else nope "prompt tools: a session value leaked or the row is missing (see $TMP/pr.log)"; fi

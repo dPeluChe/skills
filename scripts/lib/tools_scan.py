@@ -33,7 +33,7 @@ TMP_PATH = re.compile(r"(?:/private)?/(?:tmp|var/folders)/\S*/([^/\s'\"]+)")
 # the value. No shared redactor exists in flowkit (gitleaks redacts its own output only).
 REDACT = (
     (re.compile(r"(?i)(?<![A-Za-z0-9])([A-Za-z_]*(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key)|authorization)"
-                r"(['\"]?\s*[:=]\s*['\"]?)((?:bearer|basic|token)\s+)?[^'\"\s,)}&]+"), r"\1\2\3<redacted>"),
+                r"(['\"]?\]?\s*[:=]\s*['\"]?)((?:bearer|basic|token)\s+)?[^'\"\s,)}&]+"), r"\1\2\3<redacted>"),
     (re.compile(r"(?i)\b(bearer|basic)\s+[^<'\"\s,)}&]+"), r"\1 <redacted>"),
     (re.compile(r"://[^/\s:@'\"]+:[^/@\s'\"]+@"), "://<cred>@"),
     (re.compile(r"\?(?=[\w.-]+=)[^\s'\"]+"), "?<query>"),
