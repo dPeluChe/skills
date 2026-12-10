@@ -4,7 +4,7 @@
 # The (d) job in hooks/lefthook-base.yml alerts when THIS commit's staged diff
 # WEAKENS lint (a blanket eslint-disable, or a rule turned off in an eslint
 # config). Diff-scoped sibling of `flowkit lint-health`. ADVISORY: exit 0 always.
-# Field origin: tennispro "turn no-unused-vars on repo-wide" + newbase/polizahoy
+# Field origin: a "turn no-unused-vars on repo-wide" change, and two repos with a
 # scaffold with 6 rules off -- the alert must fire the moment such a change is
 # STAGED, not weeks later in a repo audit.
 
