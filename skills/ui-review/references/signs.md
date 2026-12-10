@@ -45,7 +45,7 @@ severity it set.
 | UI-13 | Animating width, height, top, left, margin | defect: layout reflow on every frame | friction | transform and opacity |
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | signal | polish | motion only in answer to an action |
 | UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | defect: an invented claim | broken if invented | sourced number or none |
-| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object: "Save changes"; Continue and Confirm are right in a wizard step |
+| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object (humanize registers.md, UI and landing) |
 | UI-17 | Native `alert` / `confirm` / `prompt` | defect: blocks the page, cannot be styled | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | signal | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | signal | polish | at most 4 radii by role (design-guide tokens.md, Radius and controls) |
@@ -86,7 +86,9 @@ Each needs a location and a reason in the finding.
   big number, gradient headline and pill badge?
 - **One memorable move.** Boldness spent in one place, everything else quiet. Seven card
   treatments on one page is the opposite.
-- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page? Plurals
+- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page? The
+  wording of labels, errors, empty states, confirmations, `alt` and headlines follows humanize
+  references/registers.md (UI and landing register), the one list both skills read. Plurals
   agree ("1 member", not "1 members"; `Intl.PluralRules`), and a date older than a week is
   absolute, not "340 days ago".
 - **Structural devices.** Numbers only on a real sequence, eyebrows only when they say

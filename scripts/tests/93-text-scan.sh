@@ -154,3 +154,39 @@ if [[ "$rc" -eq 0 && "$rc2" -eq 1 && "$rc3" -eq 0 && "$rc4" -eq 2 ]] && grep -q 
    && [[ "$(grep -c 'x tier-1 word' "$TMP/ts12.log")" -eq 3 ]] && grep -q 'unknown flag: --bogus' "$TMP/ts13.log"; then
   ok "text-scan: notes alone exit 0, a tier-2 cluster alone exits 1, one Tier 1 word three times is one tell, --bogus exits 2"
 else nope "text-scan: review cases (rc $rc/$rc2/$rc3/$rc4, see $TMP/ts10.log $TMP/ts11.log $TMP/ts12.log $TMP/ts13.log)"; fi
+
+# #248: a dialogue line, a > quote and «» keep their dashes; straight and curly quotes mixed is a finding, consistent curly is not
+cat > "$TS/dialogue.md" <<'MD'
+# El encuentro
+
+Ana llegó tarde a la estación. El tren ya se había ido y el andén estaba vacío, salvo por un hombre que leía el periódico bajo la única lámpara encendida.
+
+—¿Sabe a qué hora pasa el siguiente? —preguntó ella.
+
+—A las once —dijo él sin levantar la vista—. Si es que pasa.
+
+Ana se sentó en la banca de enfrente y sacó el teléfono. No tenía señal. Pensó en caminar al pueblo, pero eran seis kilómetros de terracería y ya estaba oscuro. Se quedó.
+
+> Las cosas que no se dicen pesan más — escribió su abuela en una carta que ella todavía guardaba.
+MD
+cat > "$TS/mixed.md" <<'MD'
+# Notes on the release
+
+We shipped the new importer on Tuesday. It reads the "orders" export from the old system and writes the rows into the ledger, one per line, so nobody has to retype them by hand anymore.
+
+The team called it “the bridge” during the sprint, and the name stuck. It doesn’t handle refunds yet; we'll add them after the audit closes next month, once finance signs off on the mapping.
+MD
+cat > "$TS/curly.md" <<'MD'
+# Notes on the release
+
+We shipped the new importer on Tuesday. It reads the “orders” export from the old system and writes the rows into the ledger, one per line, so nobody has to retype them by hand anymore.
+
+The team called it “the bridge” during the sprint, and the name stuck. It doesn’t handle refunds yet; we’ll add them after the audit closes next month, once finance signs off on the mapping.
+MD
+"$FLOWKIT" text-scan "$TS/dialogue.md" > "$TMP/ts-dlg.log" 2>&1; r1=$?
+"$FLOWKIT" text-scan "$TS/mixed.md" > "$TMP/ts-mix.log" 2>&1
+"$FLOWKIT" text-scan "$TS/curly.md" > "$TMP/ts-curly.log" 2>&1
+if [[ "$r1" -eq 0 ]] && ! grep -q 'em dash' "$TMP/ts-dlg.log" && grep -q 'x mixed quotes' "$TMP/ts-mix.log" \
+   && ! grep -q 'mixed quotes' "$TMP/ts-curly.log"; then
+  ok "text-scan: dialogue, > quotes and «» keep their em dashes; mixed straight and curly quotes flagged, consistent curly clean"
+else nope "text-scan: em dash carve-outs or quote mixing (see $TMP/ts-dlg.log, $TMP/ts-mix.log, $TMP/ts-curly.log)"; fi

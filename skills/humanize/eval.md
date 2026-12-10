@@ -33,8 +33,8 @@ the draft and run the checks again. For detect requests, check only the "Detect"
 
 14. No emoji headings, decorative bold, Title Case headings, bullets-that-should-be-prose, or headers over tiny sections?
 15. **Zero em dashes** in prose output, of any length of copy, each replaced by the comma, colon, parentheses, period, or "and" the sentence wants? (This overrides the sample-outranks rule.)
-15a. Carve-out honored: em dashes used as a UI glyph / empty-value marker (`{x || "—"}`), inside code or code comments, or in a code fence were LEFT untouched (converting them is a bug)?
-15b. Plain ASCII punctuation (no curly quotes, Unicode bullets, or citation artifacts) unless the glyph is intentional or matches the author's samples?
+15a. Carve-out honored: em dashes used as a UI glyph / empty-value marker (`{x || "—"}`), inside code or code comments, in a code fence, in a verbatim quote or in dialogue were LEFT untouched (converting them is a bug)?
+15b. Quotes and apostrophes consistent (all straight or all typographic), ASCII where the channel needs it (code, markdown source, commits, ATS), no Unicode bullets or citation artifacts?
 
 ## Final read
 
