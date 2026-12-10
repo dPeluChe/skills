@@ -1,0 +1,22 @@
+# sha256[:16] of vetted terms (people, clients, private projects); add with: python3 scripts/lib/public_terms.py --hash '<term>'
+4ee3679892e6ac5a
+1a3f7f1a69921b05
+93d3e6bc5273a9cf
+c2aaedfbf41b23c7
+631b3fbe4717732f
+d11e180e0f9c8446
+73c171cfd7ebaf0e
+3a5939aad2399783
+4ad7056279c657d5
+0d1e69667e5d2921
+4b02ed75b6916cde
+fcc08697c8ecf3f6
+47cdbd7f2eb45549
+014e27ae0732327c
+db4ca5c2b50c2e0d
+f914485cb5b3cff7
+b734ee0bfea3f6df
+f90c30eace6f16d5
+b3f9b6fcd961a605
+416d4bc27a76ac68
+f338614f0c7e971c test canary (17-skills-markdown.sh)

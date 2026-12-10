@@ -36,7 +36,7 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
   (`JOURNAL/`) stay in the owner's language (Spanish here) and are never translated.
 - **Shell runs on macOS bash 3.2** and passes shellcheck: no `mapfile`, no associative arrays.
 - **Comments explain why**, in three lines at most. Most code needs none.
-- **No personal data, client names or secrets.** The public repo is the deliverable.
+- **No personal data, client names or secrets.** The public repo is the deliverable. Examples and eval fixtures use sample names (`Acme`, `Example Co`, `Ana Ruiz`); `17-skills-markdown.sh` fails when `skills/`, `evals/` or `template/` has a term listed, hashed, in `scripts/tests/public-terms.sha256` (add one with `python3 scripts/lib/public_terms.py --hash "<term>"`) or a personal home path.
 - **Files stay under 500 code lines.** Split by responsibility before one gets there.
 - PRs never edit VERSION; user-facing changes add a changelog.d/ fragment ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
