@@ -38,6 +38,12 @@ before="$(git -C "$JN" for-each-ref refs/heads | wc -l)"
 chmod 000 "$TMP/jn-unread/.git"
 ( cd "$TMP/jn-here" && PATH="$TMP/jn-bin:$PATH" JANITOR_TRANSCRIPTS="$TMP/jn-transcripts" "$FLOWKIT" janitor . ) > "$TMP/jn1.log" 2>&1; rc=$?
 chmod 644 "$TMP/jn-unread/.git"
+( cd "$TMP/jn-here" && PATH="$(stub_missing rg):$TMP/jn-bin:$PATH" JANITOR_TRANSCRIPTS="$TMP/jn-transcripts" "$FLOWKIT" janitor . ) > "$TMP/jn1-norg.log" 2>&1
+if grep -E 'jn-agent$' "$TMP/jn1-norg.log" | grep -q 'verify-recent'; then
+  ok "janitor: without a working rg the transcript check falls back to grep"
+else
+  nope "janitor: without rg the recent-session row was lost"
+fi
 row() { grep -E "$1" "$TMP/jn1.log" | grep -q "$2"; }
 if [[ "$rc" -eq 0 ]] && row ' ff-merged$' ' safe ' && row ' squashed$' ' safe ' \
    && row ' open-pr$' 'hold-open-pr' && row ' moved-on$' ' review ' && row ' lonely$' ' review ' \
