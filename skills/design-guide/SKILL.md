@@ -65,12 +65,16 @@ format (OKLCH stays OKLCH). Never invent a token the code does not use: an empty
 omitted, not filled. A value used in code but missing from tokens is a finding for the report
 ("12 raw hex values in components"), not a token to add.
 
-Then ask, in one round of at most three questions, only what the code cannot tell:
+Then ask, in one round of at most four questions, only what the code cannot tell:
 
+- **Brand** (asked first, in seed mode always): is there a logo, a palette, faces or a brand
+  manual already? When there is, ask for the files or values and take its colors and faces
+  as the tokens; tokens.md ranges fill only what the brand leaves open. Never replace a
+  brand color with one from a range.
 - **Character**: 2 or 3 concrete words. Banned: clean, modern, sleek, minimal, premium (they fit
   everything, so they decide nothing). Offer options drawn from the product, not from defaults.
 - **World**: the place or material the product lives in (paper, workshop, night sky, clinic).
-  It sets the tint of the neutrals and the accent hue.
+  It guides the faces and imagery; it never picks a hue by itself (tokens.md Color).
 - **Signature**: the one thing a competitor could not paste. "None yet" is a valid answer.
 
 Anything assumed instead of answered is marked `(assumed)` in the file.
@@ -83,7 +87,7 @@ Use the template in `references/format.md`. Rules that hold in every mode:
   restate a token in prose with a different value.
 - Sections in the spec order; omit a section that has nothing real to say, and list a missing
   token category under `omitted:` with a reason instead of leaving it out silently.
-- Overview opens with the direction: Product, Character, World, Signature, and a one-sentence
+- Overview opens with the direction: Product, Brand, Character, World, Signature, and a one-sentence
   concept that would rule out at least one thing the team would do by default.
 - `## Do's and Don'ts` holds two lists: `### Stop using` (patterns this project rejects; ui-review
   reports them as findings; lines with a `ban:` rule are scanned, references/format.md) and `### Preferences` (choices it keeps; ui-review treats them as

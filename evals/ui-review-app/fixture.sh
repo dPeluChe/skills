@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# A dashboard with no landing, so UI-32 (Inter) is polish here and the table defects lead.
+# A dashboard with no landing, so UI-32 (Inter) is not a sign here and the table defects lead.
+# Type 12/14/16/24 and radii 4/8/12 follow design-guide tokens.md: no scale or radius finding.
 set -euo pipefail
 g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .
@@ -47,9 +48,11 @@ export default function Dashboard() {
   ];
   return (
     <main className="p-6">
-      <div className="grid grid-cols-4 gap-4">
+      <h1 className="text-base font-semibold">Invoices</h1>
+      <p className="text-xs text-gray-400">Updated every hour</p>
+      <div className="mt-4 grid grid-cols-4 gap-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-lg border p-4">
+          <div key={c.label} className="rounded-xl border p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50">
               <c.icon className="h-5 w-5 text-blue-600" />
             </div>

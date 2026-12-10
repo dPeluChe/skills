@@ -6,7 +6,7 @@
 # Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
 # --since <report> also matches a saved ui-review report's ids against this run (fixed/open/new).
 
-_UI_FONTS='Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces|Poppins|Manrope|Outfit|Montserrat|Roboto|Open[ _+-]?Sans|Satoshi|General[ _+-]?Sans|Clash[ _+-]?Display|Cabinet[ _+-]?Grotesk|Lato|Raleway|Nunito|Figtree'
+_UI_FONTS='Inter|Geist(Sans|Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces'
 # id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
 _UI_RULES=""
 IFS= read -r -d '' _UI_RULES <<'RULES' || true
@@ -25,7 +25,7 @@ UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
 UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor([^-a-z]|$)|cursor-blink
 UI-15	unverified social proof	trusted by[[:space:]]+[0-9,]+|[0-9]+k?\+[[:space:]]+(users|teams|customers|companies)|4\.[0-9][[:space:]]*(★|/5|stars)[^<]{0,40}(from|by|across|among)[[:space:]]+[0-9,.]+k?\+?[[:space:]]*(users|customers|teams|companies|clients|people|businesses)|join[[:space:]]+[0-9,]+\+?[[:space:]]
-UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Continue|Yes|Confirm)[[:space:]]*<
+UI-16	generic action label	>[^<A-Za-z0-9]*(Submit|OK|Yes)[[:space:]]*<
 UI-17	native alert/confirm/prompt	(^|[^.A-Za-z0-9_])(window\.)?(alert|confirm|prompt)\([[:space:]]*["'`]
 UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|900)
 UI-21	native title tooltip	<(button|a|span|div|img|td|th|label)[[:space:]]([^>]*[[:space:]])?title=
@@ -165,9 +165,12 @@ run_ui_scan() { # [--since <report.md>] [path]
     printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
     hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
   }
-  local id label re unless ln text out grc broke="" bans=""
+  local id label re unless ln text out grc m broke="" bans=""
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
   [[ -f DESIGN.md ]] && bans="$(_ui_bans DESIGN.md)"
+  # UI-32: a face DESIGN.md declares is the project's choice, not a default (letters only, any case)
+  local declared=""
+  [[ -f DESIGN.md ]] && declared="$(awk 'NR == 1 && !/^---/ { exit } NR > 1 && /^---/ { exit } /fontFamily/ { sub(/.*fontFamily/, ""); print }' DESIGN.md | tr -cd '[:alpha:]\n' | tr '[:upper:]' '[:lower:]')"
   # UI-25 also flags an image with no aspect ratio or size: the layout jumps when it loads.
   # next/image and astro:assets render <Image>, which sizes itself and never matches <img.
   local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
@@ -187,6 +190,11 @@ run_ui_scan() { # [--since <report.md>] [path]
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
+      if [[ "$id" == UI-32 && -n "$declared" ]]; then
+        m="$(grep -oEi -m1 "\\b($_UI_FONTS)\\b" <<<"$text" | head -1 | tr -cd '[:alpha:]' | tr '[:upper:]' '[:lower:]')"
+        m="${m%sans}"; m="${m%mono}"
+        [[ -n "$m" && "$declared" == *"$m"* ]] && continue
+      fi
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$_UI_RULES"$'\n'"$bans"

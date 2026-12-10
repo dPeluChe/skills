@@ -82,6 +82,7 @@ from the folder that holds DESIGN.md.
 ## Overview
 
 **Product:** <what it is and for whom, one line>
+**Brand:** <the logo, palette, faces or manual the tokens come from, and where they live; or "none">
 **Character:** <2 or 3 concrete words>
 **World:** <place or material>
 **Signature:** <the move a competitor could not paste, or "none yet">
@@ -120,8 +121,6 @@ never goes, how much of a screen it may cover.>
 - <pattern this project rejects> (why, if not obvious) `ban: <regex in the source>`
   <!-- YYYY-MM-DD: "the owner's words when they rejected it" -->
 - <copy this project rejects> `ban-text: <text on screen>`
-- Cards for items people compare by a number or a name (plans, prices, specs): rows or a
-  table line the values up (seed default; drop it when the product has no such list)
 
 ### Preferences
 - <choice this project keeps, even where a generic rule would flag it> (why)

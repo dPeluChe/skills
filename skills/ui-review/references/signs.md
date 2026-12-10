@@ -19,48 +19,54 @@ A sign is a default, not a crime. One gradient is a choice; a violet gradient, g
 a glow, a pill badge over the headline and three icon cards on one page is a cluster. Count
 categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the quote.
 
+Each row has a kind. A **defect** has an objective test (the WCAG criterion or the measured
+failure named in its cell) and keeps its severity anywhere. A **signal** is taste: a default
+generators reach for, observed when the catalog is refreshed (date above); **house** marks a
+preference of this catalog's owner. A signal never goes above polish on its own: a cluster
+shows in the Style line, and a Stop using line (UI-40) sets its own severity.
+
 ## Auto (flowkit ui-scan)
 
-| Id | Sign | Default severity | Usual fix |
-|---|---|---|---|
-| UI-01 | Violet or indigo gradient, default indigo hex | polish (friction when it is the main accent) | accent hue from the product's world |
-| UI-02 | Gradient text | polish | solid text; weight or size for emphasis |
-| UI-03 | Colored stripe on one edge of a card | polish | drop it, or let it carry status |
-| UI-04 | Colored glow shadow | polish | neutral shadow tinted to the surface, or none |
-| UI-05 | Blur orbs, glass blobs behind content | polish | remove; real overlays only |
-| UI-06 | Emoji in a heading, button, nav or list item | friction | one icon set, `currentColor` |
-| UI-07 | Hype words (seamless, next-gen, supercharge) | friction | say what it does, with a number |
-| UI-08 | Filler copy (lorem ipsum, "Feature one") | broken in a release | real content |
-| UI-09 | Placeholder images (unsplash, picsum) | friction | real product images or none |
-| UI-10 | `href="#"`, empty click handler | broken | wire it or remove it |
-| UI-11 | Focus outline removed with no replacement | broken | `focus-visible` ring, 2px, 3:1 |
-| UI-12 | `transition-all` | polish | list the properties that change |
-| UI-13 | Animating width, height, top, left, margin | friction | transform and opacity |
-| UI-14 | Idle loops (bounce, ping, infinite) outside loaders | polish | motion only in answer to an action |
-| UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | broken if invented | sourced number or none |
-| UI-16 | Generic action label (Submit, OK, Continue) | friction | verb plus object: "Save changes" |
-| UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's modal or dialog; never ships |
-| UI-18 | 800 or 900 weight outside display text | polish | 400 body, 600 to 700 for one value per block |
-| UI-19 | More than 4 distinct radii in the project | polish | 1 to 3 radii by role |
-| UI-20 | Animation with no reduced-motion guard: a motion library without its config, or `@keyframes`, GSAP or Lottie with no `prefers-reduced-motion` anywhere (a candidate; confirm in the browser) | friction | `<MotionConfig reducedMotion="user">`; a `prefers-reduced-motion: reduce` block or `motion-safe:` that swaps slides and scales for a fade |
-| UI-21 | Native `title` tooltip on an element | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
-| UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
-| UI-23 | Table rows without zebra striping | polish | alternate row backgrounds (`even:bg-*`), in the kit's table |
-| UI-24 | Table or list with no empty state | friction | a state that names what is empty, why, and one action |
-| UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
-| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | polish | a class or token from the project's CSS or theme |
-| UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
-| UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
-| UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
-| UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | friction | wrap into rows or a grid; carousels and wide data tables: see **Scrolling** below |
-| UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` (dialog, sheet and drawer bodies excepted) | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
-| UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
-| UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
-| UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
-| UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | polish | design-guide tokens.md Motion |
-| UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | polish | design-guide tokens.md Motion |
-| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
-| UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
+| Id | Sign | Kind | Default severity | Usual fix |
+|---|---|---|---|---|
+| UI-01 | Violet or indigo gradient, default indigo hex | signal | polish | the brand's accent, or one chosen for this product (design-guide tokens.md Color) |
+| UI-02 | Gradient text | signal | polish | solid text; weight or size for emphasis |
+| UI-03 | Colored stripe on one edge of a card | signal | polish | drop it, or let it carry status |
+| UI-04 | Colored glow shadow | signal | polish | neutral shadow tinted to the surface, or none |
+| UI-05 | Blur orbs, glass blobs behind content | signal | polish | remove; real overlays only |
+| UI-06 | Emoji in a heading, button, nav or list item | defect: read aloud by name, drawn differently per OS | friction | one icon set, `currentColor` |
+| UI-07 | Hype words (seamless, next-gen, supercharge). Stricter than humanize, which waits for 2 in a paragraph: UI copy is a headline or a button, so one such word is the whole claim | signal | polish | say what it does, with a number |
+| UI-08 | Filler copy (lorem ipsum, "Feature one") | defect: content | broken in a release | real content |
+| UI-09 | Placeholder images (unsplash, picsum) | defect: content | friction | real product images or none |
+| UI-10 | `href="#"`, empty click handler | defect: WCAG 2.1.1 | broken | wire it or remove it |
+| UI-11 | Focus outline removed with no replacement | defect: WCAG 2.4.7 | broken | `focus-visible` ring, 2px, 3:1 |
+| UI-12 | `transition-all` | defect: animates layout no one meant to | polish | list the properties that change |
+| UI-13 | Animating width, height, top, left, margin | defect: layout reflow on every frame | friction | transform and opacity |
+| UI-14 | Idle loops (bounce, ping, infinite) outside loaders | signal | polish | motion only in answer to an action |
+| UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | defect: an invented claim | broken if invented | sourced number or none |
+| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object: "Save changes"; Continue and Confirm are right in a wizard step |
+| UI-17 | Native `alert` / `confirm` / `prompt` | defect: blocks the page, cannot be styled | friction | the project's modal or dialog; never ships |
+| UI-18 | 800 or 900 weight outside display text | signal | polish | 400 body, 600 to 700 for one value per block |
+| UI-19 | More than 4 distinct radii in the project | signal | polish | at most 4 radii by role (design-guide tokens.md, Radius and controls) |
+| UI-20 | Animation with no reduced-motion guard: a motion library without its config, or `@keyframes`, GSAP or Lottie with no `prefers-reduced-motion` anywhere (a candidate; confirm in the browser) | defect: WCAG 2.3.3 | friction | `<MotionConfig reducedMotion="user">`; a `prefers-reduced-motion: reduce` block or `motion-safe:` that swaps slides and scales for a fade |
+| UI-21 | Native `title` tooltip on an element | defect: no touch or keyboard (WCAG 1.4.13) | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
+| UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | signal | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
+| UI-23 | Table rows without zebra striping or row dividers | signal (house) | polish | alternate rows (`even:bg-*`) or dividers with a hover; a tinted row is its own component pair, so muted text keeps 4.5:1 on it |
+| UI-24 | Table or list with no empty state | defect: dead end | friction | a state that names what is empty, why, and one action |
+| UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | defect: layout shift (CLS) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
+| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | defect: drift from tokens | polish | a class or token from the project's CSS or theme |
+| UI-27 | Tracked image over 500 KB | defect: page weight | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
+| UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | signal | polish | see **Cards** below: one of the alternatives, chosen by what the content has |
+| UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | signal | polish | make the page do the step, see **Process strips** below |
+| UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | defect: WCAG 1.4.10 | friction | wrap into rows or a grid; carousels and wide data tables: see **Scrolling** below |
+| UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` (dialog, sheet and drawer bodies excepted) | defect: scroll trap | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
+| UI-32 | A face agents reach for on a landing: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces. Skipped when DESIGN.md declares it in its typography tokens | signal | by surface (surfaces.md) | the brand's face, or one chosen for it, self-hosted, with the reason in DESIGN.md. See **Typography** below |
+| UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | signal | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
+| UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | defect: never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
+| UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | signal | polish | design-guide tokens.md Motion |
+| UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | signal | polish | design-guide tokens.md Motion |
+| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | defect: cut off on phones | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
+| UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | owner | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
 
@@ -72,8 +78,9 @@ interrupted animations, motion timing, extreme content, input zoom and layout sh
 
 Each needs a location and a reason in the finding.
 
-- **Palette from the world or from a default.** Violet-on-white is the first-wave default;
-  cream with terracotta and near-black with an acid accent are the second wave. Same failure.
+- **Palette from the brand or from a default.** Violet-on-white is the first-wave default;
+  cream with terracotta and near-black with an acid accent are the second wave. Same failure,
+  unless the brand's logo or manual already uses those colors: then they are the brand.
 - **Hero.** Does it open with the most characteristic thing about the product, or the stock
   big number, gradient headline and pill badge?
 - **One memorable move.** Boldness spent in one place, everything else quiet. Seven card
@@ -118,7 +125,8 @@ Each needs a location and a reason in the finding.
   and footer, since any dialog overflows at 320px or 200% zoom. Other
   exceptions get a waiver: a chat transcript, a log or code viewer, a select's option list.
 - **Typography.** On a landing, the font is the first thing that says whose page it is, and
-  the defaults (UI-32) say nobody's. Choose from Google Fonts by what the brand is: its trade,
+  the defaults (UI-32) say nobody's. The brand's own face comes first; with none, choose an
+  open-licensed face by what the brand is, served from the project's domain: its trade,
   its place, its era, the material it works with, the tone it talks in. Say that reason in
   one line in DESIGN.md's Typography section; "clean and modern" is not a reason. Look past
   the most popular page of the catalog, pair one display face with one text face that are
@@ -162,10 +170,14 @@ Each needs a location and a reason in the finding.
 
 ## Not signs on their own
 
-Bento grids, dark mode, a single gradient with a job, Inter or the system stack inside an
-app's UI, weights 400 to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
+Bento grids, dark mode, a single gradient with a job, the font of an app's UI (surfaces.md),
+weights 400 to 500 for headings. Flag them only inside a cluster or against a DESIGN.md Stop using line.
 
 ## Sources
 
+- Signals: screens generated from one-line prompts at each catalog refresh (date above).
+- Defects: the WCAG 2.2 criterion or the measured failure in the row's Kind cell.
 - Card rules (UI-33, UI-34, UI-25 reserved space, nested controls, compare in rows, the doubt
   next to the button): https://iamsajid.com/ui-cards/
+- Self-hosted fonts: LG München I, 3 O 17493/20 (2022), damages for loading Google Fonts
+  from Google's servers.

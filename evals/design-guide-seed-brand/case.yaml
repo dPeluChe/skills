@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: design-guide-seed-brand
+tags: [design-guide]
+context:
+  scaffold_script: fixture.sh
