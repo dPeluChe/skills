@@ -468,7 +468,7 @@ if grep -q 'UI-35-.*M.tsx:1 ' "$TMP/us23.log" && grep -q 'UI-35-.*m.css:1 ' "$TM
 else nope "ui-scan: motion/viewport rules (see $TMP/us23.log)"; fi
 
 # UI-20 beyond the motion library: CSS keyframes with no reduced-motion guard anywhere
-UM="$TMP/ui-motion"; make_repo "$UM"; mkdir -p "$UM/src"
+UM="$TMP/ui-keyframes"; make_repo "$UM"; mkdir -p "$UM/src"
 printf '@keyframes rise { from { transform: translateY(8px) } }\n.hero { animation: rise .4s; }\n' > "$UM/src/hero.css"
 git_t "$UM" add -A; git_t "$UM" commit -qm init
 "$FLOWKIT" ui-scan "$UM" > "$TMP/us-motion.log" 2>&1
