@@ -20,9 +20,10 @@ trap 'rm -f "$TMP_CONTENT" "${REPORT:-}"' EXIT
 # extract file_path (stdout) + content/new_string (into $TMP_CONTENT); jq first, as
 # git-guard does: a python3 behind a pyenv shim costs ~350 ms on every Edit/Write
 if command -v jq >/dev/null 2>&1; then
-  FILE_PATH="$(jq -r '.tool_input | .file_path // .notebook_path // empty' <<<"$RAW" 2>/dev/null || true)"
-  jq -r '.tool_input | ([.content, .new_string, .new_source] + [(.edits // [])[] | objects | .new_string])
-    | map(select(type == "string" and . != "")) | join("\n")' <<<"$RAW" > "$TMP_CONTENT" 2>/dev/null || true
+  { IFS= read -r FILE_PATH; cat > "$TMP_CONTENT"; } < <(jq -r '.tool_input
+    | (.file_path // .notebook_path // ""),
+      ([.content, .new_string, .new_source] + [(.edits // [])[] | objects | .new_string]
+       | map(select(type == "string" and . != "")) | join("\n"))' <<<"$RAW" 2>/dev/null)
 else
   FILE_PATH="$(printf '%s' "$RAW" | python3 -S -c '
 import json, sys
@@ -51,10 +52,8 @@ case "$base" in
 esac
 
 [[ -s "$TMP_CONTENT" ]] || exit 0
-# lockfiles and binaries: the central config skips them in git scans too
-case "$base" in
-  *.lock | package-lock.json | pnpm-lock.yaml | *.png | *.jpg | *.jpeg | *.gif | *.webp | *.ico | *.pdf | *.woff | *.woff2 | *.ttf | *.zip | *.gz) exit 0 ;;
-esac
+# the lockfiles hooks/.gitleaks.toml allowlists: same verdict as the commit-time scan
+case "$base" in package-lock.json | pnpm-lock.yaml | Cargo.lock) exit 0 ;; esac
 
 deny() { # $1 = rule id
   echo "[secret-guard] secret detected (rule $1) -- do not write secrets to files; use env/config references (process.env.X, os.environ) and keep real values out of the repo" >&2
@@ -70,7 +69,7 @@ if command -v gitleaks >/dev/null 2>&1 && [[ -f "$CONFIG" ]]; then
   if [[ "$rc" -eq 0 ]]; then
     exit 0
   elif [[ "$rc" -eq 99 ]]; then
-    rule="$(grep -o '"RuleID": *"[^"]*"' "$REPORT" 2>/dev/null | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')"
+    rule="$(sed -n 's/.*"RuleID": *"\([^"]*\)".*/\1/p' "$REPORT" 2>/dev/null | head -n 1)"
     deny "${rule:-unknown}"
   fi
   # any other rc: gitleaks itself errored -> fall through to the regex net

@@ -29,9 +29,11 @@ _jn_recent_load() { # transcripts from the last N days, listed once per run
 _jn_recent() { # $1 = path; 0 when a recent transcript names it (as git lists it; a symlinked spelling is missed)
   [[ ${#_JN_RECENT[@]} -gt 0 ]] || return 1
   # rg: a day of transcripts can be GBs, where BSD grep takes ~50 s and rg under 1 s
-  local rc=2
-  command -v rg >/dev/null 2>&1 && { rg -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null; rc=$?; }
-  (( rc <= 1 )) && return "$rc" # 0 found, 1 not found; anything else: rg broke, ask grep
+  local rc
+  if command -v rg >/dev/null 2>&1; then
+    rg -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null; rc=$?
+    (( rc <= 1 )) && return "$rc" # 0 found, 1 not found; anything else: rg broke, ask grep
+  fi
   LC_ALL=C grep -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null
 }
 
