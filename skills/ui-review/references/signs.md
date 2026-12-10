@@ -45,7 +45,7 @@ severity it set.
 | UI-13 | Animating width, height, top, left, margin | defect: layout reflow on every frame | friction | transform and opacity |
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | signal | polish | motion only in answer to an action |
 | UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | defect: an invented claim | broken if invented | sourced number or none |
-| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object: "Save changes"; Continue and Confirm are right in a wizard step |
+| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object (humanize registers.md, UI and landing) |
 | UI-17 | Native `alert` / `confirm` / `prompt` | defect: blocks the page, cannot be styled | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | signal | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | signal | polish | at most 4 radii by role (design-guide tokens.md, Radius and controls) |
@@ -86,7 +86,10 @@ Each needs a location and a reason in the finding.
   big number, gradient headline and pill badge?
 - **One memorable move.** Boldness spent in one place, everything else quiet. Seven card
   treatments on one page is the opposite.
-- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page? Plurals
+- **Copy.** Names the user, the job and a real number, or could sit on any SaaS page? The
+  wording of labels, errors, empty states, confirmations, `alt` and headlines follows the UI
+  copy register (humanize references/registers.md, UI and landing), the one list both skills
+  read. Plurals
   agree ("1 member", not "1 members"; `Intl.PluralRules`), and a date older than a week is
   absolute, not "340 days ago".
 - **Structural devices.** Numbers only on a real sequence, eyebrows only when they say
@@ -138,19 +141,18 @@ Each needs a location and a reason in the finding.
 - **Centered everything**: body paragraphs over two lines centered.
 - **Mock names and data** (Acme, Sarah, $123,456) shipped as real.
 - **States.** Empty, loading, error and success designed, or only the happy path? An empty
-  table never renders as headers over nothing: no data yet ("No invoices yet" + create), no
-  results for a search or filter (repeat the query + clear filters), no access (say who
-  grants it). Loading keeps the layout (skeleton rows), not a spinner over an empty table.
-- **Actions.** A destructive action asks first in the project's modal, naming what goes
-  ("Delete invoice F-102"), with the verb on a red button; undo in a toast where it can. A
+  table never renders as headers over nothing: no data yet, no results for a search or
+  filter, and no access each get their own state, worded per the UI copy register. Loading keeps the layout (skeleton rows), not a spinner over an empty table.
+- **Actions.** A destructive action asks first in the project's modal, worded per the UI copy
+  register, with the verb on a red button; undo in a toast where it can. A
   button that sends a request disables itself and shows progress until the answer, so a
   double click never creates two records. On a landing or checkout, answer the doubt that
   stops the click in a line next to the button ("you won't be charged yet", "cancel
   anytime", the delivery date), not in an FAQ further down.
 - **Modals.** Close X in the top right, plus Cancel and the confirm action named by its verb;
   Esc closes, focus stays inside.
-- **Errors.** Next to the field or block that failed, saying what to do; never one generic
-  "Error" above the form. The field gets `aria-invalid="true"` and `aria-describedby` pointing
+- **Errors.** Next to the field or block that failed, worded per the UI copy register, never
+  one generic message above the form. The field gets `aria-invalid="true"` and `aria-describedby` pointing
   at its message, and on submit focus moves to the first field with an error.
 - **Tables.** Numbers right-aligned with `tabular-nums`, one money and date format app-wide;
   long tables paginate or load as you scroll, with the header fixed; long text truncates

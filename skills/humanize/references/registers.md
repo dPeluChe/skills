@@ -38,6 +38,24 @@ It reads as a vendor template, not as the author. Cut it:
 This is the portfolio voice ("honest, not aspirational") extended to business: an honest peer
 sharing findings and offering help, never a vendor closing a deal.
 
+## UI and landing register (buttons, errors, empty states, confirmations, alt, headlines)
+
+Interface text is scanned, not read: short labels, one job each, in the product's language and
+the tone DESIGN.md's Voice & Content Strategy sets. Essay structure rules do not apply, and one
+hype word in a six-word headline is the whole claim, no cluster needed (ui-review UI-07).
+
+| Element | Rule | Before | After |
+|---|---|---|---|
+| Button, action | verb plus object; the same verb on the button and in its confirmation. Continue and Confirm are right inside a wizard step | "Submit" / "Enviar" | "Save changes" / "Guardar cambios" |
+| Error | what happened, why when known, how to fix it, next to the field | "An error occurred" / "Ocurrió un error" | "Card declined: check the number or use another card" / "Tarjeta rechazada: revisa el número o usa otra" |
+| Empty state | what goes here and the action to start; for a search, repeat the query and offer to clear it | "No data" / "No hay datos" | "No invoices yet. Create the first one" / "Aún no hay facturas. Crea la primera" |
+| Confirmation, destructive action | name what goes and say whether it can be undone | "Are you sure?" / "¿Estás seguro?" | "Delete invoice F-102? This can't be undone" / "¿Borrar la factura F-102? No se puede deshacer" |
+| `alt` | the image's job or content, never the file name; empty `alt=""` when it is decoration | `alt="IMG_2041.jpg"` | `alt="Sourdough loaf cut open"` / `alt="Pan de masa madre abierto"` |
+| Headline, landing | who it is for and what it does, with a real number when there is one | "Seamless next-gen ordering" / "Pedidos sin fricción" | "Order bread by 8 pm, pick it up at 7 am" / "Pide antes de las 8 pm, recoge a las 7 am" |
+
+Never invent the number, the testimonial, the name or the feature that would make a line
+concrete: ask for it, or leave a proof gap as in Claims and evidence.
+
 ## STE register (opt-in, never default)
 
 Only when the user asks for it ("reporta en STE", "in STE", "Simplified Technical English"), apply

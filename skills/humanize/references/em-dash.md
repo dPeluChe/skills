@@ -30,6 +30,8 @@ or convert it differently, when it is:
   for "no data", a placeholder in a UI. Converting it changes what the interface renders. That
   is a bug, not a de-slop fix.
 - **Inside code or a code comment.**  This skill edits prose, not code.
+- **Someone else's words.** A verbatim quote (`>` block, `«»`, `“”`) and dialogue lines that open
+  with the speaker's dash keep it: the dash belongs to the person or to Spanish punctuation.
 - **Inside a fence whose CONTENT is not prose.** The carve-out is about what the fence contains,
   not that it is a fence. A ```` ```text ```` (or no-language) fence holding publishable copy in
   the author's voice, LinkedIn entries staged for copy-paste, a bio, IS in scope: convert it, it

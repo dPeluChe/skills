@@ -5,10 +5,11 @@ description: >
   patterns while keeping the author's real voice, or audits a text without rewriting, English
   and Spanish. Measures before and after with flowkit text-scan (sentence spread, em dashes,
   frames, tiered words) instead of guessing. Use for any prose the user writes or reviews:
-  docs, READMEs, copy, landings, posts, applications, client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
+  docs, READMEs, landing and UI copy (buttons, errors, empty states), posts, applications,
+  client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
   que es IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "hazlo más
-  humano", "pulir este copy", "revisa este texto", "redacta esto", "humanizer", "make it
-  sound human", "does this read as AI?", "de-slop this", "quita las rayas". Also when another
+  humano", "pulir este copy", "pule los textos de la pantalla", "microcopy", "revisa este texto", "humanizer", "make it
+  sound human", "does this read as AI?", "quita las rayas". Also when another
   skill produces user-facing prose. Never invents content. Not standup or kickoff (they generate reports and may
   hand prose here), not doctos (doc structure), not ui-review (screens).
 allowed-tools: Read, Glob, Grep, Edit, Bash
@@ -16,7 +17,7 @@ allowed-tools: Read, Glob, Grep, Edit, Bash
 
 # Humanize, human prose in the author's voice
 
-Edits drafts to remove AI patterns without flattening distinctive writing into generic polished prose. Works in English and Spanish. Readers are overexposed to AI slop (heavy LLM users spot it about 90% of the time), so this is the final pass that makes the writing sound like the author, not like the model.
+Edits drafts to remove AI patterns without flattening distinctive writing into generic polished prose. Works in English and Spanish. Readers are overexposed to AI slop, so this is the final pass that makes the writing sound like the author, not like the model.
 
 > Derived from [petergyang/no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT). Extended with a Spanish rule set, author voice packs, structural patterns, tiered ban-lists, a detect-precision layer, claims/evidence rules for fund applications, and per-language detect fixtures.
 
@@ -73,7 +74,7 @@ This is how the skill learns whose voice it is protecting. It names no author of
 
 With none of the above, edit from the draft's own voice signals alone. For a tweet-length draft with no samples, ask for one or two past posts before editing; short drafts carry too little voice evidence and come back generic.
 
-**A sample outranks this skill's style rules,** including most formatting. If the author's past writing uses emoji or long spoken sentences, keep them at roughly the sample's frequency. Matching the author beats scrubbing the tell. The one formatting rule a sample does NOT override is the em-dash ban below.
+**A sample outranks this skill's style rules,** including most formatting. If the author's past writing uses emoji or long spoken sentences, keep them at roughly the sample's frequency. Matching the author beats scrubbing the tell. The one formatting rule a sample does NOT override is the em-dash ban below (quotes and dialogue keep theirs).
 
 ## Language rule
 
@@ -96,7 +97,7 @@ Detect the draft's language; apply the universal patterns plus that language's b
 
 ## Precision: clusters, not isolated tells
 
-One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. Never findings by themselves: clean grammar, a semicolon, in-domain jargon, code-switching, real hedges or opinions, numbers and names. When a passage feels off but no word fires, compress it to half: slop loses nothing. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash** (see Formatting slop). `flowkit text-scan` exits 1 on the same rule: evasion residue, any em dash, a Tier-2 cluster, or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A lone tell exits 0, even when the same word repeats.
+One tell is noise; a cluster is a confession. Before flagging a passage, in detect OR edit, require **2 or more distinct tells**, or one Tier-1 word co-occurring with one structural pattern. A lone Tier-3 word or perfect grammar is **not** a finding. Never findings by themselves: clean grammar, a semicolon, in-domain jargon, code-switching, real hedges or opinions, numbers and names. When a passage feels off but no word fires, compress it to half: slop loses nothing. Two standing exceptions that flag alone: **forensic copy-paste residue**, and **any em dash in the author's own prose** (see Formatting slop). `flowkit text-scan` exits 1 on the same rule: evasion residue, any em dash, a Tier-2 cluster, or 2+ distinct tells with at least one finding (notes such as sentence spread only add to one). A lone tell exits 0, even when the same word repeats.
 
 ## Words to cut
 
@@ -129,17 +130,17 @@ the Spanish mirror of every row (same patterns, same fixes) is in `references/sp
 ## Formatting slop
 
 - **Em dashes: cut on sight in prose, everywhere, zero tolerance.** Almost no human reaches for an em dash while writing, so it is the single strongest "an AI wrote this" marker, and it reads badly to nearly everyone. Rule: zero em dashes in any prose draft, of any length. Replace each one with the punctuation the sentence actually wants: a comma, a colon, parentheses, a period, or the word "and" / "y". In detect, report **every** prose em dash present, even as the only finding. This is the one formatting rule that **overrides the sample-outranks rule**: cut em dashes even when the author's own samples contain them.
-  - **Carve-out: an em dash is not always prose.** Leave it alone (or convert it differently) when it is: a **range between two numbers or years** (`2006 — 2015`), which goes to an en dash `–`, never to prose punctuation (getting this wrong corrupts a fact and is irreversible without the source); a UI glyph or empty-value placeholder (`{client.email || "—"}`, a "no data" cell marker); inside code or code comments; or inside a fence whose content is not prose (code, shell, bracket-marker templates). A `text`/no-language fence holding publishable copy in the author's voice IS in scope. Converting the wrong one is a bug, not a de-slop fix. Details and the invariant checks in `references/em-dash.md`.
+  - **Carve-out: an em dash is not always prose.** Leave it alone (or convert it differently) when it is: a **range between two numbers or years** (`2006 — 2015`), which goes to an en dash `–`, never to prose punctuation (getting this wrong corrupts a fact and is irreversible without the source); a UI glyph or empty-value placeholder (`{client.email || "—"}`, a "no data" cell marker); inside code or code comments; inside a fence whose content is not prose (code, shell, bracket-marker templates); or someone else's words, a verbatim quote (`>`, `«»`, `“”`) or Spanish dialogue, where changing it misquotes a person (`text-scan` skips these). A `text`/no-language fence holding publishable copy in the author's voice IS in scope. Converting the wrong one is a bug, not a de-slop fix. Details and the invariant checks in `references/em-dash.md`.
   - **Applying the ban at scale** (a whole repo, many files): only with the mechanics in `references/em-dash.md`; a regex sweep across lines corrupts files.
-- No emoji in headings. No bold sprinkled mid-sentence for emphasis. No headers over two-sentence sections. No bolding every proper noun or acronym (`**React**`, `**API**`): bold loses meaning when everything is bold.
+- No emoji in headings. No bold sprinkled mid-sentence for emphasis. No headers over two-sentence sections (essays, docs and email; landing and UI copy are scanned, see the UI and landing register). No bolding every proper noun or acronym (`**React**`, `**API**`): bold loses meaning when everything is bold.
 - Bullets only where prose reads worse; two sentences often beat a three-item list.
 - No Title Case headings (Spanish: never Capitalizar Cada Palabra).
 - No decorative horizontal rules; no inline-bold-header lists ("**Route details**: starts at...") where prose works. **Carve-out (do not over-cut):** a bold lead-in that ends in a period, names the item, and is followed by *genuinely new* detail is fine, not a tell (`**Schema in TypeScript.** Tables live in one file.`). Cut the pattern only when the bold label just restates the sentence that follows.
-- Plain ASCII punctuation unless the glyph is intentional: no curly quotes or apostrophes pasted from chat UIs, no Unicode bullets in markdown, no leftover citation artifacts. These are tool tells, not style. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
+- **Quotes and apostrophes: consistent, not ASCII.** Typographic or straight are both fine; mixing them in one text is the tell (`text-scan` reports it). Channels that need ASCII are in registers.md. No Unicode bullets in markdown, no leftover citation artifacts. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
 
 ## Channel registers
 
-For a **CV/application**, a **client/business email**, an **STE report**, or a **claims-heavy doc or product copy**, apply that section of `references/registers.md`; each overrides the generic rules for its channel only.
+For a **CV/application**, a **client/business email**, **UI or landing copy** (buttons, errors, empty states, confirmations, `alt`, headlines), an **STE report**, or a **claims-heavy doc or product copy**, apply that section of `references/registers.md`; each overrides the generic rules for its channel only.
 
 ## Workflow
 
