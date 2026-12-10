@@ -33,7 +33,7 @@ UI-22	icon and label say the same thing	<(Icon|Fi|fa)?(Plus|PlusCircle|Trash2?|P
 UI-25	image without lazy loading	<img[[:space:]]	loading=|priority|fetchpriority
 UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]	calc\([^)]*[0-9](d|s|l)?v[hw]|env\(safe-area
 UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
-UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none
+UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none|tabindex=[{"']*0
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
 UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-variable)?/|--font-[a-z-]*:)[^;{}]*\b(@FONTS@)\b|\b(@FONTS@)\b[^;]*(next/font/google|@fontsource|geist/font)|^[[:space:]]*(sans|serif|display|heading|body|mono)[[:space:]]*:[[:space:]]*\[[[:space:]]*["'](@FONTS@)\b
 UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top-|(^|[^-a-z])top-[^"'`]*[[:space:]]sticky([^-a-z]|$)	self-(start|end|center|baseline)|align-self|<header|<nav|<thead|<th[[:space:]>]|(^|[^-a-z])(h|max-h)-(screen|dvh|svh|\[)
@@ -171,6 +171,9 @@ run_ui_scan() { # [--since <report.md>] [path]
   # UI-25 also flags an image with no aspect ratio or size: the layout jumps when it loads.
   # next/image and astro:assets render <Image>, which sizes itself and never matches <img.
   local sized='aspect-|(^|[^-a-z])(width|height)=|(^|[^-a-z])(size|inset)-[0-9[]|(^|[^-a-z])h-[0-9[][^>]*(^|[^-a-z])w-([0-9[]|full)|(^|[^-a-z])w-([0-9[]|full)[^>]*(^|[^-a-z])h-[0-9[]'
+  # a dialog, sheet or drawer body scrolls under a fixed header and footer: the accessible pattern at 320px and 200% zoom
+  local dialogs
+  dialogs=$'\n'"$(_ui_batch grep -lEi 'role=["'\'']dialog|aria-modal|<(dialog|sheet|drawer|modal)(content|body)?[[:space:]>]' :: "${files[@]}" 2>/dev/null || true)"$'\n'
   shopt -s nocasematch
   while IFS=$'\t' read -r id label re unless; do
     [[ -z "$id" ]] && continue
@@ -183,6 +186,7 @@ run_ui_scan() { # [--since <report.md>] [path]
           "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
+      [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
       _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$_UI_RULES"$'\n'"$bans"
@@ -237,6 +241,10 @@ run_ui_scan() { # [--since <report.md>] [path]
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
      && [[ -z "$(_ui_batch grep -lE 'reducedMotion=|useReducedMotion' :: "${files[@]}" 2>/dev/null)" ]]; then
     _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
+  elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
+    local anim
+    anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
+    [[ -n "$anim" ]] && _ui_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
   fi
 
   local -a zeb=() emp=() cand=()

@@ -106,7 +106,9 @@ shorter than entries.
 
 - Every text and surface pair the guide names reaches 4.5:1 (3:1 for large text, icons,
   borders and focus rings), in light and dark when both exist.
-- Peers (tags, chart series, categories) share L and C and differ only in H.
+- Peers (tags, chart series, categories) share C and differ in H, and neighbours also differ
+  in L by 0.1 or more: hue alone fails color-blind readers (WCAG 1.4.1). A chart adds a cue
+  that is not color (a direct label, a marker shape or a dash pattern).
 - Ramps keep one hue or drift one way, at most 8 degrees per step.
 - Two colors closer than a just-visible difference (OKLCH distance under 0.02 in apps) are one
   token.

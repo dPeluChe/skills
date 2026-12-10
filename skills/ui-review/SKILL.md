@@ -4,7 +4,7 @@ description: >
   Reviews a web UI for defects, accessibility included, and for signs it was generated on
   defaults ("AI slop"), in three layers: a deterministic scan of the source (flowkit ui-scan, stable finding ids), the
   rendered page at phone and desktop widths, and a judgment pass against the project's
-  DESIGN.md. Reports a ledger with severity broken / friction / polish, a verdict (clean,
+  DESIGN.md. Reports a ledger with severity broken / friction / polish, a style verdict (clean,
   clean but template, slop), and what changed since the last review. Read-only unless the user
   picks fixes. Trigger from informal prose and typos: "revisa la UI", "se ve generado por IA",
   "se ve muy generico", "que le falla a esta pantalla", "audita el diseño", "ui review",
@@ -94,7 +94,8 @@ Surface: landing | app | both (<which routes are which>)
 Ran: ui-scan (exit N) · rendered at 390/1280 light/dark, a11y 320/768/200%/keyboard | not run: <why> · judgment
 Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
 DESIGN.md: <used: N stop-using rules, N preferences> | none
-Verdict: clean | clean but template | slop (<N> sign categories)
+Defects: broken <N> · friction <N> · polish <N>
+Style: clean | clean but template | slop (<N> sign categories)
 
 | Id | Severity | Where | What | Fix |
 |---|---|---|---|---|
@@ -108,9 +109,11 @@ Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 No cap on findings and no grouping that hides one: every row is one defect in one place. Sort by
-severity, then by how much of the screen it touches. Verdict by sign categories, not raw hits:
-0 to 1 categories is clean, 2 to 3 is clean but template, 4 or more is slop. A failed swap test
-turns clean into clean but template; nothing else changes the bucket.
+severity, then by how much of the screen it touches. Defects and Style are separate axes: Style
+never speaks for defects, and any broken row makes the Status `DONE_WITH_CONCERNS`. Style
+counts sign categories, not raw hits: 0 to 1 is clean, 2 to 3 is clean but template, 4 or more
+is slop (working thresholds, not measured ones). A failed swap test turns clean into clean but
+template; nothing else changes the bucket.
 
 Save the report as `.ui-review/<YYMMDD>-<target-slug>-<NN>.md`, `NN` the next free two-digit
 number for that day and target (`01`, `02`): a second review the same day never overwrites the

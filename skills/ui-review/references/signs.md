@@ -42,9 +42,9 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-17 | Native `alert` / `confirm` / `prompt` | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | polish | 1 to 3 radii by role |
-| UI-20 | Motion library installed without reduced-motion config | friction | `<MotionConfig reducedMotion="user">` |
+| UI-20 | Animation with no reduced-motion guard: a motion library without its config, or `@keyframes`, GSAP or Lottie with no `prefers-reduced-motion` anywhere (a candidate; confirm in the browser) | friction | `<MotionConfig reducedMotion="user">`; a `prefers-reduced-motion: reduce` block or `motion-safe:` that swaps slides and scales for a fade |
 | UI-21 | Native `title` tooltip on an element | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
-| UI-22 | Icon and label say the same thing (plus icon + "Add user") | polish | "+ User", or one combined icon (user-plus) with a tooltip |
+| UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
 | UI-23 | Table rows without zebra striping | polish | alternate row backgrounds (`even:bg-*`), in the kit's table |
 | UI-24 | Table or list with no empty state | friction | a state that names what is empty, why, and one action |
 | UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
@@ -52,8 +52,8 @@ categories, not hits. Any sign a DESIGN.md Preference covers is waived, with the
 | UI-27 | Tracked image over 500 KB | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | friction | see **Cards** below: one of the alternatives, chosen by what the content has |
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | friction | make the page do the step, see **Process strips** below |
-| UI-30 | Horizontal scroll area with a visible scrollbar (`overflow-x-auto`) | friction | wrap into rows or a grid; a carousel hides its bar and has arrows or dots; a wide table stacks rows as cards on phones. See **Scrolling** below |
-| UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
+| UI-30 | Horizontal scroll area (`overflow-x-auto`) that is not a data table or a focusable region | friction | wrap into rows or a grid; carousels and wide data tables: see **Scrolling** below |
+| UI-31 | A scroll box inside the page: a bounded height or a sidebar with its own `overflow-y` (dialog, sheet and drawer bodies excepted) | friction | let the page scroll; a long sidebar collapses its groups. See **Scrolling** below |
 | UI-32 | A default font the agents all pick: Inter, Geist, Space Grotesk, Instrument Serif, Plus Jakarta Sans, Fraunces, Poppins, Manrope, Outfit, Montserrat, Roboto, Open Sans, Satoshi, General Sans, Clash Display, Cabinet Grotesk, Lato, Raleway, Nunito, Figtree | friction on a landing or marketing page; polish in an app's UI | a Google Fonts face chosen for this brand, with the reason in DESIGN.md. See **Typography** below |
 | UI-33 | Padding smaller than the corner radius on a card (`rounded-3xl p-4`): the content crowds the curve | polish | padding at least the radius, or a smaller radius (design-guide tokens.md) |
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
@@ -108,13 +108,15 @@ Each needs a location and a reason in the finding.
   a buyer needs at that point (lead time, minimum order, deposit, delivery area, hours).
   Keep steps only when the order of steps is the information, and then say what each one
   takes from the user.
-- **Scrolling.** The page is the only thing that scrolls, and only vertically. No visible
-  horizontal scrollbar anywhere: content that does not fit wraps, a gallery is a carousel with
-  its bar hidden plus arrows or dots, a wide table becomes stacked rows on a phone. No second
-  vertical scroller inside the page: a sidebar that runs long collapses its groups or sticks
-  and fits, a panel grows with its content, and a modal that needs to scroll wants to be a
-  page or a step. Real exceptions are few and get a waiver: a chat transcript, a log or code
-  viewer, the option list of a select or combobox.
+- **Scrolling.** The page is the main thing that scrolls. Content that does not fit wraps; a
+  gallery is a carousel that still shows more is there (arrows, dots, a cut-off next item). A
+  wide data table keeps two-way scroll inside a wrapper
+  with `tabindex="0"`, `role="region"` and an `aria-label`, so a keyboard can scroll it; stacking
+  rows as cards on a phone only works when each cell keeps its header. No second vertical
+  scroller inside the page: a sidebar that runs long collapses its groups or sticks and fits,
+  a panel grows with its content. A dialog, sheet or drawer body scrolls under a fixed header
+  and footer, since any dialog overflows at 320px or 200% zoom. Other
+  exceptions get a waiver: a chat transcript, a log or code viewer, a select's option list.
 - **Typography.** On a landing, the font is the first thing that says whose page it is, and
   the defaults (UI-32) say nobody's. Choose from Google Fonts by what the brand is: its trade,
   its place, its era, the material it works with, the tone it talks in. Say that reason in
@@ -139,17 +141,19 @@ Each needs a location and a reason in the finding.
 - **Modals.** Close X in the top right, plus Cancel and the confirm action named by its verb;
   Esc closes, focus stays inside.
 - **Errors.** Next to the field or block that failed, saying what to do; never one generic
-  "Error" above the form.
+  "Error" above the form. The field gets `aria-invalid="true"` and `aria-describedby` pointing
+  at its message, and on submit focus moves to the first field with an error.
 - **Tables.** Numbers right-aligned with `tabular-nums`, one money and date format app-wide;
   long tables paginate or load as you scroll, with the header fixed; long text truncates
-  with the full value in the tooltip.
+  with the full value reachable without a hover (the detail view, an expand, or a wrap on
+  focus): a tooltip alone never shows on touch.
 - **Loading.** Views load with skeletons shaped like the content, built and checked with
   the view, not added later.
 - **Landing pages.** Measured scores and motion worth suggesting live in `surfaces.md`;
   whether the page can be found and quoted is the seo-review skill. An app needs neither.
 - **Icons.** Icon-only buttons have a tooltip and an `aria-label`; tooltips come from one
   component, open on hover and keyboard focus, and flip or shift to stay inside the viewport.
-  An icon next to a label adds meaning or goes; one icon set, no emoji. Filled and outline
+  An icon next to its label is `aria-hidden="true"`; one icon set, no emoji. Filled and outline
   icons do not mix at the same level, and the stroke width is the same everywhere.
 - **Motion by frequency.** The rule is in design-guide tokens.md (Motion); what people see a
   few times a day barely moves (color or opacity, 150ms or less). Leads to read: `onAnimationEnd`,

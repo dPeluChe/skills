@@ -246,11 +246,14 @@ printf 'export const P = () => <div className="max-h-96 overflow-y-auto">rows</d
 printf 'export const L = () => <main className="flex-1 overflow-y-auto">page</main>;\n' > "$US/src/Layout.tsx"
 printf 'export const M = () => <main className="h-[calc(100vh-4rem)] overflow-y-auto">page</main>;\n' > "$US/src/Shell.tsx"
 printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-auto">opts</ul>;\n' > "$US/src/Select.tsx"
+# accessible scroll: a dialog body that scrolls under a fixed header, a focusable table wrapper
+printf 'export const D = () => (\n  <DialogContent>\n    <header>Edit</header>\n    <div className="max-h-[60vh] overflow-y-auto">form</div>\n  </DialogContent>\n);\n' > "$US/src/EditDialog.tsx"
+printf 'export const T = () => <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Invoices"><table /></div>;\n' > "$US/src/WideTable.tsx"
 git_t "$US" add -A; git_t "$US" commit -qm init
 "$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
 if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
-   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'UI-3[01]-.*(Carousel|Layout|Shell|Select).tsx' "$TMP/us8.log"; then
-  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas (flex-1 or calc height) and listbox are clean"
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'UI-3[01]-.*(Carousel|Layout|Shell|Select|EditDialog|WideTable).tsx' "$TMP/us8.log"; then
+  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas, listbox, a scrolling dialog body and a focusable table wrapper are clean"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
 
 # field feedback: a tint from data still makes an icon tile; a typing indicator and a
@@ -463,3 +466,23 @@ if grep -q 'UI-35-.*M.tsx:1 ' "$TMP/us23.log" && grep -q 'UI-35-.*m.css:1 ' "$TM
    && grep -q 'UI-37-.*M.tsx:7 ' "$TMP/us23.log" && grep -q 'UI-37-.*m.css:1 ' "$TMP/us23.log" && [[ "$(grep -c 'UI-37-' "$TMP/us23.log")" -eq 2 ]]; then
   ok "ui-scan: ease-in (UI-35), scale(0) entrances (UI-36) and 100vh/h-screen (UI-37) found; ease-in-out, scale 0.95, scale-95 and dvh/svh lines are clean"
 else nope "ui-scan: motion/viewport rules (see $TMP/us23.log)"; fi
+
+# UI-20 beyond the motion library: CSS keyframes with no reduced-motion guard anywhere
+UM="$TMP/ui-keyframes"; make_repo "$UM"; mkdir -p "$UM/src"
+printf '@keyframes rise { from { transform: translateY(8px) } }\n.hero { animation: rise .4s; }\n' > "$UM/src/hero.css"
+git_t "$UM" add -A; git_t "$UM" commit -qm init
+"$FLOWKIT" ui-scan "$UM" > "$TMP/us-motion.log" 2>&1
+printf '@media (prefers-reduced-motion: reduce) { .hero { animation: none } }\n' >> "$UM/src/hero.css"
+git_t "$UM" commit -qam guard
+"$FLOWKIT" ui-scan "$UM" > "$TMP/us-motion2.log" 2>&1
+if grep -q 'UI-20-.*hero.css' "$TMP/us-motion.log" && ! grep -q 'UI-20' "$TMP/us-motion2.log"; then
+  ok "ui-scan: @keyframes without a reduced-motion guard is a UI-20 candidate; a prefers-reduced-motion block clears it"
+else nope "ui-scan: UI-20 keyframes (see $TMP/us-motion.log, $TMP/us-motion2.log)"; fi
+UG="$TMP/ui-gsap"; make_repo "$UG"; mkdir -p "$UG/src"
+printf '{ "dependencies": { "gsap": "3.12.5" } }\n' > "$UG/package.json"
+printf 'export const H = () => <h1>Hi</h1>;\n' > "$UG/src/Hero.tsx"
+git_t "$UG" add -A; git_t "$UG" commit -qm init
+"$FLOWKIT" ui-scan "$UG" > "$TMP/us-gsap.log" 2>&1
+if grep -q 'UI-20-.*package.json' "$TMP/us-gsap.log"; then
+  ok "ui-scan: GSAP with no reduced-motion guard is a UI-20 candidate"
+else nope "ui-scan: UI-20 gsap (see $TMP/us-gsap.log)"; fi

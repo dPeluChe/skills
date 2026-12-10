@@ -45,16 +45,17 @@ drop `npx --yes` and the version.
 
 ## Landing: motion worth suggesting
 
-A landing with no motion at all reads as a template as much as one where everything fades in
-on scroll. Suggest motion with a job, at most one or two moves per page, chosen from what the
-page has:
+Motion is optional: suggest it only where it has a job, at most one or two moves per page,
+chosen from what the page has:
 
-- A hero that assembles once: the product shot or headline enters in one short sequence
-  (under 600 ms total), then stays still.
-- A section that answers the scroll with meaning: a number counting up to a real figure, a
-  before and after that slides, a timeline that fills as you pass it.
-- Direct feedback on what the visitor touches: a card that lifts on hover, a button that
-  presses, a form field that confirms as it validates.
+- A hero that assembles once: secondary pieces enter in one short sequence (under 600 ms
+  total), then stay still. The largest element (the LCP: headline or product shot) is painted
+  from the first frame, never from `opacity: 0`, or the entrance delays LCP.
+- A section that answers the scroll with meaning: a number counting up to a real figure (the
+  final value is in the HTML, so no-JS, screen readers and reduced motion get it), a before
+  and after that slides, a timeline that fills as you pass it.
+- Direct feedback on what the visitor touches: a card that lifts on hover and on
+  `:focus-visible` alike, a button that presses, a form field that confirms as it validates.
 - Transitions between states of the same thing (a pricing toggle, a tab) instead of a cut.
 
 Always transform and opacity only (UI-13), `prefers-reduced-motion` respected (UI-20), no idle
