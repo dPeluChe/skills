@@ -173,13 +173,13 @@ EOF
   fi
 
   # ── (4c) npm stack: read the REAL package.json scripts (no CI). Field
-  # case (walter-client): the static template suggested npm run lint / npm test
+  # field case: the static template suggested npm run lint / npm test
   # that did not exist. Fixture has {lint, build} + a vite dep but NO test.
   FFNPM="$TMP/ff-npm-scripts"
   make_repo "$FFNPM"
   cat > "$FFNPM/package.json" <<'EOF'
 {
-  "name": "walter-client-fixture",
+  "name": "client-fixture",
   "scripts": { "lint": "eslint .", "build": "vite build" },
   "devDependencies": { "vite": "^5.0.0" }
 }
