@@ -173,8 +173,8 @@ def main():
     if spread is not None:
         notes.append(note("uniform sentence length", "%d sentences, spread %.2f (human prose usually > 0.45)" % (len(lens), spread), spread))
     # someone else's words keep their dashes: a > quote, a dialogue line, text inside «» or “”
-    line = r"(?m)^[ \t]*(?:>|—).*$" if lang == "es" else r"(?m)^[ \t]*>.*$"
-    quoted = re.sub(r"«[^»\n]*»|“[^”\n]*”|" + line, lambda m: " " * len(m.group()), prose)
+    line = r"^[ \t]*(?:>|—).*$" if lang == "es" else r"^[ \t]*>.*$"
+    quoted = re.sub(r"«[^»\n]*»|“[^”\n]*”|" + line, lambda m: " " * len(m.group()), prose, flags=re.M)
     for m in re.finditer("—", quoted):
         findings.append(("em dash", lineno(m.start()), prose[max(0, m.start() - 30):m.start() + 30]))
     straight = re.search(r"\"|(?<=\w)'(?=\w)", prose)
