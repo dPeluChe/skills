@@ -199,8 +199,17 @@ class Live(Report):
         for k, u in dict(imgs).items():
             hops, h, _, err = self.chain(urljoin(self.base + "/", u.split(",")[0].strip()))
             ct = h.get("content-type", "")
+            if err and "Maximum file size" in err:  # curl stops at BODY_MAX, about 5 MB
+                self.x("L-08", k, "%s weighs over 5 MB; X drops cards over 5 MB" % u, k + "weight")
+                continue
             if err or hops[-1][1] != 200 or not ct.startswith("image/"):
                 self.x("L-08", k, "%s answers %s%s" % (u, err or hops[-1][1], ", " + ct if ct else ""), k)
+                continue
+            n = int(h["content-length"]) if h.get("content-length", "").isdigit() else 0
+            if n > 1048576:
+                self.notes.append("L-08 %s: %s weighs %.1f MB; under 1 MB loads before the chat gives up" % (k, u, n / 1048576.0))
+            if "svg" in ct:
+                self.notes.append("L-08 %s: %s is SVG; Facebook, X and LinkedIn do not draw SVG cards" % (k, u))
         if not imgs:
             self.notes.append("L-08 no og:image on the home page (seo-scan SEO-10)")
         hops, _, _, err = self.chain(self.base + "/favicon.ico")

@@ -193,3 +193,28 @@ if grep -qE 'x SEO-09-[0-9a-f]+ +\[weakens\] /a: indexable page not in the sitem
    && grep -q 'note: SEO-07 pages in en, es and no hreflang' "$TMP/ss17.log"; then
   ok "seo-scan: an indexable page missing from the sitemap is x SEO-09 [weakens]; a canonical move is not; en+es with no hreflang is a note"
 else nope "seo-scan: unlisted page / no-hreflang note (see $TMP/ss17.log)"; fi
+
+# #250: the share card: size, shape, format, weight and twitter:card, read from the build
+SO="$TMP/seo-og"; mkdir -p "$SO/dist"
+python3 -I - "$SO/dist" <<'PY'
+import struct, sys, zlib
+d = sys.argv[1]
+def png(name, w, h, pad=0):
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    with open("%s/%s" % (d, name), "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + ihdr + struct.pack(">I", zlib.crc32(b"IHDR" + ihdr)) + b"\0" * pad)
+png("good.png", 1200, 630); png("square.png", 400, 400); png("heavy.png", 1200, 630, 6 * 1024 * 1024)
+open("%s/card.svg" % d, "w").write("<svg xmlns='http://www.w3.org/2000/svg'/>")
+PY
+og() { # $1 page, $2 image, $3 extra metas
+  printf '<!doctype html><html lang="en"><head><title>%s</title><meta name="description" content="d %s"><link rel="canonical" href="%s/%s"><meta property="og:title" content="t"><meta property="og:image" content="%s/%s"><meta property="og:image:alt" content="a">%s</head><body><h1>x</h1></body></html>\n' \
+    "$1" "$1" "$S" "$1" "$S" "$2" "$3" > "$SO/dist/$1.html"
+}
+full='<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">'
+og good good.png "$full"; og square square.png "$full"; og vector card.svg "$full"; og heavy heavy.png "$full"; og bare good.png ""
+"$FLOWKIT" seo-scan "$SO" > "$TMP/ss-og.log" 2>&1
+m="$(missing_lines "$TMP/ss-og.log" 'square.html: og:image is 400x400' 'vector.html: og:image https://e.example/card.svg is SVG' \
+  'heavy.html: og:image /heavy.png weighs 6.0 MB' 'bare.html: no twitter:card' 'bare.html: no og:image:width')"
+if [[ -z "$m" ]] && ! grep -q 'good.html' "$TMP/ss-og.log"; then
+  ok "seo-scan: share card checks (400x400, SVG, 6 MB, no twitter:card or size metas); a 1200x630 PNG with its metas is clean"
+else nope "seo-scan: share card checks (missing:$m, see $TMP/ss-og.log)"; fi
