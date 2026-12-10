@@ -6,7 +6,7 @@ keep, and the detect fixture. The skill body stays English; this file carries th
 with the English lists, not at half their weight, since Spanish is the most-used language here.
 
 The rules are the same as the English body: apply the clusters rule, cut every em dash in the
-author's own prose (dialogue and verbatim quotes keep the raya: it is Spanish punctuation), and never
+author's own prose (dialogue keeps the raya, `em-dash.md`), and never
 translate or switch the draft's language. Mixed Spanish and English (Spanglish technical writing)
 is the voice, not a tell.
 

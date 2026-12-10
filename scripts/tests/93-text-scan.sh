@@ -165,16 +165,11 @@ Ana llegó tarde a la estación. El tren ya se había ido y el andén estaba vac
 
 —A las once —dijo él sin levantar la vista—. Si es que pasa.
 
+El hombre dobló el periódico y repitió lo que decía el letrero: «último tren — 23:00».
+
 Ana se sentó en la banca de enfrente y sacó el teléfono. No tenía señal. Pensó en caminar al pueblo, pero eran seis kilómetros de terracería y ya estaba oscuro. Se quedó.
 
 > Las cosas que no se dicen pesan más — escribió su abuela en una carta que ella todavía guardaba.
-MD
-cat > "$TS/mixed.md" <<'MD'
-# Notes on the release
-
-We shipped the new importer on Tuesday. It reads the "orders" export from the old system and writes the rows into the ledger, one per line, so nobody has to retype them by hand anymore.
-
-The team called it “the bridge” during the sprint, and the name stuck. It doesn’t handle refunds yet; we'll add them after the audit closes next month, once finance signs off on the mapping.
 MD
 cat > "$TS/curly.md" <<'MD'
 # Notes on the release
@@ -183,6 +178,7 @@ We shipped the new importer on Tuesday. It reads the “orders” export from th
 
 The team called it “the bridge” during the sprint, and the name stuck. It doesn’t handle refunds yet; we’ll add them after the audit closes next month, once finance signs off on the mapping.
 MD
+sed 's/“orders”/"orders"/' "$TS/curly.md" > "$TS/mixed.md"
 "$FLOWKIT" text-scan "$TS/dialogue.md" > "$TMP/ts-dlg.log" 2>&1; r1=$?
 "$FLOWKIT" text-scan "$TS/mixed.md" > "$TMP/ts-mix.log" 2>&1
 "$FLOWKIT" text-scan "$TS/curly.md" > "$TMP/ts-curly.log" 2>&1

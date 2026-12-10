@@ -173,13 +173,13 @@ def main():
     if spread is not None:
         notes.append(note("uniform sentence length", "%d sentences, spread %.2f (human prose usually > 0.45)" % (len(lens), spread), spread))
     # someone else's words keep their dashes: a > quote, a dialogue line, text inside «» or “”
-    quoted = re.sub(r"«[^»\n]*»|“[^”\n]*”", lambda m: " " * len(m.group()), prose)
-    quoted = "\n".join(" " * len(ln) if re.match(r"\s*(>|—)", ln) else ln for ln in quoted.split("\n"))
+    line = r"(?m)^[ \t]*(?:>|—).*$" if lang == "es" else r"(?m)^[ \t]*>.*$"
+    quoted = re.sub(r"«[^»\n]*»|“[^”\n]*”|" + line, lambda m: " " * len(m.group()), prose)
     for m in re.finditer("—", quoted):
         findings.append(("em dash", lineno(m.start()), prose[max(0, m.start() - 30):m.start() + 30]))
     straight = re.search(r"\"|(?<=\w)'(?=\w)", prose)
-    curly = re.search(r"[“”]|(?<=\w)’(?=\w)", prose)
-    if straight and curly:
+    curly = straight and re.search(r"[“”]|(?<=\w)’(?=\w)", prose)
+    if curly:
         findings.append(("mixed quotes", lineno(min(straight.start(), curly.start())), "straight and curly quotes in one text"))
     for kind, rx in frames:
         for m in rx.finditer(prose):

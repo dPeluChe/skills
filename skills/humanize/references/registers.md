@@ -41,10 +41,8 @@ sharing findings and offering help, never a vendor closing a deal.
 ## UI and landing register (buttons, errors, empty states, confirmations, alt, headlines)
 
 Interface text is scanned, not read: short labels, one job each, in the product's language and
-the tone DESIGN.md's Voice & Content Strategy sets. Essay rules (no headers over short sections,
-prose over bullets) do not apply here; the clusters rule does not either, since one hype word
-in a six-word headline is the whole claim (ui-review UI-07). This section is the one list of
-UI copy rules; ui-review cites it.
+the tone DESIGN.md's Voice & Content Strategy sets. Essay structure rules do not apply, and one
+hype word in a six-word headline is the whole claim, no cluster needed (ui-review UI-07).
 
 | Element | Rule | Before | After |
 |---|---|---|---|

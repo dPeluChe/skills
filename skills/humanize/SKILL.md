@@ -5,10 +5,11 @@ description: >
   patterns while keeping the author's real voice, or audits a text without rewriting, English
   and Spanish. Measures before and after with flowkit text-scan (sentence spread, em dashes,
   frames, tiered words) instead of guessing. Use for any prose the user writes or reviews:
-  docs, READMEs, copy, landings, posts, applications, client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
+  docs, READMEs, landing and UI copy (buttons, errors, empty states), posts, applications,
+  client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
   que es IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "hazlo más
-  humano", "pulir este copy", "revisa este texto", "redacta esto", "humanizer", "make it
-  sound human", "does this read as AI?", "de-slop this", "quita las rayas". Also when another
+  humano", "pulir este copy", "pule los textos de la pantalla", "microcopy", "revisa este texto", "humanizer", "make it
+  sound human", "does this read as AI?", "quita las rayas". Also when another
   skill produces user-facing prose. Never invents content. Not standup or kickoff (they generate reports and may
   hand prose here), not doctos (doc structure), not ui-review (screens).
 allowed-tools: Read, Glob, Grep, Edit, Bash
@@ -129,14 +130,13 @@ the Spanish mirror of every row (same patterns, same fixes) is in `references/sp
 ## Formatting slop
 
 - **Em dashes: cut on sight in prose, everywhere, zero tolerance.** Almost no human reaches for an em dash while writing, so it is the single strongest "an AI wrote this" marker, and it reads badly to nearly everyone. Rule: zero em dashes in any prose draft, of any length. Replace each one with the punctuation the sentence actually wants: a comma, a colon, parentheses, a period, or the word "and" / "y". In detect, report **every** prose em dash present, even as the only finding. This is the one formatting rule that **overrides the sample-outranks rule**: cut em dashes even when the author's own samples contain them.
-  - **Carve-out: someone else's words.** A verbatim quote (a `>` block, text inside `«»` or `“”`) and dialogue (a Spanish line that opens with the speaker's dash, `—¿Sabe a qué hora pasa? —preguntó ella.`, where the dash is the language's own punctuation) keep their dashes. Changing them misquotes a person or breaks the dialogue. `flowkit text-scan` skips them.
-  - **Carve-out: an em dash is not always prose.** Leave it alone (or convert it differently) when it is: a **range between two numbers or years** (`2006 — 2015`), which goes to an en dash `–`, never to prose punctuation (getting this wrong corrupts a fact and is irreversible without the source); a UI glyph or empty-value placeholder (`{client.email || "—"}`, a "no data" cell marker); inside code or code comments; or inside a fence whose content is not prose (code, shell, bracket-marker templates). A `text`/no-language fence holding publishable copy in the author's voice IS in scope. Converting the wrong one is a bug, not a de-slop fix. Details and the invariant checks in `references/em-dash.md`.
+  - **Carve-out: an em dash is not always prose.** Leave it alone (or convert it differently) when it is: a **range between two numbers or years** (`2006 — 2015`), which goes to an en dash `–`, never to prose punctuation (getting this wrong corrupts a fact and is irreversible without the source); a UI glyph or empty-value placeholder (`{client.email || "—"}`, a "no data" cell marker); inside code or code comments; inside a fence whose content is not prose (code, shell, bracket-marker templates); or someone else's words, a verbatim quote (`>`, `«»`, `“”`) or Spanish dialogue, where changing it misquotes a person (`text-scan` skips these). A `text`/no-language fence holding publishable copy in the author's voice IS in scope. Converting the wrong one is a bug, not a de-slop fix. Details and the invariant checks in `references/em-dash.md`.
   - **Applying the ban at scale** (a whole repo, many files): only with the mechanics in `references/em-dash.md`; a regex sweep across lines corrupts files.
 - No emoji in headings. No bold sprinkled mid-sentence for emphasis. No headers over two-sentence sections (essays, docs and email; landing and UI copy are scanned, see the UI and landing register). No bolding every proper noun or acronym (`**React**`, `**API**`): bold loses meaning when everything is bold.
 - Bullets only where prose reads worse; two sentences often beat a three-item list.
 - No Title Case headings (Spanish: never Capitalizar Cada Palabra).
 - No decorative horizontal rules; no inline-bold-header lists ("**Route details**: starts at...") where prose works. **Carve-out (do not over-cut):** a bold lead-in that ends in a period, names the item, and is followed by *genuinely new* detail is fine, not a tell (`**Schema in TypeScript.** Tables live in one file.`). Cut the pattern only when the bold label just restates the sentence that follows.
-- **Quotes and apostrophes: consistent, not ASCII.** Typographic quotes, apostrophes and Spanish `«»` are correct in published text; the tell is mixing straight and curly in one text (`text-scan` reports it). ASCII is required only in code, markdown source, commit messages and CVs bound for ATS (registers.md). No Unicode bullets in markdown, no leftover citation artifacts. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
+- **Quotes and apostrophes: consistent, not ASCII.** Typographic or straight are both fine; mixing them in one text is the tell (`text-scan` reports it). Channels that need ASCII are in registers.md. No Unicode bullets in markdown, no leftover citation artifacts. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
 
 ## Channel registers
 
