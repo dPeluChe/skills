@@ -15,13 +15,13 @@ work done. The same sign weighs differently on each, and some checks only belong
 
 | Topic | Landing | App, dashboard, internal flow |
 |---|---|---|
-| Font (UI-32) | friction: the face carries the brand | polish: Inter or the system stack is fine; the font should disappear |
+| Font (UI-32) | polish, part of the Style verdict: the face carries the brand | not a sign: Inter or the system stack is fine; drop UI-32 hits here |
 | Motion | suggested: one signature moment, below | only in answer to an action; nothing enters on load or scroll |
 | Lighthouse, react-doctor | measured, below | not a gate; measure a slow screen only when asked |
 | SEO and AI search | the seo-review skill (`flowkit seo-scan` on the build) | `noindex` on anything behind a login; no SEO work, no `llms.txt` |
 | Density | generous spacing, one idea per section | dense: zebra tables, pagination, sticky headers, filters that persist |
 | States (UI-23, UI-24, skeletons) | rare: a form's success and error; a table on a landing is a picture of one, so UI-23 and UI-24 there go to Dropped (or mark it `aria-hidden`) | required on every data view |
-| Cards and strips (UI-28, UI-29) | friction | stat cards are fine when each shows a real number |
+| Cards and strips (UI-28, UI-29) | polish, part of a cluster | stat cards are fine when each shows a real number |
 | Copy | specifics a buyer needs, run through humanize | labels and verbs; no marketing tone inside the product |
 
 ## Landing: measured scores

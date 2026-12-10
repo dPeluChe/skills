@@ -299,7 +299,7 @@ printf 'import { Inter } from "next/font/google";\nexport const inter = Inter({ 
 printf 'import "@fontsource-variable/space-grotesk";\nexport const X = 1;\n' > "$UFT/src/main.ts"
 printf 'h1 { font-family: "Instrument Serif", serif; }\n' > "$UFT/src/hero.css"
 printf 'import { GeistSans } from "geist/font/sans";\nexport const g = GeistSans;\n' > "$UFT/src/geist.ts"
-printf 'export default {\n  theme: { extend: { fontFamily: {\n    sans: ["Manrope", "system-ui"],\n  } } },\n};\n' > "$UFT/src/tailwind.config.ts"
+printf 'export default {\n  theme: { extend: { fontFamily: {\n    sans: ["Plus Jakarta Sans", "system-ui"],\n  } } },\n};\n' > "$UFT/src/tailwind.config.ts"
 printf 'body { font-family: "Bricolage Grotesque", system-ui; }\np { font-family: inherit; }\n' > "$UFT/src/base.css"
 printf 'export const C = () => <p>Interactive Lato-style copy about Roboto vacuums</p>;\n' > "$UFT/src/Copy.tsx"
 git_t "$UFT" add -A; git_t "$UFT" commit -qm init
@@ -392,12 +392,12 @@ UE="$TMP/ui-err"; make_repo "$UE"; mkdir -p "$UE/public/vendor" "$UE/src"
 printf '<button className="animate-ping cursor-pointer">Go</button>\n<span className="cursor animate-ping" />\n' > "$UE/src/Dot.tsx"
 printf '<body class="bg-gradient-to-r from-indigo-500 to-white"><h1>Hi</h1></body>\n' > "$UE/public/index.html"
 printf 'const c = "from-indigo-500";\n' > "$UE/public/vendor/bundle.js"
-printf 'body { font-family: "Figtree", sans-serif; }\n' > "$UE/src/f.css"
+printf 'body { font-family: "Fraunces", serif; }\n' > "$UE/src/f.css"
 git_t "$UE" add -A; git_t "$UE" commit -qm init
 "$FLOWKIT" ui-scan "$UE" > "$TMP/us17.log" 2>&1; rc=$?
 if [[ "$rc" -eq 1 ]] && [[ "$(grep -c 'UI-14-.*Dot.tsx' "$TMP/us17.log")" -eq 1 ]] \
    && grep -q 'UI-01-.*public/index.html' "$TMP/us17.log" && ! grep -q 'bundle.js' "$TMP/us17.log" \
-   && grep -q 'UI-32-.*f.css' "$TMP/us17.log" && [[ "$(grep -o 'Figtree' "$lib" | wc -l | tr -d ' ')" -eq 1 ]]; then
+   && grep -q 'UI-32-.*f.css' "$TMP/us17.log" && [[ "$(grep -o 'Fraunces' "$lib" | wc -l | tr -d ' ')" -eq 1 ]]; then
   ok "ui-scan: animate-ping cursor-pointer is UI-14 (a typing cursor is not); public/index.html scanned, public scripts skipped; the UI-32 font list is written once and matches"
 else nope "ui-scan: UI-14 cursor, public/ or UI-32 font list (rc=$rc, see $TMP/us17.log)"; fi
 
@@ -486,3 +486,18 @@ git_t "$UG" add -A; git_t "$UG" commit -qm init
 if grep -q 'UI-20-.*package.json' "$TMP/us-gsap.log"; then
   ok "ui-scan: GSAP with no reduced-motion guard is a UI-20 candidate"
 else nope "ui-scan: UI-20 gsap (see $TMP/us-gsap.log)"; fi
+
+# #243/#244: a face DESIGN.md declares is the brand's, not a default; Roboto and Lato are not on the list;
+# Continue and Confirm are the right label in a wizard step
+UB="$TMP/ui-brandfont"; make_repo "$UB"; mkdir -p "$UB/src"
+printf -- '---\nname: Shelf\ntypography:\n  body: { fontFamily: "Inter", fontSize: 16px }\n  display:\n    fontFamily: Geist\n---\n\n# Shelf\n' > "$UB/DESIGN.md"
+printf 'import { Inter } from "next/font/google";\nexport const inter = Inter({ subsets: ["latin"] });\n' > "$UB/src/fonts.ts"
+printf 'import { GeistSans } from "geist/font/sans";\nexport const g = GeistSans;\n' > "$UB/src/geist.ts"
+printf 'h1 { font-family: "Fraunces", serif; }\nbody { font-family: "Roboto", "Lato", sans-serif; }\n' > "$UB/src/h.css"
+printf 'export const S = () => (<footer><button>Continue</button><button>Confirm</button><button>Submit</button></footer>);\n' > "$UB/src/Step.tsx"
+git_t "$UB" add -A; git_t "$UB" commit -qm init
+"$FLOWKIT" ui-scan "$UB" > "$TMP/us-brand.log" 2>&1
+if grep -q 'UI-32-.*h.css' "$TMP/us-brand.log" && ! grep -qE 'UI-32-.*(fonts|geist).ts' "$TMP/us-brand.log" \
+   && [[ "$(grep -c 'UI-32-' "$TMP/us-brand.log")" -eq 1 ]] && [[ "$(grep -c 'UI-16-' "$TMP/us-brand.log")" -eq 1 ]]; then
+  ok "ui-scan: faces declared in DESIGN.md skip UI-32 (Inter, GeistSans), Fraunces still flagged, Roboto/Lato clean; Continue/Confirm are not UI-16"
+else nope "ui-scan: DESIGN.md font skip or UI-16 labels (see $TMP/us-brand.log)"; fi

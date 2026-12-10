@@ -41,11 +41,11 @@
 | Keyboard focus | every interactive element shows a visible ring when tabbed to and is not covered (procedure in `a11y.md`) | broken |
 | Horizontal overflow | `scrollWidth <= innerWidth` at 390 | broken |
 | Inner scrollers | no element besides the page scrolls (`scrollWidth > clientWidth` or `scrollHeight > clientHeight` with `overflow` auto or scroll), at 390 and 1280 | friction |
-| Tap targets | 44px where the pointer is coarse (touch: `@media (pointer: coarse)` or a phone width); with a mouse, 24px is the floor (WCAG 2.2 AA), so a 40px kit control passes. Measure at the width you are in | friction |
+| Tap targets | the hit areas in design-guide tokens.md (Radius and controls): touch where the pointer is coarse (`@media (pointer: coarse)` or a phone width), the mouse floor otherwise. Measure at the width you are in | friction |
 | Body line length | 45 to 75 characters, never over 80 | friction |
-| Type steps | at most 5 sizes on a screen, neighbours at least 1.25 apart | polish |
+| Type steps | the design-guide tokens.md Type scale (size count and step rule) | polish |
 | Centered body | paragraphs over 2 lines left-aligned | friction |
-| Nested cards | no bordered or shadowed box inside another | polish |
+| Nested cards | no card (a bordered or shadowed box holding a block of content) inside another card. Tables, code blocks, inputs, dialogs and a panel's sections are not cards | polish (signal) |
 | Nested controls | `document.querySelectorAll('a button, a a, button a, button button').length` is 0. A whole clickable card is one stretched link (a `::after` over the card) with any button placed above it, never a button inside a link. In source: a `<button>` inside `<a>` or `<Link>` | broken |
 | Sticky that sticks | every `position: sticky` element is shorter than its parent; equal heights mean it never sticks (UI-34 candidates are confirmed here) | friction |
 | States | empty, loading and error reachable and designed; empty and error offer a way out (retry, create, clear the filter, go back) | broken when one is missing on a data view; friction when one is a dead end |
@@ -57,7 +57,7 @@
 | Popover origin | a popover or menu grows from its trigger (`transform-origin` on the trigger's side); a modal from the center | polish |
 | Keyboard does not animate | opening the command palette or a menu by shortcut, moving focus or rows with the arrows: no transition plays | friction |
 | Extreme content | a 60-character name, a 7-digit count, a one-letter name and an empty list in the same view at 390: nothing overflows, overlaps or cuts without an ellipsis | friction |
-| Input zoom | every `input`, `select` and `textarea` computes `font-size` of at least 16px at 390, or iOS zooms the page on focus | friction |
+| Input zoom | every `input`, `select` and `textarea` computes the font size in design-guide tokens.md (Radius and controls) at 390 | friction |
 | Layout shift | `new PerformanceObserver((l) => l.getEntries().forEach((e) => e.hadRecentInput \|\| (cls += e.value))).observe({ type: 'layout-shift', buffered: true })` during load and one interaction: CLS under 0.1 | friction over 0.1, broken over 0.25 |
 
 Text over a gradient or an image: the worst point behind the text, never the average (the
