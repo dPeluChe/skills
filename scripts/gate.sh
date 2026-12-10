@@ -207,7 +207,7 @@ pick_config() { # sets CFG and CFG_TEXT; under --base, the PR may add entries, n
 
 if [[ "$SECRETS_ONLY" == 0 ]]; then
   pick_config
-  if ! printf '%s\n' "$CFG_TEXT" | tr -d '\r' | grep -qE '^## (pre)?ship config$'; then
+  if ! grep -qE '^## (pre)?ship config$' <<<"${CFG_TEXT//$'\r'/}"; then
     report - "config: no '## preship config' block in CLAUDE.md -- only the secret scan ran"
   else
     run_key lint

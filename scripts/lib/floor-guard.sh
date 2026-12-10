@@ -130,7 +130,7 @@ run_floor_guard() {
   done <<< "$scan"
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
-    printf '%s\n' "$f" | grep -qE "$FG_TEST_PATH" || continue
+    grep -qE "$FG_TEST_PATH" <<<"$f" || continue
     _fg_allowed test-deleted "$f:0" .floor-guard-allow && { allowed=$((allowed + 1)); continue; }
     findings+="test-deleted	$f	whole test file removed"$'\n'
   done < <(git -c core.quotePath=false diff --name-only --diff-filter=D "$mb" -- . 2>/dev/null)
