@@ -20,10 +20,10 @@ trap 'rm -f "$TMP_CONTENT" "${REPORT:-}"' EXIT
 # extract file_path (stdout) + content/new_string (into $TMP_CONTENT); jq first, as
 # git-guard does: a python3 behind a pyenv shim costs ~350 ms on every Edit/Write
 if command -v jq >/dev/null 2>&1; then
-  { IFS= read -r FILE_PATH; cat > "$TMP_CONTENT"; } < <(jq -r '.tool_input
-    | (.file_path // .notebook_path // ""),
-      ([.content, .new_string, .new_source] + [(.edits // [])[] | objects | .new_string]
-       | map(select(type == "string" and . != "")) | join("\n"))' <<<"$RAW" 2>/dev/null)
+  { IFS= read -r FILE_PATH; cat > "$TMP_CONTENT"; } < <(jq -j '.tool_input
+    | (.file_path // .notebook_path // "") + "\n"
+      + ([.content, .new_string, .new_source] + [(.edits // [])[] | objects | .new_string]
+         | map(select(type == "string" and . != "")) | join("\n"))' <<<"$RAW" 2>/dev/null)
 else
   FILE_PATH="$(printf '%s' "$RAW" | python3 -S -c '
 import json, sys
