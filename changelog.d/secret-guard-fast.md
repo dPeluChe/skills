@@ -1,0 +1,1 @@
+The secret-guard hook that runs on every agent Edit and Write takes about 70 ms instead of about 400 ms: it reads the hook input with jq when it is installed (a python3 behind a pyenv shim cost about 350 ms per call), and it skips the lockfiles the central gitleaks config already allowlists.

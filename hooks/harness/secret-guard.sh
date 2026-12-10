@@ -17,8 +17,15 @@ REPORT=""
 TMP_CONTENT="$(mktemp)"
 trap 'rm -f "$TMP_CONTENT" "${REPORT:-}"' EXIT
 
-# extract file_path (stdout) + content/new_string (into $TMP_CONTENT)
-FILE_PATH="$(printf '%s' "$RAW" | python3 -c '
+# extract file_path (stdout) + content/new_string (into $TMP_CONTENT); jq first, as
+# git-guard does: a python3 behind a pyenv shim costs ~350 ms on every Edit/Write
+if command -v jq >/dev/null 2>&1; then
+  { IFS= read -r FILE_PATH; cat > "$TMP_CONTENT"; } < <(jq -j '.tool_input
+    | (.file_path // .notebook_path // "") + "\n"
+      + ([.content, .new_string, .new_source] + [(.edits // [])[] | objects | .new_string]
+         | map(select(type == "string" and . != "")) | join("\n"))' <<<"$RAW" 2>/dev/null)
+else
+  FILE_PATH="$(printf '%s' "$RAW" | python3 -S -c '
 import json, sys
 try:
     d = json.load(sys.stdin)
@@ -31,6 +38,7 @@ with open(sys.argv[1], "w") as f:
     f.write("\n".join(parts))
 print(ti.get("file_path") or ti.get("notebook_path") or "")
 ' "$TMP_CONTENT" 2>/dev/null || true)"
+fi
 
 # ── .env* targets: never written by agents ─────────────────────────────────
 base="$(basename "${FILE_PATH:-x}")"
@@ -44,6 +52,8 @@ case "$base" in
 esac
 
 [[ -s "$TMP_CONTENT" ]] || exit 0
+# the lockfiles hooks/.gitleaks.toml allowlists: same verdict as the commit-time scan
+case "$base" in package-lock.json | pnpm-lock.yaml | Cargo.lock) exit 0 ;; esac
 
 deny() { # $1 = rule id
   echo "[secret-guard] secret detected (rule $1) -- do not write secrets to files; use env/config references (process.env.X, os.environ) and keep real values out of the repo" >&2
@@ -59,15 +69,8 @@ if command -v gitleaks >/dev/null 2>&1 && [[ -f "$CONFIG" ]]; then
   if [[ "$rc" -eq 0 ]]; then
     exit 0
   elif [[ "$rc" -eq 99 ]]; then
-    rule="$(python3 -c '
-import json, sys
-try:
-    findings = json.load(open(sys.argv[1]))
-    print(findings[0].get("RuleID", "unknown") if findings else "unknown")
-except Exception:
-    print("unknown")
-' "$REPORT" 2>/dev/null || echo unknown)"
-    deny "$rule"
+    rule="$(sed -n 's/.*"RuleID": *"\([^"]*\)".*/\1/p' "$REPORT" 2>/dev/null | head -n 1)"
+    deny "${rule:-unknown}"
   fi
   # any other rc: gitleaks itself errored -> fall through to the regex net
 fi

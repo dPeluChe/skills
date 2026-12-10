@@ -59,8 +59,8 @@ TESTS_DIR="$REPO_DIR/scripts/tests"
 
 _mod_weight() { # seconds a module took in a serial run; groups are balanced on these
   case "$1" in
-    90-*) echo 73 ;; 40-*|70-*) echo 50 ;; 41-*) echo 47 ;; 97-ui-contrast.sh) echo 30 ;;
-    42-*) echo 20 ;; 99-tool-skips.sh) echo 15 ;; 95-ui-scan.sh|98-*|10-*|50-*) echo 11 ;; *) echo 3 ;;
+    90-*) echo 53 ;; 40-*|41-*|70-*) echo 38 ;; 42-*) echo 29 ;; 95-ui-scan.sh) echo 15 ;;
+    98-*|50-*|51-*) echo 11 ;; 99-gate.sh) echo 7 ;; 60-*|97-ui-contrast.sh|97-loc-health.sh|91-seo-scan.sh) echo 5 ;; *) echo 3 ;;
   esac
 }
 
@@ -68,6 +68,7 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
   local jobs="$1" out m w i min sum_ok=0 sum_ko=0 rc=0 v ok ko
   local -a load=() group=() pids=()
   out="$(mktemp -d)"
+  trap 'kill ${pids[*]:-} 2>/dev/null; rm -rf "$out"; exit 130' INT TERM
   for ((i = 0; i < jobs; i++)); do load[i]=0; group[i]=""; done
   while read -r w m; do # longest first, each to the lightest worker
     min=0; for ((i = 1; i < jobs; i++)); do (( load[i] < load[min] )) && min=$i; done
@@ -89,6 +90,7 @@ _run_parallel() { # $1 = workers; prints each worker's output in turn, then the 
     sed '$d' "$out/$i.log"
     read -r _ ok _ ko _ <<< "$v"; sum_ok=$((sum_ok + ok)); sum_ko=$((sum_ko + ko))
   done
+  trap - INT TERM
   rm -rf "$out"
   echo "──"
   echo "test-hooks: $sum_ok passed, $sum_ko failed"

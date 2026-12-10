@@ -172,6 +172,15 @@ if [[ -x "$SG" ]]; then
     nope "secret-guard: MultiEdit/NotebookEdit should block (rc=$rc, $rc2)"
   fi
 
+  rc=0; write_hook_json "web/package-lock.json" "\"k\": \"$FAKE_AKIA\"" | run_sg || rc=$?
+  rc2=0; write_hook_json "app/pnpm-lock.yaml" "k: $FAKE_AKIA" | run_sg || rc2=$?
+  rc3=0; write_hook_json "lockfile.ts" "key = '$FAKE_AKIA'" | run_sg || rc3=$?
+  if [[ "$rc" -eq 0 && "$rc2" -eq 0 && "$rc3" -eq 2 ]]; then
+    ok "secret-guard: allowlisted lockfiles skip the scan; a source file named like one does not"
+  else
+    nope "secret-guard: lockfile/binary skip wrong (npm=$rc pnpm=$rc2 ts=$rc3)"
+  fi
+
   write_hook_json ".env" "FOO=bar" | run_sg; rc=$?
   if [[ "$rc" -eq 2 ]] && grep -q "\.env" "$TMP/err.log"; then
     ok "secret-guard: .env file_path blocks outright"
