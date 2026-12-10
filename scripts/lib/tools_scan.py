@@ -29,10 +29,16 @@ DB = re.compile(r"\b(sqlite3|duckdb)\b[^|;&]*?(\S+\.(?:db|sqlite3?|duckdb))\b")
 PSQL = re.compile(r"\b(psql|mongosh|redis-cli|mysql)\b")
 LOCAL_URL = re.compile(r"\bcurl\b[^|;&]*?https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(/[^\s'\"?]*)?")
 TMP_PATH = re.compile(r"(?:/private)?/(?:tmp|var/folders)/\S*/([^/\s'\"]+)")
-# a session's literal values can be secrets: the key printed for the agent keeps the shape, never the value
-SECRET_KV = re.compile(r"(?i)\b(authorization|bearer|token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key)\b(['\"]?\s*[:=]\s*['\"]?|\s+)(bearer\s+)?[^'\"\s,)}&]+")
-REDACT = ((SECRET_KV, r"\1\2\3<redacted>"), (re.compile(r"://[^/\s:@'\"]+:[^@\s'\"]+@"), "://<cred>@"),
-          (re.compile(r"\?[^\s'\"]+"), "?<query>"), (re.compile(r"\b[A-Za-z0-9+/_=-]{24,}"), "<redacted>"))
+# a session's literal values can be secrets: the key printed for the agent keeps the shape, never
+# the value. No shared redactor exists in flowkit (gitleaks redacts its own output only).
+REDACT = (
+    (re.compile(r"(?i)(?<![A-Za-z0-9])([A-Za-z_]*(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key)|authorization)"
+                r"(['\"]?\s*[:=]\s*['\"]?)((?:bearer|basic|token)\s+)?[^'\"\s,)}&]+"), r"\1\2\3<redacted>"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[^<'\"\s,)}&]+"), r"\1 <redacted>"),
+    (re.compile(r"://[^/\s:@'\"]+:[^/@\s'\"]+@"), "://<cred>@"),
+    (re.compile(r"\?(?=[\w.-]+=)[^\s'\"]+"), "?<query>"),
+    (re.compile(r"\b(?=[A-Za-z0-9+/_=-]*\d)[A-Za-z0-9+/_=-]{24,}"), "<redacted>"),
+)
 
 
 def redact(s):
@@ -311,7 +317,7 @@ def keys_for_cmd(cmd):
             continue
         m = LOCAL_URL.search(seg)
         if m:
-            path = re.sub(r"/\d+(?=/|$)", "/<id>", m.group(3) or "/")
+            path = re.sub(r"/(?:\d+|(?=[^/]*\d)[^/]{12,})(?=/|$)", "/<id>", m.group(3) or "/")
             out.append(("local http", "%s%s %s" % (m.group(1), m.group(2) or "", path)))
     return out
 
