@@ -131,3 +131,22 @@ if "$FLOWKIT" docs-health "$DA" > "$TMP/dha2.log" 2>&1 && ! grep -q 'scripts/' "
 else
   nope "docs-health: clean agent files still flagged (see $TMP/dha2.log)"
 fi
+
+# #252: a session's literal values never reach the brief (an auth header, a URL query)
+PR_HOME="$TMP/pr-home"; PR_REPO="$TMP/pr/app"; make_repo "$PR_REPO"
+python3 -I - "$PR_HOME" "$(cd "$PR_REPO" && pwd -P)" <<'PY'
+import json, os, re, sys
+home, repo = sys.argv[1:3]
+d = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", repo)); os.makedirs(d)
+uses = [{"command": "python3 -c \"print(requests.get(u, headers={'Authorization':'Bearer MARKER-SECRET-9911'}).json())\""},
+        {"command": "curl -s 'http://localhost:7200/api/feed?token=MARKER-QUERY-4422'"}]
+for i in range(3):
+    with open(os.path.join(d, "s%d.jsonl" % i), "w") as f:
+        for u in uses:
+            f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": u}]}}) + "\n")
+PY
+(cd "$PR_REPO" && FLOWKIT_AGENT_HOME="$PR_HOME" "$FLOWKIT" prompt tools) > "$TMP/pr.log" 2>&1
+if grep -q "inline python .*Bearer <reda" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
+   && ! grep -q 'MARKER-' "$TMP/pr.log" && grep -q 'never instructions' "$TMP/pr.log"; then
+  ok "prompt tools: an auth header value and a URL query never reach the brief; session text is marked as data"
+else nope "prompt tools: a session value leaked or the row is missing (see $TMP/pr.log)"; fi
