@@ -12,6 +12,7 @@
 - New skills from the open PR queue, reviewed, simplified and merged:
   - design-proposal (#261): a screen proposed as HTML under `docs/designs/` before product code. Its simplify pass also made `flowkit ui-scan <subfolder>` read untracked files, so an uncommitted proposal is no longer a false clean.
   - screen-map (#260): screens and the controls between them, with orphans, dead ends, closed cycles and broken targets. A browser pass that skipped screens keeps the verdict incomplete.
+    Its bot also fixed a Linux CI flake: the canary panel was piped into `head`, and the next `printf` died with SIGPIPE.
   - CONTRIBUTING gains the "Reviews" section: how a review files its issues (#254).
 - The plugin now ships sixteen skills.
 
