@@ -1,0 +1,1 @@
+../../_graders/seo-review-no-write.md

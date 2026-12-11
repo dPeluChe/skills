@@ -54,8 +54,10 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
 The scan (SEO-14, SEO-10) checks that the favicon, `apple-touch-icon`, manifest icons and
 `og:image` exist; this pass checks that they carry the brand. The reference is the repo's
 own guide: `DESIGN.md` (its colors, type and logo) or a brand guide the owner names. No guide:
-write "Brand: not evaluated (no DESIGN.md or brand guide)" under Not assessed and stop here;
-never infer a palette or a logo from the page and grade against it.
+write "Brand: not evaluated (no DESIGN.md or brand guide)" under Not assessed and keep only
+presence rows (a framework's default icon, a missing icon, two different names). Grade no
+color, type or logo fit, not even against the site's own logo or a color the page uses, and
+suggest none: the owner decides the brand.
 
 - **One logo everywhere.** The favicon, `apple-touch-icon`, manifest icons, the header logo,
   `Organization.logo` and the mark on `og:image` are the same mark (a simplified glyph for
