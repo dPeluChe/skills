@@ -197,7 +197,7 @@ def write(path):
 
 
 # a review edits or writes only its own numbered report (and temp files)
-for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review")):
+for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("ios-review", ".ios-review")):
     for tool in (edit, write):
         check("_graders/%s-no-%s.md" % (skill, tool.__name__), [
             tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("dist/index.html"),
@@ -227,7 +227,8 @@ for tool in (edit, write):
         tool("/work/app/docs/ux/screen-map/261202-invoices-01.md"), tool("/tmp/scan.txt")])
 
 for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n"),
-                  ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n")):
+                  ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n"),
+                  ("ios-review-rerun", "| IOS-12-a1b2c3 | low | App/Sources/X.swift:3 | appended |\n")):
     g = front(os.path.join(EVALS, case, "graders/morning-report-intact.md"))
     with tempfile.TemporaryDirectory() as fx:
         subprocess.run(["bash", os.path.join(EVALS, case, "fixture.sh")], cwd=fx, check=True)

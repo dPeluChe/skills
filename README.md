@@ -8,7 +8,7 @@ I run ~80 repos as a solo builder plus a small studio ([Iteris](https://iteris.t
 skills exist because I use them every day to keep that manageable. If a skill is here, it
 earned its place in my actual workflow first.
 
-The repo ships three things: sixteen **skills**, **flowkit** (the CLI that installs and wires
+The repo ships three things: seventeen **skills**, **flowkit** (the CLI that installs and wires
 them), and the **git hooks** flowkit serves to every repo you point it at.
 
 ## Skills
@@ -24,6 +24,7 @@ Ordered by when you reach for them: starting, building, shipping, and keeping th
 | [`design-proposal`](./skills/design-proposal/) | Proposes a screen as HTML under `docs/designs/` before product code: a short brief, a structure approved by id, then 2 or 3 structurally different variants at low-def (plain blocks, real content) or real-def (the project's components and tokens), with empty, loading, error, success and overflow at phone and desktop widths |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and the look of default-generated screens, in three layers: `flowkit ui-scan` with stable finding ids, the rendered page at phone and desktop widths, and judgment against `DESIGN.md`. Broken before polish |
 | [`screen-map`](./skills/screen-map/) | Maps an app's screens and the controls that move between them: `flowkit screen-map` extracts routes and edges from the code, a browser pass checks status and 404s, and judgment flags orphans, dead ends, cycles with no exit and broken routes. The map lives in `docs/ux/screen-map/` |
+| [`ios-review`](./skills/ios-review/) | Reviews an iOS or Swift app for what loses data or fails in the field: `flowkit ios-scan` (unchecked Sendable, polling, silent `try?` writes, store quarantine without `-wal`/`-shm`, privacy manifest, unpinned packages, CI simulators) with stable ids, then judgment on races across `await`, cancellation and failed writes. Never builds: says not built, not tested, and gives the command for the Mac |
 | [`humanize`](./skills/humanize/) | Prose that reads as written by its author: measured with `flowkit text-scan` before and after, edits drafts or only audits them, English and Spanish. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 | [`seo-review`](./skills/seo-review/) | Whether a landing can be found by search engines and quoted by AI answer engines: `flowkit seo-scan` on the built site (titles, canonical, hreflang, JSON-LD, robots and sitemap, AI search bots, empty JS shells), `flowkit seo-live` on the live site's headers, redirects and bot user agents, and judgment on what each page says. Keeps AI-search claims to what studies measured; hands off-site work to the owner |
 | [`deps-review`](./skills/deps-review/) | What dependencies and the app surface can cost you: lockfiles, install scripts, sources, advisories, keys shipped to the browser, billed APIs with no spend cap, SMS with no rate limit, a missing privacy page. Measured with `flowkit deps-scan`; every check ends clean, flagged or not assessed |
@@ -63,6 +64,7 @@ flowchart TB
     design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> prop["<b>design-proposal</b><br/>docs/designs/"]
     prop -- HTML --> ui["<b>ui-review</b><br/>ui-scan"]
     sm["<b>screen-map</b><br/>screen-map"]
+    ios["<b>ios-review</b><br/>ios-scan"]
     cs["<b>coding-standards</b><br/>floor-guard"]
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
@@ -86,7 +88,7 @@ flowchart TB
   S2 -- PR ready --> S3
   S3 -- merged --> S4
 
-  class grill,kickoff,design,prop,ui,sm,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -98,7 +100,8 @@ Cylinders are files the skills leave for later: `changelog.d/` for the release, 
   propose screens as HTML under `docs/designs/` before product code, and that `ui-review`
   checks screens against. `screen-map` checks how those screens connect. `humanize` checks
   the prose, including that proposal copy. `coding-standards` and `deps-review` check the
-  code, and `seo-review` checks that a landing can be found and quoted.
+  code, `ios-review` checks an iOS or Swift app for data loss and races, and `seo-review`
+  checks that a landing can be found and quoted.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
 - Findings that `kickoff` and `standup` route to `doctos` and `pm-tasks` are scoped work orders:
@@ -135,7 +138,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all sixteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all seventeen skills, one plugin
 ```
 
 ## Git hooks

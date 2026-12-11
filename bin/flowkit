@@ -115,6 +115,11 @@ Usage: flowkit <subcommand>
              a subfolder path also reads its untracked files (an uncommitted proposal);
              ids in .ui-review/ignore.md are dropped. --since matches a saved review's ids:
              fixed / still open / renamed? / new. Candidates, not verdicts. Exit 0/1/2
+  ios-scan [--since <report.md>] [path]  layer 1 of the ios-review skill: reads tracked Swift,
+             plists, package manifests, Makefiles and workflows for concurrency, silent write,
+             store, privacy manifest, dependency pinning, simulator and background-mode risks,
+             each with a stable finding id; ids in .ios-review/ignore.md are dropped. Never
+             builds: no Xcode, no device. Candidates, not verdicts. Exit 0/1/2
   screen-map [--write] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
              screen-map layer 1 and the graph checks: routes and edges from the code
              (Next, Astro, SvelteKit, Remix, React Router), orphan screens, dead ends,
@@ -173,6 +178,7 @@ case "$cmd" in
   changelog) exec bash "$INSTALL" --changelog "$@" ;;
   design-health) exec bash "$INSTALL" --design-health "$@" ;;
   ui-scan) exec bash "$INSTALL" --ui-scan "$@" ;;
+  ios-scan) exec bash "$INSTALL" --ios-scan "$@" ;;
   screen-map) exec bash "$INSTALL" --screen-map "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;

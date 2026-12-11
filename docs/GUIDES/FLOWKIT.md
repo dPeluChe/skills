@@ -69,6 +69,9 @@ flowkit screen-map [--write] [--observe <url>] [path]  # routes and edges from t
                    # orphans, dead ends, cycles with no exit and broken targets. --observe
                    # uses the repo's Playwright. Writes docs/ux/screen-map/ only with --write.
                    # No browser pass prints verdict: incomplete (exit 0/1/2)
+flowkit ios-scan   # ios-review layer 1: concurrency, silent writes, store, privacy manifest,
+                   # package pinning, CI simulator and background-mode risks in Swift source,
+                   # stable ids, .ios-review/ignore.md, --since <report.md>; never builds
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs,
                        # component text/background contrast; notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
@@ -97,7 +100,7 @@ Versioning: PRs never edit VERSION; user-facing changes add a changelog.d/ fragm
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all sixteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all seventeen skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)
