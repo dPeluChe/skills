@@ -249,11 +249,17 @@ printf 'export const O = () => <ul role="listbox" className="max-h-60 overflow-a
 # accessible scroll: a dialog body that scrolls under a fixed header, a focusable table wrapper
 printf 'export const D = () => (\n  <DialogContent>\n    <header>Edit</header>\n    <div className="max-h-[60vh] overflow-y-auto">form</div>\n  </DialogContent>\n);\n' > "$US/src/EditDialog.tsx"
 printf 'export const T = () => <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Invoices"><table /></div>;\n' > "$US/src/WideTable.tsx"
+# Prettier splits the wrapper: tabIndex on its own line still counts; a child's tabIndex does not
+printf 'export const T = () => (\n  <div\n    className="overflow-x-auto"\n    tabIndex={0}\n    role="region"\n  >\n    <table />\n  </div>\n);\n' > "$US/src/TableML.tsx"
+printf 'export const R = () => (\n  <div\n    className="overflow-x-auto"\n    onClick={() => go()}\n  >\n    <p tabIndex={0}>x</p>\n  </div>\n);\n' > "$US/src/RowML.tsx"
+printf 'export const S = () => (\n  <ul\n    className="max-h-60 overflow-auto"\n    role="listbox"\n  >\n    opts\n  </ul>\n);\n' > "$US/src/SelectML.tsx"
+printf 'export const Q = () => (\n  <div\n    className="max-h-96 overflow-y-auto"\n    id="rows"\n  >\n    rows\n  </div>\n);\n' > "$US/src/PanelML.tsx"
 git_t "$US" add -A; git_t "$US" commit -qm init
 "$FLOWKIT" ui-scan "$US" > "$TMP/us8.log" 2>&1
 if grep -q 'UI-30-.*Gallery.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*Sidebar.tsx' "$TMP/us8.log" \
-   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && ! grep -qE 'UI-3[01]-.*(Carousel|Layout|Shell|Select|EditDialog|WideTable).tsx' "$TMP/us8.log"; then
-  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas, listbox, a scrolling dialog body and a focusable table wrapper are clean"
+   && grep -q 'UI-31-.*Panel.tsx' "$TMP/us8.log" && grep -q 'UI-30-.*RowML.tsx' "$TMP/us8.log" && grep -q 'UI-31-.*PanelML.tsx' "$TMP/us8.log" \
+   && ! grep -qE 'UI-3[01]-.*(Carousel|Layout|Shell|Select|SelectML|EditDialog|WideTable|TableML).tsx' "$TMP/us8.log"; then
+  ok "ui-scan: X scroll (UI-30) and inner scroll boxes (UI-31) flagged; hidden-bar carousel, main areas, listbox, a scrolling dialog body and a focusable table wrapper are clean, also when Prettier splits the tag"
 else nope "ui-scan: UI-30/31 (see $TMP/us8.log)"; fi
 
 # field feedback: a tint from data still makes an icon tile; a typing indicator and a

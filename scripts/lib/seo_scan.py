@@ -74,8 +74,13 @@ def route(rel):
     return r.rstrip("/") or "/"
 
 
+def url_path(u):
+    return urlsplit(u).path or "/"
+
+
 def url_route(u):
-    return (urlsplit(u).path.rstrip("/") or "/") if u else ""
+    # /x.html and /x/index.html name the same build file as /x (static hosts publish both)
+    return route(url_path(u).lstrip("/")) if u else ""
 
 
 class Scan(Report):
@@ -186,7 +191,7 @@ class Scan(Report):
             self.notes.append("SEO-06 %s: canonical to another site (%s); the page leaves this site's results on purpose?"
                               % (rel, cu.netloc))
         elif cr not in self.by_route:
-            self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % cr, cr, "missing")
+            self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % url_path(c), cr, "missing")
 
     def hreflang(self, rel, pg, site):
         if not pg.alts:
@@ -241,7 +246,7 @@ class Scan(Report):
                    " use a stable path such as /og.png" % iu.path, "hashed")
         if not iu.scheme:
             self.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
-        f = None if "/api/" in img or iu.query else os.path.join(self.base, iu.path.lstrip("/"))
+        f = None if "/api/" in img or iu.query else os.path.join(self.base, url_path(img).lstrip("/"))
         if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
             self.gaps.append("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path)
         if not pg.meta.get("og:image:alt"):
@@ -358,7 +363,7 @@ class Scan(Report):
                 if loc.tag.endswith("loc") and loc.text:
                     u = loc.text.strip()
                     if is_index:
-                        files.append(urlsplit(u).path.lstrip("/"))
+                        files.append(url_path(u).lstrip("/"))
                     else:
                         locs.append(u)
         return locs if parsed else None
@@ -366,7 +371,7 @@ class Scan(Report):
     def robots_sitemap(self):
         sm, g = self.robots()
         files = [f for f in ("sitemap-index.xml", "sitemap.xml") if os.path.exists(os.path.join(self.base, f))]
-        locs = self.sitemap_locs(files + [urlsplit(u).path.lstrip("/") for u in sm])
+        locs = self.sitemap_locs(files + [url_path(u).lstrip("/") for u in sm])
         if locs is None:
             self.x("SEO-09", "sitemap", "no sitemap in the build", "missing", "sitemap")
             return
@@ -391,12 +396,12 @@ class Scan(Report):
             other = origin and (lu.scheme, lu.netloc) != origin
             if other:
                 self.x("SEO-09", "sitemap", "lists %s, but the canonical URLs are on %s://%s" % (u, origin[0], origin[1]), "origin" + u)
-            path = (lu.path or "/") + ("?" + lu.query if lu.query else "")
+            path = url_path(u) + ("?" + lu.query if lu.query else "")
             stops = [a for a in agents if a not in self.closed and not can_fetch(g, a, path)]
             if stops:
                 self.x("SEO-09", "sitemap", "lists %s, which robots.txt blocks for %s" % (r, ", ".join(stops)), "blocked" + r)
             if pg is None:
-                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % r, r)
+                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % url_path(u), r)
             elif pg.kind == "noindex":
                 self.x("SEO-01", self.by_route[r], "noindex page listed in the sitemap", "sitemap")
             elif pg.kind == "page" and pg.canon:
@@ -418,7 +423,7 @@ class Scan(Report):
             lu = urlsplit(u)
             if not lu.path or lu.scheme:
                 continue
-            if url_route(lu.path) not in self.by_route and not os.path.exists(os.path.join(self.base, lu.path.lstrip("/"))):
+            if url_route(u) not in self.by_route and not os.path.exists(os.path.join(self.base, url_path(u).lstrip("/"))):
                 self.x("SEO-12", "llms.txt", "links to %s, which is not in the build" % u, u)
 
 

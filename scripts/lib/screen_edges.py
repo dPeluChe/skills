@@ -4,6 +4,7 @@ A value that is not a literal string stays dynamic, expression and all. Filling
 in an id to make it match a route would be a guess, and a guess reads as a fact.
 """
 import os
+from collections import namedtuple
 import re
 
 from fsutil import read, walk
@@ -16,6 +17,9 @@ CANCEL = {"cancel", "cancelar"}
 RETRY = {"retry", "reintentar"}
 CALL = re.compile(r"\b(router\s*\.\s*(?:push|replace)|permanentRedirect|navigate|redirect)\s*\(")
 ATTR = re.compile(r"\b(href|to|action)\s*=\s*")
+BUTTON = re.compile(r"<button\b", re.I)
+BUTTON_END = re.compile(r"</button\s*>", re.I)
+Button = namedtuple("Button", "start open_tag body end")
 FROM = re.compile(r"""(?:import|export)\s+(?:type\s+)?(?:[^'"\n;]*?\sfrom\s+)?['"]([^'"]+)['"]""")
 
 
@@ -93,6 +97,30 @@ def _values(text, i):
     return [], i + 1
 
 
+def _tag_end(text, lt):
+    # skip {...} and quotes: the > of an arrow handler is not the end of the tag
+    j = lt + 1
+    while j < len(text):
+        if text[j] == "{":
+            j = _brace(text, j)[1]
+        elif text[j] in "'\"":
+            j = _source(text, j)[1]
+        elif text[j] == ">":
+            return j
+        else:
+            j += 1
+    return -1
+
+
+def _buttons(text, start=0, end=None):
+    for m in BUTTON.finditer(text, start, len(text) if end is None else end):
+        gt = _tag_end(text, m.start())
+        # a self-closing <button /> must not pair with a later button's </button>
+        close = BUTTON_END.search(text, gt + 1) if gt >= 0 and text[gt - 1] != "/" else None
+        if close:
+            yield Button(m.start(), text[m.start():gt + 1], text[gt + 1:close.start()], close.end())
+
+
 def _label(open_tag, body):
     aria = re.search(r"""aria-label\s*=\s*(?:"([^"]*)"|'([^']*)')""", open_tag or "")
     text = re.sub(r"<[^>]*>", " ", body or "")
@@ -113,7 +141,7 @@ def _around(text, pos):
     if not m:
         return "", "", ""
     name = m.group(1)
-    gt = text.find(">", lt)
+    gt = _tag_end(text, lt)
     if gt < 0:
         return name, text[lt:pos], ""
     close = re.search(r"</%s\s*>" % re.escape(name), text[gt + 1:gt + 500])
@@ -122,17 +150,12 @@ def _around(text, pos):
 
 
 def _button_label(text, pos):
-    start = max(0, pos - 500)
-    lt = text.rfind("<button", start, pos)
-    if lt < 0:
+    hit = None
+    for b in _buttons(text, max(0, pos - 500), pos):
+        hit = b
+    if not hit or hit.end <= pos or hit.end > pos + 400 + len("</button>"):
         return ""
-    close = text.find("</button>", pos)
-    if close < 0 or close > pos + 400:
-        return ""
-    gt = text.find(">", lt)
-    if gt < 0 or gt > close:
-        return ""
-    return _label(text[lt:gt + 1], text[gt + 1:close])
+    return _label(hit.open_tag, hit.body)
 
 
 def _condition(text, pos):
@@ -199,8 +222,8 @@ def extract(text, rel):
         attr = m.group(1)
         if attr == "action" or name.lower() == "form":
             kind = "form"
-            sm = re.search(r"<button\b[^>]*>(.*?)</button>", body, re.S | re.I)
-            label = _label("", sm.group(1) if sm else "") or _label(open_tag, "")
+            sm = next(_buttons(body), None)
+            label = _label("", sm.body if sm else "") or _label(open_tag, "")
         else:
             kind = "button" if name.lower() == "button" else "link"
             label = _label(open_tag, body)
@@ -217,15 +240,14 @@ def extract(text, rel):
         cond = _condition(text, m.start())
         for raw, dynamic in values:
             push(m.start(), raw, dynamic, label, kind, cond)
-    for m in re.finditer(r"<button\b([^>]*)>(.*?)</button>", text, re.S | re.I):
-        chunk = m.group(0)
-        if ATTR.search(chunk) or CALL.search(chunk):
+    for b in _buttons(text):
+        if ATTR.search(text, b.start, b.end) or CALL.search(text, b.start, b.end):
             continue
-        label = _label(m.group(1), m.group(2))
+        label = _label(b.open_tag, b.body)
         if not label or not (DESTR.search(label) or NAV.match(label.strip())
                              or _typed("button", label) == "cancel"):
             continue
-        item = _edge(rel, _line(text, m.start()), "", False, label, "button", _condition(text, m.start()))
+        item = _edge(rel, _line(text, b.start), "", False, label, "button", _condition(text, b.start))
         item["button_only"] = True
         key = (item["line"], "", False, item["label"], item["type"])
         if key not in seen:
