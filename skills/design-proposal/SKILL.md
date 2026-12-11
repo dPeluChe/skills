@@ -5,7 +5,7 @@ description: >
   short brief, stops for a numbered structure approved by id, then builds 2 or 3 structurally
   different variants at low-def (plain HTML blocks with real content) or real-def (the project's
   own components, tokens and styles), with default, empty, loading, error, success and overflow
-  at 390 and 1280, and it does not show a proposal that still has a broken defect. Trigger from
+  at phone and desktop widths, and it does not show a proposal that still has a broken defect. Trigger from
   informal prose and typos: "proponme la pantalla", "propuesta de diseño", "hazme un mockup",
   "quiero ver opciones antes de construir", "como se veria esta vista", "diseña la pantalla en
   html", "pasala a real-def", "design proposal", "mock up this screen", "show me variants before
@@ -93,9 +93,9 @@ decision. Run what the machine can run:
 
 - `flowkit design-health` on `DESIGN.md`.
 - `flowkit ui-scan docs/designs/<folder>`: a subfolder path reads the untracked proposal too.
-- Open the HTML at 390 and 1280 and apply ui-review's rendered checks (contrast, focus,
-  horizontal overflow, nested controls, missing states). Read that skill's rendered reference
-  and signs catalog; do not keep a second copy here.
+- Open the HTML at the widths in ui-review's rendered reference and apply its rendered checks.
+  Read that skill's rendered reference and signs catalog; do not keep a second copy here.
+- Run ui-review's `a11y.md` pass, its 320 reflow included; its broken rows are broken here too.
 - `flowkit text-scan` on the visible strings, through a quoted heredoc.
 
 A broken finding is fixed in the HTML before that reply. ui-review's slop verdict is fixed
