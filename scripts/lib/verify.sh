@@ -64,6 +64,21 @@ canary_panel() { # prints "label<TAB>line-content": one shape per central custom
   printf 'default-ruleset\tkey = "%s"\n' "$strp"
 }
 
+canary_sweep() { # $1 = target, $2 = git dir, $3 = own pid: drop dead runs' temp indexes and,
+  # when no other verify is mid-probe here, any UNTRACKED canary file left in the work tree
+  local f pid live=0
+  for f in "$2"/flowkit-canary-index.*; do
+    [[ -e "$f" ]] || continue
+    pid="${f##*.}"
+    if [[ "$pid" != "$3" ]] && kill -0 "$pid" 2>/dev/null; then live=1; else rm -f "$f"; fi
+  done
+  (( live )) && return 0
+  for f in "$1"/flowkit-canary-*.txt; do
+    [[ -f "$f" ]] || continue
+    git -C "$1" ls-files --error-unmatch -- "${f##*/}" >/dev/null 2>&1 || rm -f "$f"
+  done
+}
+
 canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate, per shape.
   # Each shape is staged in its own temp index and judged by the hook git really runs.
   # Returns 0 all blocked, 1 a shape UNSEEN, 2 probe failed, 3 no pre-commit hook,
@@ -76,9 +91,15 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
   hookfile="$(effective_hooks_dir "$target")/pre-commit"
   [[ -x "$hookfile" ]] || return 3
   tmpidx="$gitdir/flowkit-canary-index.$$"
+  # a killed verify (SIGKILL, or a hook that died on its closed pipe) can leave the temp
+  # index and a secret-shaped canary file in the work tree: sweep both before and after
+  canary_sweep "$target" "$gitdir" "$$"
+  trap 'canary_sweep "$target" "$gitdir" "$$"; exit 130' INT TERM
   # the verdict is the secret job's; skipping the advisory jobs saves ~60ms a run
   local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge"
   export LEFTHOOK_EXCLUDE
+
+  canary_done() { trap - INT TERM; canary_sweep "$target" "$gitdir" "$$"; }
 
   stage_one() { # $1 = filename, $2 = line content -> fresh isolated temp index
     rm -f "$tmpidx"
@@ -93,7 +114,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
   # warm-up first: the first run fetches the remotes cache and can block once even
   # when the steady-state merge is empty; the steady-state verdict is what counts
   if ! stage_one "flowkit-canary-warmup.txt" '# flowkit canary warm-up (no secret)'; then
-    rm -f "$tmpidx"; return 2
+    canary_done; return 2
   fi
   ( cd "$target" && GIT_INDEX_FILE="$tmpidx" "$hookfile" ) >/dev/null 2>&1 || true
 
@@ -107,7 +128,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
     n=$((n + 1))
     [[ "$n" -gt "${FLOWKIT_CANARY_SHAPES:-99}" ]] && break
     if ! stage_one "flowkit-canary-$label.txt" "$content"; then
-      rm -f "$tmpidx"; return 2
+      canary_done; return 2
     fi
     # the verdict comes from the hook git executes, never from a direct scanner
     # call: "the scanner would flag it" is not "the commit gets blocked".
@@ -121,7 +142,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
       unseen+=("$label")
     fi
   done <<< "$panel"
-  rm -f "$tmpidx"
+  canary_done
 
   # ${arr[*]:-} not ${arr[*]}: an EMPTY array (all shapes caught -> success) under
   # `set -u` is an "unbound variable" fatal in bash 3.2 (macOS system bash), the

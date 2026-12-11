@@ -63,6 +63,10 @@ Skills chain: `~/.claude/skills/<name> -> ~/.agents/skills/<name> -> <repo>/skil
   but is unsafe: a staged canary file is missing from the work tree, and lefthook's pre-commit
   writes it there while its jobs run and removes it after. Concurrent runs race on that: in 2 of
   4 measured runs the panel's secret-shaped files were left behind in the work tree (#264).
+- **Cleanup survives a kill.** A verify killed mid-hook can leave the temp index and a canary
+  file in the work tree (the hook dies on its closed output pipe before restoring). An INT/TERM
+  trap sweeps both, and every run first sweeps what a SIGKILLed run left, skipping the indexes of
+  a verify still alive and never touching a tracked file.
 
 ## Hook wiring
 
