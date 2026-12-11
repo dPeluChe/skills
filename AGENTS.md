@@ -39,6 +39,8 @@ other repos. The README has the list of skills and what each one does.
 - **No personal identity, client names or secrets** hardcoded anywhere: this repo is public.
 - **Files under 500 code lines**; split by responsibility before a file crosses.
 - PRs never edit VERSION; user-facing changes add a changelog.d/ fragment (`docs/GUIDES/RELEASE.md`).
+- A review (code, design, SEO, security) files issues and changes no code; format, labels
+  and index in `CONTRIBUTING.md` > Reviews.
 
 ## Before a PR
 

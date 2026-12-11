@@ -13,6 +13,46 @@ PR that shows its evidence gets merged faster than a big one that asks for trust
 - **Agents** working in the repo follow [AGENTS.md](./AGENTS.md), which holds the same rules
   in short form.
 
+## Reviews
+
+A review looks at the repo, or at one skill, from one perspective (code, design, SEO,
+security) and files what it finds. It does not change code. Two index issues show the shape:
+[#178](https://github.com/dPeluChe/skills/issues/178) and
+[#253](https://github.com/dPeluChe/skills/issues/253).
+
+1. **Pin the commit.** Write down the SHA of what you read (`main`, or the branch under
+   review). Link files with a permalink to that full SHA
+   (`https://github.com/dPeluChe/skills/blob/<sha>/<path>#L<start>-L<end>`).
+2. **Check what already exists.** Search open and closed issues before filing, and cite a
+   related one instead of opening a duplicate.
+3. **One issue per problem.** Group findings that share a fix. Leave nitpicks out, or
+   collect them on the index issue.
+4. **Issue format.** Title and body in Spanish, like the issues already filed. Title
+   `<skill or area>: <problem>`. The body uses these headings, in order:
+   - `Contexto`: where it lives, with permalinks.
+   - `Problema`: what is wrong, with evidence (a repro, a measurement, a quote).
+   - `Impacto`: what goes wrong for the user or the agent.
+   - `Propuesta`: the change you suggest.
+   - `Criterios de aceptación`: a checklist that says when it is fixed.
+
+   Close with ``_Revisión <perspective> <date>, sobre `<sha7>`._`` (for example `de diseño`,
+   `profunda`).
+5. **Labels.** Every finding gets:
+   - one `skill:<name>` for each skill it touches, or an `area:<name>` when it is about a
+     part of the repo that is not a skill (`flowkit`, `docs`, `evals`, `hooks`, `ci`).
+     Use both when it touches a skill and another part.
+   - a type: `bug`, `enhancement` or `documentation`;
+   - a priority: `P0` critical, `P1` high, `P2` medium;
+   - `revision-YYYY-MM-DD`.
+   If that skill, area or review has no label yet, create it first, in the group color:
+   `skill:` is `c5def5`, `area:` is `bfdadc`, `revision-` is `0e8a16`.
+6. **Index issue.** Open one issue titled `Revisión <perspective> <date>: índice de
+   hallazgos`, with the review label (and `documentation`). It holds `Resumen`, the findings
+   as a checklist grouped by priority, `Qué se corrió`, `Qué no se corrió` and, when there is
+   any, `Fuera de alcance`. It needs no skill, area or priority label.
+7. **Private findings.** Personal data, a client name or a secret stays in general terms:
+   no quote and no permalink to those lines. The owner passes the detail to whoever fixes it.
+
 ## Setup
 
 You need macOS or Linux with bash, plus `shellcheck`, `gitleaks` and `lefthook` (CI installs
@@ -29,7 +69,7 @@ load. Work in a branch or a worktree and switch back to `main` when you finish.
 
 ## Rules the suite and review enforce
 
-- **No em dashes**, in files or in PR text. `flowkit text-scan <file>` counts them.
+- **No em dashes**, in files, issues or PR text. `flowkit text-scan <file>` counts them.
 - **English** for code, docs and skill bodies. Spanish trigger phrases belong in the
   description, because users trigger skills in their own language. Guides and design notes in
   `docs/` are English; the task files (`TASK_TODO.md`, `TASK_COMPLETED/`) and the journal
