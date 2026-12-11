@@ -250,6 +250,6 @@ pg "$SH8/dist/svg.html" en "$S/nope.html"
 printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/index.html</loc></url><url><loc>%s/cuadrada.html</loc></url><url><loc>%s/svg.html</loc></url></urlset>\n' "$S" "$S" "$S" > "$SH8/dist/sitemap.xml"
 "$FLOWKIT" seo-scan "$SH8" > "$TMP/ss-dothtml.log" 2>&1
 if grep -q 'svg.html: canonical points to /nope.html' "$TMP/ss-dothtml.log" \
-   && ! grep -E 'SEO-0[69]-' "$TMP/ss-dothtml.log" | grep -qE 'cuadrada|index|lists /svg'; then
+   && ! grep -qE 'SEO-0[69]-.*(cuadrada|index|lists /svg)' "$TMP/ss-dothtml.log"; then
   ok "seo-scan: /page.html in canonical and sitemap matches the build file; a canonical to a missing page is still SEO-06"
 else nope "seo-scan: .html URLs (see $TMP/ss-dothtml.log)"; fi

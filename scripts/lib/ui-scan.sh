@@ -95,16 +95,14 @@ _ui_fonts() { # $1 DESIGN.md or "" -> _UI_FONTS minus the faces its frontmatter 
       print (out == "" ? "@none@" : out) }' "${1:-/dev/null}"
 }
 
-_ui_tag() { # $1 file, $2 line, $3 word on it -> the whole tag holding it, across lines (Prettier splits them)
-  perl -0777 -e 'my ($f, $ln, $w) = @ARGV; open my $h, "<", $f or exit; my $t = <$h>;
-    my $o = 0; my @l = split /\n/, $t, -1; $o += length($l[$_]) + 1 for 0 .. $ln - 2;
-    my $p = index(lc $t, lc $w, $o); $p = $o if $p < 0; my $s = $p;
-    $s-- while $s >= 0 && substr($t, $s, 2) !~ /^<[A-Za-z]/; exit if $s < 0;
-    my ($d, $q, $i) = (0, "", $s);
-    for (; $i < length $t; $i++) { my $c = substr($t, $i, 1);
-      if ($q) { $q = "" if $c eq $q } elsif ($c =~ /["\x27`]/) { $q = $c }
-      elsif ($c eq "{") { $d++ } elsif ($c eq "}") { $d-- } elsif ($c eq ">" && !$d) { last } }
-    (my $tag = substr($t, $s, $i - $s + 1)) =~ s/\s+/ /g; print $tag' "$@" 2>/dev/null
+_ui_tags() { # files -> "file:line<TAB>tag" for each overflow line of a tag Prettier split over lines
+  perl -0777 -ne 'my $t = $_; while ($t =~ /<[A-Za-z]/g) { my $s = pos($t) - 2; my ($d, $q, $i) = (0, "", $s + 1);
+      for (; $i < length $t; $i++) { my $c = substr($t, $i, 1);
+        if ($q) { if ($c eq "\\") { $i++ } elsif ($c eq $q) { $q = "" } } elsif ($c =~ /["\x27`]/) { $q = $c }
+        elsif ($c eq "{") { $d++ } elsif ($c eq "}") { $d-- } elsif ($c eq ">" && !$d) { last } }
+      my $tag = substr($t, $s, $i - $s + 1); next unless $tag =~ /\n/ && $tag =~ /overflow/i;
+      my $l = 1 + (substr($t, 0, $s) =~ tr/\n//); (my $one = $tag) =~ s/\s+/ /g;
+      for (split /\n/, $tag) { print "$ARGV:$l\t$one\n" if /overflow/i; $l++ } }' "$@"
 }
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
@@ -204,7 +202,7 @@ run_ui_scan() { # [--since <report.md>] [path]
   local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
   local marks="" fmt='  %-14s %-40s %s | %s\n' # marks: fid<TAB>file<TAB>open|ignored, kept only for --since
   [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
-  local id label re unless ln text out grc broke="" bans=""
+  local id label re unless ln text out grc broke="" bans="" tags="" tag
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
   # UI-32: a face DESIGN.md declares is the project's choice, not a default
   local design="" rules
@@ -228,7 +226,12 @@ run_ui_scan() { # [--since <report.md>] [path]
           "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
-      [[ "$id" == UI-30 && "$(_ui_tag "$f" "$ln" overflow-x)" =~ $unless ]] && continue
+      if [[ "$id" == UI-3[01] ]]; then # the exception may sit on another line of the same tag
+        [[ -n "$tags" ]] || tags=$'\n'"$(_ui_batch _ui_tags :: "${files[@]}" 2>/dev/null || true)"$'\n'
+        if [[ "$tags" == *$'\n'"$f:$ln"$'\t'* ]]; then
+          tag="${tags#*$'\n'"$f:$ln"$'\t'}"; [[ "${tag%%$'\n'*}" =~ $unless ]] && continue
+        fi
+      fi
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
       _scan_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"

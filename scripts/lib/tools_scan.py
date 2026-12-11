@@ -39,7 +39,7 @@ REDACT = (
     (re.compile(r"\?(?=[\w.-]+=)[^\s'\"]+"), "?<query>"),
     (re.compile(r"\b(?=[A-Za-z0-9+/_=-]*\d)[A-Za-z0-9+/_=-]{24,}"), "<redacted>"),
     # mysql takes the password glued to -p or as the next word; -P is the port
-    (re.compile(r"(\bmysql(?:admin|dump)?\b[^|;&\n]*?\s-p)(?:\s+(?!-)[^\s'\"<]+|[^\s'\"<]+)"), r"\1 <redacted>"),
+    (re.compile(r"(\bmysql(?:admin|dump)?\b[^|;&\n]*?\s-p)(?:\s+(?!-)|)(?:'[^'\n<]+'|\"[^\"\n<]+\"|[^\s'\"<]+)"), r"\1 <redacted>"),
     # known key prefixes are secrets at any length, below the 24-character rule
     (re.compile(r"\b(?:A[KS]IA[A-Z0-9]{4,}|(?:gh[pousr]_|github_pat_|glpat-|xox[bpas]-)[\w-]+|sk-(?=[\w-]*\d)[\w-]{8,})"), "<redacted>"),
 )

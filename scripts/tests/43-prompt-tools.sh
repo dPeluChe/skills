@@ -162,7 +162,7 @@ if python3 -I - "$REPO_DIR/scripts/lib" > "$TMP/pr-redact.log" 2>&1 <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1])
 from tools_scan import redact
-hide = ["mysql -uroot -phunter2 db", "mysql -u root -p hunter2", "AKIA" + "ABCDEFGH12345678", "ghp_abc123", "xoxb-12-ab"]
+hide = ["mysql -uroot -phunter2 db", "mysql -u root -p hunter2", "mysql -u root -p'hunter2'", 'mysql -u root -p "hunter2"', "AKIA" + "ABCDEFGH12345678", "ghp_abc123", "xoxb-12-ab"]
 keep = ["ls -p", "docker run -p 8080:80 img", "mysql -P 3306 -h db", "pip install scikit-learn"]
 bad = [s for s in hide if any(w in redact(s) for w in ("hunter2", "AKIA", "ghp_", "xoxb"))] + [s for s in keep if redact(s) != s]
 print(bad)
