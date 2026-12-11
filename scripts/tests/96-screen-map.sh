@@ -236,3 +236,40 @@ if ! grep -q 'SM-DESTRUCTIVE-' "$TMP/smdx.log" && grep -q '"retry"' "$DX/docs/ux
 else
   nope "screen-map: cancel/retry buttons (see $TMP/smdx.log)"
 fi
+
+# an arrow handler's > is not the end of <button ...>: the label is the text, Cancelar counts
+AR="$TMP/screen-arrow"; mkdir -p "$AR/app/residentes"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$AR/package.json"
+cat > "$AR/app/residentes/page.tsx" <<'TSX'
+export default function R(){const [open,setOpen]=useState(false);return <>
+<button onClick={() => setOpen(true)}>Eliminar residente</button>
+{open && <div role="dialog" aria-modal="true"><p>¿Eliminar a Ada North?</p><button onClick={() => setOpen(false)}>Cancelar</button><button>Eliminar</button></div>}
+</>}
+TSX
+mkdir -p "$AR/app/solo"
+printf 'export default function S(){return <button onClick={() => del(1)}>Eliminar</button>}\n' > "$AR/app/solo/page.tsx"
+"$FLOWKIT" screen-map --write "$AR" > "$TMP/smar.log" 2>&1
+if ! grep -q 'SM-DESTRUCTIVE-.*/residentes' "$TMP/smar.log" && grep -q 'SM-DESTRUCTIVE-.*/solo' "$TMP/smar.log" \
+   && grep -q '"Eliminar residente"' "$AR/docs/ux/screen-map/edges.json" && ! grep -q 'setOpen' "$AR/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: an arrow onClick keeps the button label clean and a Cancelar with one is the way out; Eliminar alone is still SM-DESTRUCTIVE"
+else
+  nope "screen-map: arrow handlers in buttons (see $TMP/smar.log)"
+fi
+
+# a wizard's Continuar advances by state (humanize register); Ver with no destination is still friction
+WZ="$TMP/screen-wizard"; mkdir -p "$WZ/app/alta"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$WZ/package.json"
+printf 'export default function A(){return <><p>Paso 1 de 3</p><button onClick={() => setStep(step + 1)}>Continuar</button></>}\n' > "$WZ/app/alta/page.tsx"
+printf 'export default function H(){return <h1>Home</h1>}\n' > "$WZ/app/page.tsx"
+cat > "$TMP/sm-wz.json" <<'JSON'
+{ "ran": true, "routes": [
+  {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/alta", "label": "Alta"}], "buttons": [{"label": "Ver", "type": "button"}], "forms": []},
+  {"path": "/alta", "status": 200, "h1": "Alta", "links": [{"href": "/", "label": "Inicio"}], "buttons": [{"label": "Continuar", "type": "button"}], "forms": []}
+] }
+JSON
+"$FLOWKIT" screen-map --observed "$TMP/sm-wz.json" "$WZ" > "$TMP/smwz.log" 2>&1
+if ! grep -q 'SM-BUTTON.*Continuar' "$TMP/smwz.log" && grep -q 'SM-BUTTON.*"Ver"' "$TMP/smwz.log"; then
+  ok "screen-map: a wizard Continuar is not SM-BUTTON; a Ver with no destination still is"
+else
+  nope "screen-map: wizard Continuar (see $TMP/smwz.log)"
+fi

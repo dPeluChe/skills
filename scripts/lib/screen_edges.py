@@ -93,6 +93,29 @@ def _values(text, i):
     return [], i + 1
 
 
+def _tag_end(text, lt):
+    # skip {...} and quotes: the > of an arrow handler is not the end of the tag
+    j = lt + 1
+    while j < len(text):
+        if text[j] == "{":
+            j = _brace(text, j)[1]
+        elif text[j] in "'\"":
+            j = _source(text, j)[1]
+        elif text[j] == ">":
+            return j
+        else:
+            j += 1
+    return -1
+
+
+def _buttons(text):
+    for m in re.finditer(r"<button\b", text, re.I):
+        gt = _tag_end(text, m.start())
+        close = re.compile(r"</button\s*>", re.I).search(text, gt + 1) if gt >= 0 else None
+        if close:
+            yield m.start(), text[m.start():gt + 1], text[gt + 1:close.start()], close.end()
+
+
 def _label(open_tag, body):
     aria = re.search(r"""aria-label\s*=\s*(?:"([^"]*)"|'([^']*)')""", open_tag or "")
     text = re.sub(r"<[^>]*>", " ", body or "")
@@ -113,7 +136,7 @@ def _around(text, pos):
     if not m:
         return "", "", ""
     name = m.group(1)
-    gt = text.find(">", lt)
+    gt = _tag_end(text, lt)
     if gt < 0:
         return name, text[lt:pos], ""
     close = re.search(r"</%s\s*>" % re.escape(name), text[gt + 1:gt + 500])
@@ -129,7 +152,7 @@ def _button_label(text, pos):
     close = text.find("</button>", pos)
     if close < 0 or close > pos + 400:
         return ""
-    gt = text.find(">", lt)
+    gt = _tag_end(text, lt)
     if gt < 0 or gt > close:
         return ""
     return _label(text[lt:gt + 1], text[gt + 1:close])
@@ -199,8 +222,8 @@ def extract(text, rel):
         attr = m.group(1)
         if attr == "action" or name.lower() == "form":
             kind = "form"
-            sm = re.search(r"<button\b[^>]*>(.*?)</button>", body, re.S | re.I)
-            label = _label("", sm.group(1) if sm else "") or _label(open_tag, "")
+            sm = next(_buttons(body), None)
+            label = _label("", sm[2] if sm else "") or _label(open_tag, "")
         else:
             kind = "button" if name.lower() == "button" else "link"
             label = _label(open_tag, body)
@@ -217,15 +240,15 @@ def extract(text, rel):
         cond = _condition(text, m.start())
         for raw, dynamic in values:
             push(m.start(), raw, dynamic, label, kind, cond)
-    for m in re.finditer(r"<button\b([^>]*)>(.*?)</button>", text, re.S | re.I):
-        chunk = m.group(0)
+    for start, open_tag, body, end in _buttons(text):
+        chunk = text[start:end]
         if ATTR.search(chunk) or CALL.search(chunk):
             continue
-        label = _label(m.group(1), m.group(2))
+        label = _label(open_tag, body)
         if not label or not (DESTR.search(label) or NAV.match(label.strip())
                              or _typed("button", label) == "cancel"):
             continue
-        item = _edge(rel, _line(text, m.start()), "", False, label, "button", _condition(text, m.start()))
+        item = _edge(rel, _line(text, start), "", False, label, "button", _condition(text, start))
         item["button_only"] = True
         key = (item["line"], "", False, item["label"], item["type"])
         if key not in seen:

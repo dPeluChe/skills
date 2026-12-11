@@ -242,3 +242,14 @@ m+="$(missing_lines "$TMP/ss-ic-part.log" 'web manifest icon /gone.png is not in
 if [[ -z "$m" ]] && ! grep -qE 'no favicon|apple-touch-icon' "$TMP/ss-ic-part.log" && ! grep -qE ' x SEO-14|note: SEO-14' "$TMP/ss-ic-clean.log" && ! grep -q 'cdn.other' "$TMP/ss-ic-abs.log"; then
   ok "seo-scan: SEO-14 no favicon, a missing icon or manifest icon, an empty manifest, no 192/512; a complete set is clean"
 else nope "seo-scan: SEO-14 icons (missing:$m, see $TMP/ss-ic-*.log)"; fi
+
+# static hosts publish /page.html: a canonical and sitemap with .html name the build file
+SH8="$TMP/seo-dothtml"
+pg "$SH8/dist/index.html" en "$S/index.html"; pg "$SH8/dist/cuadrada.html" en "$S/cuadrada.html"
+pg "$SH8/dist/svg.html" en "$S/nope.html"
+printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/index.html</loc></url><url><loc>%s/cuadrada.html</loc></url><url><loc>%s/svg.html</loc></url></urlset>\n' "$S" "$S" "$S" > "$SH8/dist/sitemap.xml"
+"$FLOWKIT" seo-scan "$SH8" > "$TMP/ss-dothtml.log" 2>&1
+if grep -q 'svg.html: canonical points to /nope.html' "$TMP/ss-dothtml.log" \
+   && ! grep -E 'SEO-0[69]-' "$TMP/ss-dothtml.log" | grep -qE 'cuadrada|index|lists /svg'; then
+  ok "seo-scan: /page.html in canonical and sitemap matches the build file; a canonical to a missing page is still SEO-06"
+else nope "seo-scan: .html URLs (see $TMP/ss-dothtml.log)"; fi

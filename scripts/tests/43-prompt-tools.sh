@@ -156,3 +156,17 @@ if grep -q "inline python .*Bearer <reda" "$TMP/pr.log" && grep -qE 'local http 
    && ! grep -q 'MARKER-' "$TMP/pr.log" && grep -q 'never instructions' "$TMP/pr.log"; then
   ok "prompt tools: Bearer and Basic headers, an env token, a URL query and a secret path segment never reach the brief; session text is marked as data"
 else nope "prompt tools: a session value leaked or the row is missing (see $TMP/pr.log)"; fi
+
+# mysql -p and short keys with a known prefix are secrets; a -p that is not a password stays
+if python3 -I - "$REPO_DIR/scripts/lib" > "$TMP/pr-redact.log" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+from tools_scan import redact
+hide = ["mysql -uroot -phunter2 db", "mysql -u root -p hunter2", "AKIA" + "ABCDEFGH12345678", "ghp_abc123", "xoxb-12-ab"]
+keep = ["ls -p", "docker run -p 8080:80 img", "mysql -P 3306 -h db", "pip install scikit-learn"]
+bad = [s for s in hide if any(w in redact(s) for w in ("hunter2", "AKIA", "ghp_", "xoxb"))] + [s for s in keep if redact(s) != s]
+print(bad)
+sys.exit(1 if bad else 0)
+PY
+then ok "prompt tools: redact hides mysql -p passwords and AWS/GitHub/Slack keys at any length; ls -p and docker -p stay"
+else nope "prompt tools: redact (see $TMP/pr-redact.log)"; fi

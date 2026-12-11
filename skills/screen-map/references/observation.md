@@ -29,7 +29,7 @@ label), every button that is not inside a link (label and type), every form acti
 | a link the code also has, same source, target and label | provenance `both` |
 | a link only the browser showed | provenance `observed`. If no route owns the target, `SM-BROKEN` |
 | a link only the code has, on a route that was visited | a note, `extracted but not seen`. Not a defect by itself: it may be behind state |
-| a button labeled Open, View, Go, See, Continue (or the Spanish ver / abrir / continuar), not a submit, and no link with that label | `SM-BUTTON`, friction |
+| a button labeled Open, View, Go, See (or the Spanish ver / abrir), not a submit, and no link with that label | `SM-BUTTON`, friction. Continue and Confirm are left out: inside a wizard step they advance by state, which humanize's microcopy register calls right |
 
 ## When there is no browser
 

@@ -95,6 +95,18 @@ _ui_fonts() { # $1 DESIGN.md or "" -> _UI_FONTS minus the faces its frontmatter 
       print (out == "" ? "@none@" : out) }' "${1:-/dev/null}"
 }
 
+_ui_tag() { # $1 file, $2 line, $3 word on it -> the whole tag holding it, across lines (Prettier splits them)
+  perl -0777 -e 'my ($f, $ln, $w) = @ARGV; open my $h, "<", $f or exit; my $t = <$h>;
+    my $o = 0; my @l = split /\n/, $t, -1; $o += length($l[$_]) + 1 for 0 .. $ln - 2;
+    my $p = index(lc $t, lc $w, $o); $p = $o if $p < 0; my $s = $p;
+    $s-- while $s >= 0 && substr($t, $s, 2) !~ /^<[A-Za-z]/; exit if $s < 0;
+    my ($d, $q, $i) = (0, "", $s);
+    for (; $i < length $t; $i++) { my $c = substr($t, $i, 1);
+      if ($q) { $q = "" if $c eq $q } elsif ($c =~ /["\x27`]/) { $q = $c }
+      elsif ($c eq "{") { $d++ } elsif ($c eq "}") { $d-- } elsif ($c eq ">" && !$d) { last } }
+    (my $tag = substr($t, $s, $i - $s + 1)) =~ s/\s+/ /g; print $tag' "$@" 2>/dev/null
+}
+
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
 
 # Old report rows (| id | severity | where | ...) against this run's marks. A UI- id gone from
@@ -216,6 +228,7 @@ run_ui_scan() { # [--since <report.md>] [path]
           "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
+      [[ "$id" == UI-30 && "$(_ui_tag "$f" "$ln" overflow-x)" =~ $unless ]] && continue
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
       _scan_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"

@@ -75,7 +75,8 @@ def route(rel):
 
 
 def url_route(u):
-    return (urlsplit(u).path.rstrip("/") or "/") if u else ""
+    # /x.html and /x/index.html name the same build file as /x (static hosts publish both)
+    return route(urlsplit(u).path.lstrip("/")) if u else ""
 
 
 class Scan(Report):
@@ -186,7 +187,7 @@ class Scan(Report):
             self.notes.append("SEO-06 %s: canonical to another site (%s); the page leaves this site's results on purpose?"
                               % (rel, cu.netloc))
         elif cr not in self.by_route:
-            self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % cr, cr, "missing")
+            self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % (cu.path or "/"), cr, "missing")
 
     def hreflang(self, rel, pg, site):
         if not pg.alts:
@@ -396,7 +397,7 @@ class Scan(Report):
             if stops:
                 self.x("SEO-09", "sitemap", "lists %s, which robots.txt blocks for %s" % (r, ", ".join(stops)), "blocked" + r)
             if pg is None:
-                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % r, r)
+                self.x("SEO-09", "sitemap", "lists %s, which is not a page in the build" % (lu.path or "/"), r)
             elif pg.kind == "noindex":
                 self.x("SEO-01", self.by_route[r], "noindex page listed in the sitemap", "sitemap")
             elif pg.kind == "page" and pg.canon:
