@@ -50,8 +50,7 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
   host). A typo domain looks like any other host to it: that note is yours to judge. A target
   on another origin the owner confirms is the official language version stays not assessed.
 - **SEO-14 is brand, not ranking.** A missing favicon leaves a blank icon in tabs, bookmarks
-  and Google's result list; it never blocks indexing. The scan checks that the icons exist;
-  whether they carry the brand is the judgment pass (`judgment.md` § Brand).
+  and Google's result list; it never blocks indexing.
 - **SEO-08 and SEO-10 hashed assets:** a `logo`, `image` or `og:image` pointing at a hashed
   build asset (`/_astro/logo.<hash>.png`) breaks on the next build that touches the file; use
   a stable path such as `/logo.png`. A home page with no `Organization` or

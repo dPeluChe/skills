@@ -19,7 +19,7 @@ class Page(HTMLParser):
         self.meta, self.refresh, self.words, self.shell = {}, False, 0, False
         self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
         self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
-        self.icons = []  # (kind, href, sizes): kind is icon, apple-touch-icon or manifest
+        self.icons = []  # (kind, href): kind is icon, apple-touch-icon or manifest
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -45,7 +45,7 @@ class Page(HTMLParser):
             kind = ("apple-touch-icon" if {"apple-touch-icon", "apple-touch-icon-precomposed"} & set(rel)
                     else "icon" if "icon" in rel else "manifest" if "manifest" in rel else "")
             if kind and a.get("href"):
-                self.icons.append((kind, a["href"], a.get("sizes", "")))
+                self.icons.append((kind, a["href"]))
         elif tag == "h1" and not self._skip:
             self.h1 += 1
         elif tag == "a" and a.get("href"):

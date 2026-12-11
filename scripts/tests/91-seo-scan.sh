@@ -220,11 +220,7 @@ if [[ -z "$m" ]] && ! grep -q 'good.html' "$TMP/ss-og.log"; then
 else nope "seo-scan: share card checks (missing:$m, see $TMP/ss-og.log)"; fi
 
 # SEO-14: brand icons of the home page; a brand guide turns the gap into a judgment note
-home() { # $1 site dir, $2 extra head
-  mkdir -p "$1/dist"
-  printf '<!doctype html><html lang="en"><head><title>H</title><meta name="description" content="d"><link rel="canonical" href="%s/"><meta property="og:title" content="t"><meta property="og:image" content="%s/og.png">%s</head><body><h1>x</h1></body></html>\n' \
-    "$S" "$S" "$2" > "$1/dist/index.html"
-}
+home() { pg "$1/dist/index.html" en "$S/" "$2" H; } # $1 site dir, $2 extra head
 SI="$TMP/seo-icons"
 home "$SI/bare" ""
 home "$SI/broken" '<link rel="icon" href="/icon.svg"><link rel="manifest" href="/site.webmanifest">'
@@ -237,10 +233,10 @@ home "$SI/clean" '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link r
 printf '{"icons":[{"src":"/a.png","sizes":"192x192"},{"src":"/b.png","sizes":"512x512"}]}\n' > "$SI/clean/dist/m.json"
 for c in bare broken part clean; do "$FLOWKIT" seo-scan "$SI/$c" > "$TMP/ss-ic-$c.log" 2>&1; done
 m="$(missing_lines "$TMP/ss-ic-bare.log" '[polish: brand] index.html: no favicon' 'note: SEO-14 index.html: no apple-touch-icon' \
-  'not assessed: SEO-14 brand identity of icons and share card')"
+  'not assessed: SEO-14 brand fit of icons and card')"
 m+="$(missing_lines "$TMP/ss-ic-broken.log" 'icon /icon.svg is not in the build' 'web manifest /site.webmanifest has no icons')"
 m+="$(missing_lines "$TMP/ss-ic-part.log" 'web manifest icon /gone.png is not in the build' 'manifest.json: web manifest has no 512x512' \
-  'note: SEO-14 brand guide DESIGN.md: compare favicon')"
+  'note: SEO-14 brand guide DESIGN.md: judge icons')"
 if [[ -z "$m" ]] && ! grep -qE 'no favicon|apple-touch-icon' "$TMP/ss-ic-part.log" && ! grep -qE ' x SEO-14|note: SEO-14' "$TMP/ss-ic-clean.log"; then
   ok "seo-scan: SEO-14 no favicon, a missing icon or manifest icon, an empty manifest, no 192/512; a complete set is clean"
 else nope "seo-scan: SEO-14 icons (missing:$m, see $TMP/ss-ic-*.log)"; fi

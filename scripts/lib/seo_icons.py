@@ -30,27 +30,26 @@ def icons(scan, root):
         scan.gaps.append("SEO-14 icons: no indexable home page in the build")
         return
     pg, base = scan.pages[rel], scan.base
-    have = lambda name: os.path.isfile(os.path.join(base, name))
-    declared = {k: [(h, s) for kk, h, s in pg.icons if kk == k] for k in ("icon", "apple-touch-icon", "manifest")}
+    have = lambda name: os.path.isfile(in_build(base, rel, "/" + name))
+    declared = {k: [h for kk, h in pg.icons if kk == k] for k in ("icon", "apple-touch-icon", "manifest")}
     if not declared["icon"] and not (have("favicon.ico") or have("favicon.svg")):
         scan.x("SEO-14", rel, "no favicon (no <link rel=\"icon\"> and no /favicon.ico): tabs, bookmarks and Google's"
                " result list show a blank or generic icon", "favicon")
     for kind in ("icon", "apple-touch-icon"):
-        for href, _ in declared[kind]:
+        for href in declared[kind]:
             p = in_build(base, rel, href)
             if p and not os.path.isfile(p):
                 scan.x("SEO-14", rel, "%s %s is not in the build" % (kind, href), kind + href)
     if not declared["apple-touch-icon"] and not have("apple-touch-icon.png"):
         scan.notes.append("SEO-14 %s: no apple-touch-icon; iOS draws a screenshot when the page is added to the home screen"
                           " (180x180 PNG)" % rel)
-    for href, _ in declared["manifest"][:1]:
+    for href in declared["manifest"][:1]:
         manifest(scan, rel, href)
     guide = brand_guide(root)
     if guide:
-        scan.notes.append("SEO-14 brand guide %s: compare favicon, og:image, header logo and Organization.logo against it"
-                          " (judgment.md § Brand)" % guide)
+        scan.notes.append("SEO-14 brand guide %s: judge icons and card against it (judgment.md § Brand)" % guide)
     else:
-        scan.gaps.append("SEO-14 brand identity of icons and share card (no DESIGN.md or brand guide in the repo)")
+        scan.gaps.append("SEO-14 brand fit of icons and card (no brand guide; judgment.md § Brand)")
 
 
 def manifest(scan, rel, href):
@@ -66,13 +65,13 @@ def manifest(scan, rel, href):
     except ValueError:
         scan.x("SEO-14", rel, "web manifest %s does not parse" % href, "manifest-json")
         return
-    icons = m.get("icons") if isinstance(m, dict) else None
-    if not isinstance(icons, list) or not icons:
+    listed = m.get("icons") if isinstance(m, dict) else None
+    if not isinstance(listed, list) or not listed:
         scan.x("SEO-14", rel, "web manifest %s has no icons: an installed app shows a generic one" % href, "manifest-icons")
         return
     mrel = os.path.relpath(p, scan.base)
     sizes = set()
-    for i in icons:
+    for i in listed:
         if not isinstance(i, dict) or not isinstance(i.get("src"), str):
             continue
         sizes |= {int(w) for w, h in SIZE.findall(str(i.get("sizes", ""))) if w == h}
