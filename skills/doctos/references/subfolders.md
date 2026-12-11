@@ -47,3 +47,8 @@ Documents that are no longer current but worth keeping for historical context. E
 
 ## TASK_COMPLETED/
 Managed exclusively by pm-tasks. Doctos only renames the folder if it uses a non-standard name (`tasks_completed/`, `COMPLETED_TASK/`, etc.) but never touches the content inside.
+
+## designs/ and design/
+Owned by other skills; doctos leaves their names (lowercase) and content alone. `docs/designs/`
+holds design-proposal's HTML proposals and its `INDEX.md`; `docs/design/` holds design-guide's
+long spec that `DESIGN.md` points at with `@`. Neither moves into ARCHITECTURE/ or ARCHIVED/.

@@ -8,7 +8,7 @@ I run ~80 repos as a solo builder plus a small studio ([Iteris](https://iteris.t
 skills exist because I use them every day to keep that manageable. If a skill is here, it
 earned its place in my actual workflow first.
 
-The repo ships three things: fourteen **skills**, **flowkit** (the CLI that installs and wires
+The repo ships three things: fifteen **skills**, **flowkit** (the CLI that installs and wires
 them), and the **git hooks** flowkit serves to every repo you point it at.
 
 ## Skills
@@ -21,6 +21,7 @@ Ordered by when you reach for them: starting, building, shipping, and keeping th
 | [`grill`](./skills/grill/) | Settles a vague idea before work starts: decisions asked in rounds as their prerequisites settle, each with a recommended answer, facts looked up in the repo instead of asked, and a decision record you confirm. After the `grilling` skill in mattpocock/skills |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence and a rule id per finding: lines per file, comments that say why, English code, reuse before writing, no dead or deprecated code, tests that still run, no lowered bar (`flowkit floor-guard`), swallowed errors, env, logs and auth hygiene, default ports. A rule broken twice becomes a lint, test or hook |
 | [`design-guide`](./skills/design-guide/) | The project's design guide as `DESIGN.md` in the open design.md format: tokens taken from the code (or seeded before any code), the direction, and the Stop using and Preferences lists, checked against the code with `flowkit design-health` |
+| [`design-proposal`](./skills/design-proposal/) | Proposes a screen as HTML under `docs/designs/` before product code: a short brief, a structure approved by id, then 2 or 3 structurally different variants at low-def (plain blocks, real content) or real-def (the project's components and tokens), with empty, loading, error, success and overflow at phone and desktop widths |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and the look of default-generated screens, in three layers: `flowkit ui-scan` with stable finding ids, the rendered page at phone and desktop widths, and judgment against `DESIGN.md`. Broken before polish |
 | [`humanize`](./skills/humanize/) | Prose that reads as written by its author: measured with `flowkit text-scan` before and after, edits drafts or only audits them, English and Spanish. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 | [`seo-review`](./skills/seo-review/) | Whether a landing can be found by search engines and quoted by AI answer engines: `flowkit seo-scan` on the built site (titles, canonical, hreflang, JSON-LD, robots and sitemap, AI search bots, empty JS shells), `flowkit seo-live` on the live site's headers, redirects and bot user agents, and judgment on what each page says. Keeps AI-search claims to what studies measured; hands off-site work to the owner |
@@ -58,7 +59,8 @@ flowchart TB
   end
 
   subgraph S2["2 · Build"]
-    design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> ui["<b>ui-review</b><br/>ui-scan"]
+    design["<b>design-guide</b><br/>design-health"] -- DESIGN.md --> prop["<b>design-proposal</b><br/>docs/designs/"]
+    prop -- HTML --> ui["<b>ui-review</b><br/>ui-scan"]
     cs["<b>coding-standards</b><br/>floor-guard"]
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
@@ -82,7 +84,7 @@ flowchart TB
   S2 -- PR ready --> S3
   S3 -- merged --> S4
 
-  class grill,kickoff,design,ui,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class grill,kickoff,design,prop,ui,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -90,9 +92,11 @@ flowchart TB
 Cylinders are files the skills leave for later: `changelog.d/` for the release, `docs/JOURNAL/` for the next `kickoff`. `/ship` is built into Claude Code.
 
 - `grill` settles what to build; `kickoff` tells you where an existing project stands.
-- While building, `design-guide` writes the `DESIGN.md` that `ui-review` checks screens
-  against, `coding-standards` and `deps-review` check the code, `humanize` checks the prose, and
-  `seo-review` checks that a landing can be found and quoted.
+- While building, `design-guide` writes the `DESIGN.md` that `design-proposal` uses to
+  propose screens as HTML under `docs/designs/` before product code, and that `ui-review`
+  checks screens against. `humanize` checks the prose, including that proposal copy.
+  `coding-standards` and `deps-review` check the code, and `seo-review` checks that a landing
+  can be found and quoted.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
 - Findings that `kickoff` and `standup` route to `doctos` and `pm-tasks` are scoped work orders:
@@ -129,7 +133,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all fourteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all fifteen skills, one plugin
 ```
 
 ## Git hooks

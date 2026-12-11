@@ -9,8 +9,9 @@ description: >
   code with flowkit design-health. Trigger from informal prose and typos: "genera la guia de
   diseño", "design guide", "design system del proyecto", "documenta los colores y fuentes",
   "que colores y tipografia usamos", "crea el DESIGN.md", "la guia de diseño esta
-  desactualizada", "define la paleta", "dame colores para mi marca", "tokens de diseño". Not ui-review (finds slop and
-  defects on screens), not doctos (doc structure), not coding-standards (code rules).
+  desactualizada", "define la paleta", "dame colores para mi marca", "tokens de diseño". Not
+  ui-review (finds slop and defects on screens), not design-proposal (HTML screens before
+  code), not doctos (doc structure), not coding-standards (code rules).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write
 ---
 

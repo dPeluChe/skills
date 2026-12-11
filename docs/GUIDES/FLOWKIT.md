@@ -64,6 +64,7 @@ flowkit floor-guard  # does this branch lower the bar? new suppressions/any, ski
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
 flowkit ui-scan    # ui-review layer 1: signs in UI source, stable ids, .ui-review/ignore.md;
                    # --since <report.md> says what a past review's ids are now (fixed/open/new)
+                   # a subfolder [path] also reads its untracked files (an uncommitted proposal)
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs,
                        # component text/background contrast; notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
@@ -92,7 +93,7 @@ Versioning: PRs never edit VERSION; user-facing changes add a changelog.d/ fragm
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all fourteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all fifteen skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)

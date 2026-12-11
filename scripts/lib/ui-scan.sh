@@ -42,10 +42,14 @@ UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:
 UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
 RULES
 
-_ui_files() { # tracked UI sources, minus generated, vendored and test files
-  # public/ holds hand-written static landings; only its scripts are usually generated or vendored
-  git -c core.quotePath=false ls-files -- '*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' \
-      '*.html' '*.css' '*.scss' '*.mdx' 2>/dev/null \
+_ui_files() { # [untracked prefix] tracked UI sources, minus generated, vendored and test files
+  # A subfolder argument also reads untracked files under it: a proposal under docs/designs/ is
+  # reviewed before anyone commits it. public/ scripts are usually generated or vendored.
+  local -a globs=('*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' '*.html' '*.css' '*.scss' '*.mdx')
+  { git -c core.quotePath=false ls-files -- "${globs[@]}" 2>/dev/null
+    if [[ $# -gt 0 ]]; then
+      git -c core.quotePath=false ls-files -o --exclude-standard -- "${globs[@]/#/$1}" 2>/dev/null
+    fi; } \
     | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage)/|(^|/)public/.*\.(m?js|cjs|ts)$|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
 }
 
@@ -133,12 +137,12 @@ _ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines of this run
 }
 
 run_ui_scan() { # [--since <report.md>] [path]
-  local target="." since="" root
+  local target="." since="" root explicit=0 prefix=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --since) _need_val ui-scan "$@" || return 2; since="$2"; shift 2 ;;
       -?*) echo "x ui-scan: unknown flag: $1 (usage: flowkit ui-scan [--since <report.md>] [path])" >&2; return 2 ;;
-      *) target="$1"; shift ;;
+      *) target="$1"; explicit=1; shift ;;
     esac
   done
   if [[ -n "$since" ]]; then
@@ -147,10 +151,12 @@ run_ui_scan() { # [--since <report.md>] [path]
   fi
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x ui-scan: not a git repo: $target" >&2; return 2; }
+  (( explicit )) && prefix="$(git -C "$target" rev-parse --show-prefix 2>/dev/null)"
   cd "$root" || return 2
-  local -a files=()
+  local -a files=() pre=()
   local f
-  while IFS= read -r f; do [[ -f "$f" ]] && files+=("$f"); done < <(_ui_files)
+  [[ -n "$prefix" ]] && pre=("$prefix") # a subfolder, not the root: the root stays tracked-only
+  while IFS= read -r f; do [[ -f "$f" ]] && files+=("$f"); done < <(_ui_files ${pre[@]+"${pre[@]}"})
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 

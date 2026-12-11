@@ -112,6 +112,7 @@ Usage: flowkit <subcommand>
              notes for colors no style file has. Exit 0/1/2
   ui-scan [--since <report.md>] [path]  layer 1 of the ui-review skill: greps tracked UI
              source for signs of default-generated screens, each with a stable finding id;
+             a subfolder path also reads its untracked files (an uncommitted proposal);
              ids in .ui-review/ignore.md are dropped. --since matches a saved review's ids:
              fixed / still open / renamed? / new. Candidates, not verdicts. Exit 0/1/2
   gate       run this repo's gates in one command: secret scan over the commits since the
