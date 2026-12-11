@@ -1,0 +1,1 @@
+screen-map no longer reports a link named Borrar or Delete as SM-DESTRUCTIVE (only buttons and forms on the screen count), and a comment with `>` inside a `<button>` tag no longer leaks code into its label or hides a Cancel; seo-scan reads `.htm` pages like `.html`, so a sitemap entry for one is no longer "not a page in the build".

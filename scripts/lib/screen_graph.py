@@ -318,7 +318,8 @@ def _check_controls(paths, edges, by_screen, findings):
                 shown = " and ".join(sorted(slot["targets"]))
                 findings.append(("SM-DUP", path + "|" + slot["label"].casefold(),
                                  "label \"%s\" opens %s" % (slot["label"], shown), path))
-        bad = [e for e in here if DESTR.search(e.get("label") or "")]
+        # a link only navigates; the confirmation belongs to the screen it opens
+        bad = [e for e in here if e.get("type") in ("button", "form") and DESTR.search(e.get("label") or "")]
         if bad and not any(e.get("type") == "cancel" for e in here):
             for e in bad:
                 findings.append(("SM-DESTRUCTIVE", path + "|" + e["label"],

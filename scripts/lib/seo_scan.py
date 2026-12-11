@@ -23,7 +23,7 @@ BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
-ERROR_PAGES = re.compile(r"(^|/)(404|500)(\.html|/index\.html)$")
+ERROR_PAGES = re.compile(r"(^|/)(404|500)(\.html?|/index\.html?)$")
 # RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
 BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
                    r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
@@ -41,11 +41,15 @@ BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice
            ("ai-grounding:disallowextended", "grounding only in Microsoft's own AI experiences, not third-party grounding services"))
 
 
+# older sites migrated as-is still publish .htm pages
+PAGE_EXT = (".html", ".htm")
+
+
 def html_files(p):
     if not os.path.isdir(p):
         return []
     files = (os.path.join(d, f) for d, fs in walk_dirs(p, lambda x: x in ("node_modules", ".git")) for f in sorted(fs))
-    return [f for f in files if f.endswith(".html") and os.path.isfile(f)]
+    return [f for f in files if f.endswith(PAGE_EXT) and os.path.isfile(f)]
 
 
 def public_is_build(root):
@@ -62,15 +66,15 @@ def build_dirs(root):
         if files:
             found.append((max(os.path.getmtime(f) for f in files), os.path.join(root, d), files))
     # a root index.html next to package.json is a Vite source template, not a build
-    if not found and not os.path.exists(os.path.join(root, "package.json")) and any(f.endswith(".html") for f in os.listdir(root)):
+    if not found and not os.path.exists(os.path.join(root, "package.json")) and any(f.endswith(PAGE_EXT) for f in os.listdir(root)):
         found.append((0, root, html_files(root)))
     return sorted(found, key=lambda t: t[:2], reverse=True)
 
 
 def route(rel):
     r = "/" + rel.replace(os.sep, "/")
-    r = re.sub(r"(^|/)index\.html$", r"\1", r)
-    r = re.sub(r"\.html$", "", r)
+    r = re.sub(r"(^|/)index\.html?$", r"\1", r)
+    r = re.sub(r"\.html?$", "", r)
     return r.rstrip("/") or "/"
 
 
@@ -79,7 +83,7 @@ def url_path(u):
 
 
 def url_route(u):
-    # /x.html and /x/index.html name the same build file as /x (static hosts publish both)
+    # /x.html, /x.htm and /x/index.html name the same build file as /x (static hosts publish both)
     return route(url_path(u).lstrip("/")) if u else ""
 
 
