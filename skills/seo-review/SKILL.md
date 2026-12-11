@@ -5,7 +5,8 @@ description: >
   cited by AI answer engines (ChatGPT, Perplexity, Google AI Overviews, Claude): scans the
   built site with flowkit seo-scan (titles, canonical, hreflang, JSON-LD, robots, sitemap,
   AI bots, empty JS shells), checks the live site when there is a URL, and judges whether
-  each page says who, what, where and how to start in text a crawler reads. Read-only. For an app or dashboard it only confirms noindex.
+  each page says who, what, where and how to start in text a crawler reads. Read-only.
+  For an app or dashboard it only confirms noindex.
   Trigger from informal prose and typos: "revisa el seo", "por que no salgo en google", "no
   me encuentran en google", "que me cite chatgpt", "aeo", "generative engine optimization",
   "revisa el posicionamiento", "seo review", "audit SEO", "why is my site not indexed", "can
