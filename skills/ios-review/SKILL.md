@@ -66,7 +66,9 @@ stable.
 
 ## Step 2: judgment (what a scan cannot read)
 
-Walk the app against `references/judgment.md`: state that crosses an `await`, who owns each
+When the owner reports a symptom (notes lost after a rename, a crash on launch), trace that
+path first, from the user action to the write, through every `await` on the way; then walk the
+rest of the app against `references/judgment.md`: state that crosses an `await`, who owns each
 piece of state, cancellation, what happens when a write fails, tests that would catch the
 risks above, and privacy and product choices. Each row it produces takes a `J-<slug>` id.
 Rows that need a build or a device take a `D-<slug>` id and go under Not tested.
@@ -76,7 +78,8 @@ Rows that need a build or a device take a `D-<slug>` id and go under Not tested.
 Save it as `.ios-review/<YYMMDD>-<target-slug>-<NN>.md` (`NN` the next free number that day,
 from `01`) with the Write tool. "No cambies nada" still saves it; "no escribas nada" means
 reply only, and say the next RERUN cannot compare. Never edit an earlier report or
-`ignore.md`. The reply shows the same report plus the path. Format and severities:
+`ignore.md`. The reply shows the same report plus the path, and always carries the Built and
+Tested line, even when the owner asked about one bug. Format and severities:
 `references/output.md`.
 
 ## Step 4: fixes only on request

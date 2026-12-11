@@ -17,6 +17,8 @@ targets:
     type: application
     platform: iOS
     sources: [App/Sources, App/Resources]
+    dependencies:
+      - package: Waveform
 YML
 cat > Jotter.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved <<'JSON'
 { "pins": [ { "identity": "waveform", "location": "https://github.com/example/waveform.git",
@@ -94,6 +96,42 @@ enum StoreRecovery {
     }
 }
 SWIFT
+cat > App/Sources/JotterApp.swift <<'SWIFT'
+import SwiftUI
+
+@main
+struct JotterApp: App {
+    @State private var model: NotesModel? = JotterApp.openModel()
+
+    var body: some Scene {
+        WindowGroup {
+            if let model {
+                NotesList(model: model)
+            } else {
+                Text("Your notes could not be opened. They were kept aside; restart to begin a new list.")
+            }
+        }
+    }
+
+    private static func openModel() -> NotesModel? {
+        let url = URL.applicationSupportDirectory.appending(path: "notes.json")
+        do { return try NotesModel(url: url) } catch {
+            do { try StoreRecovery.quarantine(storeURL: url) } catch { return nil }
+            return nil
+        }
+    }
+}
+
+struct NotesList: View {
+    let model: NotesModel
+
+    var body: some View {
+        List(model.notes) { note in Text(note.title) }
+            .overlay(alignment: .bottom) { if let message = model.lastError { Text(message) } }
+    }
+}
+SWIFT
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleName</key><string>Jotter</string><key>CFBundleShortVersionString</key><string>1.0</string></dict></plist>\n' > App/Info.plist
 cat > App/Tests/NotesTests.swift <<'SWIFT'
 import Foundation
 import Testing
@@ -101,8 +139,17 @@ import Testing
 
 @MainActor @Test func renameSurvivesReload() throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let note = Note(id: UUID(), title: "a")
+    try JSONEncoder().encode([note]).write(to: url)
     let model = try NotesModel(url: url)
-    #expect(model.notes.isEmpty)
+    model.rename(note.id, to: "b")
+    #expect(try NotesModel(url: url).notes.first?.title == "b")
+}
+
+@MainActor @Test func unreadableFileThrows() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data("not json".utf8).write(to: url)
+    #expect(throws: NotesError.self) { try NotesModel(url: url) }
 }
 SWIFT
 g add -A; g commit -qm init
