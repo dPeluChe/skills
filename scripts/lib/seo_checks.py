@@ -26,6 +26,7 @@ SEVERITY = {
     "SEO-11": "polish: accessibility",
     "SEO-12": "polish",
     "SEO-13": "blocks for AI search bots, weakens for Google",
+    "SEO-14": "polish: brand",
     "L-01": "weakens",
     "L-02": "weakens",
     "L-03": {"noindex": "blocks", "*": "weakens"},

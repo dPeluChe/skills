@@ -38,7 +38,7 @@ live "$PB" "$TMP/sl1.log"
 m="$(missing_lines "$TMP/sl1.log" '/old: 2 hops to' 'temporary redirect (302)' '[weakens] /seo-live-missing-page-check: a path that does not exist answers 200' \
   '[blocks] /robots.txt: answers 200 with text/html' '[polish] /llms.txt: answers 200 with text/html' '/admin: answers 200 with neither X-Robots-Tag' \
   "http://localhost:$PB/: serves the site with 200, no noindex" 'not assessed: L-06 HSTS (the canonical URL is not https)' \
-  '/about and /about/ both answer 200' 'og:image: /og-missing.png answers 200, text/html' 'twitter:image: /og-heavy.png weighs over 5 MB' 'canonical: http://www.127.0.0.1' \
+  '/about and /about/ both answer 200' 'og:image: /og-missing.png answers 200, text/html' 'twitter:image: /og-heavy.png weighs over 5 MB' 'canonical: http://www.127.0.0.1' '[polish] icon: /icon-missing.svg answers 200, text/html' '[polish] manifest: /site.webmanifest answers 200, text/html' \
   '[blocks for that engine] PerplexityBot: refused to this user-agent (403' 'note: L-10 a WAF can refuse a spoofed user-agent')"
 if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x L-10-[0-9a-f]+ .*(Googlebot|Bingbot)|JSON-LD (url|logo)' "$TMP/sl1.log"; then
   ok "seo-live: one planted defect per L- id is found with its severity; the other bots and same-host JSON-LD pass"

@@ -197,17 +197,25 @@ class Live(Report):
         if not self.opts.also:
             self.gaps.append("L-04 other hosts (staging, previews, old domains: pass --also <url>)")
 
+    def check_image(self, k, u, basis, variant="*", want="image/"):
+        """(headers, content type) when u answers 200 with `want` in its type (None: any), else None after a finding."""
+        hops, h, _, err = self.chain(urljoin(self.base + "/", u.split(",")[0].strip()))
+        ct = h.get("content-type", "")
+        if err == TOO_BIG:
+            self.x("L-08", k, "%s weighs over 5 MB; X drops cards over 5 MB" % u, k + "weight", variant)
+            return None
+        if err or hops[-1][1] != 200 or (want and want not in ct):
+            self.x("L-08", k, "%s answers %s%s" % (u, err or hops[-1][1], ", " + ct if ct else ""), basis, variant)
+            return None
+        return h, ct
+
     def images(self, pg):
         imgs = [(k, pg.meta[k]) for k in ("og:image", "twitter:image") if pg.meta.get(k)]
         for k, u in dict(imgs).items():
-            hops, h, _, err = self.chain(urljoin(self.base + "/", u.split(",")[0].strip()))
-            ct = h.get("content-type", "")
-            if err == TOO_BIG:
-                self.x("L-08", k, "%s weighs over 5 MB; X drops cards over 5 MB" % u, k + "weight")
+            got = self.check_image(k, u, k)
+            if not got:
                 continue
-            if err or hops[-1][1] != 200 or not ct.startswith("image/"):
-                self.x("L-08", k, "%s answers %s%s" % (u, err or hops[-1][1], ", " + ct if ct else ""), k)
-                continue
+            h, ct = got
             kind, why = card_weight(int(h["content-length"]) if h.get("content-length", "").isdigit() else 0)
             if kind:
                 self.notes.append("L-08 %s: %s %s" % (k, u, why))
@@ -215,9 +223,19 @@ class Live(Report):
                 self.notes.append("L-08 %s: %s is SVG; Facebook, X and LinkedIn do not draw SVG cards" % (k, u))
         if not imgs:
             self.notes.append("L-08 no og:image on the home page (seo-scan SEO-10)")
-        hops, _, _, err = self.chain(self.base + "/favicon.ico")
-        if err or hops[-1][1] != 200:
-            self.x("L-08", "/favicon.ico", "answers %s" % (err or hops[-1][1]), "favicon", "favicon")
+
+    def icons(self, pg):
+        declared = list(dict.fromkeys(pg.icons))[:6]
+        if not any(k == "icon" for k, _ in declared):
+            declared.append(("/favicon.ico", "/favicon.ico"))
+        for k, h in declared:
+            path = urlsplit(h)
+            if path.scheme == "data":
+                continue
+            # .ico gets a status-only check: servers label it with several types. A manifest that is
+            # the SPA fallback answers 200 text/html, so it must say json.
+            want = "json" if k == "manifest" else None if path.path.lower().endswith(".ico") else "image/"
+            self.check_image(k, h, "favicon" if k == h else "favicon" + k + h, "favicon", want)
 
     def one_host(self, pg):
         bu = urlsplit(self.base)
@@ -276,6 +294,7 @@ def main():
     lv.robots_tags(h, pg)
     lv.other_hosts()
     lv.images(pg)
+    lv.icons(pg)
     lv.one_host(pg)
     lv.bots()
     return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"])
