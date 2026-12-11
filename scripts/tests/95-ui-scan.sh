@@ -520,3 +520,15 @@ if [[ "$rc" -eq 1 ]] && grep -q 'UI-10-.*proposal.html' "$TMP/us-untracked.log" 
    && [[ "$rc2" -eq 0 ]] && ! grep -q 'proposal.html' "$TMP/us-untracked-root.log"; then
   ok "ui-scan: a subfolder path reads its untracked proposal; the repo root stays tracked-only"
 else nope "ui-scan: untracked subfolder (rc=$rc rc2=$rc2, see $TMP/us-untracked.log)"; fi
+
+# UI-20 is app-wide: its id does not move when another file with @keyframes sorts first
+UW="$TMP/ui-appwide"; make_repo "$UW"; mkdir -p "$UW/src"
+printf '@keyframes rise { from { opacity: 0 } }\n' > "$UW/src/zeta.css"
+git_t "$UW" add -A; git_t "$UW" commit -qm init
+"$FLOWKIT" ui-scan "$UW" > "$TMP/uw1.log" 2>&1
+cp "$UW/src/zeta.css" "$UW/src/alpha.css"; git_t "$UW" add -A; git_t "$UW" commit -qm alpha
+"$FLOWKIT" ui-scan "$UW" > "$TMP/uw2.log" 2>&1
+u1="$(grep -oE 'UI-20-[0-9a-f]{6}' "$TMP/uw1.log")"; u2="$(grep -oE 'UI-20-[0-9a-f]{6}' "$TMP/uw2.log")"
+if [[ -n "$u1" && "$u1" == "$u2" ]]; then
+  ok "ui-scan: UI-20 keeps its id when a file that sorts first has keyframes too"
+else nope "ui-scan: UI-20 id moved ($u1 -> $u2, see $TMP/uw2.log)"; fi

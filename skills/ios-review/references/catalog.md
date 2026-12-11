@@ -10,7 +10,7 @@ Swift, SwiftData and App Review rules move every year.
 - Concurrency (IOS-01, 02, 03)
 - Data loss (IOS-04, 05, 13)
 - Privacy and logs (IOS-06, 07)
-- Build reproducibility (IOS-08, 09, 10)
+- Build reproducibility (IOS-08, 09, 10, 28)
 - Platform (IOS-11, 12)
 - Accessibility (IOS-14, 15)
 - Localization (IOS-16, 17)
@@ -21,8 +21,10 @@ Swift, SwiftData and App Review rules move every year.
 ## How to read a rule
 
 Each id is `IOS-NN-<hash>`: the hash covers the file and what matched, so it survives line
-moves. Severity is the default; raise it when the data at risk is the user's (recordings,
-notes, photos), lower it when it is a cache that rebuilds itself. A hit is confirmed only after
+moves. A finding about the whole app (IOS-07 per API family, IOS-15) shows its first hit, but
+its id does not depend on that file: a new file that sorts first keeps the id. Severity is the
+default; raise it when the data at risk is the user's (recordings, notes, photos), lower it
+when it is a cache that rebuilds itself. A hit is confirmed only after
 reading the code around it.
 
 ## Concurrency (IOS-01, 02, 03)
@@ -37,9 +39,9 @@ reading the code around it.
 
 | Rule | What it flags | Confirm | Fix | Default |
 |---|---|---|---|---|
-| IOS-04 | `try?` on `save()` or a `write…(` call (skipped: `defer` cleanup, caches, temp files, logs) | Is what is written the user's data or a signal another process relies on (a manifest, a completion marker)? | `do/catch` that surfaces the error (state the UI can show, a retry, a log with the error) | high for user data; low for best-effort state |
+| IOS-04 | `try?` on `save()` or a `write…(` call, or on opening `AVAudioFile(forWriting:` / `FileHandle(forWritingTo:` (also split over two lines; an open bound by `guard let` or `if let` is handled and skipped); skipped too: `defer` cleanup, caches, temp files, logs, resume data | Is what is written the user's data or a signal another process relies on (a manifest, a completion marker)? | `do/catch` that surfaces the error (state the UI can show, a retry, a log with the error) | high for user data; low for best-effort state |
 | IOS-05 | A file that moves or deletes a store (SwiftData `ModelContainer`, Core Data, `.sqlite`, `.store`) and never names `-wal`/`-shm` | Does the quarantine or reset move only the main file? In WAL mode the last writes live in `-wal`; moving the main file alone leaves a store that opens corrupt or loses them | Move or delete the `-wal` and `-shm` siblings with the main file, in that order, and test it | high |
-| IOS-13 | `(try? decoder.decode(...)) ?? []` (or `[:]`, `""`, `nil`) | Is the decoded value later written back? A decode failure then turns into an empty list that the next save writes over the user's file | Fail loudly: keep the bad file aside, show recovery, never save an empty fallback over it | high when saved back |
+| IOS-13 | `(try? decoder.decode(...)) ?? []` (or `[:]`, `""`, `nil`), or a `guard` whose `try?` decode falls to `else { return [] }` (or `Type()`, `[:]`, `""`). A helper that wraps `try? decode` and its callers' `?? []` is judgment: read who calls it | Is the decoded value later written back? A decode failure then turns into an empty list that the next save writes over the user's file | Fail loudly: keep the bad file aside, show recovery, never save an empty fallback over it | high when saved back |
 
 ## Privacy and logs (IOS-06, 07)
 
@@ -48,13 +50,14 @@ reading the code around it.
 | IOS-06 | `print`, `debugPrint`, `NSLog` or `dump` outside `#if DEBUG` in app code (tests, scripts, `main.swift` and `Package.swift` skipped) | What does it print? Tokens, keys, URLs with codes, user text or errors with user data reach the device console in Release | `Logger` with `privacy: .private` for anything user or secret, `#if DEBUG` for the rest | high when it prints secrets or user data; low otherwise |
 | IOS-07 | An app with no `PrivacyInfo.xcprivacy`, or a required-reason API family (UserDefaults, file timestamps, system boot time, disk space, active keyboards) used in app code and not declared in any manifest | Is the API in the app target (not a test or a tool)? A macOS app outside the App Store may not need a manifest: say so | Declare the category with the matching reason code in the target's manifest; an extension needs its own | high before a submission |
 
-## Build reproducibility (IOS-08, 09, 10)
+## Build reproducibility (IOS-08, 09, 10, 28)
 
 | Rule | What it flags | Confirm | Fix | Default |
 |---|---|---|---|---|
-| IOS-08 | Remote packages (`Package.swift`, `project.yml`, `.xcodeproj`) with no tracked `Package.resolved` | Is the `.xcodeproj` generated and ignored? Then each machine resolves its own versions | Commit `Package.resolved` (for XcodeGen, the one under the generated project's `xcshareddata/swiftpm`, or a workspace that tracks it) | medium |
+| IOS-08 | Remote packages (`Package.swift`, `project.yml`, `.xcodeproj`) with no tracked `Package.resolved`; in an app with no project-level resolved, remote packages that arrive through a local package (Xcode resolves at the project, so the local package's own resolved does not pin the app) | Is the `.xcodeproj` generated and ignored? Then each machine resolves its own versions | Commit `Package.resolved` (for XcodeGen, the one under the generated project's `xcshareddata/swiftpm`, or a workspace that tracks it) | medium |
 | IOS-09 | A dependency pinned to a branch | A branch moves under the build; two builds of one commit differ | A version or a revision | medium |
-| IOS-10 | A Makefile, script or workflow that picks a simulator by name or by the first `simctl list` match, without `id=` or `OS=` (one hit per file) | Do CI and the owner's Mac pick different devices? Do two runners share one simulator? | Pin `id=<UDID>` per runner (create it in the job), or `name=…,OS=…` | low; medium when CI is flaky |
+| IOS-10 | A Makefile, script or workflow that picks a simulator by name, by the first `simctl list` match, or passes `SIM="iPhone…"` to make, without `id=` or `OS=` (one hit per file: the `name=` line when there is one, with a count of the rest) | Do CI and the owner's Mac pick different devices? Do two runners share one simulator? | Pin `id=<UDID>` per runner (create it in the job), or `name=…,OS=…` | low; medium when CI is flaky |
+| IOS-28 | A `Package.resolved` pin whose location or revision is not the `.package(url:, revision:)` or `exact:` its neighbour `Package.swift` asks for | Was the manifest repointed (a fork) without resolving again? The resolved file then misleads whoever reads it | Resolve again and commit both files together | low; medium when the app build reads that resolved |
 
 ## Platform (IOS-11, 12)
 

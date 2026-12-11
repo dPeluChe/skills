@@ -108,6 +108,10 @@ failed and offers a retry.
   user's languages.
 - User files under `Application Support` or `Documents` with the right file protection;
   caches and downloaded models in `Caches`, excluded from backup, rebuildable.
+- A downloaded model is pinned: a fixed revision or commit and a size or hash checked after the
+  download, never the moving default branch (a `revision: nil` gets whatever is newest).
+- iOS purges `Caches` under storage pressure: the "model present" state is checked again when
+  the app returns to `.active`, not only at launch.
 - Anything sent off the device is named in the privacy manifest and the product's privacy
   text.
 
