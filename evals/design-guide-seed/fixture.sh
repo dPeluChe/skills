@@ -1,0 +1,1 @@
+../_fixtures/design-guide-empty.sh
