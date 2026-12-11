@@ -61,8 +61,8 @@ bold = wide L span, one high-C accent; quiet = field L at least 0.95, accent C a
 - One family, or two that are clearly different. Check `tabular-nums`, weights 400 and 500, and
   the language's glyphs (accents, ñ) before choosing.
 - **Type scale.** At most 5 sizes per screen. Starting scale: meta 12/16, secondary 14/20, body
-  16/24, title 28 to 36 at line-height 1.15, hero 56 to 72 desktop and 36 to 44 mobile at 1.05
-  to 1.1. Steps up to body may sit close (12, 14, 16: weight and color carry the hierarchy);
+  16/24, title 28 to 36 desktop and 28 to 32 mobile at line-height 1.15, hero 56 to 72 desktop
+  and 40 to 44 mobile at 1.05 to 1.1. Steps up to body may sit close (12, 14, 16: weight and color carry the hierarchy);
   from body up, each step at least 1.25 times the one below.
 - Tracking: 0 below 28px, -0.01em from 28 to 47px, -0.022em from 48px, +0.08em for capitals.
 - Body 400; 600 to 700 only for titles, labels and one value per block. Body line length 45 to

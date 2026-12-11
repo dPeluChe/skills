@@ -67,7 +67,7 @@ loading, error, success and overflow.
 |---|---|
 | default | The brief's typical length. Not one lonely row, not a stress test |
 | empty | What is empty, why it might be, one action |
-| loading | The sentence "Loading <thing>", and space reserved so the layout does not jump. No loop animation |
+| loading | A skeleton in the shape of the content, in the space it will fill so the layout does not jump. No spinner alone, no loop animation |
 | error | What failed and the action that retries. The retry label says "Retry" plus the object |
 | success | The result of the primary action. Same verb as the button |
 | overflow | The brief's longest name and note, wrapping. No horizontal scroll, no clip that hides the words |
@@ -84,13 +84,16 @@ design-health: exit <N> | not run: <why>
 ui-scan: exit <N> | not run: <why>
 rendered 390: done | not run: <why>
 rendered 1280: done | not run: <why>
+rendered 320: done | not run: <why>
+a11y: done | not run: <why>
 text-scan: exit <N> | not run: <why>
 broken: none | <id fixed before showing>
 slop: clean | clean but template (<categories>) | fixed before showing
 ```
 
 A row says `exit N` only when the command printed that exit and the output was read. A row
-says `done` for a rendered pass only when the page was opened at that width. Anything else is
+says `done` for a rendered pass only when the page was opened at that width, and for a11y only
+when ui-review's `a11y.md` pass was run on the page. Anything else is
 `not run` and the reason (no flowkit, command failed, no browser).
 
 ## handoff.md

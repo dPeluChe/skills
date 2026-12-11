@@ -94,8 +94,10 @@ decision. Run what the machine can run:
 - `flowkit design-health` on `DESIGN.md`.
 - `flowkit ui-scan docs/designs/<folder>`: a subfolder path reads the untracked proposal too.
 - Open the HTML at 390 and 1280 and apply ui-review's rendered checks (contrast, focus,
-  horizontal overflow, nested controls, missing states). Read that skill's rendered reference
-  and signs catalog; do not keep a second copy here.
+  horizontal overflow, nested controls, missing states), then at 320 for reflow (WCAG 1.4.10).
+  Read that skill's rendered reference and signs catalog; do not keep a second copy here.
+- Run ui-review's `a11y.md` pass on the HTML: labels, accessible names, landmarks, heading
+  order, keyboard. Its broken rows are broken here too.
 - `flowkit text-scan` on the visible strings, through a quoted heredoc.
 
 A broken finding is fixed in the HTML before that reply. ui-review's slop verdict is fixed

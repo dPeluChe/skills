@@ -45,7 +45,7 @@ severity it set.
 | UI-13 | Animating width, height, top, left, margin | defect: layout reflow on every frame | friction | transform and opacity |
 | UI-14 | Idle loops (bounce, ping, infinite) outside loaders | signal | polish | motion only in answer to an action |
 | UI-15 | Social proof with no source ("Trusted by 10,000+", "4.9★ from 10k users"); a rating on a product card is data, not a claim | defect: an invented claim | broken if invented | sourced number or none |
-| UI-16 | Generic action label (Submit, OK, Yes) | defect: WCAG 2.4.6 | friction | verb plus object (humanize registers.md, UI and landing) |
+| UI-16 | Generic action label (Submit, OK, Yes) | defect: unclear purpose (not a WCAG failure: 2.4.6 accepts a short label that names the action) | friction | verb plus object (humanize registers.md, UI and landing) |
 | UI-17 | Native `alert` / `confirm` / `prompt` | defect: blocks the page, cannot be styled | friction | the project's modal or dialog; never ships |
 | UI-18 | 800 or 900 weight outside display text | signal | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | signal | polish | at most 4 radii by role (design-guide tokens.md, Radius and controls) |

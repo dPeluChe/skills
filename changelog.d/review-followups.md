@@ -1,0 +1,1 @@
+design-proposal now runs ui-review's accessibility pass and a 320 px reflow check before showing a proposal, with `a11y` and `rendered 320` rows in `checks.md`, and draws the loading state as a skeleton. design-guide's starting type scale keeps every mobile step at 1.25 or more (title 28 to 32, hero 40 to 44), and ui-review's UI-16 no longer cites WCAG 2.4.6.
