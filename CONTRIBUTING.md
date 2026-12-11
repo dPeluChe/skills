@@ -35,7 +35,7 @@ security) and files what it finds. It does not change code. Two index issues sho
    - `Propuesta`: the change you suggest.
    - `Criterios de aceptación`: a checklist that says when it is fixed.
 
-   Close with `_Revisión <perspective> <date>, sobre `<sha7>`._` (for example `de diseño`,
+   Close with ``_Revisión <perspective> <date>, sobre `<sha7>`._`` (for example `de diseño`,
    `profunda`).
 5. **Labels.** Every finding gets:
    - one `skill:<name>` for each skill it touches, or an `area:<name>` when it is about a
