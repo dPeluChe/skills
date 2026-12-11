@@ -180,12 +180,14 @@ _scan_args() { # $1 tool, then its args: [--since <report.md>] [path]
 
 # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
 # a repeat of the same match in the same file gets its ordinal.
-_scan_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
-  local basis="${6:-$5}" k=1 fid key
-  basis="${basis//[[:space:]]/}"; key="$1|$2|$basis"
+# $7: the file the id hangs on when it is not $2; a finding about the whole project shows its first
+# hit but passes "(project)", so a new file that sorts first does not change the id
+_scan_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5), [$7 id file]
+  local basis="${6:-$5}" k=1 fid key idf="${7:-$2}"
+  basis="${basis//[[:space:]]/}"; key="$1|$idf|$basis"
   while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
   keys+="$key#$k"$'\n'
-  if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
+  if (( k == 1 )); then fid="$1-$(_ui_hash "$idf|$basis")"; else fid="$1-$(_ui_hash "$idf|$basis|$k")"; fi
   [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return 0; seen+="$fid"$'\n'
   if [[ -n "$ign" && "$ign" == *"$fid"* ]]; then
     ignored=$((ignored + 1))
@@ -299,7 +301,7 @@ run_ui_scan() { # [--since <report.md>] [path]
   elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
     local anim
     anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
-    [[ -n "$anim" ]] && _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
+    [[ -n "$anim" ]] && _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)" "" "(project)"
   fi
 
   local -a zeb=() emp=() cand=()

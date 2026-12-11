@@ -6,13 +6,13 @@ description: >
   on writes, SwiftData stores, the privacy manifest, unpinned packages, CI that cannot fail,
   Dynamic Type, Reduce Motion and untranslated strings; also compares a template with the
   apps cloned from it, or sibling apps. Runs flowkit ios-scan and ios-compare (stable ids),
-  then judges what a scan cannot read. Never builds or claims a test it did not run. Read-only.
+  then judges what a scan cannot read. Never builds or claims an unrun test. Read-only.
   Trigger from informal prose and typos: "revisa la app de ios", "revisa el codigo swift",
   "hay carreras en esta app?", "se pierden datos al guardar", "revisa el privacy manifest",
   "faltan traducciones en la app", "revisa la plantilla de ios", "compara las apps", "review
   the iOS app". Not ui-review (web screens), not coding-standards (file size, comments,
-  reuse), not preship (PR gates), not deploy-doctor (a failing build or server), not
-  deps-review (dependency cost).
+  reuse), not design-guide (tokens), not preship (PR gates), not deploy-doctor (a failing
+  build), not deps-review (dependency cost).
 allowed-tools: Read, Glob, Grep, Bash, Write
 ---
 

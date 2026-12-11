@@ -129,10 +129,10 @@ git_t "$IS" add -A; git_t "$IS" commit -qm init
 "$FLOWKIT" ios-scan "$IS" > "$TMP/is1.log" 2>&1; rc=$?
 m="$(missing_lines "$TMP/is1.log" 'x ios-scan: ' 'Store.swift:4 ' 'Store.swift:14 ' 'Store.swift:36 ' 'Store.swift:29 ' \
   'Store.swift:42 ' 'Store.swift:49 ' 'Store.swift:53 ' 'RowView.swift:14 ' 'RowView.swift:19 ' 'Store.swift:25 ' \
-  'Core/Package.swift ' 'Core/Package.swift:5 ' 'Makefile:1 ' "background mode 'location'" '(DiskSpace)' 'not built: ')"
+  'Core/Package.swift ' 'Core/Package.swift:5 ' 'Makefile:3 ' '(+1 more in this file)' "background mode 'location'" '(DiskSpace)' 'not built: ')"
 bad=""
 for p in 'Store.swift:9 ' 'Store.swift:16 ' 'Store.swift:38 ' 'Store.swift:30 ' 'Store.swift:31 ' 'Store.swift:44 ' \
-  'RowView.swift:7 ' 'StoreTests' 'scripts/tool.swift' 'ci.yml' 'Makefile:3 ' 'Makefile:5 ' '(UserDefaults)'; do
+  'RowView.swift:7 ' 'StoreTests' 'scripts/tool.swift' 'ci.yml' 'Makefile:1 ' 'Makefile:5 ' '(UserDefaults)'; do
   grep -qF -- "$p" "$TMP/is1.log" && bad="$bad '$p'"
 done
 if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
