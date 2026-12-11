@@ -11,10 +11,10 @@ BRAND_GUIDES = ("DESIGN.md", "docs/BRAND.md", "BRAND.md", "docs/DESIGN.md")
 SIZE = re.compile(r"(\d+)x(\d+)")
 
 
-def in_build(base, page_rel, href):
-    """Build path of a same-site href, None for another host or a data: URL."""
+def in_build(base, page_rel, href, host=""):
+    """Build path of a same-site href (relative, or absolute on host), None for another host or a data: URL."""
     u = urlsplit(href)
-    if u.scheme == "data" or u.netloc:
+    if u.scheme == "data" or (u.netloc and u.netloc != host):
         return None
     path = posixpath.normpath(urljoin("/" + page_rel.replace(os.sep, "/"), u.path)).lstrip("/")
     return os.path.join(base, path)
@@ -30,6 +30,7 @@ def icons(scan, root):
         scan.gaps.append("SEO-14 icons: no indexable home page in the build")
         return
     pg, base = scan.pages[rel], scan.base
+    host = (scan.origin() or ("", ""))[1]
     have = lambda name: os.path.isfile(in_build(base, rel, "/" + name))
     declared = {k: [h for kk, h in pg.icons if kk == k] for k in ("icon", "apple-touch-icon", "manifest")}
     if not declared["icon"] and not (have("favicon.ico") or have("favicon.svg")):
@@ -37,14 +38,14 @@ def icons(scan, root):
                " result list show a blank or generic icon", "favicon")
     for kind in ("icon", "apple-touch-icon"):
         for href in declared[kind]:
-            p = in_build(base, rel, href)
+            p = in_build(base, rel, href, host)
             if p and not os.path.isfile(p):
                 scan.x("SEO-14", rel, "%s %s is not in the build" % (kind, href), kind + href)
     if not declared["apple-touch-icon"] and not have("apple-touch-icon.png"):
         scan.notes.append("SEO-14 %s: no apple-touch-icon; iOS draws a screenshot when the page is added to the home screen"
                           " (180x180 PNG)" % rel)
     for href in declared["manifest"][:1]:
-        manifest(scan, rel, href)
+        manifest(scan, rel, href, host)
     guide = brand_guide(root)
     if guide:
         scan.notes.append("SEO-14 brand guide %s: judge icons and card against it (judgment.md § Brand)" % guide)
@@ -52,8 +53,8 @@ def icons(scan, root):
         scan.gaps.append("SEO-14 brand fit of icons and card (no brand guide; judgment.md § Brand)")
 
 
-def manifest(scan, rel, href):
-    p = in_build(scan.base, rel, href)
+def manifest(scan, rel, href, host):
+    p = in_build(scan.base, rel, href, host)
     if p is None:
         scan.gaps.append("SEO-14 web manifest %s is on another host" % href)
         return
@@ -75,7 +76,7 @@ def manifest(scan, rel, href):
         if not isinstance(i, dict) or not isinstance(i.get("src"), str):
             continue
         sizes |= {int(w) for w, h in SIZE.findall(str(i.get("sizes", ""))) if w == h}
-        ip = in_build(scan.base, mrel, i["src"])
+        ip = in_build(scan.base, mrel, i["src"], host)
         if ip and not os.path.isfile(ip):
             scan.x("SEO-14", rel, "web manifest icon %s is not in the build" % i["src"], "manifest-icon" + i["src"])
     missing = [str(s) for s in (192, 512) if s not in sizes]

@@ -17,6 +17,8 @@ def home(port):
     og = "/og-missing.png" if BROKEN else "/og.png"
     icons = ('<link rel="icon" href="%s"><link rel="apple-touch-icon" href="/apple.png"><link rel="manifest" href="/site.webmanifest">'
              % ("/icon-missing.svg" if BROKEN else "/icon.svg"))
+    if not BROKEN:  # an inline data: icon and a .ico served with a generic type are both fine
+        icons += '<link rel="icon" href="data:image/png;base64,iVBORw0KGgo="><link rel="icon" href="/brand.ico">'
     return ('<!doctype html><html lang="en"><head><title>T</title><link rel="canonical" href="%s">'
             '<meta property="og:image" content="%s">%s%s<script type="application/ld+json">'
             '{"@context":"https://schema.org","@type":"Organization","url":"http://127.0.0.1:%d/","logo":"http://127.0.0.1:%d/logo.png"}'
@@ -68,6 +70,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, "image/png", "p" * (6 * 1048576))
         if path == "/site.webmanifest" and not BROKEN:
             return self.send(200, "application/manifest+json", '{"icons":[{"src":"/apple.png","sizes":"512x512"}]}')
+        if path == "/brand.ico" and not BROKEN:
+            return self.send(200, "application/octet-stream", "ico")
         if path in ("/og.png", "/favicon.ico", "/logo.png", "/icon.svg", "/apple.png") and not BROKEN:
             return self.send(200, "image/png", "png")
         return self.send(200, body=home(port)) if BROKEN else self.send(404, body="not found")

@@ -228,15 +228,17 @@ printf '{"name":"x","icons":[]}\n' > "$SI/broken/dist/site.webmanifest"
 home "$SI/part" '<link rel="apple-touch-icon" href="/apple.png"><link rel="manifest" href="manifest.json">'
 : > "$SI/part/dist/favicon.ico"; : > "$SI/part/dist/apple.png"; : > "$SI/part/dist/i192.png"; printf '# D\n' > "$SI/part/DESIGN.md"
 printf '{"icons":[{"src":"i192.png","sizes":"192x192"},{"src":"/gone.png","sizes":"384x384 any"}]}\n' > "$SI/part/dist/manifest.json"
+home "$SI/abs" '<link rel="icon" href="'$S'/gone.svg"><link rel="apple-touch-icon" href="https://cdn.other.example/a.png">'
 home "$SI/clean" '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple.png"><link rel="manifest" href="/m.json">'
 : > "$SI/clean/dist/icon.svg"; : > "$SI/clean/dist/apple.png"; : > "$SI/clean/dist/a.png"; : > "$SI/clean/dist/b.png"
 printf '{"icons":[{"src":"/a.png","sizes":"192x192"},{"src":"/b.png","sizes":"512x512"}]}\n' > "$SI/clean/dist/m.json"
-for c in bare broken part clean; do "$FLOWKIT" seo-scan "$SI/$c" > "$TMP/ss-ic-$c.log" 2>&1; done
+for c in bare broken part abs clean; do "$FLOWKIT" seo-scan "$SI/$c" > "$TMP/ss-ic-$c.log" 2>&1; done
 m="$(missing_lines "$TMP/ss-ic-bare.log" '[polish: brand] index.html: no favicon' 'note: SEO-14 index.html: no apple-touch-icon' \
   'not assessed: SEO-14 brand fit of icons and card')"
 m+="$(missing_lines "$TMP/ss-ic-broken.log" 'icon /icon.svg is not in the build' 'web manifest /site.webmanifest has no icons')"
+m+="$(missing_lines "$TMP/ss-ic-abs.log" 'icon https://e.example/gone.svg is not in the build')"
 m+="$(missing_lines "$TMP/ss-ic-part.log" 'web manifest icon /gone.png is not in the build' 'manifest.json: web manifest has no 512x512' \
   'note: SEO-14 brand guide DESIGN.md: judge icons')"
-if [[ -z "$m" ]] && ! grep -qE 'no favicon|apple-touch-icon' "$TMP/ss-ic-part.log" && ! grep -qE ' x SEO-14|note: SEO-14' "$TMP/ss-ic-clean.log"; then
+if [[ -z "$m" ]] && ! grep -qE 'no favicon|apple-touch-icon' "$TMP/ss-ic-part.log" && ! grep -qE ' x SEO-14|note: SEO-14' "$TMP/ss-ic-clean.log" && ! grep -q 'cdn.other' "$TMP/ss-ic-abs.log"; then
   ok "seo-scan: SEO-14 no favicon, a missing icon or manifest icon, an empty manifest, no 192/512; a complete set is clean"
 else nope "seo-scan: SEO-14 icons (missing:$m, see $TMP/ss-ic-*.log)"; fi
