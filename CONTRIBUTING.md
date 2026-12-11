@@ -16,35 +16,27 @@ PR that shows its evidence gets merged faster than a big one that asks for trust
 ## Reviews
 
 A review looks at the repo, or at one skill, from one perspective (code, design, SEO,
-security) and files what it finds. It does not change code. Two index issues show the
-shape: [#178](https://github.com/dPeluChe/skills/issues/178) (`revision-2026-12-02`) and
-[#253](https://github.com/dPeluChe/skills/issues/253) (`revision-2026-12-09`, findings
-#239 to #250).
+security) and files what it finds. It does not change code. Two index issues show the shape:
+[#178](https://github.com/dPeluChe/skills/issues/178) and
+[#253](https://github.com/dPeluChe/skills/issues/253).
 
-1. **Pin the commit.** Review `main` and write down the SHA. Link files with a permalink
-   to that full SHA
-   (`https://github.com/dPeluChe/skills/blob/<sha>/<path>#L<start>-L<end>`, or `#L<n>`
-   for a single line).
+1. **Pin the commit.** Write down the SHA of what you read (`main`, or the branch under
+   review). Link files with a permalink to that full SHA
+   (`https://github.com/dPeluChe/skills/blob/<sha>/<path>#L<start>-L<end>`).
 2. **Check what already exists.** Search open and closed issues before filing, and cite a
    related one instead of opening a duplicate.
 3. **One issue per problem.** Group findings that share a fix. Leave nitpicks out, or
    collect them on the index issue.
-4. **Issue format.** Title `<skill or area>: <problem>`. The body uses these headings, in
-   order. The headings stay in Spanish, which is how issues in this repo are already written:
+4. **Issue format.** Title and body in Spanish, like the issues already filed. Title
+   `<skill or area>: <problem>`. The body uses these headings, in order:
    - `Contexto`: where it lives, with permalinks.
    - `Problema`: what is wrong, with evidence (a repro, a measurement, a quote).
    - `Impacto`: what goes wrong for the user or the agent.
    - `Propuesta`: the change you suggest.
    - `Criterios de aceptación`: a checklist that says when it is fixed.
 
-   Close with an italic line that names the review and the short SHA. The design review
-   closed like this:
-
-   ```text
-   _Revisión de diseño 2026-12-09, sobre `7cb15a9`._
-   ```
-
-   Another perspective swaps in its type (`profunda` on #178, `de diseño` on #253).
+   Close with `_Revisión <perspective> <date>, sobre `<sha7>`._` (for example `de diseño`,
+   `profunda`).
 5. **Labels.** Every finding gets:
    - one `skill:<name>` for each skill it touches, or an `area:<name>` when it is about a
      part of the repo that is not a skill (`flowkit`, `docs`, `evals`, `hooks`, `ci`).
@@ -54,14 +46,12 @@ shape: [#178](https://github.com/dPeluChe/skills/issues/178) (`revision-2026-12-
    - `revision-YYYY-MM-DD`.
    If that skill, area or review has no label yet, create it first, in the group color:
    `skill:` is `c5def5`, `area:` is `bfdadc`, `revision-` is `0e8a16`.
-6. **Index issue.** Open one issue titled `Revisión <type> <date>: índice de hallazgos`,
-   with the review label and `documentation`. It holds a short summary, the findings as a
-   checklist grouped by priority, what was run, what was not run, and what was out of
-   scope. It does not need a skill, area or priority label.
-7. **Private findings.** When a finding is personal data, a client name or a secret, write
-   it in general terms: no names, no quotes and no permalink to those lines. The owner
-   gives the detail directly to whoever fixes it.
-8. **No em dashes** in the title or the body.
+6. **Index issue.** Open one issue titled `Revisión <perspective> <date>: índice de
+   hallazgos`, with the review label (and `documentation`). It holds `Resumen`, the findings
+   as a checklist grouped by priority, `Qué se corrió`, `Qué no se corrió` and, when there is
+   any, `Fuera de alcance`. It needs no skill, area or priority label.
+7. **Private findings.** Personal data, a client name or a secret stays in general terms:
+   no quote and no permalink to those lines. The owner passes the detail to whoever fixes it.
 
 ## Setup
 
