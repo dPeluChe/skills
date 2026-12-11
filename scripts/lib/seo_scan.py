@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fsutil import read, run, walk as walk_dirs  # noqa: E402
 from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
+from seo_icons import icons  # noqa: E402
 from seo_parse import (SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page, can_fetch, has_group,  # noqa: E402
                        image_urls, ld_nodes, noindex, robots_groups, types)
 
@@ -448,6 +449,7 @@ def main():
     s.per_page()
     s.robots_sitemap()
     s.llms()
+    icons(s, root)
     vitals(root, s)
     kinds = Counter(p.kind for p in s.pages.values())
     if kinds["page"] == 1 and any(p.kind == "page" and p.shell for p in s.pages.values()):

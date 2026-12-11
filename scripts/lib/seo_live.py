@@ -215,9 +215,22 @@ class Live(Report):
                 self.notes.append("L-08 %s: %s is SVG; Facebook, X and LinkedIn do not draw SVG cards" % (k, u))
         if not imgs:
             self.notes.append("L-08 no og:image on the home page (seo-scan SEO-10)")
+        self.icons(pg)
+
+    def icons(self, pg):
+        declared = [(k, h) for k, h, _ in pg.icons][:6]
+        for k, h in declared:
+            hops, hd, _, err = self.chain(urljoin(self.base + "/", h))
+            ct = hd.get("content-type", "")
+            if err or hops[-1][1] != 200 or (k != "manifest" and not ct.startswith("image/")):
+                self.x("L-08", k, "%s answers %s%s" % (h, err or hops[-1][1], ", " + ct if ct else ""), "favicon" + k + h, "favicon")
         hops, _, _, err = self.chain(self.base + "/favicon.ico")
         if err or hops[-1][1] != 200:
-            self.x("L-08", "/favicon.ico", "answers %s" % (err or hops[-1][1]), "favicon", "favicon")
+            if any(k == "icon" for k, _ in declared):
+                self.notes.append("L-08 /favicon.ico answers %s; the page declares its icon, older clients still ask for this path"
+                                  % (err or hops[-1][1]))
+            else:
+                self.x("L-08", "/favicon.ico", "answers %s and the page declares no icon" % (err or hops[-1][1]), "favicon", "favicon")
 
     def one_host(self, pg):
         bu = urlsplit(self.base)

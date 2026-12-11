@@ -4,6 +4,7 @@
 
 - One page: title, first screen, money, facts
 - One entity, across pages and sites
+- Brand: icons, share card and logo
 - Claims and labels across the portfolio
 - What not to recommend
 - Owner tasks to hand over (Search Console order)
@@ -47,6 +48,25 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   the 1.91:1 crop; text sits inside the middle area. `og:image:alt` says what the card shows
   ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
+
+## Brand: icons, share card and logo
+
+The scan (SEO-14, SEO-10) checks that the favicon, `apple-touch-icon`, manifest icons and
+`og:image` exist; this pass checks that they carry the brand. The reference is the repo's
+own guide: `DESIGN.md` (its colors, type and logo) or a brand guide the owner names. No guide:
+write "Brand: not evaluated (no DESIGN.md or brand guide)" under Not assessed and stop here;
+never infer a palette or a logo from the page and grade against it.
+
+- **One logo everywhere.** The favicon, `apple-touch-icon`, manifest icons, the header logo,
+  `Organization.logo` and the mark on `og:image` are the same mark (a simplified glyph for
+  16 to 32 px is fine). A framework default (the Vite, Next or Astro logo) is a row.
+- **The card is the brand's.** `og:image` uses the guide's colors and type, not a generic
+  template or a stock photo with the page title over it.
+- **One name.** The name on the card, `og:site_name`, the manifest `name` and
+  `Organization.name` match the visible name.
+
+Open the image files to judge them (Read shows PNG and JPEG); quote what you saw. Rows take
+`J-` ids at polish, labeled brand.
 
 ## One entity, across pages and sites
 

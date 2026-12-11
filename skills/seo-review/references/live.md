@@ -28,7 +28,7 @@ hd "$u/" | grep -iE '^(x-robots-tag|strict-transport-security|content-type):'
 hd "$u/<path-that-should-be-noindex>" | grep -i '^x-robots-tag:'
 for a in Googlebot Bingbot OAI-SearchBot Claude-SearchBot PerplexityBot Applebot; do
   printf '%-16s ' "$a"; f -A "Mozilla/5.0 (compatible; $a)" "$u/"; done
-f "<og:image URL from the home page>"; f "$u/favicon.ico"
+f "<og:image URL from the home page>"; f "$u/favicon.ico"; f "<each rel=icon, apple-touch-icon and manifest href>"
 ```
 
 Fill in the placeholders, run it, and quote the lines you judge. Without network here, judge
@@ -46,7 +46,7 @@ not a pass.
 | L-05 | robots, sitemap, llms.txt | answers 200 with `text/html` (the SPA's `index.html`) instead of `text/plain` or `application/xml`; Lighthouse still scores SEO 100 | blocks for the sitemap and robots, polish for `llms.txt` |
 | L-06 | HSTS | no `Strict-Transport-Security` on the canonical https host | polish |
 | L-07 | trailing slash | both forms answer 200: one is canonical, the other 301/308 | weakens |
-| L-08 | social image | `og:image` (and `twitter:image`) is not 200 with an `image/` type, or weighs over 5 MB (a note over 1 MB, and for SVG) | weakens; a 404 `favicon.ico` is polish |
+| L-08 | social image and icons | `og:image` (and `twitter:image`) is not 200 with an `image/` type, or weighs over 5 MB (a note over 1 MB, and for SVG); a declared icon, `apple-touch-icon` or web manifest that is not 200 (or not an image, for the icons); `/favicon.ico` not 200 when the page declares no icon (a note when it declares one) | weakens; the icons and manifest are polish |
 | L-09 | one host everywhere | canonical, hreflang, JSON-LD `url` / `sameAs` / `logo` use a host other than the one the redirects settle on (www vs apex, http) | weakens |
 | L-10 | bots refused | a search bot user-agent gets 403, 429 or a challenge page where the browser line gets 200 | blocks for that engine |
 

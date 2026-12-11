@@ -22,6 +22,7 @@ own docs win over any blog when they disagree.
 | SEO-11 | image `alt` | an `<img>` with no `alt` attribute | | WCAG 1.1.1 (`alt=""` is right for decoration) |
 | SEO-12 | `llms.txt` | present but not starting with an H1, or linking to pages not in the build | absent (optional) | llmstxt.org |
 | SEO-13 | empty JS shell | under 50 words in the HTML and an empty `#root`, `#__next` or `#app` | | ai-optimization-guide (indexed and snippet-eligible first); AI search bots do not run JavaScript |
+| SEO-14 | brand icons (home page) | no favicon (no `<link rel="icon">` and no `/favicon.ico`); a declared icon, `apple-touch-icon` or web manifest not in the build; a manifest that does not parse or lists no icons, or an icon it lists not in the build | no `apple-touch-icon`; a manifest without a 192x192 or 512x512 icon; whether a brand guide (`DESIGN.md`) exists to judge the icons and card against (`judgment.md` § Brand) | developers.google.com/search/docs/appearance/favicon-in-search; web.dev/articles/add-manifest; developer.apple.com (configuring web applications) |
 
 ## Severity by id
 
@@ -33,7 +34,7 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
 |---|---|---|
 | blocks | SEO-01, SEO-06 (canonical to a missing page), SEO-09 (search bot or `/` blocked, sitemap missing or broken), SEO-13 for AI search bots | the page cannot be found, or cannot be shown |
 | weakens | SEO-02, SEO-03, SEO-06 (relative or duplicate), SEO-07, SEO-08, SEO-09 (an indexable page missing from the sitemap, a listed URL not in the build), SEO-13 for Google | found but badly shown, split, or slow to be discovered |
-| polish | SEO-04, SEO-05, SEO-10, SEO-11, SEO-12 | structure, sharing and accessibility, not crawling |
+| polish | SEO-04, SEO-05, SEO-10, SEO-11, SEO-12, SEO-14 | structure, sharing, brand and accessibility, not crawling |
 
 - **SEO-04 is structure, not ranking.** Google has said publicly that several `<h1>` on a page
   do not hurt it; it reads the main visible title. No `<h1>` at all is a polish row; a second
@@ -48,6 +49,9 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
   a language version (a git host, a preview host, the www or apex twin of the canonical
   host). A typo domain looks like any other host to it: that note is yours to judge. A target
   on another origin the owner confirms is the official language version stays not assessed.
+- **SEO-14 is brand, not ranking.** A missing favicon leaves a blank icon in tabs, bookmarks
+  and Google's result list; it never blocks indexing. The scan checks that the icons exist;
+  whether they carry the brand is the judgment pass (`judgment.md` § Brand).
 - **SEO-08 and SEO-10 hashed assets:** a `logo`, `image` or `og:image` pointing at a hashed
   build asset (`/_astro/logo.<hash>.png`) breaks on the next build that touches the file; use
   a stable path such as `/logo.png`. A home page with no `Organization` or
