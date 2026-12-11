@@ -23,7 +23,10 @@ BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
-ERROR_PAGES = re.compile(r"(^|/)(404|500)(\.html?|/index\.html?)$")
+# older sites migrated as-is still publish .htm pages
+PAGE_EXT = (".html", ".htm")
+_EXT = "(?:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
+ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
 # RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
 BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
                    r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
@@ -41,8 +44,6 @@ BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice
            ("ai-grounding:disallowextended", "grounding only in Microsoft's own AI experiences, not third-party grounding services"))
 
 
-# older sites migrated as-is still publish .htm pages
-PAGE_EXT = (".html", ".htm")
 
 
 def html_files(p):
@@ -55,7 +56,7 @@ def html_files(p):
 def public_is_build(root):
     if any(os.path.exists(os.path.join(root, f)) for f in PUBLIC_GENERATORS):
         return True
-    return not os.path.exists(os.path.join(root, "package.json")) and os.path.exists(os.path.join(root, "public", "index.html"))
+    return not os.path.exists(os.path.join(root, "package.json")) and any(os.path.exists(os.path.join(root, "public", "index" + e)) for e in PAGE_EXT)
 
 
 def build_dirs(root):
@@ -73,8 +74,8 @@ def build_dirs(root):
 
 def route(rel):
     r = "/" + rel.replace(os.sep, "/")
-    r = re.sub(r"(^|/)index\.html?$", r"\1", r)
-    r = re.sub(r"\.html?$", "", r)
+    r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r)
+    r = re.sub(_EXT + "$", "", r)
     return r.rstrip("/") or "/"
 
 

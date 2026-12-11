@@ -268,10 +268,13 @@ export default function R(){const [open,setOpen]=useState(false);return <>
 TSX
 printf 'import Link from "next/link"\nexport default function H(){return <Link href="/borrar">Borrar</Link>}\n' > "$CM/app/page.tsx"
 printf 'export default function B(){return <button onClick={() => del()}>Borrar cuenta</button>}\n' > "$CM/app/borrar/page.tsx"
+mkdir -p "$CM/app/nuevo"; printf 'export default function N(){return <p>n</p>}\n' > "$CM/app/nuevo/page.tsx"
+printf 'import Link from "next/link"\nexport default function A(){return <Link href={/* "/viejo" */ "/nuevo"}>Ir</Link>}\n' > "$CM/app/borrar/layout.tsx"
 "$FLOWKIT" screen-map --write "$CM" > "$TMP/smcm.log" 2>&1
 if grep -q '"Eliminar residente"' "$CM/docs/ux/screen-map/edges.json" && ! grep -q 'onClick' "$CM/docs/ux/screen-map/edges.json" \
-   && ! grep -qE 'SM-DESTRUCTIVE-.*(/residentes|"Borrar")' "$TMP/smcm.log" && grep -q 'SM-DESTRUCTIVE-.*Borrar cuenta' "$TMP/smcm.log"; then
-  ok "screen-map: comments with > inside <button> keep the label and the Cancelar; a link named Borrar is not SM-DESTRUCTIVE, a Borrar button alone is"
+   && ! grep -qE 'SM-DESTRUCTIVE-.*(/residentes|"Borrar")' "$TMP/smcm.log" && grep -q 'SM-DESTRUCTIVE-.*Borrar cuenta' "$TMP/smcm.log" \
+   && ! grep -q '/viejo' "$TMP/smcm.log" "$CM/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: comments with > inside <button> keep the label and the Cancelar; a link named Borrar is not SM-DESTRUCTIVE, a Borrar button alone is; a commented href is not an edge"
 else
   nope "screen-map: comments in buttons, destructive links (see $TMP/smcm.log)"
 fi

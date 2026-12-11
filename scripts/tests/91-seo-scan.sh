@@ -263,3 +263,9 @@ printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/site
 if grep -q 'vieja.htm: no meta description' "$TMP/ss-dothtm.log" && ! grep -q 'lists /vieja.htm' "$TMP/ss-dothtm.log"; then
   ok "seo-scan: a .htm page is checked like .html and its sitemap entry is a page in the build"
 else nope "seo-scan: .htm pages (see $TMP/ss-dothtm.log)"; fi
+SH10="$TMP/seo-pubhtm"; mkdir -p "$SH10/public"
+printf '<!doctype html><html lang="en"><head><title>Old site</title></head><body><h1>Old</h1></body></html>\n' > "$SH10/public/index.htm"
+"$FLOWKIT" seo-scan "$SH10" > "$TMP/ss-pubhtm.log" 2>&1
+if grep -q 'index.htm: no meta description' "$TMP/ss-pubhtm.log"; then
+  ok "seo-scan: a public/ with only index.htm is a build"
+else nope "seo-scan: public/index.htm (see $TMP/ss-pubhtm.log)"; fi
