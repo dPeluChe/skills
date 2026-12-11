@@ -35,8 +35,10 @@ same file works for this skill, for ui-review, and for tools that already read i
 **Learn mode.** Collect from this session what the owner corrected out loud, edited by hand
 after an agent's change, or reverted. Propose each as one Stop using or Preferences line with
 its reason, marked as the owner's words or *inferred*, with a `ban:` or `ban-text:` rule when
-the pattern can be matched in code (a check beats a sentence). Stop and wait for approval;
-write only what is approved, each line followed by its provenance comment (`references/format.md`).
+the pattern can be matched in code (a check beats a sentence). Stop and wait for approval,
+even when the owner said to save them: they approve the exact wording and the `ban:` rule, not
+only the idea, so do not write the lines first and ask afterwards. Write only what is
+approved, each line followed by its provenance comment (`references/format.md`).
 
 Load `references/format.md` before writing or updating (the frontmatter schema, section order,
 the template). Load `references/tokens.md` when choosing or validating values (seed mode, a
@@ -47,7 +49,8 @@ palette with no system behind it, a check that finds tokens with no rule).
 Read in this order and stop guessing at the first real source:
 
 1. An existing `DESIGN.md` (root, or where `.doctos.yml` or CLAUDE.md says). Never overwrite it
-   silently: show what it says and ask refresh, merge or replace.
+   silently: show what it says and ask refresh, merge or replace. "Do it again" or "from
+   scratch" is still that question: the owner's Overview and Do's and Don'ts are lost on replace.
 2. Token sources: CSS custom properties (`--color-*`, `--font-*`, `--radius-*`, `--space-*`,
    `--ease-*`, `--duration-*`), the Tailwind config or `@theme` block, theme files
    (`theme.ts`, `tokens.json`), native color assets.

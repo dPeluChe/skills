@@ -24,6 +24,16 @@ by `--tag`.
 
 Iterate with `--runs 1`; trust a delta only at `--runs 3` (2 runs hide a 1-in-3 failure).
 
+`-j` defaults to 1, so a verdict run without it takes about three times as long: pass `-j 3`
+(each run is a full Claude child on your credential, so higher values mostly hit the rate
+limit). Run only the skills a branch touched: their names are the tags.
+
+```bash
+git diff --name-only origin/main... | sed -nE 's#^skills/([^/]+)/.*#\1#p' | sort -u
+```
+
+A changed case outside those skills (a grader, a fixture) runs by `--case <name>`.
+
 **Across models.** Skills ship to whatever model the user runs. Before a release that changes a
 skill's body, run the suite once on `--model haiku` (cheap: does the instruction hold on a
 smaller model?) and the high-delta cases on `--model opus` (does a stronger model still need

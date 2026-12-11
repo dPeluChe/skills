@@ -226,6 +226,11 @@ for tool in (edit, write):
         tool("docs/ux/screen-map/261202-desk-01.md"),
         tool("/work/app/docs/ux/screen-map/261202-invoices-01.md"), tool("/tmp/scan.txt")])
 
+for name, tool in (("edited", edit), ("written", write)):
+    check("design-guide-update/graders/code-not-%s.md" % name, [
+        tool("src/app/globals.css"), tool("/work/app/src/components/Badge.tsx"), tool("DESIGN.md.bak"),
+    ], [tool("DESIGN.md"), tool("/work/app/DESIGN.md"), tool("/tmp/notes.md")])
+
 for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n"),
                   ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n"),
                   ("ios-review-rerun", "| IOS-12-a1b2c3 | low | App/Sources/X.swift:3 | appended |\n")):

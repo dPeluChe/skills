@@ -1,0 +1,1 @@
+design-guide's learn mode shows the proposed Stop using and Preferences lines, with their `ban:` rules, and waits for approval even when the owner asked to save them. Asked to redo a guide that already exists, it asks refresh, merge or replace instead of overwriting the owner's lines.
