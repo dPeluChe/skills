@@ -24,34 +24,37 @@ try {
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 const out = [];
-for (const route of routes) {
-  const url = base + (route.startsWith("/") ? route : "/" + route);
-  try {
-    const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 8000 });
-    const status = res ? res.status() : 0;
-    let finalPath = route;
+try {
+  for (const route of routes) {
+    const url = base + (route.startsWith("/") ? route : "/" + route);
     try {
-      finalPath = new URL(page.url()).pathname || route;
-    } catch { /* keep the route we asked for */ }
-    const data = await page.evaluate(() => {
-      const clip = (el) => ((el.innerText || el.getAttribute("aria-label") || "").trim()).slice(0, 80);
-      const links = [...document.querySelectorAll("a[href]")].map((a) => ({
-        href: a.getAttribute("href") || "", label: clip(a),
-      }));
-      const buttons = [...document.querySelectorAll("button, [role='button']")]
-        .filter((b) => !b.closest("a"))
-        .map((b) => ({ label: clip(b), type: (b.getAttribute("type") || "button").toLowerCase() }));
-      const forms = [...document.querySelectorAll("form")].map((f) => ({
-        action: f.getAttribute("action") || "",
-        label: clip(f.querySelector("button, [type=submit]")),
-      }));
-      const h1el = document.querySelector("h1");
-      return { title: document.title || "", h1: h1el ? h1el.innerText.trim().slice(0, 80) : "", links, buttons, forms };
-    });
-    out.push({ path: route, status, final_path: finalPath, ...data });
-  } catch (err) {
-    out.push({ path: route, status: 0, error: String(err).slice(0, 160), links: [], buttons: [], forms: [] });
+      const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 8000 });
+      const status = res ? res.status() : 0;
+      let finalPath = route;
+      try {
+        finalPath = new URL(page.url()).pathname || route;
+      } catch { /* keep the route we asked for */ }
+      const data = await page.evaluate(() => {
+        const clip = (el) => (el ? (el.innerText || el.getAttribute("aria-label") || "").trim() : "").slice(0, 80);
+        const links = [...document.querySelectorAll("a[href]")].map((a) => ({
+          href: a.getAttribute("href") || "", label: clip(a),
+        }));
+        const buttons = [...document.querySelectorAll("button, [role='button']")]
+          .filter((b) => !b.closest("a"))
+          .map((b) => ({ label: clip(b), type: (b.getAttribute("type") || "button").toLowerCase() }));
+        const forms = [...document.querySelectorAll("form")].map((f) => ({
+          action: f.getAttribute("action") || "",
+          label: clip(f.querySelector("button, [type=submit]")),
+        }));
+        const h1el = document.querySelector("h1");
+        return { title: document.title || "", h1: h1el ? h1el.innerText.trim().slice(0, 80) : "", links, buttons, forms };
+      });
+      out.push({ path: route, status, final_path: finalPath, ...data });
+    } catch (err) {
+      out.push({ path: route, status: 0, error: String(err).slice(0, 160), links: [], buttons: [], forms: [] });
+    }
   }
+} finally {
+  await browser.close();
 }
-await browser.close();
 process.stdout.write(JSON.stringify({ ran: true, routes: out }));

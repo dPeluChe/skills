@@ -120,8 +120,10 @@ def astro_routes(root):
             error = True
             _add(routes, seen, _item(root, file, "/404", "error", "astro"))
             continue
-        segs = parts if stem == "index" else parts + [stem]
-        _add(routes, seen, _item(root, file, _url(segs), "screen", "astro"))
+        path = _url(parts if stem == "index" else parts + [stem])
+        if path is None:
+            continue
+        _add(routes, seen, _item(root, file, path, "screen", "astro"))
     return routes, error
 
 

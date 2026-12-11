@@ -224,3 +224,15 @@ if [[ "$rc" -eq 0 ]] && grep -q 'verdict: clean' "$TMP/smdy.log" && grep -q 'not
 else
   nope "screen-map: dynamic skipped (rc=$rc, see $TMP/smdy.log)"
 fi
+
+DX="$TMP/screen-destr"
+mkdir -p "$DX/app/ok"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$DX/package.json"
+printf 'import Link from "next/link";\nexport default function H(){return <><Link href="/ok">Ok</Link><button onClick={del}>Delete</button><button onClick={onClose}>Cancel</button></>}\n' > "$DX/app/page.tsx"
+printf 'import Link from "next/link";\nexport default function O(){return <Link href="/">Try again</Link>}\n' > "$DX/app/ok/page.tsx"
+"$FLOWKIT" screen-map --write "$DX" > "$TMP/smdx.log" 2>&1
+if ! grep -q 'SM-DESTRUCTIVE-' "$TMP/smdx.log" && grep -q '"retry"' "$DX/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: a plain Cancel button counts as the way out of a Delete; a Try again link is a retry"
+else
+  nope "screen-map: cancel/retry buttons (see $TMP/smdx.log)"
+fi

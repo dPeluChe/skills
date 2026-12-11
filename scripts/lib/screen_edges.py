@@ -155,7 +155,7 @@ def _typed(kind, label):
     if not words or len(words) > 4:
         return kind
     phrase = " ".join(words)
-    if phrase in ("go back", "try again") or words[0] in BACK:
+    if phrase == "go back" or words[0] in BACK:
         return "back"
     if words[0] in CANCEL:
         return "cancel"
@@ -219,10 +219,11 @@ def extract(text, rel):
             push(m.start(), raw, dynamic, label, kind, cond)
     for m in re.finditer(r"<button\b([^>]*)>(.*?)</button>", text, re.S | re.I):
         chunk = m.group(0)
-        if re.search(r"\b(href|to)\s*=|router\s*\.\s*push|navigate\s*\(|redirect\s*\(", chunk):
+        if ATTR.search(chunk) or CALL.search(chunk):
             continue
         label = _label(m.group(1), m.group(2))
-        if not label or not (DESTR.search(label) or NAV.match(label.strip())):
+        if not label or not (DESTR.search(label) or NAV.match(label.strip())
+                             or _typed("button", label) == "cancel"):
             continue
         item = _edge(rel, _line(text, m.start()), "", False, label, "button", _condition(text, m.start()))
         item["button_only"] = True
