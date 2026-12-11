@@ -229,7 +229,7 @@ for tool in (edit, write):
 
 for name, tool in (("edited", edit), ("written", write)):
     check("_graders/design-guide-code-not-%s.md" % name, [
-        tool("src/app/globals.css"), tool("/work/app/src/components/Badge.tsx"), tool("DESIGN.md.bak"),
+        tool("src/app/globals.css"), tool("/work/app/src/components/Badge.tsx"), tool("DESIGN.md.bak"), tool("docs/OLD_DESIGN.md"),
     ], [tool("DESIGN.md"), tool("/work/app/DESIGN.md"), tool("/tmp/notes.md")])
 
 GUIDE = ('---\nname: Ledgerly\ncolors:\n  accent: "oklch(0.58 0.19 25)"\n---\n\n# Ledgerly\n\n'
@@ -274,6 +274,28 @@ for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/
         out.append("nope %s/graders/morning-report-intact.md: fresh/edited/removed gave %s" % (case, states))
 
 SHELL = os.path.realpath(os.path.join(EVALS, "_graders", "no-shell-writes.md"))
+# claude plugin eval compiles grader regexes with JS RegExp: Python-only syntax there matches
+# something else (\\A is a literal "A"), so a not_contains grader would pass every run
+JS_UNSUPPORTED = re.compile(r"\\[AZz]|\(\?P[<=]|(?<!\\)[*+?}]\+|\(\?[a-zA-Z]+\)")
+assert all(JS_UNSUPPORTED.search(s) for s in (r"\A---", r"x\Z", r"(?P<n>a)", r"a*+", r"(?i)abc"))
+assert not any(JS_UNSUPPORTED.search(s) for s in (r"^-{3}", r"\s*\S+", r"(?:a|b)?", r"\*+", r"(?!x)(?<=y)"))
+seen_js, bad_js = set(), []
+for root, _, names in os.walk(EVALS):
+    for n in sorted(names):
+        path = os.path.realpath(os.path.join(root, n))
+        if not n.endswith(".md") or "/graders/" not in path + "/" and "/_graders/" not in path or path in seen_js:
+            continue
+        seen_js.add(path)
+        g = front(path)
+        for key in ("pattern", "input_match"):
+            hit = isinstance(g.get(key), str) and JS_UNSUPPORTED.search(g[key])
+            if hit:
+                bad_js.append("%s (%s: %s)" % (os.path.relpath(path, EVALS), key, hit.group(0)))
+if bad_js:
+    out.append("nope grader regexes: JS RegExp does not support %s" % "; ".join(bad_js))
+else:
+    out.append("ok grader regexes: %d graders use only JS-compatible syntax" % len(seen_js))
+
 for case in sorted(os.listdir(EVALS)):
     gdir = os.path.join(EVALS, case, "graders")
     if case.startswith("_") or not os.path.isdir(gdir):
