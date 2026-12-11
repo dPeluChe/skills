@@ -83,3 +83,15 @@ if [[ -z "$bad" && "$rc3" -eq 1 && "$rc4" -eq 2 && "$rc5" -eq 2 ]]; then
 else
   nope "ios-compare: ignore, workspace or exit codes wrong ($bad, rc3=$rc3 rc4=$rc4 rc5=$rc5, see $TMP/ix2.log $TMP/ix3.log)"
 fi
+
+mkdir -p "$IX/base/.github/workflows"
+printf 'jobs:\n  scan:\n    steps:\n      - run: flowkit ios-scan\n' > "$IX/base/.github/workflows/ci.yml"
+# shellcheck disable=SC2016  # markdown, not shell
+printf -- '- No `.font(.system(size:))`.\n' >> "$IX/base/AGENTS.md"
+git_t "$IX/base" add -A; git_t "$IX/base" commit -qm ci
+(cd "$TMP" && "$FLOWKIT" ios-compare --blueprint "$IX/base" "$IX/alpha" "$IX/beta") > "$TMP/ix4.log" 2>&1
+if grep -q '4 rule(s) with a known check, 4 enforced' "$TMP/ix4.log" && ! grep -q 'IOS-22-' "$TMP/ix4.log"; then
+  ok "ios-compare: a workflow that runs flowkit ios-scan enforces its conventions, run from outside the blueprint"
+else
+  nope "ios-compare: workflow enforcement missed from another cwd (see $TMP/ix4.log)"
+fi

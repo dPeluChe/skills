@@ -15,8 +15,8 @@ fix at a time. Each judgment row takes a `J-<slug>` id like the rest.
 
 ## Reading the comparison
 
-- The app name is normalized to `<App>` in paths and contents, so `Packages/WardrobeCore/...`
-  and `Packages/IOSBaseCore/...` compare as one file.
+- The app name is normalized to `<App>` in paths and contents, so `Packages/NotesCore/...`
+  and `Packages/TasksCore/...` compare as one file.
 - A candidate is a difference, not a defect. Read both sides before a row: the template copy and
   the app copy, or the two app copies.
 - Repos the owner did not name are out of scope. Never clone or fetch one.

@@ -149,6 +149,19 @@ _ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines, [$3 id pref
 # Shared by ui-scan and ios-scan. Both set the caller's locals (bash dynamic scope):
 # _scan_args fills since, root and prefix and cd's to root; _scan_emit reads fmt, ign and since
 # and updates keys, seen, ignored, marks, hits and cats.
+_scan_since() { # $1 tool: makes $since absolute and checks the report exists
+  [[ -z "$since" ]] && return 0
+  [[ "$since" == /* ]] || since="$PWD/$since"
+  [[ -f "$since" ]] || { echo "x $1: --since report not found: $since" >&2; return 2; }
+}
+
+# Resets the state _scan_emit reads and updates; the caller declares it local:
+# ignore ign ignored hits cats seen keys marks fmt
+_scan_init() { # $1 ignore file, $2 printf format of a finding line
+  ignore="$1"; fmt="$2"; ign=""; ignored=0; hits=0; cats=" "; seen=$'\n'; keys=$'\n'; marks=""
+  if [[ -f "$ignore" ]]; then ign="$(cat "$ignore")"; fi
+}
+
 _scan_args() { # $1 tool, then its args: [--since <report.md>] [path]
   local tool="$1" target="." explicit=0; shift
   while [[ $# -gt 0 ]]; do
@@ -158,10 +171,7 @@ _scan_args() { # $1 tool, then its args: [--since <report.md>] [path]
       *) target="$1"; explicit=1; shift ;;
     esac
   done
-  if [[ -n "$since" ]]; then
-    [[ "$since" == /* ]] || since="$PWD/$since"
-    [[ -f "$since" ]] || { echo "x $tool: --since report not found: $since" >&2; return 2; }
-  fi
+  _scan_since "$tool" || return 2
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "x $tool: not a git repo: $target" >&2; return 2; }
   (( explicit )) && prefix="$(git -C "$target" rev-parse --show-prefix 2>/dev/null)"
@@ -199,9 +209,8 @@ run_ui_scan() { # [--since <report.md>] [path]
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
-  local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
-  local marks="" fmt='  %-14s %-40s %s | %s\n' # marks: fid<TAB>file<TAB>open|ignored, kept only for --since
-  [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
+  local ignore ign ignored hits cats seen keys marks fmt # marks: fid<TAB>file<TAB>open|ignored, for --since
+  _scan_init .ui-review/ignore.md '  %-14s %-40s %s | %s\n'
   local id label re unless ln text out grc broke="" bans="" tags="" tag
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
   # UI-32: a face DESIGN.md declares is the project's choice, not a default

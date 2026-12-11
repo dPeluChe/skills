@@ -137,14 +137,20 @@ _IOS_XCS_PL='
   }
 '
 
-run_ios_scan() { # [--since <report.md>] [path]
-  local since="" root="" prefix=""
-  _scan_args ios-scan "$@" || return 2
+# rules about the matched line itself: ios-compare reports drift between sibling copies only for these
+_IOS_LINE_RULES='IOS-01 IOS-02 IOS-03 IOS-04 IOS-05 IOS-06 IOS-09 IOS-12 IOS-13 IOS-14'
+
+run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per tracked file, H<TAB>id<TAB>file:line per hit
+  local since="" root="" prefix="" tsv=0 a
+  local -a args=()
+  for a in "$@"; do if [[ "$a" == --tsv ]]; then tsv=1; else args+=("$a"); fi; done
+  _scan_args ios-scan ${args[@]+"${args[@]}"} || return 2
   # one listing of the tracked files under [path], sorted into what each rule reads
   local -a all=() app=() cfg=() manifests=() pkgs=() plists=() xcs=() lproj=()
   local f resolved=$'\n' is_app=0 is_ios=0 xver=""
   while IFS= read -r f; do
     [[ -f "$f" && ! "$f" =~ $_IOS_SKIP ]] || continue
+    (( tsv )) && printf 'F\t%s\n' "$f"
     case "$f" in
       Package.swift|*/Package.swift) all+=("$f"); pkgs+=("$f") ;;
       *.swift) all+=("$f"); [[ "$f" =~ $_IOS_TESTS ]] || app+=("$f") ;;
@@ -165,12 +171,10 @@ run_ios_scan() { # [--since <report.md>] [path]
     -- ${pkgs[@]+"${pkgs[@]}"} ${plists[@]+"${plists[@]}"} /dev/null 2>/dev/null; then is_ios=1; fi
   echo "-- ios-scan ($root, ${#app[@]} app Swift files, $(( ${#all[@]} - ${#app[@]} )) test files skipped)"
 
-  # shellcheck disable=SC2034  # _scan_emit (ui-scan.sh) reads and updates these
-  {
-    local ignore=".ios-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n' marks=""
-    local fmt='  %-15s %-44s %s | %s\n'
-    if [[ -f "$ignore" ]]; then ign="$(cat "$ignore")"; fi
-  }
+  # shellcheck disable=SC2034  # _scan_init sets these, _scan_emit (ui-scan.sh) reads them
+  local ignore ign ignored hits cats seen keys marks fmt
+  if (( tsv )); then _scan_init .ios-review/ignore.md 'H\t%s\t%s\t%s\t%s\n'
+  else _scan_init .ios-review/ignore.md '  %-15s %-44s %s | %s\n'; fi
   local id label re unless ln text out grc broke="" basis rule
   if (( ${#app[@]} > 0 )); then
     while IFS=$'\t' read -r id label re unless; do
