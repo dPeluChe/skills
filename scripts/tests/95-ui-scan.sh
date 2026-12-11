@@ -501,3 +501,16 @@ if grep -q 'UI-32-.*h.css' "$TMP/us-brand.log" && ! grep -qE 'UI-32-.*(fonts|gei
    && [[ "$(grep -c 'UI-32-' "$TMP/us-brand.log")" -eq 1 ]] && [[ "$(grep -c 'UI-16-' "$TMP/us-brand.log")" -eq 1 ]]; then
   ok "ui-scan: faces declared in DESIGN.md skip UI-32 (Inter, GeistSans), Fraunces still flagged, Roboto/Lato clean; Continue/Confirm are not UI-16"
 else nope "ui-scan: DESIGN.md font skip or UI-16 labels (see $TMP/us-brand.log)"; fi
+
+# a proposal under docs/designs/ is reviewed before anyone commits it; the root stays tracked-only
+UD="$TMP/ui-untracked"; make_repo "$UD"; mkdir -p "$UD/src" "$UD/docs/designs/x"
+printf 'export const P = () => <p>Invoices</p>;\n' > "$UD/src/P.tsx"
+git_t "$UD" add -A; git_t "$UD" commit -qm init
+printf '<a href="#">More</a>\n<button>Submit</button>\n' > "$UD/docs/designs/x/proposal.html"
+"$FLOWKIT" ui-scan "$UD/docs/designs" > "$TMP/us-untracked.log" 2>&1; rc=$?
+"$FLOWKIT" ui-scan "$UD" > "$TMP/us-untracked-root.log" 2>&1; rc2=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'UI-10-.*proposal.html' "$TMP/us-untracked.log" \
+   && grep -q 'UI-16-.*proposal.html' "$TMP/us-untracked.log" \
+   && [[ "$rc2" -eq 0 ]] && ! grep -q 'proposal.html' "$TMP/us-untracked-root.log"; then
+  ok "ui-scan: a subfolder path reads its untracked proposal; the repo root stays tracked-only"
+else nope "ui-scan: untracked subfolder (rc=$rc rc2=$rc2, see $TMP/us-untracked.log)"; fi

@@ -27,7 +27,7 @@ changes.
 | `references/fidelity.md` | Choosing low-def or real-def, promoting, or approximating real components |
 | `references/output.md` | Writing the HTML, the state ids, the checks file, or the reply |
 
-## Two stops
+## Stops: brief, then structure
 
 Each stop ends the turn. The tempting wrong move is named so it is not read as a shortcut.
 
@@ -47,6 +47,10 @@ is already in the conversation or in the message.
 Both stops are already passed when the message approves the structure by id ("apruebo S1").
 Write the brief, the structure with that sentence quoted, and the HTML in the same turn.
 
+`structure.md` uses the ids in `references/output.md`. A state a screen cannot reach is listed
+as `n/a` with the reason. A screen that loads data does not mark empty, loading or error as
+`n/a`.
+
 ## Step 1: DESIGN.md first
 
 Read `DESIGN.md` (repo root, or the path `.doctos.yml` or CLAUDE.md names). When it is missing,
@@ -57,13 +61,7 @@ proposal while that skill is waiting on the user.
 Tokens in the proposal are copies of that file. A missing token is a request to design-guide,
 not a color added for the mock.
 
-## Step 2 and 3: brief, then structure
-
-Follow the two stops. `structure.md` uses the ids in `references/output.md`. A state a screen
-cannot reach is listed as `n/a` with the reason. A screen that loads data does not mark empty,
-loading or error as `n/a`.
-
-## Step 4: build
+## Step 2: build
 
 Load `references/fidelity.md` and pick the level. No components yet, a seed `DESIGN.md`, or a
 request to compare ideas quickly: low-def. The user asked for the applied look, named a screen
@@ -77,50 +75,41 @@ A second pass that only changes color, type or copy is the same variant; replace
 variant uses the same sample records.
 
 Load `references/output.md` for the file, the states and the widths. The proposal is that HTML
-file. It is not a route in the app (`/design-lab`, `/_design`, or `?variant=` on a product
-URL). The switcher is anchors inside the file.
+file, not a route in the app (`/design-lab`, `/_design`, or `?variant=` on a product URL).
 
 Visible copy follows humanize in embedded mode: the prose only, no humanize report. Read
 humanize's Spanish reference when the copy is Spanish, and its English vocabulary reference
-when the copy is English. The button and the success line share a verb. An error names what
-failed and the next action. Empty names what is empty and offers one action. No em dash, no
-lorem, no generic "Submit". Sample people, companies and amounts are invented and look
-invented. Never copy a real client name, email, id or figure from the repo, its issues or its
-data.
+when the copy is English. Filler copy, placeholder assets, dead links and generic labels are
+ui-scan's UI-08, UI-09, UI-10 and UI-16. Sample people, companies and amounts are invented and
+look invented. Never copy a real client name, email, id or figure from the repo, its issues or
+its data.
 
 Write files with the Write tool. Do not pipe the HTML through the shell.
 
-## Step 5: validate, then show
+## Step 3: validate, then show
 
 Write `checks.md` from the template in `references/output.md` before the reply that asks for a
 decision. Run what the machine can run:
 
 - `flowkit design-health` on `DESIGN.md`.
-- `flowkit ui-scan` on the proposal folder.
+- `flowkit ui-scan docs/designs/<folder>`: a subfolder path reads the untracked proposal too.
 - Open the HTML at 390 and 1280 and apply ui-review's rendered checks (contrast, focus,
   horizontal overflow, nested controls, missing states). Read that skill's rendered reference
   and signs catalog; do not keep a second copy here.
 - `flowkit text-scan` on the visible strings, through a quoted heredoc.
 
-A broken finding is fixed in the HTML before that reply. A slop verdict (ui-review: four or
-more sign categories) is fixed before that reply. "clean but template" is shown, with the
+A broken finding is fixed in the HTML before that reply. ui-review's slop verdict is fixed
+before that reply. "clean but template" is shown, with the
 categories named. Exit 2, a failed command, or no browser means `not run` plus the reason.
 Never write a pass, a clean, or an exit 0 for a check that did not run.
 
-## Step 6: decision, handoff, apply
+## Step 4: decision, handoff, apply
 
-Record the decision in `structure.md` and in the index row: the date, the status word, and the
-approver's sentence in quotes. Do not paraphrase the approval into smoother words.
+Record the decision in `structure.md` and in the index row, with the status words and the
+decision line in `references/layout.md`. Quote the approver's sentence; do not paraphrase it
+into smoother words.
 
-| Status | When it is set |
-|---|---|
-| propuesta | The folder exists and nobody has accepted or rejected it |
-| aprobada | One variant is accepted and product code is unchanged |
-| descartada | The idea is dropped. The files stay |
-| aplicada | The accepted variant is in product code |
-
-Approving low-def does not approve real-def, and neither status writes product code. On
-`aprobada`, write `handoff.md` (output.md): the variant, the product files it would change,
+No status writes product code. On `aprobada`, write `handoff.md` (output.md): the variant, the product files it would change,
 and whether `DESIGN.md` needs a design-guide update. Stop there.
 
 Apply only when the user asks to build it. Then change product code, ask design-guide to
@@ -138,9 +127,7 @@ Brief: confirmed | waiting
 Structure: <ids> "<quoted approval>" | waiting
 Variants: V1 <how it differs>, V2 <...>, V3 <or none>
 Open: docs/designs/<folder>/<file>
-Checks: design-health <exit N | not run: why> · ui-scan <...> · rendered 390/1280 <...> · text-scan <...>
-Broken: none | <what was fixed before showing>
-Slop: clean | clean but template (<categories>) | fixed before showing
+Checks: docs/designs/<folder>/checks.md (<n> ran, <n> not run: <which>)
 Proposal: propuesta | aprobada | descartada | aplicada
 Next: <approve an id, promote, or the handoff>
 **Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT**

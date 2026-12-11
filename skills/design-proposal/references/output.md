@@ -43,21 +43,20 @@ chrome stand-in: yes | no chrome in the product
 ```
 
 real-def uses the same shape in `real-def.html`, with `fidelity: real-def` or
-`fidelity: real-def (approximate)` and the real / not columns from fidelity.md.
+`fidelity: real-def (approximate)` and the real / not lines from fidelity.md.
 
 Each variant opens with one line on how its structure differs from the others. The line names
-the layout (what is primary, where the action sits). It does not name a color. The stylesheet
-contains two media queries, one at 390 and one at 1280, so both widths are in the file. The
-390 query holds the phone layout. The 1280 query holds the desktop layout.
+the layout (what is primary, where the action sits). It does not name a color. The layout has
+one breakpoint between the phone and the desktop layout, and the checks open it at 390 and
+1280.
 
-CSS custom properties come from `DESIGN.md`. A comment on the `:root` block says they are
-copies and that a new color belongs in design-guide. A token pair that fails the contrast
-check is not darkened in this file. Report it, leave the token, and mark the proposal
+CSS custom properties are copies of `DESIGN.md` tokens; a new color belongs in design-guide. A
+token pair that fails the contrast check is not darkened in this file. Report it, leave the token, and mark the proposal
 `BLOCKED` on that pair until design-guide changes the token or a token that already passes can
 carry that text.
 
 Visible focus uses a ring of at least 2px. Controls are buttons or links, not a `div` with a
-click handler. No `href="#"`.
+click handler.
 
 ## States and sample data
 
@@ -75,9 +74,7 @@ loading, error, success and overflow.
 
 The same records appear in every variant. Invent them, and make the invention obvious (a
 person "Ada North", a place "North Mill"). Do not reuse a name, email, account id or amount
-found in the repo. Do not use lorem, "Feature one", or a placeholder image host.
-
-Copy is the product's language. Run it through humanize's rules before the file is shown.
+found in the repo. Filler copy and placeholder assets are ui-scan's UI-08 and UI-09.
 
 ## checks.md
 

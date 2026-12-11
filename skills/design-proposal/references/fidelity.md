@@ -26,16 +26,11 @@ A low-def file is HTML and CSS in `proposal.html`, opened as a file. It uses a s
 blocks written in that file, not the product's component code: button, field, card, list,
 banner, and a nav stand-in when the product has navigation.
 
-It includes:
-
-- The real labels and the shared sample records, in every variant.
-- The regions, the primary action and the reading order, visible without a caption that says
-  "sidebar".
-- Every approved state id, at a layout that works at 390 and at 1280.
-- CSS variables copied from `DESIGN.md` tokens, and no color that is not one of those tokens.
-- A static stand-in of the app chrome (the real labels) when the product has chrome, so the
-  screen is not a floating card. Mark it `chrome stand-in` in the banner.
-- The banner line `fidelity: low-def`.
+It includes the real labels; the regions, the primary action and the reading order, visible
+without a caption that says "sidebar"; no color that is not a `DESIGN.md` token; and a static
+stand-in of the app chrome (the real labels) when the product has chrome, so the screen is not
+a floating card, marked `chrome stand-in` in the banner. States, widths, sample records and
+the banner follow `output.md`.
 
 It may skip the component runtime, motion, data fetching, and dark mode when `DESIGN.md` has
 no dark tokens. Say the skip in the banner. It may not skip a required state, the sample
@@ -74,11 +69,12 @@ components, a build that only emits a route), approximate and label it:
 
 `fidelity: real-def (approximate)`
 
-The banner lists two columns.
+The banner lists two lines:
 
-| Real | Not in this file |
-|---|---|
-| Token values, the project stylesheet (linked by a relative href when one resolves from `docs/designs/`), class names, markup copied from the named components | The framework runtime, data fetching, any click that is not the variant and state switcher |
+- Real: token values, the project stylesheet (linked by a relative href when one resolves from
+  `docs/designs/`), class names, markup copied from the named components.
+- Not in this file: the framework runtime, data fetching, any click that is not the variant
+  and state switcher.
 
 Name the components the markup was copied from (`Button`, `InvoiceTable`). Linking the
 stylesheet is the first choice; pasting the rules is the fallback, with that sentence in the

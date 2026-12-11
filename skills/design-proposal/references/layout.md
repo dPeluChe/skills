@@ -83,9 +83,7 @@ The date is the day the person said it. The quotes are their words, in their lan
 are written only after the structure ids are approved. `handoff.md` is written when the status
 becomes `aprobada`, and it names product files without changing them.
 
-If the project uses doctos and `.doctos.yml` does not list a `designs` folder, say so in
-`Next`. Leave the declaration for the owner unless they ask to update it. The HTML still goes
-in `docs/designs/`.
+doctos leaves `docs/designs/` alone (its subfolders reference names it).
 
 ## The other docs folders
 

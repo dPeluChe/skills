@@ -2,16 +2,17 @@
 name: ui-review
 description: >
   Reviews a web UI for defects, accessibility included, and for signs it was generated on
-  defaults ("AI slop"), in three layers: a deterministic scan of the source (flowkit ui-scan, stable finding ids), the
-  rendered page at phone and desktop widths, and a judgment pass against the project's
-  DESIGN.md. Reports a ledger with severity broken / friction / polish, a style verdict (clean,
-  clean but template, slop), and what changed since the last review. Read-only unless the user
-  picks fixes. Trigger from informal prose and typos: "revisa la UI", "se ve generado por IA",
-  "se ve muy generico", "que le falla a esta pantalla", "audita el diseño", "ui review",
-  "review the UI", "does this look AI-made", "revisa la landing", "checa el contraste", "esta
-  pantalla se ve rara", "revisa la accesibilidad", "a11y", "WCAG", "se ve mal en el celular",
-  "navegacion con teclado". Not design-guide (writes the guide this reads), not humanize (prose
-  only), not coding-standards (code rules), not preship (PR gates).
+  defaults ("AI slop"), in three layers: a scan of the source (flowkit ui-scan, stable ids),
+  the rendered page at phone and desktop widths, and a judgment pass against the project's
+  DESIGN.md. Reports a ledger (broken / friction / polish), a style verdict (clean, clean but
+  template, slop) and what changed since the last review. Read-only unless the user picks
+  fixes. Trigger from informal prose and typos: "revisa la UI", "se ve generado por IA", "se ve
+  muy generico", "que le falla a esta pantalla", "audita el diseño", "ui review", "review the
+  UI", "does this look AI-made", "revisa la landing", "checa el contraste", "esta pantalla se
+  ve rara", "revisa la accesibilidad", "a11y", "WCAG", "se ve mal en el celular", "navegacion
+  con teclado". Not design-guide (writes the guide this reads), not design-proposal (screens
+  not built yet), not humanize (prose only), not coding-standards (code rules), not preship
+  (PR gates).
 allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 ---
 
