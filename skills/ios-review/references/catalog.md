@@ -15,6 +15,7 @@ Swift, SwiftData and App Review rules move every year.
 - Accessibility (IOS-14, 15)
 - Localization (IOS-16, 17)
 - CI and tests (IOS-18 to 21)
+- Blueprint and workspace (IOS-22 to 27, `flowkit ios-compare`)
 - Not rules on purpose
 
 ## How to read a rule
@@ -84,6 +85,19 @@ reading the code around it.
 | IOS-19 | The Xcode the project declares (`.xcode-version`, `xcodeVersion:` in `project.yml`) differs from the one a workflow selects (`Xcode_X.Y`, `xcode-version:`) | Is one of them a lane that tests the next Xcode on purpose? | One version, read from one place | medium |
 | IOS-20 | `continue-on-error: true` on a step or job that builds or tests, or `xcodebuild`/`swift test`/`make test` followed by `\|\| true` | Is it a temporary lane with an issue that tracks it? | Let it fail; split an experimental lane into its own job that is not required | high when it is the only test job |
 | IOS-21 | A local Swift package with code (a type or a function) and no `.testTarget` (a re-export shim is skipped) | Is its logic tested through the app's test target instead? Say which | A test target with the package's own cases | low; medium when it holds the data layer |
+
+## Blueprint and workspace (IOS-22 to 27, `flowkit ios-compare`)
+
+Ids carry `repo:path`. Run it from the repo that keeps the report.
+
+| Rule | What it flags | Confirm | Fix | Default |
+|---|---|---|---|---|
+| IOS-22 | A template convention (`docs/CONVENTIONS.md`, else `AGENTS.md`, else `CLAUDE.md`) with a known check (unchecked Sendable, force unwrap, strict concurrency, warnings as errors, fixed fonts, translations, file size, SwiftData in views, conventional commits) that no hook, CI step, Makefile, called script, flowkit base hook or build setting runs | Does a check run somewhere the scan cannot see (branch protection, a remote job)? Name it | A hook or CI step, seen failing once on a planted violation | medium |
+| IOS-23 | A tooling unit (a tooling or docs file, a make target, a hook command, a make target CI runs) that two or more apps added and the template lacks | Is it app-specific (a model export script) or what every app needs? | Upstream it to the template | low; medium for CI, hooks and conventions |
+| IOS-24 | The same ios-scan finding (rule and path, app name normalized) open in the template and in apps | Same cause in each copy? | Fix the template first, then each app | the rule's default |
+| IOS-25 | Swift files of 15+ code lines identical across apps (app name normalized, comments and blank lines ignored) and not in the template, one finding per folder | Will they keep evolving together? | The template, or a shared package the apps depend on | low |
+| IOS-26 | A line-level ios-scan rule open in one app on a file a sibling still mostly shares (half its lines or more) where the sibling has no hit | Is the sibling's version a real fix or a removed feature? | Port the fix | the rule's default |
+| IOS-27 | An app missing a make target, hook command, CI make step, or a tooling file another app kept, that the template carries (files no app kept are template-only and skipped) | Dropped on purpose, or lost (a regenerated `lefthook.yml`)? | Restore it, or remove it from the template | medium for hooks and CI; low otherwise |
 
 ## Not rules on purpose
 

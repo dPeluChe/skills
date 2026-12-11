@@ -73,6 +73,10 @@ flowkit ios-scan   # ios-review layer 1: concurrency, silent writes, store, priv
                    # package pinning, CI simulator and background-mode risks, Dynamic Type,
                    # Reduce Motion, string catalogs, CI that cannot fail, untested packages,
                    # stable ids, .ios-review/ignore.md, --since <report.md>; never builds
+flowkit ios-compare --blueprint <template> <app>...  # ios-review BLUEPRINT and WORKSPACE
+                   # (no --blueprint: sibling apps): conventions nothing enforces, tooling the
+                   # apps added or dropped, findings inherited or fixed in one app, Swift
+                   # files duplicated across apps; same ids, ignore file and --since
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs,
                        # component text/background contrast; notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from

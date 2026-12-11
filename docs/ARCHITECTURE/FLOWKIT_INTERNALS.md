@@ -28,6 +28,7 @@ of how each decision was reached lives in the PRs and `docs/JOURNAL/`.
 | `lib/docs-health.sh` | `--docs-health`: tracked Markdown vs the tree: broken relative links, ignored docs/, missing make targets, code blocks in CLAUDE.md/AGENTS.md; tools folders their README misses as notes (exit 0/1/2) |
 | `lib/ui-scan.sh` | `--ui-scan`: read-only sign scan for the ui-review skill; also holds `_scan_args` and `_scan_emit` (flags, stable ids, ignore file) shared with ios-scan (exit 0/1/2) |
 | `lib/ios-scan.sh` | `--ios-scan`: read-only source scan for the ios-review skill: rule tables for app Swift and for CI config (Makefiles, scripts, workflows), one perl pass over app Swift, one JSON read of string catalogs, plus manifests and plists; never builds (exit 0/1/2) |
+| `lib/ios-compare.sh` | `--ios-compare`: read-only comparison of a template and its apps (or sibling apps) for the ios-review BLUEPRINT and WORKSPACE modes: tooling units, convention enforcement, ios-scan hits per repo, hashed Swift files (exit 0/1/2) |
 | `lib/screen-map.sh` + `lib/screen_map.py` | `--screen-map`: routes, edges and graph checks for the screen-map skill (`screen_routes.py`, `screen_edges.py`, `screen_graph.py`; `screen_observe.mjs` when Playwright is already installed). `python3 -I` (exit 0/1/2) |
 | `lib/design-health.sh` | `--design-health`: read-only DESIGN.md check for the design-guide skill (exit 0/1/2) |
 | `lib/changelog.sh` | `--changelog`: read-only release status for the changelog skill (exit 0/1/2) |

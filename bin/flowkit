@@ -121,6 +121,10 @@ Usage: flowkit <subcommand>
              Type, Reduce Motion, string catalog, Xcode pin, CI and package test risks,
              each with a stable finding id; ids in .ios-review/ignore.md are dropped. Never
              builds: no Xcode, no device. Candidates, not verdicts. Exit 0/1/2
+  ios-compare [--blueprint <dir>] [--since <report.md>] <app-dir>...  ios-review BLUEPRINT and
+             WORKSPACE layer 1: conventions nothing enforces, tooling the apps added or dropped
+             against the template, findings inherited or fixed in one app only, Swift files
+             duplicated across apps. Stable ids, .ios-review/ignore.md. Exit 0/1/2
   screen-map [--write] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
              screen-map layer 1 and the graph checks: routes and edges from the code
              (Next, Astro, SvelteKit, Remix, React Router), orphan screens, dead ends,
@@ -180,6 +184,7 @@ case "$cmd" in
   design-health) exec bash "$INSTALL" --design-health "$@" ;;
   ui-scan) exec bash "$INSTALL" --ui-scan "$@" ;;
   ios-scan) exec bash "$INSTALL" --ios-scan "$@" ;;
+  ios-compare) exec bash "$INSTALL" --ios-compare "$@" ;;
   screen-map) exec bash "$INSTALL" --screen-map "$@" ;;
   about)   exec bash "$INSTALL" --about "$@" ;;
   version|--version|-v) flowkit_version ;;
