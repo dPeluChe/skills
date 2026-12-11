@@ -69,7 +69,8 @@ canary_sweep() { # $1 = target, $2 = git dir, $3 = own pid: drop dead runs' temp
   local f pid live=0
   for f in "$2"/flowkit-canary-index.*; do
     [[ -e "$f" ]] || continue
-    pid="${f##*.}"
+    pid="${f%.lock}"; pid="${pid##*.}"
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
     if [[ "$pid" != "$3" ]] && kill -0 "$pid" 2>/dev/null; then live=1; else rm -f "$f"; fi
   done
   (( live )) && return 0
@@ -80,26 +81,38 @@ canary_sweep() { # $1 = target, $2 = git dir, $3 = own pid: drop dead runs' temp
 }
 
 canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate, per shape.
-  # Each shape is staged in its own temp index and judged by the hook git really runs.
   # Returns 0 all blocked, 1 a shape UNSEEN, 2 probe failed, 3 no pre-commit hook,
   # 4 no HEAD yet (deferred, not a failure). Why a panel: docs/ARCHITECTURE/FLOWKIT_INTERNALS.md
-  local target="$1" gitdir tmpidx blob out hookfile label content
-  local -a unseen=()
+  local target="$1" gitdir rc=0 done_cmd prev_int prev_term
   CANARY_REPORT=""; CANARY_UNSEEN=""
   git -C "$target" rev-parse HEAD >/dev/null 2>&1 || return 4
   gitdir="$(git -C "$target" rev-parse --absolute-git-dir)" || return 2
+  # a killed verify (SIGKILL, or a hook that died on its closed pipe) can leave the temp
+  # index and a secret-shaped canary file in the work tree: sweep before, after and on a signal
+  done_cmd="canary_sweep $(printf '%q' "$target") $(printf '%q' "$gitdir") $$"
+  eval "$done_cmd"
+  prev_int="$(trap -p INT)"; prev_term="$(trap -p TERM)"
+  # shellcheck disable=SC2064  # expand now: fixed paths, not what $target means at signal time
+  trap "$done_cmd; exit 130" INT
+  # shellcheck disable=SC2064
+  trap "$done_cmd; exit 143" TERM
+  canary_probe "$target" "$gitdir" || rc=$?
+  eval "$done_cmd"
+  trap - INT TERM
+  eval "${prev_int:-}"; eval "${prev_term:-}"
+  return "$rc"
+}
+
+canary_probe() { # $1 = target, $2 = git dir. Each shape is staged in its own temp index and
+  # judged by the hook git really runs; returns canary_secret_scan's codes 0 to 3
+  local target="$1" gitdir="$2" tmpidx blob out hookfile label content
+  local -a unseen=()
   hookfile="$(effective_hooks_dir "$target")/pre-commit"
   [[ -x "$hookfile" ]] || return 3
   tmpidx="$gitdir/flowkit-canary-index.$$"
-  # a killed verify (SIGKILL, or a hook that died on its closed pipe) can leave the temp
-  # index and a secret-shaped canary file in the work tree: sweep both before and after
-  canary_sweep "$target" "$gitdir" "$$"
-  trap 'canary_sweep "$target" "$gitdir" "$$"; exit 130' INT TERM
   # the verdict is the secret job's; skipping the advisory jobs saves ~60ms a run
   local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge"
   export LEFTHOOK_EXCLUDE
-
-  canary_done() { trap - INT TERM; canary_sweep "$target" "$gitdir" "$$"; }
 
   stage_one() { # $1 = filename, $2 = line content -> fresh isolated temp index
     rm -f "$tmpidx"
@@ -114,7 +127,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
   # warm-up first: the first run fetches the remotes cache and can block once even
   # when the steady-state merge is empty; the steady-state verdict is what counts
   if ! stage_one "flowkit-canary-warmup.txt" '# flowkit canary warm-up (no secret)'; then
-    canary_done; return 2
+    return 2
   fi
   ( cd "$target" && GIT_INDEX_FILE="$tmpidx" "$hookfile" ) >/dev/null 2>&1 || true
 
@@ -128,7 +141,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
     n=$((n + 1))
     [[ "$n" -gt "${FLOWKIT_CANARY_SHAPES:-99}" ]] && break
     if ! stage_one "flowkit-canary-$label.txt" "$content"; then
-      canary_done; return 2
+      return 2
     fi
     # the verdict comes from the hook git executes, never from a direct scanner
     # call: "the scanner would flag it" is not "the commit gets blocked".
@@ -142,7 +155,6 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
       unseen+=("$label")
     fi
   done <<< "$panel"
-  canary_done
 
   # ${arr[*]:-} not ${arr[*]}: an EMPTY array (all shapes caught -> success) under
   # `set -u` is an "unbound variable" fatal in bash 3.2 (macOS system bash), the
