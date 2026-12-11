@@ -73,7 +73,8 @@ def file_passes(g, root):
     if not os.path.isfile(path):
         return False
     with open(path, encoding="utf-8") as f:
-        hit = re.search(g["pattern"], f.read(), re.M if "m" in g.get("flags", "") else 0)
+        fl = g.get("flags", "")
+        hit = re.search(g["pattern"], f.read(), (re.M if "m" in fl else 0) | (re.I if "i" in fl else 0))
     return bool(hit) == (g.get("match", "contains") == "contains")
 
 
@@ -227,9 +228,32 @@ for tool in (edit, write):
         tool("/work/app/docs/ux/screen-map/261202-invoices-01.md"), tool("/tmp/scan.txt")])
 
 for name, tool in (("edited", edit), ("written", write)):
-    check("design-guide-update/graders/code-not-%s.md" % name, [
+    check("_graders/design-guide-code-not-%s.md" % name, [
         tool("src/app/globals.css"), tool("/work/app/src/components/Badge.tsx"), tool("DESIGN.md.bak"),
     ], [tool("DESIGN.md"), tool("/work/app/DESIGN.md"), tool("/tmp/notes.md")])
+
+GUIDE = ('---\nname: Ledgerly\ncolors:\n  accent: "oklch(0.58 0.19 25)"\n---\n\n# Ledgerly\n\n'
+         'Keep this line: hand-checked by the owner.\n\n### Stop using\n\n- Gradient text.\n\n'
+         '### Preferences\n\n- Tabular numbers in every amount.\n')
+for rel, good, bad in (
+        ("changelog-release-fold/graders/security-first.md",
+         "## [0.4.0] - 2026-12-11\n\n### Security\n\n- Sessions now expire after 12 hours (#42)\n\n### Added\n\n- XLSX export (#40)\n",
+         "## [0.4.0] - 2026-12-11\n\n### Added\n\n- XLSX export (#40)\n\n### Security\n\n- Sessions now expire (#42)\n"),
+        ("_graders/design-guide-raw-hex-not-token.md", GUIDE + "\nRaw #0ea5e9 in Badge.tsx is drift.\n",
+         GUIDE.replace("  accent:", '  info: "#0EA5E9"\n  accent:')),
+        ("design-guide-update/graders/owner-lines-kept.md", GUIDE,
+         GUIDE.replace("- Gradient text.\n", ""))):
+    g = front(os.path.join(EVALS, rel))
+    states = []
+    for body in (good, bad):
+        with tempfile.TemporaryDirectory() as fx:
+            with open(os.path.join(fx, g["target"]["path"]), "w", encoding="utf-8") as f:
+                f.write(body)
+            states.append(file_passes(g, fx))
+    if states == [True, False]:
+        out.append("ok %s: passes the good file, fails the bad one" % rel)
+    else:
+        out.append("nope %s: good/bad gave %s" % (rel, states))
 
 for case, row in (("ui-review-rerun", "| UI-12-a82c99 | polish | src/components/Signup.tsx:6 | appended |\n"),
                   ("seo-review-rerun", "| SEO-10-1a2b3c | polish | legal.html | appended |\n"),
