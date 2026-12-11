@@ -10,7 +10,7 @@ Confirm the command's rows, then ask what the graph cannot see. Severity stays `
 | `SM-BROKEN` | broken | a literal target matches no screen, handler or asset |
 | `SM-404` | broken | the running app answered 404, or rendered a not-found page |
 | `SM-ERROR` | broken | the running app answered 500 or more |
-| `SM-DESTRUCTIVE` | broken | Delete, Remove, Destroy (or eliminar, borrar) on a screen with no Cancel |
+| `SM-DESTRUCTIVE` | broken | a Delete, Remove, Destroy (or eliminar, borrar) button or form on a screen with no Cancel. A link with that text only navigates, so it is not this row |
 | `SM-COLLISION` | broken | two files own one path |
 | `SM-FLOW` | broken | a step in `flows/*.yaml` names a path no route owns |
 | `SM-ORPHAN` | friction | a static screen nothing links to. `/` is never an orphan. A dynamic route with no static incoming is a note, not this row |

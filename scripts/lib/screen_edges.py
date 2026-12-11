@@ -49,6 +49,16 @@ def _source(text, i):
     return None, i, False
 
 
+def _comment_end(text, j):
+    if text.startswith("/*", j):
+        end = text.find("*/", j + 2)
+        return len(text) if end < 0 else end + 2
+    if text.startswith("//", j):
+        end = text.find("\n", j)
+        return len(text) if end < 0 else end + 1
+    return None
+
+
 def _brace(text, i):
     if i >= len(text) or text[i] != "{":
         return "", i
@@ -56,6 +66,10 @@ def _brace(text, i):
     while j < len(text):
         if text[j] in "'\"`":
             _, j, _ = _source(text, j)
+            continue
+        end = _comment_end(text, j) if text[j] == "/" else None
+        if end is not None:
+            j = end
             continue
         if text[j] == "{":
             depth += 1
@@ -84,6 +98,10 @@ def _values(text, i):
                 if val is not None:
                     found.append((val, dyn))
                 continue
+            end = _comment_end(expr, k) if expr[k] == "/" else None
+            if end is not None:
+                k = end
+                continue
             k += 1
         if found:
             return found, j
@@ -98,10 +116,13 @@ def _values(text, i):
 
 
 def _tag_end(text, lt):
-    # skip {...} and quotes: the > of an arrow handler is not the end of the tag
+    # skip {...}, quotes and comments: the > of an arrow handler is not the end of the tag
     j = lt + 1
     while j < len(text):
-        if text[j] == "{":
+        end = _comment_end(text, j) if text[j] == "/" else None
+        if end is not None:
+            j = end
+        elif text[j] == "{":
             j = _brace(text, j)[1]
         elif text[j] in "'\"":
             j = _source(text, j)[1]

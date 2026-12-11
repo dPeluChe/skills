@@ -256,6 +256,29 @@ else
   nope "screen-map: arrow handlers in buttons (see $TMP/smar.log)"
 fi
 
+# a comment with > inside a <button> tag is not its end; a link named Borrar only navigates
+CM="$TMP/screen-comment"; mkdir -p "$CM/app/residentes" "$CM/app/borrar"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$CM/package.json"
+cat > "$CM/app/residentes/page.tsx" <<'TSX'
+export default function R(){const [open,setOpen]=useState(false);return <>
+<button /* n > 3 */ onClick={() => setOpen(true)}>Eliminar residente</button>
+{open && <div role="dialog" aria-modal="true"><button // a > b
+ onClick={() => setOpen(false)}>Cancelar</button><button>Eliminar</button></div>}
+</>}
+TSX
+printf 'import Link from "next/link"\nexport default function H(){return <Link href="/borrar">Borrar</Link>}\n' > "$CM/app/page.tsx"
+printf 'export default function B(){return <button onClick={() => del()}>Borrar cuenta</button>}\n' > "$CM/app/borrar/page.tsx"
+mkdir -p "$CM/app/nuevo"; printf 'export default function N(){return <p>n</p>}\n' > "$CM/app/nuevo/page.tsx"
+printf 'import Link from "next/link"\nexport default function A(){return <Link href={/* "/viejo" */ "/nuevo"}>Ir</Link>}\n' > "$CM/app/borrar/layout.tsx"
+"$FLOWKIT" screen-map --write "$CM" > "$TMP/smcm.log" 2>&1
+if grep -q '"Eliminar residente"' "$CM/docs/ux/screen-map/edges.json" && ! grep -q 'onClick' "$CM/docs/ux/screen-map/edges.json" \
+   && ! grep -qE 'SM-DESTRUCTIVE-.*(/residentes|"Borrar")' "$TMP/smcm.log" && grep -q 'SM-DESTRUCTIVE-.*Borrar cuenta' "$TMP/smcm.log" \
+   && ! grep -q '/viejo' "$TMP/smcm.log" "$CM/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: comments with > inside <button> keep the label and the Cancelar; a link named Borrar is not SM-DESTRUCTIVE, a Borrar button alone is; a commented href is not an edge"
+else
+  nope "screen-map: comments in buttons, destructive links (see $TMP/smcm.log)"
+fi
+
 # a wizard's Continuar advances by state (humanize register); Ver with no destination is still friction
 WZ="$TMP/screen-wizard"; mkdir -p "$WZ/app/alta"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$WZ/package.json"

@@ -253,3 +253,19 @@ if grep -q 'svg.html: canonical points to /nope.html' "$TMP/ss-dothtml.log" \
    && ! grep -qE 'SEO-0[69]-.*(cuadrada|index|lists /svg)' "$TMP/ss-dothtml.log"; then
   ok "seo-scan: /page.html in canonical and sitemap matches the build file; a canonical to a missing page is still SEO-06"
 else nope "seo-scan: .html URLs (see $TMP/ss-dothtml.log)"; fi
+
+# sites migrated as-is still publish .htm: the page is read and the sitemap entry resolves
+SH9="$TMP/seo-dothtm"
+pg "$SH9/dist/index.html" en "$S/"
+printf '<!doctype html><html lang="en"><head><title>Old page</title></head><body><h1>Old</h1></body></html>\n' > "$SH9/dist/vieja.htm"
+printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/vieja.htm</loc></url></urlset>\n' "$S" "$S" > "$SH9/dist/sitemap.xml"
+"$FLOWKIT" seo-scan "$SH9" > "$TMP/ss-dothtm.log" 2>&1
+if grep -q 'vieja.htm: no meta description' "$TMP/ss-dothtm.log" && ! grep -q 'lists /vieja.htm' "$TMP/ss-dothtm.log"; then
+  ok "seo-scan: a .htm page is checked like .html and its sitemap entry is a page in the build"
+else nope "seo-scan: .htm pages (see $TMP/ss-dothtm.log)"; fi
+SH10="$TMP/seo-pubhtm"; mkdir -p "$SH10/public"
+printf '<!doctype html><html lang="en"><head><title>Old site</title></head><body><h1>Old</h1></body></html>\n' > "$SH10/public/index.htm"
+"$FLOWKIT" seo-scan "$SH10" > "$TMP/ss-pubhtm.log" 2>&1
+if grep -q 'index.htm: no meta description' "$TMP/ss-pubhtm.log"; then
+  ok "seo-scan: a public/ with only index.htm is a build"
+else nope "seo-scan: public/index.htm (see $TMP/ss-pubhtm.log)"; fi
