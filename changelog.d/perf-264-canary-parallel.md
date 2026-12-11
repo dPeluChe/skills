@@ -1,0 +1,1 @@
+`flowkit hooks --verify` no longer leaves its canary temp index in `.git`, or a secret-shaped canary file in the work tree, when it is interrupted or killed mid-probe: an INT/TERM trap cleans up, and the next run sweeps what a hard-killed run left.
