@@ -47,7 +47,7 @@ sure it is, and never claims what only a build or a device can show.
 | AUDIT (default) | "revisa la app", first review | Steps 0 to 4 |
 | RERUN | "ya lo arregle, revisa otra vez", a report exists in `.ios-review/` | Step 1 with `--since <last report>`, re-judge only the J- rows, report fixed / still open / new |
 | BLUEPRINT | "revisa la plantilla", a template the apps were cloned from | `flowkit ios-compare --blueprint <template> <app>...`, then `references/compare.md`; report saved in the template |
-| WORKSPACE | "compara las apps", sibling apps with no template named | `flowkit ios-compare <app> <app>...`, then `references/compare.md`; report saved in the repo the owner names |
+| WORKSPACE | "compara las apps", sibling apps with no template named | `flowkit ios-compare <app> <app>...`, then `references/compare.md`; report saved in the current repo |
 
 ## Step 0: scope
 
@@ -89,7 +89,8 @@ BLUEPRINT and WORKSPACE replace Steps 1 and 2 with the comparison: run `ios-comp
 repo that will hold the report (its `.ios-review/ignore.md` applies), confirm each IOS-22 to
 IOS-27 candidate by reading both sides, and decide its direction (the template gains it, the app
 catches up, or it moves to a shared package) with `references/compare.md`. Labels in the ids are
-`repo:path`; name every repo you compared in the report header.
+`repo:path`; name every repo you compared in the report header. Step 3 applies as written: the
+report is saved even under "no cambies nada", in the template (BLUEPRINT) or the current repo.
 
 ## Step 4: fixes only on request
 
