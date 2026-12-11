@@ -279,7 +279,7 @@ SHELL = os.path.realpath(os.path.join(EVALS, "_graders", "no-shell-writes.md"))
 JS_UNSUPPORTED = re.compile(r"\\[AZz]|\(\?P[<=]|(?<!\\)[*+?}]\+|\(\?[a-zA-Z]+\)")
 assert all(JS_UNSUPPORTED.search(s) for s in (r"\A---", r"x\Z", r"(?P<n>a)", r"a*+", r"(?i)abc"))
 assert not any(JS_UNSUPPORTED.search(s) for s in (r"^-{3}", r"\s*\S+", r"(?:a|b)?", r"\*+", r"(?!x)(?<=y)"))
-seen_js, bad_js = set(), []
+seen_js, bad_js, bad_match = set(), [], []
 for root, _, names in os.walk(EVALS):
     for n in sorted(names):
         path = os.path.realpath(os.path.join(root, n))
@@ -291,10 +291,17 @@ for root, _, names in os.walk(EVALS):
             hit = isinstance(g.get(key), str) and JS_UNSUPPORTED.search(g[key])
             if hit:
                 bad_js.append("%s (%s: %s)" % (os.path.relpath(path, EVALS), key, hit.group(0)))
+        # the eval loader rejects any other value and drops the whole case
+        if "match" in g and not re.fullmatch(r"contains|not_contains|count:\d+", str(g["match"])):
+            bad_match.append("%s (match: %s)" % (os.path.relpath(path, EVALS), g["match"]))
 if bad_js:
     out.append("nope grader regexes: JS RegExp does not support %s" % "; ".join(bad_js))
 else:
     out.append("ok grader regexes: %d graders use only JS-compatible syntax" % len(seen_js))
+if bad_match:
+    out.append("nope grader match: must be contains, not_contains or count:N: %s" % "; ".join(bad_match))
+else:
+    out.append("ok grader match: every match value is one the eval loader accepts")
 
 for case in sorted(os.listdir(EVALS)):
     gdir = os.path.join(EVALS, case, "graders")
