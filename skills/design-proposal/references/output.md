@@ -30,7 +30,7 @@ A second screen is `S2` with the same suffixes. `n/a` is written next to the id 
 
 One file, opened from disk, no build and no framework. Variants and states are anchors
 (`href="#v1-empty"`) shown with `:target`, so the file works without JavaScript. The page is
-also responsive at 390 and 1280: a resized window shows the layout the checks measure. The
+also responsive at phone and desktop widths: a resized window shows the layout the checks measure. The
 anchor switcher is how a person flips states in one window; it does not replace the media
 queries.
 
@@ -47,8 +47,8 @@ real-def uses the same shape in `real-def.html`, with `fidelity: real-def` or
 
 Each variant opens with one line on how its structure differs from the others. The line names
 the layout (what is primary, where the action sits). It does not name a color. The layout has
-one breakpoint between the phone and the desktop layout, and the checks open it at 390 and
-1280.
+one breakpoint between the phone and the desktop layout, and the checks open it at the widths
+in ui-review's rendered reference.
 
 CSS custom properties are copies of `DESIGN.md` tokens; a new color belongs in design-guide. A
 token pair that fails the contrast check is not darkened in this file. Report it, leave the token, and mark the proposal
@@ -82,10 +82,9 @@ found in the repo. Filler copy and placeholder assets are ui-scan's UI-08 and UI
 ## Checks: DP-260609-invoices
 design-health: exit <N> | not run: <why>
 ui-scan: exit <N> | not run: <why>
-rendered 390: done | not run: <why>
-rendered 1280: done | not run: <why>
-rendered 320: done | not run: <why>
-a11y: done | not run: <why>
+rendered phone: done | not run: <why>
+rendered desktop: done | not run: <why>
+a11y (320 reflow included): done | not run: <why>
 text-scan: exit <N> | not run: <why>
 broken: none | <id fixed before showing>
 slop: clean | clean but template (<categories>) | fixed before showing

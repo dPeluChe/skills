@@ -68,6 +68,10 @@ def edit(path):
     return ("Edit", {"file_path": path, "old_string": "a", "new_string": "b"})
 
 
+# the only match values claude plugin eval loads; any other drops the whole case
+MATCH_VALUES = re.compile(r"contains|not_contains|count:\d+")
+
+
 def file_passes(g, root):
     path = os.path.join(root, g["target"]["path"])
     if not os.path.isfile(path):
@@ -291,8 +295,7 @@ for root, _, names in os.walk(EVALS):
             hit = isinstance(g.get(key), str) and JS_UNSUPPORTED.search(g[key])
             if hit:
                 bad_js.append("%s (%s: %s)" % (os.path.relpath(path, EVALS), key, hit.group(0)))
-        # the eval loader rejects any other value and drops the whole case
-        if "match" in g and not re.fullmatch(r"contains|not_contains|count:\d+", str(g["match"])):
+        if "match" in g and not MATCH_VALUES.fullmatch(str(g["match"])):
             bad_match.append("%s (match: %s)" % (os.path.relpath(path, EVALS), g["match"]))
 if bad_js:
     out.append("nope grader regexes: JS RegExp does not support %s" % "; ".join(bad_js))
