@@ -72,6 +72,11 @@ missing_lines() { # $1 = file, rest = required literals -> prints the absent one
 
 ok()   { echo "✓ $*"; PASS=$((PASS + 1)); }
 nope() { echo "✗ $*"; FAIL=$((FAIL + 1)); }
+wait_for() { # $1 = tenths of a second, rest = command; 0 once it succeeds, 1 on timeout
+  local n="$1"; shift
+  while (( n-- > 0 )); do "$@" && return 0; sleep 0.1; done
+  "$@"
+}
 
 stub_missing() { # $1 = command -> prints a dir to put first on PATH where it exits 127
   local d="$TMP/missing-$1"

@@ -51,6 +51,8 @@
 # helpers and accumulate into the same counters. Workers: FLOWKIT_TEST_JOBS (default
 # the CPU count, at most 4); each runs a balanced group of modules with its own $TMP,
 # and the runner sums their verdicts. FLOWKIT_TEST_JOBS=1 is the old serial run.
+# FLOWKIT_TIMINGS=1 prints each module's time; one over FLOWKIT_SLOW_MODULE seconds
+# always prints "! slow module" with the load average.
 # Output contract (consumed by the Makefile and habit): final line
 # "test-hooks: N passed, M failed", exit 0 = all green, 1 = at least one failure.
 set -uo pipefail
@@ -63,6 +65,11 @@ _mod_weight() { # seconds a module took in a serial run; groups are balanced on 
     90-*) echo 53 ;; 40-*|41-*|70-*) echo 38 ;; 42-*) echo 29 ;; 95-ui-scan.sh) echo 15 ;;
     98-*|50-*|51-*) echo 11 ;; 99-gate.sh) echo 7 ;; 60-*|97-ui-contrast.sh|97-loc-health.sh|91-seo-scan.sh|96-screen-map.sh) echo 5 ;; *) echo 3 ;;
   esac
+}
+
+_load() { # 1-minute load average, Linux or macOS
+  if [[ -r /proc/loadavg ]]; then awk '{print $1}' /proc/loadavg
+  else sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}'; fi
 }
 
 _run_parallel() { # $1 = workers; prints each worker's output in turn, then the summed verdict
@@ -116,7 +123,10 @@ for module in "$TESTS_DIR"/[1-9]*.sh; do
   _t0=$SECONDS
   # shellcheck disable=SC1090  # modules are enumerated at runtime
   source "$module"
-  [[ -z "${FLOWKIT_TIMINGS:-}" ]] || echo "[time] $((SECONDS - _t0))s $(basename "$module")"
+  _dt=$((SECONDS - _t0)); _m="${module##*/}"
+  [[ -z "${FLOWKIT_TIMINGS:-}" ]] || echo "[time] ${_dt}s $_m"
+  # the load names the usual cause: a slow module is CPU contention, not a hang (#264)
+  (( _dt < ${FLOWKIT_SLOW_MODULE:-150} )) || echo "! slow module: ${_dt}s $_m (load $(_load))"
 done
 
 # ── verdict ────────────────────────────────────────────────────────────────

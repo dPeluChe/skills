@@ -59,6 +59,15 @@ Skills chain: `~/.claude/skills/<name> -> ~/.agents/skills/<name> -> <repo>/skil
   then `.git/hooks`), never from a direct scanner call. The user's index is never touched.
 - **Warm-up run.** The first run fetches the remotes cache and can execute just-fetched jobs
   even when the steady-state merge is empty, so one throwaway run comes first.
+- **Shapes run one at a time.** Running them in parallel halved `--verify` (5.3 s to 2.7 s)
+  but is unsafe: a staged canary file is missing from the work tree, and lefthook's pre-commit
+  writes it there while its jobs run and removes it after. Concurrent runs race on that: in 2 of
+  4 measured runs the panel's secret-shaped files were left behind in the work tree (#264).
+- **Cleanup survives a kill.** A verify killed mid-hook can leave the temp index and a canary
+  file in the work tree (the hook dies on its closed output pipe before restoring). The probe has
+  one exit point that sweeps both, an INT/TERM trap (130/143) does the same and then restores the
+  caller's traps, and every run first sweeps what a SIGKILLed run left, skipping the index and
+  lock of a verify still alive and never touching a tracked file.
 
 ## Hook wiring
 
