@@ -19,7 +19,8 @@ _IOS_TESTS='(^|/)[^/]*(Tests?|Specs?|Mocks?|Fixtures?)/|(Tests?|Spec)\.swift$|(^
 # One pass over the app Swift for the rules that need context across lines:
 # IOS-01/02 @unchecked Sendable or nonisolated(unsafe) with no comment naming the guard, IOS-03 sleep inside a loop,
 # IOS-05 a store moved or deleted with no -wal/-shm anywhere in the file, IOS-06 print outside #if DEBUG,
-# IOS-12 costly object built per call inside a View type (body or a helper it calls; a stored or static property is built once).
+# IOS-12 costly object built per call inside a View type (body or a helper it calls; a stored or static property is built once),
+# IOS-14 a Text with a fixed point size on iOS (IOS_IS_IOS=1; AppKit files are macOS).
 # shellcheck disable=SC2016  # perl code, not shell
 _IOS_PL='
   BEGIN { $safe = qr/\b(lock|locked|mutex|queue|serial|thread|main|confined|guarded|immutable|actor|once|isolat|safe|Sendable)/i;
@@ -29,10 +30,12 @@ _IOS_PL='
       "IOS-03", q{sleep inside a loop (polling instead of awaiting the event)},
       "IOS-05", q{store moved or deleted without its -wal/-shm files},
       "IOS-06", q{print in a release build (use Logger with privacy levels)},
-      "IOS-12", q{costly object built per call inside a View (body or a helper it calls runs on every render)}) }
+      "IOS-12", q{costly object built per call inside a View (body or a helper it calls runs on every render)},
+      "IOS-14", q{Text with a fixed point size (ignores Dynamic Type)}) }
   sub out { my ($r, $b, $n, $t) = @_; print "$r\t$ARGV\t", $n // $., "\t$L{$r}\t$b\t", $t // $l, "\n" }
   sub kind { $_[0] =~ /!\s*DEBUG\b/ ? "R" : $_[0] =~ /\bDEBUG\b/ ? "D" : "N" }
-  if ($. == 1) { @if = (); $cmt = ""; $loop = -1; $bd = 0; $view = 0; $depth = 0; $once = -1; $st = 0; $wal = 0; $mv = 0; $mvt = ""; $mvs = 0 }
+  if ($. == 1) { @if = (); $cmt = ""; $loop = -1; $bd = 0; $view = 0; $depth = 0; $once = -1; $st = 0; $wal = 0; $mv = 0; $mvt = ""; $mvs = 0; $prev = ""; $mac = 0 }
+  $mac = 1 if /^\s*import\s+AppKit\b/;
   $l = $_; chomp $l; $c = ($l =~ m{^\s*(//|\*|/\*)});
   ($code, $tail) = $l =~ m{^((?:[^"/]++|"(?:[^"\\]++|\\.)*+"|/(?!/))*+)//(.*)$} ? ($1, $2) : ($l, "");
   $st = 1 if $l =~ /ModelContainer|NSPersistentStore|\.sqlite|\.store"|SQLite/;
@@ -47,6 +50,9 @@ _IOS_PL='
   elsif ($l =~ /^\s*#endif\b/) { pop @if }
   my $dbg = grep { $_ eq "D" } @if;
   if (!$c) {
+    out("IOS-14", "fixed-font") if $ENV{IOS_IS_IOS} && !$mac && !$dbg && $code =~ /\.font\(\.system\(size:\s*\d+(?:\.\d+)?\s*[,)]/
+      && $code !~ /relativeTo/ && ($code =~ /\bText\(/ || $prev =~ /^\s*Text\(/);
+    $prev = $code if $code =~ /\S/;
     out("IOS-06", $1) if !$dbg && $code =~ /(?:^|[^\w.])((?:print|debugPrint|NSLog|dump)\()/;
     my $why = $cmt; $why .= " $tail" if $tail ne "";
     out("IOS-01", "unchecked-sendable") if $code =~ /\@unchecked\s+Sendable/ && $why !~ $safe;
@@ -80,7 +86,57 @@ location	CLLocationManager
 fetch	BGAppRefreshTask|BGTaskScheduler|performFetchWithCompletionHandler
 processing	BGProcessingTask|BGTaskScheduler'
 
-# shellcheck disable=SC2034  # is_ios, xver, xcs, lproj are read by ios-scan-checks.sh
+# IOS-15: animations in an app where nothing reads Reduce Motion
+_IOS_ANIM='withAnimation|\.animation\(|\.transition\(|matchedGeometryEffect|\.symbolEffect\(|phaseAnimator|keyframeAnimator'
+_IOS_REDUCE='accessibilityReduceMotion|isReduceMotionEnabled|reduceMotion'
+
+# rules over Makefiles, scripts and workflows (comment lines skipped):
+# id<TAB>label<TAB>regex<TAB>unless (- none)<TAB>id basis (- the line; a fixed one: once per file)
+_IOS_BUILDS='xcodebuild|swift[[:space:]]+(build|test)|make[[:space:]]+(test|build|ci)|fastlane'
+_IOS_CFG_RULES=""
+IFS= read -r -d '' _IOS_CFG_RULES <<RULES || true
+IOS-10	simulator picked by name or first match (not pinned by UDID and OS)	platform=iOS Simulator,name=|simctl list[^|]*\|[^|]*grep -m ?1	OS=|id=	simulator
+IOS-18	Xcode switch that falls back silently (CI builds with whatever Xcode is there)	xcode-select[[:space:]]+(-s|--switch)[^#]*\|\|[[:space:]]*(true|:)|if[[:space:]]+\[+[^]]*-d[^]]*Xcode[^]]*\]+[^#]*xcode-select	-	-
+IOS-20	build or test failure ignored (the check cannot fail)	($_IOS_BUILDS)[^#]*\|\|[[:space:]]*(true|:)([[:space:]]|;|\$)	simctl	-
+RULES
+
+# IOS-20 continue-on-error: true on a step or job whose block builds or tests (IOS_BUILDS)
+# shellcheck disable=SC2016  # perl code, not shell
+_IOS_COE_PL='
+  for my $f (@ARGV) { open my $h, "<", $f or next; my @l = <$h>; chomp @l;
+    for my $i (0 .. $#l) {
+      next unless $l[$i] =~ /^(\s*)(-\s+)?continue-on-error:\s*true\b/;
+      my ($in, $dash, $s) = (length $1, defined $2, $i);
+      $s-- while !$dash && $s > 0 && !($l[$s] =~ /^(\s*)(-\s|\S)/ && length($1) < $in);
+      my $si = $l[$s] =~ /^(\s*)/ ? length $1 : 0; my $e = $s + 1;
+      $e++ while $e <= $#l && ($l[$e] !~ /\S/ || ($l[$e] =~ /^(\s*)/ && length($1) > $si));
+      print "$f\t", $i + 1, "\t$l[$i]\n" if join("\n", @l[$s .. $e - 1]) =~ /$ENV{IOS_BUILDS}/;
+    }
+  }
+'
+
+# IOS-16 per catalog and language: keys missing or not translated (skipped: shouldTranslate
+# false, stale). Prints LANGS<TAB>file<TAB>langs, then MISS<TAB>file<TAB>lang<TAB>count<TAB>keys.
+# shellcheck disable=SC2016
+_IOS_XCS_PL='
+  use JSON::PP;
+  sub done { my $x = shift; return 1 unless ref $x eq "HASH";
+    return ($x->{stringUnit}{state} // "translated") eq "translated" if $x->{stringUnit};
+    for my $v (values %$x) { return 0 if ref $v eq "HASH" && !done($v) } return 1 }
+  for my $f (@ARGV) {
+    open my $h, "<", $f or next; local $/; my $d = eval { decode_json(<$h>) } or next;
+    my $src = $d->{sourceLanguage} // "en"; my %L; my $s = $d->{strings} // {};
+    for my $e (values %$s) { $L{$_} = 1 for keys %{ $e->{localizations} // {} } }
+    $L{$src} = 1 if %L;
+    print "LANGS\t$f\t", join(" ", sort keys %L), "\n";
+    for my $l (sort grep { $_ ne $src } keys %L) {
+      my @m = sort grep { my $e = $s->{$_}; !((defined $e->{shouldTranslate} && !$e->{shouldTranslate})
+        || ($e->{extractionState} // "") eq "stale") && !(exists $e->{localizations}{$l} && done($e->{localizations}{$l})) } keys %$s;
+      print "MISS\t$f\t$l\t", scalar(@m), "\t", join(", ", map { length > 30 ? substr($_, 0, 30) . "..." : $_ } @m[0 .. ($#m < 2 ? $#m : 2)]), "\n" if @m;
+    }
+  }
+'
+
 run_ios_scan() { # [--since <report.md>] [path]
   local since="" root="" prefix=""
   _scan_args ios-scan "$@" || return 2
@@ -129,9 +185,9 @@ run_ios_scan() { # [--since <report.md>] [path]
       done <<<"$out"
     done <<<"$_IOS_RULES"
 
-    grc=0; out="$(_ui_batch perl -ne "$_IOS_PL" :: "${app[@]}")" || grc=$?
+    grc=0; out="$(_ui_batch env "IOS_IS_IOS=$is_ios" perl -ne "$_IOS_PL" :: "${app[@]}")" || grc=$?
     if (( grc > 0 )); then
-      broke+=" IOS-01 IOS-02 IOS-03 IOS-05 IOS-06 IOS-12"
+      broke+=" IOS-01 IOS-02 IOS-03 IOS-05 IOS-06 IOS-12 IOS-14"
     else
       while IFS=$'\t' read -r rule f ln label basis text; do
         [[ -z "$rule" ]] && continue
@@ -141,20 +197,28 @@ run_ios_scan() { # [--since <report.md>] [path]
   fi
 
   # IOS-07 a required-reason API no PrivacyInfo.xcprivacy declares, IOS-11 a background mode no
-  # code uses: one grep over the app Swift for both tables
+  # code uses, IOS-15 animations with no Reduce Motion read: one grep over the app Swift
   local -a kinds=() kre=() khit=() modes=() mre=() mused=()
-  local kind mode api i all_re="" decl mtext
+  local kind mode api i all_re="|$_IOS_ANIM|$_IOS_REDUCE" decl mtext anim="" reduced=0
   while IFS=$'\t' read -r kind re; do kinds+=("$kind"); kre+=("$re"); khit+=(""); all_re+="|$re"; done <<<"$_IOS_REASONS"
   while IFS=$'\t' read -r mode api; do modes+=("$mode"); mre+=("$api"); mused+=(0); all_re+="|$api"; done <<<"$_IOS_BGMODES"
   if (( is_app && ${#manifests[@]} == 0 && ${#app[@]} > 0 )); then
     _scan_emit IOS-07 "(project)" "" "no PrivacyInfo.xcprivacy" "an app target with no privacy manifest (App Store requires one)" no-manifest
   fi
-  if (( ${#app[@]} > 0 && ${#manifests[@]} + ${#plists[@]} > 0 )); then
+  if (( ${#app[@]} > 0 )); then
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
       for i in "${!kre[@]}"; do [[ -z "${khit[i]}" && "$text" =~ ${kre[i]} ]] && khit[i]="$f:$ln:$text"; done
       for i in "${!mre[@]}"; do [[ "$text" =~ ${mre[i]} ]] && mused[i]=1; done
+      [[ -z "$anim" && "$text" =~ $_IOS_ANIM ]] && anim="$f:$ln:$text"
+      [[ "$text" =~ $_IOS_REDUCE ]] && reduced=1
     done < <(_ui_batch grep -nHE -- "${all_re#|}" :: "${app[@]}" 2>/dev/null || true)
+    if [[ -n "$anim" ]] && (( ! reduced )); then
+      f="${anim%%:*}"; ln="${anim#*:}"; ln="${ln%%:*}"
+      _scan_emit IOS-15 "$f" "$ln" "animations and no Reduce Motion check anywhere in the app" "${anim#*:*:}" reduce-motion
+    fi
+  fi
+  if (( ${#app[@]} > 0 && ${#manifests[@]} + ${#plists[@]} > 0 )); then
     if (( ${#manifests[@]} > 0 )); then
       mtext="$(cat -- "${manifests[@]}")"
       for i in "${!kinds[@]}"; do
@@ -198,18 +262,92 @@ run_ios_scan() { # [--since <report.md>] [path]
     done < <(grep -nHE -- '\.package\([^)]*branch:|^[[:space:]]+branch:[[:space:]]*["'\'']?[A-Za-z]|kind = branch;' "${pkgs[@]}" 2>/dev/null || true)
   fi
 
-  # IOS-10: a simulator chosen by name or by the first match differs per machine and runner
-  local simf=$'\n'
+  # IOS-10, 18, 20 from the cfg table and IOS-19 (CI on another Xcode than the project declares):
+  # one grep over Makefiles, scripts and workflows
+  local declared="" v yre="xcodeVersion:[[:space:]]*[\"']?([0-9][0-9.]*)" xre="(Xcode_|xcode-version:[[:space:]]*[\"']?)([0-9][0-9.]*)"
+  if [[ -n "$xver" ]]; then declared="$(<"$xver")"; declared="${declared//[[:space:]]/}"; fi
+  for f in ${pkgs[@]+"${pkgs[@]}"}; do
+    [[ -z "$declared" && "$f" == *project.yml ]] || continue
+    text="$(<"$f")"; [[ "$text" =~ $yre ]] && declared="${BASH_REMATCH[1]}"
+  done
   if (( ${#cfg[@]} > 0 )); then
+    local -a cid=() clabel=() cre=() cun=() cbase=() wf=()
+    local cre_all='Xcode_[0-9]|xcode-version:' once=$'\n'
+    while IFS=$'\t' read -r id label re unless basis; do
+      [[ -z "$id" ]] && continue
+      cid+=("$id"); clabel+=("$label"); cre+=("$re"); cun+=("$unless"); cbase+=("$basis"); cre_all+="|$re"
+    done <<<"$_IOS_CFG_RULES"
     while IFS=: read -r f ln text; do
-      [[ -z "$f" || "$text" =~ (OS=|id=|^[[:space:]]*#) || "$simf" == *$'\n'"$f"$'\n'* ]] && continue
-      simf+="$f"$'\n'
-      _scan_emit IOS-10 "$f" "$ln" "simulator picked by name or first match (not pinned by UDID and OS)" "$text" simulator
-    done < <(grep -nHE 'platform=iOS Simulator,name=|simctl list[^|]*\|[^|]*grep -m ?1' -- "${cfg[@]}" 2>/dev/null || true)
+      [[ -z "$f" || "$text" =~ ^[[:space:]]*# ]] && continue
+      for i in "${!cid[@]}"; do
+        [[ "$text" =~ ${cre[i]} ]] || continue
+        [[ "${cun[i]}" != - && "$text" =~ ${cun[i]} ]] && continue
+        basis=""
+        if [[ "${cbase[i]}" != - ]]; then
+          [[ "$once" == *$'\n'"${cid[i]}|$f"$'\n'* ]] && continue
+          once+="${cid[i]}|$f"$'\n'; basis="${cbase[i]}"
+        fi
+        _scan_emit "${cid[i]}" "$f" "$ln" "${clabel[i]}" "$text" "$basis"
+      done
+      [[ -n "$declared" && "$text" =~ $xre ]] || continue
+      v="${BASH_REMATCH[2]%.}"
+      [[ "$v" == "$declared" || "$v" == "$declared".* || "$declared" == "$v".* ]] && continue
+      _scan_emit IOS-19 "$f" "$ln" "CI selects Xcode $v; the project declares $declared" "$text" "xcode-$v"
+    done < <(grep -nHE -- "$cre_all" "${cfg[@]}" 2>/dev/null || true)
+    for f in "${cfg[@]}"; do [[ "$f" == .github/workflows/* ]] && wf+=("$f"); done
+    if (( ${#wf[@]} > 0 )); then
+      while IFS=$'\t' read -r f ln text; do
+        _scan_emit IOS-20 "$f" "$ln" "continue-on-error on a build or test step (the check cannot fail)" "$text"
+      done < <(IOS_BUILDS="$_IOS_BUILDS" perl -e "$_IOS_COE_PL" -- "${wf[@]}" 2>/dev/null || true)
+    fi
   fi
 
-  _ios_a11y_l10n
-  _ios_ci_tests
+  # IOS-16 untranslated catalog keys; IOS-17 permission prompts in one language in an app that
+  # ships two or more (no InfoPlist.xcstrings or InfoPlist.strings)
+  local langs=" " lang n ks l has_ip=0
+  local -a la=() up=()
+  if (( ${#xcs[@]} > 0 )); then
+    grc=0; out="$(perl -e "$_IOS_XCS_PL" -- "${xcs[@]}")" || grc=$?
+    if (( grc > 0 )); then broke+=" IOS-16"; else
+      while IFS=$'\t' read -r kind f lang n ks; do
+        case "$kind" in
+          LANGS) for l in $lang; do [[ "$langs" == *" $l "* ]] || langs+="$l "; done ;;
+          MISS) _scan_emit IOS-16 "$f" "" "string catalog: $n key(s) not translated to '$lang'" "$ks" "untranslated-$lang" ;;
+        esac
+      done <<<"$out"
+    fi
+  fi
+  for f in ${xcs[@]+"${xcs[@]}"} ${lproj[@]+"${lproj[@]}"}; do
+    [[ "${f##*/}" == InfoPlist.* ]] && has_ip=1
+    [[ "$f" == *.lproj/* ]] || continue
+    l="${f%/*}"; l="${l##*/}"; l="${l%.lproj}"
+    [[ "$l" == Base || "$langs" == *" $l "* ]] || langs+="$l "
+  done
+  read -ra la <<<"$langs"
+  if (( ${#la[@]} >= 2 && ! has_ip )); then
+    for f in ${plists[@]+"${plists[@]}"} ${pkgs[@]+"${pkgs[@]}"}; do [[ "$f" == *.pbxproj || "$f" == *Info.plist ]] && up+=("$f"); done
+    for f in ${plists[@]+"${plists[@]}"}; do [[ "$f" == *project.yml ]] && up+=("$f"); done
+    text=""
+    if (( ${#up[@]} > 0 )); then
+      IFS= read -r text < <(_ui_batch grep -nHm1 -E 'NS[A-Za-z]+UsageDescription' :: "${up[@]}" 2>/dev/null) || true
+    fi
+    if [[ -n "$text" ]]; then
+      f="${text%%:*}"; text="${text#*:}"; ln="${text%%:*}"
+      _scan_emit IOS-17 "$f" "$ln" "permission prompts in one language (app ships ${la[*]})" "${text#*:}" usage-strings
+    fi
+  fi
+
+  # IOS-21: a local package with code and no test target (a re-export shim has no code)
+  local -a src=()
+  for f in ${pkgs[@]+"${pkgs[@]}"}; do
+    [[ "$f" == *Package.swift ]] || continue
+    grep -qE '\.(target|executableTarget)\(' -- "$f" || continue
+    grep -qE '\.testTarget\(' -- "$f" && continue
+    src=(); for l in ${app[@]+"${app[@]}"}; do [[ "$l" == "${f%Package.swift}Sources/"* ]] && src+=("$l"); done
+    (( ${#src[@]} > 0 )) || continue
+    _ui_batch grep -qE '^[[:space:]]*((public|internal|final)[[:space:]]+)*(func|struct|class|enum|actor|extension|protocol)[[:space:]]' :: "${src[@]}" || continue
+    _scan_emit IOS-21 "$f" "" "local package with code and no test target" "no .testTarget in ${f}" no-tests
+  done
 
   [[ -f docs/CONVENTIONS.md ]] && echo "   conventions: docs/CONVENTIONS.md (the skill checks its rules by hand)"
   echo "   not built: ios-scan reads source only; build, tests and device runs need Xcode on a Mac"

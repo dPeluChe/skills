@@ -69,6 +69,11 @@ jobs:
         run: swiftlint
       - run: swift test || true
       # - run: xcodebuild test || true
+      # sudo xcode-select -s /Applications/Xcode_15.0.app
+      - continue-on-error: true
+        name: Lint again
+        run: swiftlint
+      - run: xcodebuild test -scheme Demo
 YML
 cat > "$IA/Kit/Package.swift" <<'SWIFT'
 // swift-tools-version:6.0
@@ -89,11 +94,11 @@ m="$(missing_lines "$TMP/ia1.log" 'Views.swift:7 ' 'Views.swift:9 ' 'Views.swift
   'project.yml:8 ' 'ci.yml:6 ' 'ci.yml:9 ' 'Xcode 16.4; the project declares 26.3' 'ci.yml:11 ' 'ci.yml:16 ' 'Kit/Package.swift ')"
 bad=""
 for p in 'Views.swift:10 ' 'Views.swift:11 ' 'Views.swift:12 ' 'Views.swift:14 ' 'ci.yml:7 ' 'ci.yml:14 ' 'ci.yml:17 ' \
-  'Shim/Package.swift' 'items' 'Old' 'Xcode 26.3; the project'; do
+  'Shim/Package.swift' 'items' 'Old' 'Xcode 26.3; the project' 'Xcode 15.0' 'ci.yml:19 ' 'ci.yml:18 '; do
   grep -qF -- "$p" "$TMP/ia1.log" && bad="$bad '$p'"
 done
 if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
-  ok "ios-scan: IOS-14..21 found on planted cases; scaled, icon and DEBUG fonts, translated plurals, stale and untranslatable keys, a hard Xcode switch, a lint step and a re-export shim skipped"
+  ok "ios-scan: IOS-14..21 found on planted cases; scaled, icon and DEBUG fonts, translated plurals, stale and untranslatable keys, a hard Xcode switch, commented lines, lint steps (continue-on-error first or not) and a re-export shim skipped"
 else
   nope "ios-scan: wrong a11y/l10n/CI candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/ia1.log)"
 fi
@@ -106,13 +111,14 @@ git_t "$IA" add -A; git_t "$IA" commit -qm fixed
 IM="$TMP/ios-mac"; make_repo "$IM"; mkdir -p "$IM/Sources"
 printf 'name: Mac\ntargets:\n  Mac:\n    platform: macOS\n' > "$IM/project.yml"
 printf 'import SwiftUI\nstruct V: View { var body: some View { Text("x").font(.system(size: 11)) } }\n' > "$IM/Sources/V.swift"
+mkdir -p "$IM/en.lproj" "$IM/es.lproj"; printf '"x" = "x";\n' | tee "$IM/en.lproj/L.strings" > "$IM/es.lproj/L.strings"
 git_t "$IM" add -A; git_t "$IM" commit -qm mac
 "$FLOWKIT" ios-scan "$IM" > "$TMP/ia3.log" 2>&1
 bad=""
 grep -qE 'IOS-1[57]-' "$TMP/ia2.log" && bad="$bad reduce-motion-or-prompts"
 grep -q 'IOS-14-' "$TMP/ia3.log" && bad="$bad macos-font"
-if [[ -z "$bad" ]] && grep -q "^-- ios-scan" "$TMP/ia3.log" && grep -q 'IOS-14-' "$TMP/ia2.log"; then
-  ok "ios-scan: a Reduce Motion read clears IOS-15, InfoPlist.strings clears IOS-17, a macOS-only app skips IOS-14"
+if [[ -z "$bad" ]] && grep -qE "^(x|ok) ios-scan" "$TMP/ia3.log" && grep -q 'IOS-14-' "$TMP/ia2.log"; then
+  ok "ios-scan: a Reduce Motion read clears IOS-15, InfoPlist.strings clears IOS-17, a macOS-only app skips IOS-14; a localized app with no prompts finishes"
 else
   nope "ios-scan: safe twins still flagged ($bad, see $TMP/ia2.log $TMP/ia3.log)"
 fi
