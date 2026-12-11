@@ -12,6 +12,9 @@ Swift, SwiftData and App Review rules move every year.
 - Privacy and logs (IOS-06, 07)
 - Build reproducibility (IOS-08, 09, 10)
 - Platform (IOS-11, 12)
+- Accessibility (IOS-14, 15)
+- Localization (IOS-16, 17)
+- CI and tests (IOS-18 to 21)
 - Not rules on purpose
 
 ## How to read a rule
@@ -59,10 +62,37 @@ reading the code around it.
 | IOS-11 | A `UIBackgroundModes` entry (audio, location, fetch, processing) with no code that uses it | App Review rejects a background mode the app does not use | Remove the mode, or point to the code that needs it | medium |
 | IOS-12 | `DateFormatter()`, `NumberFormatter()`, `JSONDecoder()`, `CIContext(`, `UIImage(data:` and similar built inside a SwiftUI `View` type, in `body` or a helper it calls (stored and `static` properties skipped) | Is the helper called from `body`? Then it runs on every render | A `static let` formatter, `Date.FormatStyle`, or decode once per data change and store the result | low; medium in lists |
 
+## Accessibility (IOS-14, 15)
+
+| Rule | What it flags | Confirm | Fix | Default |
+|---|---|---|---|---|
+| IOS-14 | `Text` with `.font(.system(size: <number>))` on its line or the next, no `relativeTo:` (iOS only; icons, `#if DEBUG` and AppKit files skipped) | Is it user-facing text? A fixed size ignores the user's text size setting; a large display number may be a choice, say so | A text style (`.body`, `.title`), `.system(size:relativeTo:)` or `@ScaledMetric` | low; medium for body text |
+| IOS-15 | Animations (`withAnimation`, `.animation(`, `.transition(`, `matchedGeometryEffect`, symbol and phase effects) and nothing in the app reads Reduce Motion (one finding per app) | Are the animations large (slides, zooms, parallax) or a short fade? A fade alone is fine | Read `accessibilityReduceMotion` and swap movement for a fade or no animation | low; medium for full-screen motion |
+
+## Localization (IOS-16, 17)
+
+| Rule | What it flags | Confirm | Fix | Default |
+|---|---|---|---|---|
+| IOS-16 | A `.xcstrings` key missing, or not in state `translated`, for a language the catalog already ships (one finding per catalog and language; `shouldTranslate: false` and stale keys skipped) | Is the language shipped, or still in progress? `needs_review` text is live in the app | Translate and mark translated; a check in CI keeps it at zero | medium |
+| IOS-17 | `NS…UsageDescription` in `Info.plist`, `project.yml` or the project, an app localized in two or more languages, and no `InfoPlist.xcstrings` or `InfoPlist.strings` | Which language is the prompt written in? Users in the other ones see it untranslated | An `InfoPlist.xcstrings` with every permission string in every shipped language | medium |
+
+## CI and tests (IOS-18 to 21)
+
+| Rule | What it flags | Confirm | Fix | Default |
+|---|---|---|---|---|
+| IOS-18 | `xcode-select -s` that cannot fail (`\|\| true`, or inside `if [ -d …Xcode… ]`) in a workflow, Makefile or script | Does the job then print or check the version? Otherwise a runner without that Xcode builds with another one and stays green | Fail when the Xcode is missing, or `xcodebuild -version` checked against the pinned one | medium |
+| IOS-19 | The Xcode the project declares (`.xcode-version`, `xcodeVersion:` in `project.yml`) differs from the one a workflow selects (`Xcode_X.Y`, `xcode-version:`) | Is one of them a lane that tests the next Xcode on purpose? | One version, read from one place | medium |
+| IOS-20 | `continue-on-error: true` on a step or job that builds or tests, or `xcodebuild`/`swift test`/`make test` followed by `\|\| true` | Is it a temporary lane with an issue that tracks it? | Let it fail; split an experimental lane into its own job that is not required | high when it is the only test job |
+| IOS-21 | A local Swift package with code (a type or a function) and no `.testTarget` (a re-export shim is skipped) | Is its logic tested through the app's test target instead? Say which | A test target with the package's own cases | low; medium when it holds the data layer |
+
 ## Not rules on purpose
 
 - **Unstructured `Task {}`.** Too common to grep with any precision (dozens per app); the
   judgment pass checks cancellation and ownership instead.
 - **`try?` on `removeItem`.** Cleanup that may find nothing to remove is the normal case.
-- **`.font(.system(size:))`, localization, accessibility labels.** Planned for the next phase
-  with their own checks.
+- **`Text(verbatim:)`.** Most uses are numbers, names and debug screens; a user-facing sentence
+  in it is a judgment row (`judgment.md` § Localization).
+- **Missing accessibility labels.** An icon button with no label needs the view tree; judged by
+  hand or with the Accessibility Inspector on the Mac.
+- **`sleep` in tests.** Unit tests wait on async work in many legitimate ways; flaky waits are a
+  judgment row (`judgment.md` § Tests).

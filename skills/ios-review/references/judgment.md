@@ -12,7 +12,10 @@ that names the risk, not the file (`J-stale-save-after-await`), so a rerun can m
 - When a write fails
 - SwiftData and migrations
 - Background and lifecycle
+- Accessibility
+- Localization
 - Tests
+- CI and Makefile
 - Privacy and product
 - Needs a device
 
@@ -62,12 +65,42 @@ failed and offers a retry.
 - A janitor or cleanup job that deletes files: can it delete one still being written or not
   yet imported?
 
+## Accessibility
+
+- Icon-only buttons and images that carry meaning have an `accessibilityLabel`; decorative ones
+  are hidden (`accessibilityHidden(true)` or `Image(decorative:)`).
+- Controls built from `onTapGesture` on a shape instead of a `Button` lose the button trait and
+  VoiceOver activation.
+- Layouts that hold at the largest accessibility text size: fixed `frame(height:)` around text,
+  `lineLimit(1)` on labels that grow. Say "not checked at AX5" unless it was run.
+- State carried by color alone (a red dot for error) has a label or a symbol too.
+
+## Localization
+
+- User-facing sentences in `Text(verbatim:)`, string concatenation or `String(format:)` built
+  in code skip the catalog; a debug screen behind `#if DEBUG` is fine.
+- Plurals use the catalog's plural variations, not `count == 1 ? … : …`.
+- Dates, numbers and units go through `FormatStyle`, not fixed patterns like `"dd/MM"`.
+- Text that the app sends to a model or a server and shows back states which language it is in.
+
 ## Tests
 
 - Each data-loss risk above has a test that fails without its fix: interleaved calls, a corrupt
   file, a failed write, a restart, a migration from the previous schema.
-- Modules with no tests at all are a row (one line, not per file).
-- UI tests that sleep for fixed times instead of waiting for an element are flaky by design.
+- Modules with no tests at all are a row (one line, not per file); IOS-21 finds the packages.
+- Tests that wait with a fixed `sleep` or `Task.sleep` for async work instead of awaiting it, an
+  expectation or a polling helper with a deadline, are flaky by design; UI tests wait for an
+  element (`waitForExistence`).
+- A test that passes when the feature is removed (asserts nothing, or only that no error was
+  thrown) is a row.
+
+## CI and Makefile
+
+- The test job runs the same command the owner runs (`make test`), on a simulator created or
+  pinned by UDID per runner; two jobs on one self-hosted Mac must not share a simulator.
+- Format, lint and string-catalog checks run in CI or a hook, not only on the owner's Mac.
+- A failing job blocks the merge (required check); a lane allowed to fail is named as such.
+- The Xcode version lives in one place that the Makefile, `project.yml` and the workflow read.
 
 ## Privacy and product
 

@@ -80,12 +80,13 @@ location	CLLocationManager
 fetch	BGAppRefreshTask|BGTaskScheduler|performFetchWithCompletionHandler
 processing	BGProcessingTask|BGTaskScheduler'
 
+# shellcheck disable=SC2034  # is_ios, xver, xcs, lproj are read by ios-scan-checks.sh
 run_ios_scan() { # [--since <report.md>] [path]
   local since="" root="" prefix=""
   _scan_args ios-scan "$@" || return 2
   # one listing of the tracked files under [path], sorted into what each rule reads
-  local -a all=() app=() cfg=() manifests=() pkgs=() plists=()
-  local f resolved=$'\n' is_app=0
+  local -a all=() app=() cfg=() manifests=() pkgs=() plists=() xcs=() lproj=()
+  local f resolved=$'\n' is_app=0 is_ios=0 xver=""
   while IFS= read -r f; do
     [[ -f "$f" && ! "$f" =~ $_IOS_SKIP ]] || continue
     case "$f" in
@@ -93,6 +94,9 @@ run_ios_scan() { # [--since <report.md>] [path]
       *.swift) all+=("$f"); [[ "$f" =~ $_IOS_TESTS ]] || app+=("$f") ;;
       Makefile|*/Makefile|*.mk|.github/workflows/*.yml|.github/workflows/*.yaml|scripts/*.sh|ci_scripts/*.sh) cfg+=("$f") ;;
       *PrivacyInfo.xcprivacy) manifests+=("$f") ;;
+      *.xcstrings) [[ "$f" =~ $_IOS_TESTS ]] || xcs+=("$f") ;;
+      *.lproj/*.strings|*.lproj/*.stringsdict) [[ "$f" =~ $_IOS_TESTS ]] || lproj+=("$f") ;;
+      .xcode-version) xver="$f" ;;
       *Package.resolved) resolved+="$f"$'\n' ;;
       *Info.plist) [[ "$f" =~ $_IOS_TESTS ]] || { is_app=1; plists+=("$f"); } ;;
       project.yml|*/project.yml) pkgs+=("$f"); [[ "$f" =~ $_IOS_TESTS ]] || { is_app=1; plists+=("$f"); } ;;
@@ -100,6 +104,9 @@ run_ios_scan() { # [--since <report.md>] [path]
     esac
   done < <(git -c core.quotePath=false ls-files -- ${prefix:+"$prefix"} 2>/dev/null)
   if [[ ${#all[@]} -eq 0 ]]; then echo "-- ios-scan: no Swift sources"; return 2; fi
+  # iOS (not macOS only): Dynamic Type rules apply
+  if grep -qE 'platform:[[:space:]]*iOS|SDKROOT = iphoneos|\.iOS\(|^[[:space:]]+iOS:[[:space:]]*["'\'']?[0-9]|LSRequiresIPhoneOS|UIApplicationSceneManifest|UILaunchScreen' \
+    -- ${pkgs[@]+"${pkgs[@]}"} ${plists[@]+"${plists[@]}"} /dev/null 2>/dev/null; then is_ios=1; fi
   echo "-- ios-scan ($root, ${#app[@]} app Swift files, $(( ${#all[@]} - ${#app[@]} )) test files skipped)"
 
   # shellcheck disable=SC2034  # _scan_emit (ui-scan.sh) reads and updates these
@@ -200,6 +207,9 @@ run_ios_scan() { # [--since <report.md>] [path]
       _scan_emit IOS-10 "$f" "$ln" "simulator picked by name or first match (not pinned by UDID and OS)" "$text" simulator
     done < <(grep -nHE 'platform=iOS Simulator,name=|simctl list[^|]*\|[^|]*grep -m ?1' -- "${cfg[@]}" 2>/dev/null || true)
   fi
+
+  _ios_a11y_l10n
+  _ios_ci_tests
 
   [[ -f docs/CONVENTIONS.md ]] && echo "   conventions: docs/CONVENTIONS.md (the skill checks its rules by hand)"
   echo "   not built: ios-scan reads source only; build, tests and device runs need Xcode on a Mac"

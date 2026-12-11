@@ -117,7 +117,8 @@ Usage: flowkit <subcommand>
              fixed / still open / renamed? / new. Candidates, not verdicts. Exit 0/1/2
   ios-scan [--since <report.md>] [path]  layer 1 of the ios-review skill: reads tracked Swift,
              plists, package manifests, Makefiles and workflows for concurrency, silent write,
-             store, privacy manifest, dependency pinning, simulator and background-mode risks,
+             store, privacy manifest, dependency pinning, simulator, background-mode, Dynamic
+             Type, Reduce Motion, string catalog, Xcode pin, CI and package test risks,
              each with a stable finding id; ids in .ios-review/ignore.md are dropped. Never
              builds: no Xcode, no device. Candidates, not verdicts. Exit 0/1/2
   screen-map [--write] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
