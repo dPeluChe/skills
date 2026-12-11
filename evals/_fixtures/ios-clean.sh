@@ -2,10 +2,9 @@
 # A small SwiftUI app that does the risky parts right: saves surface errors, the store moves
 # with its -wal/-shm, Logger with privacy, a declared UserDefaults reason, a tracked
 # Package.resolved and a pinned simulator. Nothing to report from source, and nothing built.
-set -euo pipefail
-g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
-g init -q -b main .
-mkdir -p App/Sources App/Resources App/Tests Jotter.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+# shellcheck source-path=SCRIPTDIR source=ios-base.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixtures/ios-base.sh"
+mkdir -p App/Tests Jotter.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cat > project.yml <<'YML'
 name: Jotter
 packages:
@@ -29,16 +28,7 @@ UDID ?= $(shell cat .sim-udid)
 test:
 	xcodebuild test -scheme Jotter -destination 'platform=iOS Simulator,id=$(UDID)'
 MK
-cat > App/Resources/PrivacyInfo.xcprivacy <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict>
-	<key>NSPrivacyAccessedAPITypes</key>
-	<array><dict>
-		<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
-		<key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
-	</dict></array>
-</dict></plist>
-PLIST
+ios_privacy UserDefaults CA92.1
 cat > App/Sources/NotesModel.swift <<'SWIFT'
 import Foundation
 import Observation
@@ -152,4 +142,4 @@ import Testing
     #expect(throws: NotesError.self) { try NotesModel(url: url) }
 }
 SWIFT
-g add -A; g commit -qm init
+ios_commit

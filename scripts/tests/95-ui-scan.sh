@@ -115,7 +115,7 @@ fi
 if [[ "$rc" -eq 2 ]]; then ok "ui-scan: not a git repo exits 2"; else nope "ui-scan: non-repo exit $rc, want 2"; fi
 
 lib="$(dirname "$FLOWKIT")/../scripts/lib/ui-scan.sh"; doc="$(dirname "$FLOWKIT")/../skills/ui-review/references/signs.md"
-code_ids="$( { grep -oE '^UI-[0-9]{2}' "$lib"; grep -oE '(_ui_emit |print ")UI-[0-9]{2}' "$lib" | grep -oE 'UI-[0-9]{2}'; } | sort -u)"
+code_ids="$( { grep -oE '^UI-[0-9]{2}' "$lib"; grep -oE '(_scan_emit |print ")UI-[0-9]{2}' "$lib" | grep -oE 'UI-[0-9]{2}'; } | sort -u)"
 doc_ids="$(grep -oE '^\| UI-[0-9]{2}' "$doc" | cut -c3- | sort -u)"
 if [[ -n "$code_ids" && "$code_ids" == "$doc_ids" ]]; then ok "ui-scan: rule ids in the script match the signs.md Auto table"
 else nope "ui-scan: rule ids drift between ui-scan.sh and signs.md: $(diff <(echo "$code_ids") <(echo "$doc_ids") | grep '^[<>]' | tr '\n' ' ')"; fi

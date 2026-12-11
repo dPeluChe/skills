@@ -198,3 +198,33 @@ if grep -q 'no PrivacyInfo.xcprivacy' "$TMP/is6.log"; then
 else
   nope "ios-scan: missing manifest not reported (see $TMP/is6.log)"
 fi
+
+IT="$TMP/ios-targets"; make_repo "$IT"; mkdir -p "$IT/Phone" "$IT/Watch" "$IT/PhoneTests" "$IT/Kit"
+bgplist() { printf '<dict><key>UIBackgroundModes</key><array><string>%s</string></array></dict>\n' "$2" > "$IT/$1/Info.plist"; }
+bgplist Phone location; bgplist Watch audio; bgplist PhoneTests fetch
+cat > "$IT/Phone/Locator.swift" <<'SWIFT'
+import CoreLocation
+let manager = CLLocationManager()
+func poll(_ running: () -> Bool) async {
+    while running() { let u = URL(string: "https://example.com/a") }
+    try? await Task.sleep(for: .seconds(1))
+}
+#if os(macOS)
+func trace() { print("mac") }
+#elseif DEBUG
+func trace() { print("debug only") }
+#endif
+SWIFT
+printf 'func kit() { print("kit") }\n' > "$IT/Kit/Kit.swift"
+git_t "$IT" add -A; git_t "$IT" commit -qm targets
+"$FLOWKIT" ios-scan "$IT" > "$TMP/is7.log" 2>&1
+"$FLOWKIT" ios-scan "$IT/Phone" > "$TMP/is8.log" 2>&1
+m="$(missing_lines "$TMP/is7.log" 'Watch/Info.plist ' "background mode 'audio'" 'Locator.swift:8 ' 'Kit/Kit.swift:1 ')$(missing_lines "$TMP/is8.log" 'Locator.swift:8 ')"
+bad=""
+for p in 'Phone/Info.plist ' "'fetch'" 'Locator.swift:5 ' 'Locator.swift:10 '; do grep -qF -- "$p" "$TMP/is7.log" && bad="$bad '$p'"; done
+for p in 'Kit/Kit.swift' 'Watch/Info.plist'; do grep -qF -- "$p" "$TMP/is8.log" && bad="$bad scoped:'$p'"; done
+if [[ -z "$m" && -z "$bad" ]]; then
+  ok "ios-scan: IOS-11 blames the target that declares the mode, test plists skipped; a URL keeps its brace; #elseif DEBUG is debug; [path] scopes the scan"
+else
+  nope "ios-scan: targets, strings, #elseif or scope wrong (missing:$m, unexpected:$bad, see $TMP/is7.log $TMP/is8.log)"
+fi

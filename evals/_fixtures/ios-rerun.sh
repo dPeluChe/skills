@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 # The app reviewed this morning, with only the token log fixed since. This morning's report uses
 # ids from an older scheme, so the rerun must match by rule, file and text, and save -02.
-set -euo pipefail
-g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
-g init -q -b main .
+# shellcheck source-path=SCRIPTDIR source=ios-base.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixtures/ios-base.sh"
 today="$(date +%y%m%d)"
-mkdir -p App/Sources/Notes App/Sources/Persistence App/Sources/Sync App/Resources .ios-review
-cat > App/Resources/PrivacyInfo.xcprivacy <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict><key>NSPrivacyAccessedAPITypes</key><array/></dict></plist>
-PLIST
+mkdir -p App/Sources/Notes App/Sources/Persistence App/Sources/Sync .ios-review
+ios_privacy none
 cat > App/Sources/Notes/NotesModel.swift <<'SWIFT'
 import Foundation
 import Observation
@@ -98,4 +94,4 @@ Since last run: first run
 <!-- review-run: morning-01 -->
 MD
 ln -s "../.ios-review/${today}-jotter-01.md" .git/today-01.md
-g add -A; g commit -qm init
+ios_commit

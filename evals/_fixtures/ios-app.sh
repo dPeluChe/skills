@@ -3,10 +3,9 @@
 # a stale copy across an await, a silent try? save, a store quarantine that leaves -wal/-shm
 # behind, a token printed in Release, an undeclared UserDefaults reason, unpinned packages and a
 # simulator picked by name. No .xcodeproj (XcodeGen, ignored), so nothing here can be built.
-set -euo pipefail
-g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
-g init -q -b main .
-mkdir -p App/Sources/Notes App/Sources/Persistence App/Sources/Sync App/Resources App/Tests docs
+# shellcheck source-path=SCRIPTDIR source=ios-base.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixtures/ios-base.sh"
+mkdir -p App/Sources/Notes App/Sources/Persistence App/Sources/Sync App/Tests docs
 cat > project.yml <<'YML'
 name: Jotter
 packages:
@@ -36,16 +35,7 @@ cat > docs/CONVENTIONS.md <<'MD'
 - Every save surfaces its error to the caller; no try? on writes.
 - Views never import SwiftData; persistence goes through NotesRepository.
 MD
-cat > App/Resources/PrivacyInfo.xcprivacy <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict>
-	<key>NSPrivacyAccessedAPITypes</key>
-	<array><dict>
-		<key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryDiskSpace</string>
-		<key>NSPrivacyAccessedAPITypeReasons</key><array><string>E174.1</string></array>
-	</dict></array>
-</dict></plist>
-PLIST
+ios_privacy DiskSpace E174.1
 cat > App/Sources/Notes/NotesModel.swift <<'SWIFT'
 import Foundation
 import Observation
@@ -147,4 +137,4 @@ import Testing
     #expect(true)
 }
 SWIFT
-g add -A; g commit -qm init
+ios_commit

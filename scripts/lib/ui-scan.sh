@@ -136,23 +136,52 @@ _ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines, [$3 id pref
     }' "$1"
 }
 
-run_ui_scan() { # [--since <report.md>] [path]
-  local target="." since="" root explicit=0 prefix=""
+# Shared by ui-scan and ios-scan. Both set the caller's locals (bash dynamic scope):
+# _scan_args fills since, root and prefix and cd's to root; _scan_emit reads fmt, ign and since
+# and updates keys, seen, ignored, marks, hits and cats.
+_scan_args() { # $1 tool, then its args: [--since <report.md>] [path]
+  local tool="$1" target="." explicit=0; shift
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --since) _need_val ui-scan "$@" || return 2; since="$2"; shift 2 ;;
-      -?*) echo "x ui-scan: unknown flag: $1 (usage: flowkit ui-scan [--since <report.md>] [path])" >&2; return 2 ;;
+      --since) _need_val "$tool" "$@" || return 2; since="$2"; shift 2 ;;
+      -?*) echo "x $tool: unknown flag: $1 (usage: flowkit $tool [--since <report.md>] [path])" >&2; return 2 ;;
       *) target="$1"; explicit=1; shift ;;
     esac
   done
   if [[ -n "$since" ]]; then
     [[ "$since" == /* ]] || since="$PWD/$since"
-    [[ -f "$since" ]] || { echo "x ui-scan: --since report not found: $since" >&2; return 2; }
+    [[ -f "$since" ]] || { echo "x $tool: --since report not found: $since" >&2; return 2; }
   fi
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
-    || { echo "x ui-scan: not a git repo: $target" >&2; return 2; }
+    || { echo "x $tool: not a git repo: $target" >&2; return 2; }
   (( explicit )) && prefix="$(git -C "$target" rev-parse --show-prefix 2>/dev/null)"
   cd "$root" || return 2
+}
+
+# The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
+# a repeat of the same match in the same file gets its ordinal.
+_scan_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
+  local basis="${6:-$5}" k=1 fid key
+  basis="${basis//[[:space:]]/}"; key="$1|$2|$basis"
+  while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
+  keys+="$key#$k"$'\n'
+  if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
+  [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return 0; seen+="$fid"$'\n'
+  if [[ -n "$ign" && "$ign" == *"$fid"* ]]; then
+    ignored=$((ignored + 1))
+    if [[ -n "$since" ]]; then marks+="$fid"$'\t'"$2"$'\tignored\n'; fi
+    return 0
+  fi
+  if [[ -n "$since" ]]; then marks+="$fid"$'\t'"$2"$'\topen\n'; fi
+  local t="${5#"${5%%[![:space:]]*}"}"
+  # shellcheck disable=SC2059  # fmt is the caller's fixed column layout
+  printf "$fmt" "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
+  hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
+}
+
+run_ui_scan() { # [--since <report.md>] [path]
+  local since="" root="" prefix=""
+  _scan_args ui-scan "$@" || return 2
   local -a files=() pre=()
   local f
   [[ -n "$prefix" ]] && pre=("$prefix") # a subfolder, not the root: the root stays tracked-only
@@ -161,27 +190,8 @@ run_ui_scan() { # [--since <report.md>] [path]
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
   local ignore=".ui-review/ignore.md" ign="" ignored=0 hits=0 cats=" " seen=$'\n' keys=$'\n'
-  local marks="" # fid<TAB>file<TAB>open|ignored, kept only for --since
+  local marks="" fmt='  %-14s %-40s %s | %s\n' # marks: fid<TAB>file<TAB>open|ignored, kept only for --since
   [[ -f "$ignore" ]] && ign="$(cat "$ignore")"
-  # The id hashes what matched, not the whole line, so editing the rest of the line keeps it;
-  # a repeat of the same match in the same file gets its ordinal.
-  _ui_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis (default $5)
-    local basis="${6:-$5}" k=1 fid key
-    basis="${basis//[[:space:]]/}"; key="$1|$2|$basis"
-    while [[ "$keys" == *$'\n'"$key#$k"$'\n'* ]]; do k=$((k + 1)); done
-    keys+="$key#$k"$'\n'
-    if (( k == 1 )); then fid="$1-$(_ui_hash "$2|$basis")"; else fid="$1-$(_ui_hash "$2|$basis|$k")"; fi
-    [[ "$seen" == *$'\n'"$fid"$'\n'* ]] && return; seen+="$fid"$'\n'
-    if [[ -n "$ign" && "$ign" == *"$fid"* ]]; then
-      ignored=$((ignored + 1))
-      if [[ -n "$since" ]]; then marks+="$fid"$'\t'"$2"$'\tignored\n'; fi
-      return 0
-    fi
-    if [[ -n "$since" ]]; then marks+="$fid"$'\t'"$2"$'\topen\n'; fi
-    local t="${5#"${5%%[![:space:]]*}"}"
-    printf '  %-14s %-40s %s | %s\n' "$fid" "$2${3:+:$3}" "$4" "${t:0:90}"
-    hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
-  }
   local id label re unless ln text out grc broke="" bans=""
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
   # UI-32: a face DESIGN.md declares is the project's choice, not a default
@@ -202,12 +212,12 @@ run_ui_scan() { # [--since <report.md>] [path]
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
       if [[ "$id" == UI-25 && ! "$text" =~ $sized ]]; then
-        _ui_emit UI-25 "$f" "$ln" "image without reserved space (layout shift)" "$text" \
+        _scan_emit UI-25 "$f" "$ln" "image without reserved space (layout shift)" "$text" \
           "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
-      _ui_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
+      _scan_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$rules"$'\n'"$bans"
 
@@ -221,7 +231,7 @@ run_ui_scan() { # [--since <report.md>] [path]
   if (( ${#mfiles[@]} > 0 )); then
     while IFS=: read -r f ln text; do
       [[ -z "$f" || "$text" =~ $proof || "$text" =~ $tmpl ]] && continue
-      _ui_emit UI-15 "$f" "$ln" "unverified social proof" "$text" "$(grep -oEi -m1 -- "$rating" <<<"$text" | head -1)"
+      _scan_emit UI-15 "$f" "$ln" "unverified social proof" "$text" "$(grep -oEi -m1 -- "$rating" <<<"$text" | head -1)"
     done < <(_ui_batch grep -nEiH -- "$rating" :: "${mfiles[@]}" 2>/dev/null || true)
   fi
   shopt -u nocasematch
@@ -251,20 +261,20 @@ run_ui_scan() { # [--since <report.md>] [path]
   if (( ${#rfiles[@]} > 0 )); then
     while IFS=$'\t' read -r f ln basis text; do
       [[ -z "$f" ]] && continue
-      _ui_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
+      _scan_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
     done < <(_ui_batch perl -ne "$pad_pl" :: "${rfiles[@]}" 2>/dev/null || true)
   fi
 
   local radii
   radii="$( { _ui_batch grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' :: "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
-  (( radii > 4 )) && _ui_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (one to three radii read as a system)" radii
+  (( radii > 4 )) && _scan_emit UI-19 "(project)" "" "more than 4 radii" "$radii distinct rounded-* values (a system holds at most 4, one per role)" radii
   if grep -qE '"(framer-motion|motion)"[[:space:]]*:' package.json 2>/dev/null \
      && [[ -z "$(_ui_batch grep -lE 'reducedMotion=|useReducedMotion' :: "${files[@]}" 2>/dev/null)" ]]; then
-    _ui_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
+    _scan_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
     local anim
     anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
-    [[ -n "$anim" ]] && _ui_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
+    [[ -n "$anim" ]] && _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
   fi
 
   local -a zeb=() emp=() cand=()
@@ -288,7 +298,7 @@ run_ui_scan() { # [--since <report.md>] [path]
     done
   fi
   if (( ${#zeb[@]} > 0 )); then
-    while IFS= read -r f; do _ui_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
+    while IFS= read -r f; do _scan_emit UI-23 "$f" "" "table without zebra rows" "rows share one background; alternate them (even:bg-*)"
     done < <(_ui_batch grep -LiE 'even:|odd:|nth-child\((even|odd)|striped|zebra' :: "${zeb[@]}" 2>/dev/null || true)
   fi
   if (( ${#emp[@]} > 0 )); then
@@ -304,7 +314,7 @@ run_ui_scan() { # [--since <report.md>] [path]
       (( ${#with_empty[@]} > 0 )) && users="$( { _ui_batch grep -lE "from[[:space:]]*['\"][^'\"]*/$stem(/index)?(\.[jt]sx?)?['\"]" \
         :: "${with_empty[@]}" 2>/dev/null || true; } | grep -vxF "$f" || true)"
       [[ -n "$users" ]] && continue
-      _ui_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results, here or in the parent that renders it"
+      _scan_emit UI-24 "$f" "" "table without an empty state" "no branch for zero rows or zero results, here or in the parent that renders it"
     done < <(_ui_batch grep -LiE "$empty_re" :: "${emp[@]}" 2>/dev/null || true)
   fi
 
@@ -318,7 +328,7 @@ run_ui_scan() { # [--since <report.md>] [path]
     local ip='\$\{[^}]*\}'
     local tile="($r$n$bg|$bg$n$r)" dyn="($r$n$ip|$ip$n$r)"
     while IFS= read -r f; do
-      _ui_emit UI-28 "$f" "" "icon tile card grid" "tinted icon tile + title + description repeated in a grid; see the Cards note in signs.md"
+      _scan_emit UI-28 "$f" "" "icon tile card grid" "tinted icon tile + title + description repeated in a grid; see the Cards note in signs.md"
     done < <({ _ui_batch grep -lE "$tile$n$sz|$sz$n$tile" :: "${grids[@]}"
                _ui_batch grep -lE "$dyn$n$sz|$sz$n$dyn" :: "${grids[@]}" | while IFS= read -r g; do grep -lE "$bg" "$g"; done
              } 2>/dev/null | sort -u || true)
@@ -328,7 +338,7 @@ run_ui_scan() { # [--since <report.md>] [path]
   while IFS= read -r f; do
     [[ -f "$f" ]] || continue
     big="$(wc -c < "$f" | tr -d ' ')"
-    (( big > 512000 )) && _ui_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
+    (( big > 512000 )) && _scan_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
   done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
 
   if [[ -f DESIGN.md ]]; then
