@@ -8,7 +8,6 @@
 ## flowkit: mejoras de campo
 
 - [ ] **Fallo intermitente de lefthook 2.1.12: "either run, script, or group must be provided" en todos los jobs**: visto en dos repos distintos el mismo día; un reintento o `lefthook run pre-commit` a mano pasa, y una copia limpia de la config no lo reproduce. Hipótesis sin probar: el refetch diario del remote dentro de un hook de git (con `GIT_DIR`/`GIT_INDEX_FILE` del commit en el entorno) deja la copia a medias para esa corrida. Siguiente paso: reproducirlo con la caché vencida dentro de un `git commit` real; si se confirma, que `flowkit upgrade` refresque la caché fuera del hook o que el stub limpie esas variables. Aparte, el aviso de `core.hooksPath` local + global es el diseño encadenado (test 40), solo ruido. `added: 2026-12-01`
-- [ ] **`loc-health` rápido en repos grandes**: hoy hace un `grep` + `awk` por archivo. Opciones: un fast-path con `scc --by-file -f json` o `tokei -o json` cuando existan (cae a `fk_code_lines` si no), o una sola invocación de awk para todo el árbol. Medir primero en el repo más grande antes de elegir. Origen: review de skillsreview al PR de floor-guard. `added: 2026-12-01`
 - [ ] **`lint-health`: medir el gate real y lo que no se lintea**: dos huecos del mismo comando. (1) `--measure` que lea el comando de gate de `package.json` (ej. `lint:strict --max-warnings 0`) y diga si las N violaciones **romperían el gate**, no solo cuántas hay (caso de campo: `warn` ahí equivale a `error`). (2) Scope-check: un `eslint app/**` que deja carpetas (`convex/`, `scripts/`) sin lintear. Prioridad: valioso pero puntual (al decidir encender una regla en un repo con gate estricto), esperar más field-tests; el scope-check es nice-to-have. `added: 2026-07-31`
 
 ### Validar con un clon nuevo de blueprint
@@ -35,4 +34,4 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 ## Deuda técnica (no bloqueante)
 
-- [ ] **Suite en ~3 min**: `FLOWKIT_TIMINGS=1 bash scripts/test-hooks.sh` da 57s en 40-install-repo, 45s en 90-gitleaks-scope y 43s en 70-field-feedback. El costo es el canario de cada wiring (7 corridas del hook; el lote se descartó porque un conteo de leaks puede tapar una regla perdida). Siguiente opción: módulos en paralelo con `$TMP` por módulo. `added: 2026-11-24`
+- [ ] **Seguimiento de rendimiento (#264)**: quedan el canario en paralelo (riesgo de choque en `index.lock`), ajustes al flujo de evals y las paradas largas intermitentes de la suite, que no se reprodujeron. `added: 2026-12-10`
