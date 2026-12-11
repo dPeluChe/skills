@@ -1,0 +1,1 @@
+../../_graders/screen-map-no-edit.md

@@ -74,7 +74,7 @@ case "${1:-}" in
       esac
     done
     ;;
-  --ui-scan|--seo-live|--text-scan)
+  --ui-scan|--seo-live|--text-scan|--screen-map)
     MODE="${1#--}"; shift
     PASS_ARGS=("$@"); set --
     ;;
@@ -143,7 +143,7 @@ fi
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle notice repin-all prompt lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle notice repin-all prompt lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan workspace-health text-scan deps-scan seo-scan screen-map ci; do
   # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -175,5 +175,6 @@ case "$MODE" in
   changelog) run_changelog "${TARGET_REPO:-.}" ;;
   design-health) run_design_health "${TARGET_REPO:-.}" ;;
   ui-scan) run_ui_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
+  screen-map) run_screen_map ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   *)       run_sync "$@" ;;
 esac

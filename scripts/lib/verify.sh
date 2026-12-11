@@ -97,8 +97,15 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
   fi
   ( cd "$target" && GIT_INDEX_FILE="$tmpidx" "$hookfile" ) >/dev/null 2>&1 || true
 
+  # head -n N closes the pipe and the next printf in canary_panel dies with
+  # SIGPIPE, which the wiring stderr check treats as a shell error.
+  # FLOWKIT_CANARY_SHAPES lets the suite probe one shape, not the whole panel.
+  local panel n=0
+  panel="$(canary_panel)"
   while IFS=$'\t' read -r label content; do
     [[ -n "$label" ]] || continue
+    n=$((n + 1))
+    [[ "$n" -gt "${FLOWKIT_CANARY_SHAPES:-99}" ]] && break
     if ! stage_one "flowkit-canary-$label.txt" "$content"; then
       rm -f "$tmpidx"; return 2
     fi
@@ -113,8 +120,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
       CANARY_REPORT+="  - $label: UNSEEN (hook failed without a leak verdict)"$'\n'
       unseen+=("$label")
     fi
-  # FLOWKIT_CANARY_SHAPES: test suites that do not test the canary probe fewer shapes (99: the whole panel)
-  done < <(canary_panel | head -n "${FLOWKIT_CANARY_SHAPES:-99}")
+  done <<< "$panel"
   rm -f "$tmpidx"
 
   # ${arr[*]:-} not ${arr[*]}: an EMPTY array (all shapes caught -> success) under

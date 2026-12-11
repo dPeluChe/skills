@@ -1,0 +1,238 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # TMP/FLOWKIT/REPO_DIR come from 00-helpers.sh via the runner
+# ── flowkit screen-map: routes and edges, graph findings, honesty when nothing was visited ──
+
+SM="$TMP/screen-map"
+mkdir -p "$SM"
+( cd "$SM" && bash "$REPO_DIR/evals/_fixtures/screen-map-app.sh" ) > /dev/null
+"$FLOWKIT" screen-map "$SM" > "$TMP/sm1.log" 2>&1; rc=$?
+m="$(missing_lines "$TMP/sm1.log" '-- screen-map: next-app' 'observation: not run' 'verdict: incomplete' \
+  'SM-ORPHAN-' '/archive no incoming link' 'SM-DEADEND-' '/thanks no outgoing link' \
+  'SM-CYCLE-' '/trap/a, /trap/b' 'SM-BROKEN-' '/missing' 'SM-DUP-' 'Open' \
+  'SM-DESTRUCTIVE-' 'Delete' 'dynamic edge(s) left unresolved' 'hash-only href')"
+if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep 'SM-BROKEN-' "$TMP/sm1.log" | grep -q '/logo.svg\|/invoices/42\|/orders/' \
+   && ! grep 'SM-ORPHAN-' "$TMP/sm1.log" | grep -q 'friction /admin \|friction /thanks \|friction /invoices '; then
+  ok "screen-map: orphan, dead end, closed cycle, broken target and duplicate label; assets, param urls and dynamic hrefs are not guessed"
+else
+  nope "screen-map: fixture (rc=$rc, missing:$m, see $TMP/sm1.log)"
+fi
+
+"$FLOWKIT" screen-map "$SM" > "$TMP/sm1b.log" 2>&1
+if diff -q <(grep '^x ' "$TMP/sm1.log") <(grep '^x ' "$TMP/sm1b.log") >/dev/null; then
+  ok "screen-map: finding ids are stable across runs"
+else
+  nope "screen-map: ids moved (see $TMP/sm1.log $TMP/sm1b.log)"
+fi
+
+"$FLOWKIT" screen-map --write "$SM" > "$TMP/smw.log" 2>&1
+if [[ -f "$SM/docs/ux/screen-map/screens.json" && -f "$SM/docs/ux/screen-map/edges.json" \
+   && -f "$SM/docs/ux/screen-map/map.md" && -f "$SM/docs/ux/screen-map/baseline.json" ]] \
+   && grep -q 'flowchart TD' "$SM/docs/ux/screen-map/map.md" \
+   && grep -q '"target": "dynamic"' "$SM/docs/ux/screen-map/edges.json" \
+   && grep -q 'order.href' "$SM/docs/ux/screen-map/edges.json" \
+   && grep -q '"condition": "isAdmin"' "$SM/docs/ux/screen-map/edges.json" \
+   && grep -q '"/legacy"' "$SM/docs/ux/screen-map/edges.json" \
+   && grep -q 'since: first run' "$TMP/smw.log"; then
+  ok "screen-map --write: json, mermaid and baseline; dynamic stays dynamic; redirect and condition kept"
+else
+  nope "screen-map --write (see $TMP/smw.log)"
+fi
+
+id="$(grep 'SM-ORPHAN-' "$TMP/sm1.log" | awk '{print $2}' | head -1)"
+printf -- '- %s reached from a weekly email\n' "$id" > "$SM/docs/ux/screen-map/ignore.md"
+"$FLOWKIT" screen-map "$SM" > "$TMP/smig.log" 2>&1
+if ! grep -q "$id" "$TMP/smig.log" && grep -q 'ignored: 1 finding' "$TMP/smig.log"; then
+  ok "screen-map: an id in docs/ux/screen-map/ignore.md is dropped and counted"
+else
+  nope "screen-map: ignore (see $TMP/smig.log)"
+fi
+
+ed="$(cat "$SM/src/app/page.tsx")"
+printf '%s\n' 'import Link from "next/link";' 'export default function Home() {' \
+  '  return <div><Link href="/invoices">Invoices</Link><Link href="/archive">Archive</Link></div>;' '}' \
+  > "$SM/src/app/page.tsx"
+"$FLOWKIT" screen-map --since "$SM/docs/ux/screen-map/baseline.json" "$SM" > "$TMP/smd.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'since: added 1, removed 0' "$TMP/smd.log" \
+   && grep -q '+ / -> /archive "Archive"' "$TMP/smd.log"; then
+  ok "screen-map --since: a new edge is added, a removed one would be listed"
+else
+  nope "screen-map --since (rc=$rc, see $TMP/smd.log)"
+fi
+printf '%s\n' "$ed" > "$SM/src/app/page.tsx"
+
+mkdir -p "$SM/docs/ux/screen-map/flows"
+cat > "$SM/docs/ux/screen-map/flows/pay.yaml" <<'YML'
+name: pay
+steps:
+  - at: /invoices
+    label: Pay
+    to: /no-such
+YML
+"$FLOWKIT" screen-map "$SM" > "$TMP/smf.log" 2>&1
+if grep -q 'SM-FLOW-' "$TMP/smf.log" && grep -q '/no-such has no route' "$TMP/smf.log"; then
+  ok "screen-map: a declared flow step to an unknown route is a finding"
+else
+  nope "screen-map: flow (see $TMP/smf.log)"
+fi
+
+cat > "$TMP/sm-obs.json" <<'JSON'
+{"ran": true, "routes": [
+  {"path": "/thanks", "status": 404, "h1": "Thanks", "links": [], "buttons": [], "forms": []},
+  {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/invoices", "label": "Invoices"}], "buttons": [{"label": "Open", "type": "button"}], "forms": []}
+]}
+JSON
+"$FLOWKIT" screen-map --observed "$TMP/sm-obs.json" --write "$SM" > "$TMP/smo.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'observation: ran' "$TMP/smo.log" && grep -q 'SM-404-' "$TMP/smo.log" \
+   && grep -q 'verdict: findings' "$TMP/smo.log" && grep -q '"provenance": "both"' "$SM/docs/ux/screen-map/edges.json"; then
+  ok "screen-map --observed: a 404 is a finding, a link seen in both layers is both, verdict is not incomplete"
+else
+  nope "screen-map --observed (rc=$rc, see $TMP/smo.log)"
+fi
+
+"$FLOWKIT" screen-map --observe http://127.0.0.1:9 "$SM" > "$TMP/smp.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'observation: not run: playwright is not installed' "$TMP/smp.log" \
+   && grep -q 'verdict: incomplete' "$TMP/smp.log" && grep -q 'SM-BROKEN-' "$TMP/smp.log"; then
+  ok "screen-map --observe: missing Playwright is not run, and the code findings still print"
+else
+  nope "screen-map --observe (rc=$rc, see $TMP/smp.log)"
+fi
+
+"$FLOWKIT" screen-map --bogus "$SM" > "$TMP/smb.log" 2>&1; rc1=$?
+"$FLOWKIT" screen-map --since > "$TMP/sms.log" 2>&1; rc2=$?
+mkdir -p "$TMP/not-a-router-dir"
+"$FLOWKIT" screen-map "$TMP/not-a-router-dir" > "$TMP/smn.log" 2>&1; rc3=$?
+if [[ "$rc1" -eq 2 && "$rc2" -eq 2 && "$rc3" -eq 2 ]] \
+   && grep -q 'unknown flag: --bogus' "$TMP/smb.log" && grep -q -- '--since needs a value' "$TMP/sms.log" \
+   && grep -q 'no supported router' "$TMP/smn.log"; then
+  ok "screen-map: unknown flag, --since without a file, and no router all exit 2"
+else
+  nope "screen-map: bad flags (rc $rc1/$rc2/$rc3)"
+fi
+
+ASTRO="$TMP/screen-astro"
+mkdir -p "$ASTRO/src/pages"
+printf '%s\n' '{ "dependencies": { "astro": "5.0.0" } }' > "$ASTRO/package.json"
+printf '<a href="/about">About</a>\n' > "$ASTRO/src/pages/index.astro"
+printf '<h1>About</h1>\n' > "$ASTRO/src/pages/about.astro"
+printf '<h1>Lost</h1>\n' > "$ASTRO/src/pages/lost.astro"
+"$FLOWKIT" screen-map "$ASTRO" > "$TMP/sma.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'screen-map: astro' "$TMP/sma.log" \
+   && grep -q '/lost no incoming link' "$TMP/sma.log" && grep -q '/about no outgoing link' "$TMP/sma.log"; then
+  ok "screen-map: Astro pages, an orphan and a dead end"
+else
+  nope "screen-map: astro (rc=$rc, see $TMP/sma.log)"
+fi
+
+SV="$TMP/screen-svelte"
+mkdir -p "$SV/src/routes/hi" "$SV/src/routes/data"
+printf '%s\n' '{ "dependencies": { "@sveltejs/kit": "2.0.0" } }' > "$SV/package.json"
+printf '<a href="/hi">Hi</a>\n<a href="/data">Export</a>\n' > "$SV/src/routes/+page.svelte"
+printf '<a href="/">Home</a>\n' > "$SV/src/routes/hi/+page.svelte"
+printf 'export function GET() { return new Response("ok"); }\n' > "$SV/src/routes/data/+server.ts"
+"$FLOWKIT" screen-map "$SV" > "$TMP/smsv.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && ! grep -q '^x ' "$TMP/smsv.log" && grep -q 'verdict: incomplete' "$TMP/smsv.log"; then
+  ok "screen-map: SvelteKit handler is a route, and a two-screen loop of the whole app is not a trap"
+else
+  nope "screen-map: sveltekit (rc=$rc, see $TMP/smsv.log)"
+fi
+
+RX="$TMP/screen-remix"
+mkdir -p "$RX/app/routes"
+printf '%s\n' '{ "dependencies": { "@remix-run/react": "2.0.0" } }' > "$RX/package.json"
+printf 'export default function I(){return <a href="/invoices/1">Open</a>}\n' > "$RX/app/routes/_index.tsx"
+printf 'export default function D(){return <h1>One</h1>}\n' > "$RX/app/routes/invoices.\$id.tsx"
+"$FLOWKIT" screen-map --write "$RX" > "$TMP/smr.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q '/invoices/\[id\]' "$RX/docs/ux/screen-map/screens.json" \
+   && ! grep -q 'SM-BROKEN-' "$TMP/smr.log"; then
+  ok "screen-map: Remix flat routes, a param url matches [id] and is not broken"
+else
+  nope "screen-map: remix (rc=$rc, see $TMP/smr.log)"
+fi
+
+RR="$TMP/screen-rr"
+mkdir -p "$RR/src"
+printf '%s\n' '{ "dependencies": { "react-router-dom": "6.0.0" } }' > "$RR/package.json"
+cat > "$RR/src/App.tsx" <<'TSX'
+import { Route, Link } from "react-router-dom";
+export function App() {
+  return (
+    <div>
+      <Route path="/app" />
+      <Route path="/app/settings" />
+      <Route path="settings" />
+      <Link to="/app/missing">Missing</Link>
+    </div>
+  );
+}
+TSX
+"$FLOWKIT" screen-map "$RR" > "$TMP/smrr.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q '/app/missing' "$TMP/smrr.log" && grep -q 'relative Route path' "$TMP/smrr.log"; then
+  ok "screen-map: React Router absolute paths; a relative path is counted, not joined"
+else
+  nope "screen-map: react-router (rc=$rc, see $TMP/smrr.log)"
+fi
+
+COL="$TMP/screen-col"
+mkdir -p "$COL/app/about" "$COL/pages"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$COL/package.json"
+printf 'export default function A(){return null}\n' > "$COL/app/about/page.tsx"
+printf 'export default function A(){return null}\n' > "$COL/pages/about.tsx"
+"$FLOWKIT" screen-map "$COL" > "$TMP/smc.log" 2>&1
+if [[ "$(grep -c 'SM-COLLISION-' "$TMP/smc.log")" -eq 1 && "$(grep -c 'SM-DEADEND-' "$TMP/smc.log")" -eq 1 ]]; then
+  ok "screen-map: app and pages owning /about is one collision, not two dead ends"
+else
+  nope "screen-map: collision (see $TMP/smc.log)"
+fi
+
+CL="$TMP/screen-clean"
+mkdir -p "$CL/app/ok"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$CL/package.json"
+printf 'import Link from "next/link";\nexport default function H(){return <Link href="/ok">Ok</Link>}\n' > "$CL/app/page.tsx"
+printf 'import Link from "next/link";\nexport default function O(){return <Link href="/">Home</Link>}\n' > "$CL/app/ok/page.tsx"
+printf 'export default function NF(){return <h1>Not found</h1>}\n' > "$CL/app/not-found.tsx"
+cat > "$TMP/sm-clean.json" <<'JSON'
+{"ran": true, "routes": [
+  {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/ok", "label": "Ok"}], "buttons": [], "forms": []},
+  {"path": "/ok", "status": 200, "h1": "Ok", "links": [{"href": "/", "label": "Home"}], "buttons": [], "forms": []}
+]}
+JSON
+"$FLOWKIT" screen-map --observed "$TMP/sm-clean.json" "$CL" > "$TMP/smcl.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: clean' "$TMP/smcl.log" && ! grep -q '^x ' "$TMP/smcl.log"; then
+  ok "screen-map: verdict clean only when the browser pass ran and the graph has no findings"
+else
+  nope "screen-map: clean (rc=$rc, see $TMP/smcl.log)"
+fi
+
+cat > "$TMP/sm-part.json" <<'JSON'
+{"ran": true, "routes": [
+  {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/ok", "label": "Ok"}], "buttons": [], "forms": []}
+]}
+JSON
+"$FLOWKIT" screen-map --observed "$TMP/sm-part.json" "$CL" > "$TMP/smpt.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: incomplete' "$TMP/smpt.log" && grep -q 'note: 1 screen(s) not visited: /ok' "$TMP/smpt.log"; then
+  ok "screen-map: a screen the browser pass never visited keeps the verdict incomplete"
+else
+  nope "screen-map: unvisited (rc=$rc, see $TMP/smpt.log)"
+fi
+
+mkdir -p "$CL/app/item/[id]"
+printf 'import Link from "next/link";\nexport default function I(){return <Link href="/">Home</Link>}\n' > "$CL/app/item/[id]/page.tsx"
+printf 'import Link from "next/link";\nexport default function O(){return <><Link href="/">Home</Link><Link href="/item/1">Item</Link></>}\n' > "$CL/app/ok/page.tsx"
+"$FLOWKIT" screen-map --observed "$TMP/sm-clean.json" "$CL" > "$TMP/smdy.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: clean' "$TMP/smdy.log" && grep -q 'note: 1 dynamic route(s) not visited' "$TMP/smdy.log"; then
+  ok "screen-map: a clean verdict still says which dynamic routes the browser pass skipped"
+else
+  nope "screen-map: dynamic skipped (rc=$rc, see $TMP/smdy.log)"
+fi
+
+DX="$TMP/screen-destr"
+mkdir -p "$DX/app/ok"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$DX/package.json"
+printf 'import Link from "next/link";\nexport default function H(){return <><Link href="/ok">Ok</Link><button onClick={del}>Delete</button><button onClick={onClose}>Cancel</button></>}\n' > "$DX/app/page.tsx"
+printf 'import Link from "next/link";\nexport default function O(){return <Link href="/">Try again</Link>}\n' > "$DX/app/ok/page.tsx"
+"$FLOWKIT" screen-map --write "$DX" > "$TMP/smdx.log" 2>&1
+if ! grep -q 'SM-DESTRUCTIVE-' "$TMP/smdx.log" && grep -q '"retry"' "$DX/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: a plain Cancel button counts as the way out of a Delete; a Try again link is a retry"
+else
+  nope "screen-map: cancel/retry buttons (see $TMP/smdx.log)"
+fi

@@ -9,6 +9,6 @@
 - This repo's lint/typecheck/build/test commands live in the `## preship config` block of CLAUDE.md.
 - Code: English, WHY-only comments (max ~3 lines), files within `loc_limit`, reuse before
   writing, never lower the bar to get green. Catalog: `/coding-standards`.
-- UI: build to the `/ui-review` catalog (signs.md, surfaces.md); landings also get `/seo-review`.
+- UI: build to the `/ui-review` catalog (signs.md, surfaces.md); landings also get `/seo-review`; how screens link (orphans, dead ends, 404s) is `/screen-map`.
 - Ports, compose and processes: no tool default ports, compose sets `name:`, stop by recorded
   PID (`/coding-standards`).

@@ -1,0 +1,322 @@
+"""Controls that leave a screen: links, buttons, forms, redirects.
+
+A value that is not a literal string stays dynamic, expression and all. Filling
+in an id to make it match a route would be a guess, and a guess reads as a fact.
+"""
+import os
+import re
+
+from fsutil import read, walk
+from screen_common import DESTR, NAV, rel as _rel, skip_dir as _skip
+
+SRC = (".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".astro", ".svelte", ".vue", ".mdx")
+SKIP_PARTS = {"__tests__", "e2e", "cypress", "__mocks__"}
+BACK = {"back", "atras", "atrás", "volver", "regresar"}
+CANCEL = {"cancel", "cancelar"}
+RETRY = {"retry", "reintentar"}
+CALL = re.compile(r"\b(router\s*\.\s*(?:push|replace)|permanentRedirect|navigate|redirect)\s*\(")
+ATTR = re.compile(r"\b(href|to|action)\s*=\s*")
+FROM = re.compile(r"""(?:import|export)\s+(?:type\s+)?(?:[^'"\n;]*?\sfrom\s+)?['"]([^'"]+)['"]""")
+
+
+def _source(text, i):
+    if text[i] in "'\"":
+        q, j = text[i], i + 1
+        while j < len(text):
+            if text[j] == "\\":
+                j += 2
+                continue
+            if text[j] == q:
+                return text[i + 1:j], j + 1, False
+            j += 1
+        return text[i + 1:], len(text), False
+    if text[i] == "`":
+        j = i + 1
+        while j < len(text):
+            if text[j] == "\\":
+                j += 2
+                continue
+            if text[j] == "`":
+                body = text[i + 1:j]
+                return body, j + 1, "${" in body
+            j += 1
+        body = text[i + 1:]
+        return body, len(text), "${" in body
+    return None, i, False
+
+
+def _brace(text, i):
+    if i >= len(text) or text[i] != "{":
+        return "", i
+    depth, j = 0, i
+    while j < len(text):
+        if text[j] in "'\"`":
+            _, j, _ = _source(text, j)
+            continue
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[i:j + 1], j + 1
+        j += 1
+    return text[i:], len(text)
+
+
+def _values(text, i):
+    while i < len(text) and text[i] in " \t\n":
+        i += 1
+    if i >= len(text):
+        return [], i
+    if text[i] in "'\"`":
+        val, j, dyn = _source(text, i)
+        return [(val, dyn)], j
+    if text[i] == "{":
+        expr, j = _brace(text, i)
+        found, k = [], 0
+        while k < len(expr):
+            if expr[k] in "'\"`":
+                val, k, dyn = _source(expr, k)
+                if val is not None:
+                    found.append((val, dyn))
+                continue
+            k += 1
+        if found:
+            return found, j
+        ident = expr.strip()
+        if ident.startswith("{") and ident.endswith("}"):
+            ident = ident[1:-1].strip()
+        return [(ident, True)], j
+    m = re.match(r"[A-Za-z_][\w.]*", text[i:])
+    if m:
+        return [(m.group(0), True)], i + len(m.group(0))
+    return [], i + 1
+
+
+def _label(open_tag, body):
+    aria = re.search(r"""aria-label\s*=\s*(?:"([^"]*)"|'([^']*)')""", open_tag or "")
+    text = re.sub(r"<[^>]*>", " ", body or "")
+    text = re.sub(r"\{[^}]*\}", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if text:
+        return text[:80]
+    if aria:
+        return (aria.group(1) or aria.group(2) or "")[:80]
+    return ""
+
+
+def _around(text, pos):
+    lt = text.rfind("<", max(0, pos - 400), pos)
+    if lt < 0:
+        return "", "", ""
+    m = re.match(r"<([A-Za-z][\w.]*)", text[lt:])
+    if not m:
+        return "", "", ""
+    name = m.group(1)
+    gt = text.find(">", lt)
+    if gt < 0:
+        return name, text[lt:pos], ""
+    close = re.search(r"</%s\s*>" % re.escape(name), text[gt + 1:gt + 500])
+    body = text[gt + 1:gt + 1 + close.start()] if close else ""
+    return name, text[lt:gt + 1], body
+
+
+def _button_label(text, pos):
+    start = max(0, pos - 500)
+    lt = text.rfind("<button", start, pos)
+    if lt < 0:
+        return ""
+    close = text.find("</button>", pos)
+    if close < 0 or close > pos + 400:
+        return ""
+    gt = text.find(">", lt)
+    if gt < 0 or gt > close:
+        return ""
+    return _label(text[lt:gt + 1], text[gt + 1:close])
+
+
+def _condition(text, pos):
+    window = text[max(0, pos - 220):pos]
+    m = None
+    for m in re.finditer(r"(?:\{|\bif\s*\()\s*([A-Za-z_][\w.]*)\s*(?:&&|\?)", window):
+        pass
+    if not m:
+        return None
+    name = m.group(1)
+    if name in ("true", "false", "null", "undefined", "this"):
+        return None
+    return name
+
+
+def _typed(kind, label):
+    if kind in ("form", "redirect"):
+        return kind
+    words = re.findall(r"[A-Za-zÀ-ÿ]+", (label or "").lower())
+    if not words or len(words) > 4:
+        return kind
+    phrase = " ".join(words)
+    if phrase == "go back" or words[0] in BACK:
+        return "back"
+    if words[0] in CANCEL:
+        return "cancel"
+    if words[0] in RETRY or phrase == "try again":
+        return "retry"
+    return kind
+
+
+def _line(text, pos):
+    return text.count("\n", 0, pos) + 1
+
+
+def _commented(text, pos):
+    start = text.rfind("\n", 0, pos) + 1
+    return "//" in text[start:pos]
+
+
+def _edge(rel, line, raw, dynamic, label, kind, condition):
+    return {"file": rel, "line": line, "raw": raw if raw is not None else "", "dynamic": dynamic,
+            "label": label or "", "type": _typed(kind, label), "condition": condition,
+            "config": False, "button_only": False}
+
+
+def extract(text, rel):
+    edges, seen = [], set()
+
+    def push(pos, raw, dynamic, label, kind, condition):
+        if not raw:
+            return
+        item = _edge(rel, _line(text, pos), raw, dynamic, label, kind, condition)
+        key = (item["line"], item["raw"], item["dynamic"], item["label"], item["type"])
+        if key not in seen:
+            seen.add(key)
+            edges.append(item)
+
+    for m in ATTR.finditer(text):
+        if _commented(text, m.start()):
+            continue
+        values, _end = _values(text, m.end())
+        name, open_tag, body = _around(text, m.start())
+        attr = m.group(1)
+        if attr == "action" or name.lower() == "form":
+            kind = "form"
+            sm = re.search(r"<button\b[^>]*>(.*?)</button>", body, re.S | re.I)
+            label = _label("", sm.group(1) if sm else "") or _label(open_tag, "")
+        else:
+            kind = "button" if name.lower() == "button" else "link"
+            label = _label(open_tag, body)
+        cond = _condition(text, m.start())
+        for raw, dynamic in values:
+            push(m.start(), raw, dynamic, label, kind, cond)
+    for m in CALL.finditer(text):
+        if _commented(text, m.start()):
+            continue
+        values, _end = _values(text, m.end())
+        verb = re.sub(r"\s+", "", m.group(1))
+        kind = "redirect" if "edirect" in verb else "button"
+        label = _button_label(text, m.start()) or _label(*_around(text, m.start())[1:])
+        cond = _condition(text, m.start())
+        for raw, dynamic in values:
+            push(m.start(), raw, dynamic, label, kind, cond)
+    for m in re.finditer(r"<button\b([^>]*)>(.*?)</button>", text, re.S | re.I):
+        chunk = m.group(0)
+        if ATTR.search(chunk) or CALL.search(chunk):
+            continue
+        label = _label(m.group(1), m.group(2))
+        if not label or not (DESTR.search(label) or NAV.match(label.strip())
+                             or _typed("button", label) == "cancel"):
+            continue
+        item = _edge(rel, _line(text, m.start()), "", False, label, "button", _condition(text, m.start()))
+        item["button_only"] = True
+        key = (item["line"], "", False, item["label"], item["type"])
+        if key not in seen:
+            seen.add(key)
+            edges.append(item)
+    return edges
+
+
+def _aliases(root):
+    out = []
+    for name in ("tsconfig.json", "jsconfig.json"):
+        text = read(os.path.join(root, name))
+        for m in re.finditer(r'"([^"]*/\*)"\s*:\s*\[\s*"([^"]+)"', text or ""):
+            dest = m.group(2).replace("*", "").strip("./")
+            out.append((m.group(1).replace("*", ""), dest))
+    if not any(p == "@/" for p, _ in out) and os.path.isdir(os.path.join(root, "src")):
+        out.append(("@/", "src"))
+    return out
+
+
+def _resolve(root, src_rel, spec, aliases):
+    if spec.startswith("."):
+        base = os.path.normpath(os.path.join(root, os.path.dirname(src_rel), spec))
+    else:
+        base = None
+        for pref, dest in aliases:
+            if spec.startswith(pref):
+                base = os.path.normpath(os.path.join(root, dest, spec[len(pref):]))
+                break
+        if base is None:
+            return None
+    cands = [base]
+    for ext in SRC:
+        cands.append(base + ext)
+        cands.append(os.path.join(base, "index" + ext))
+    for c in cands:
+        if os.path.isfile(c):
+            return _rel(root, c)
+    return None
+
+
+def _wanted(rel):
+    name = os.path.basename(rel)
+    if name.endswith(".d.ts") or not name.endswith(SRC):
+        return False
+    if re.search(r"\.(test|spec|stories)\.", name):
+        return False
+    return not (set(rel.split("/")) & SKIP_PARTS)
+
+
+def scan_edges(root):
+    aliases = _aliases(root)
+    edges, imports = [], {}
+    for d, fs in walk(root, _skip):
+        for name in sorted(fs):
+            rel = _rel(root, os.path.join(d, name))
+            if not _wanted(rel):
+                continue
+            text = read(os.path.join(root, rel))
+            if not text:
+                continue
+            edges.extend(extract(text, rel))
+            specs = []
+            for spec in FROM.findall(text):
+                got = _resolve(root, rel, spec, aliases)
+                if got:
+                    specs.append(got)
+            if specs:
+                imports[rel] = specs
+    return edges, imports
+
+
+def config_redirects(root):
+    edges = []
+    for name in ("next.config.js", "next.config.mjs", "next.config.ts",
+                 "astro.config.mjs", "astro.config.js", "astro.config.ts"):
+        file = os.path.join(root, name)
+        text = read(file)
+        if not text:
+            continue
+        pairs = []
+        if name.startswith("next."):
+            pairs = re.findall(
+                r"""source\s*:\s*['"]([^'"]+)['"][\s\S]{0,240}?destination\s*:\s*['"]([^'"]+)['"]""", text)
+        else:
+            block = re.search(r"redirects\s*:\s*\{([\s\S]*?)\n\}", text)
+            if block:
+                pairs = re.findall(r"""['"](/[^'"]+)['"]\s*:\s*['"](/[^'"]+)['"]""", block.group(1))
+        for src, dest in pairs:
+            dyn = "${" in dest or (":" in dest and not dest.startswith("http"))
+            edges.append({"file": name, "line": 1, "raw": dest, "dynamic": dyn, "label": "",
+                          "type": "redirect", "condition": None, "config": True, "button_only": False,
+                          "source": "config:" + name, "redirect_from": src})
+    return edges
