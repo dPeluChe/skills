@@ -122,3 +122,19 @@ if [[ -z "$bad" ]] && grep -qE "^(x|ok) ios-scan" "$TMP/ia3.log" && grep -q 'IOS
 else
   nope "ios-scan: safe twins still flagged ($bad, see $TMP/ia2.log $TMP/ia3.log)"
 fi
+
+# IOS-10 shows the name= line of a file (with a count of the rest) and a SIM= passed to make in CI
+IM2="$TMP/ios-sim"; make_repo "$IM2"; mkdir -p "$IM2/App" "$IM2/.github/workflows"
+printf 'import Foundation\n' > "$IM2/App/A.swift"
+# shellcheck disable=SC2016  # make syntax, not shell
+printf 'PAD ?= $(shell xcrun simctl list devices | grep -m1 iPad)\nXB = xcodebuild -destination %s\n' "'platform=iOS Simulator,name=\$(SIM)'" > "$IM2/Makefile"
+printf 'jobs:\n  t:\n    steps:\n      - run: make test SIM="iPhone 17 Pro"\n      - run: make test SIM="iPhone 17 Pro,OS=26.0"\n' > "$IM2/.github/workflows/ci.yml"
+git_t "$IM2" add -A; git_t "$IM2" commit -qm init
+"$FLOWKIT" ios-scan "$IM2" > "$TMP/im2.log" 2>&1
+m="$(missing_lines "$TMP/im2.log" 'Makefile:2 ' '(+1 more in this file)' 'ci.yml:4 ')"
+if [[ -z "$m" ]] && [[ "$(grep -c 'IOS-10-' "$TMP/im2.log")" -eq 2 ]]; then
+  ok "ios-scan: IOS-10 reports the name= line of a Makefile with a count of the rest, and a SIM= name passed to make in CI; OS= pinned skipped"
+else
+  nope "ios-scan: IOS-10 lines (missing:$m, see $TMP/im2.log)"
+fi
+

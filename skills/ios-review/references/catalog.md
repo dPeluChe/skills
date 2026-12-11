@@ -21,9 +21,10 @@ Swift, SwiftData and App Review rules move every year.
 ## How to read a rule
 
 Each id is `IOS-NN-<hash>`: the hash covers the file and what matched, so it survives line
-moves. A finding about the whole app (IOS-07 per API family, IOS-15) shows its first hit but its
-id does not depend on that file, so a new file that sorts first keeps the id. Severity is the default; raise it when the data at risk is the user's (recordings,
-notes, photos), lower it when it is a cache that rebuilds itself. A hit is confirmed only after
+moves. A finding about the whole app (IOS-07 per API family, IOS-15) shows its first hit, but
+its id does not depend on that file: a new file that sorts first keeps the id. Severity is the
+default; raise it when the data at risk is the user's (recordings, notes, photos), lower it
+when it is a cache that rebuilds itself. A hit is confirmed only after
 reading the code around it.
 
 ## Concurrency (IOS-01, 02, 03)
