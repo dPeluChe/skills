@@ -4,6 +4,48 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.4.2] - 2026-12-10
+
+### Security
+
+- The SessionStart notice no longer prints the text of the remote `VERSION` file: anything that is not a bare version (`1.2.3`) falls back to "skills clone is N commit(s) behind origin/main", so a remote cannot put text into the agent's context. (#265)
+- `flowkit prompt tools` no longer prints literal values from past sessions: auth headers (Bearer, Basic), tokens and env secrets, passwords, credentials in URLs, query strings, secret path segments and long opaque strings become `<redacted>`, `<cred>`, `<query>` or `<id>` before a row reaches the agent, and the brief says session text is data, not instructions. (#274)
+
+### Hooks (new pin `hooks-v0.4.0`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.0`.
+
+- A push that only touches docs and hooks config (`lefthook.yml`, `lefthook-local.yml`, `.gitleaks-baseline.json` at the repo root), such as a repin, skips the pre-push lint and typecheck, so moving a pin no longer pays for a full build. (#238)
+
+### New skills
+
+- design-proposal: a screen can be proposed as HTML under `docs/designs/` before any product code, at low-def or real-def, with each state and the recorded decision. `flowkit ui-scan <subfolder>` also reads the untracked files under that folder, so a proposal that is not committed yet is scanned instead of reported as "no tracked UI source files". (#261)
+- screen-map: maps an app's screens and the controls that move between them, and `flowkit screen-map` extracts the routes and edges from the code. Orphans, dead ends, cycles with no exit and broken routes come from that graph. A run that did not open the app says so and is not a clean map. (#260)
+
+### Design and UI review
+
+- design-guide and ui-review agree on every figure: design-guide `tokens.md` holds the type scale, radii, hit areas and input size in one table that ui-review cites, and design-guide asks first for an existing brand and uses its values. (#272)
+- Taste stops posing as a defect: each ui-review catalog row is a defect (with its WCAG criterion or measured failure) or a signal that stays at polish, and `flowkit ui-scan` UI-32 skips a face DESIGN.md declares and flags six faces instead of twenty. (#272)
+- design-guide now starts when someone asks for brand colors in plain words ("dame colores para mi marca"), instead of staying silent. (#279)
+- A pattern the owner rejects can now be written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` or `` `ban-text: <text>` ``, and `flowkit ui-scan` flags every screen that repeats it (UI-40). ui-review's rendered pass also checks that empty and error states offer a way out, that the title, toolbar and nav do not move between states, and that the loading skeleton is the height of the content it stands for. (#237)
+- `flowkit ui-scan` adds UI-35 (`ease-in`), UI-36 (`scale(0)` entrances) and UI-37 (`100vh`, use `dvh`). design-guide motion tokens now ban ease-in and keyboard-triggered animation, and gain a learn mode that turns the owner's corrections into approved rules. ui-review's rendered pass adds interrupt, timing, popover origin, extreme content, input zoom and CLS checks. (#257)
+- ui-review checks accessibility on every surface, apps included: a semantics snippet (labels, accessible names, `alt`, `lang`, headings, landmarks, duplicate ids, error links), a keyboard walk that catches a focus ring missing or hidden under a sticky header, 320 and 768 widths, text at 200%, text spacing, and a written reduced-motion procedure. It also triggers on "revisa la accesibilidad", "a11y" and "WCAG". (#268)
+- ui-review no longer pushes away from accessible patterns (scrolling dialog bodies, focusable table wrappers, icons next to their labels), and UI-20 also catches `@keyframes`, GSAP and Lottie with no `prefers-reduced-motion` guard. The report header has two lines, `Defects:` and `Style:`, so a screen with broken defects never reads "clean", and any broken row makes the Status DONE_WITH_CONCERNS. (#269)
+- ui-review's contrast snippet measures gradient text, placeholders and `::before`/`::after` text, uses the page's dark canvas under `color-scheme: dark` instead of white (a false pass before), skips screen-reader-only text and reports disabled controls as `inactive` instead of failing them. (#266)
+- `flowkit design-health` measures the WCAG contrast of every component's `textColor` on its `backgroundColor` in DESIGN.md (hex, rgb, hsl, oklch and oklab, alpha included): under 4.5:1, or 3:1 for large text, is a finding. `-disabled` components are skipped. (#270)
+
+### SEO and writing
+
+- seo-review checks the share card, not only that `og:image` exists: `flowkit seo-scan` reads the image in the build and notes one under 600 px or outside the 1.91:1 shape (1200x630), an SVG, one over 1 MB (a finding over 5 MB), and a page without `og:image:width`/`height` or `twitter:card`; `flowkit seo-live` flags a served image over 5 MB and notes SVG and over 1 MB. The judgment pass reads the card at thumbnail size and the quality of its alt text. (#275)
+- humanize has a register for UI and landing copy (buttons, errors, empty states, `alt`, headlines) in English and Spanish, keeps the em dashes of verbatim quotes and Spanish dialogue, and asks for consistent quotes instead of ASCII; `flowkit text-scan` skips quoted text and reports straight and curly quotes mixed in one text. (#273)
+
+### flowkit and speed
+
+- The secret-guard hook that runs on every agent Edit and Write takes about 70 ms instead of about 400 ms: it reads the hook input with jq when it is installed (a python3 behind a pyenv shim cost about 350 ms per call), and it skips the lockfiles the central gitleaks config already allowlists. (#278)
+- `flowkit janitor` finishes in seconds instead of more than a minute on a machine with gigabytes of recent agent transcripts: it searches them with ripgrep when it is installed and falls back to grep otherwise. (#278)
+- `flowkit loc-health` runs about 4 times faster on a large repo (no `grep` per file), with the same output. (#263)
+- `flowkit upgrade` says when it only reported an old pin and points to `flowkit upgrade --repin --all <dir>` for a workspace; run from a folder that is not a wired repo, it says the hooks pin was not checked instead of staying silent. The `--repin --all` dry run is documented as the audit of pins drifting between repos. (#238)
+
 ## [0.4.1] - 2026-12-08
 
 ### Hooks (new pin `hooks-v0.3.0`)

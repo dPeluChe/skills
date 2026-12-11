@@ -1,1 +1,0 @@
-`flowkit design-health` measures the WCAG contrast of every component's `textColor` on its `backgroundColor` in DESIGN.md (hex, rgb, hsl, oklch and oklab, alpha included): under 4.5:1, or 3:1 for large text, is a finding. `-disabled` components are skipped.

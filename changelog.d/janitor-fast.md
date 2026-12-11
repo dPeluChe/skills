@@ -1,1 +1,0 @@
-`flowkit janitor` finishes in seconds instead of more than a minute on a machine with gigabytes of recent agent transcripts: it searches them with ripgrep when it is installed and falls back to grep otherwise.
