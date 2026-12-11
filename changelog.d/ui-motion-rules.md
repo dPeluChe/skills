@@ -1,1 +1,0 @@
-`flowkit ui-scan` adds UI-35 (`ease-in`), UI-36 (`scale(0)` entrances) and UI-37 (`100vh`, use `dvh`). design-guide motion tokens now ban ease-in and keyboard-triggered animation, and gain a learn mode that turns the owner's corrections into approved rules. ui-review's rendered pass adds interrupt, timing, popover origin, extreme content, input zoom and CLS checks.
