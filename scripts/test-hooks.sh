@@ -61,7 +61,7 @@ TESTS_DIR="$REPO_DIR/scripts/tests"
 _mod_weight() { # seconds a module took in a serial run; groups are balanced on these
   case "$1" in
     90-*) echo 53 ;; 40-*|41-*|70-*) echo 38 ;; 42-*) echo 29 ;; 95-ui-scan.sh) echo 15 ;;
-    98-*|50-*|51-*) echo 11 ;; 99-gate.sh) echo 7 ;; 60-*|97-ui-contrast.sh|97-loc-health.sh|91-seo-scan.sh) echo 5 ;; *) echo 3 ;;
+    98-*|50-*|51-*) echo 11 ;; 99-gate.sh) echo 7 ;; 60-*|97-ui-contrast.sh|97-loc-health.sh|91-seo-scan.sh|96-screen-map.sh) echo 5 ;; *) echo 3 ;;
   esac
 }
 

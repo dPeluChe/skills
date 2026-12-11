@@ -6,7 +6,7 @@ import path from "node:path";
 
 const repo = process.argv[2];
 const base = (process.argv[3] || "").replace(/\/$/, "");
-const routes = JSON.parse(fs.readFileSync(0, "utf8")).slice(0, 40);
+const routes = JSON.parse(fs.readFileSync(0, "utf8")); // screen_map.py caps the list
 
 let chromium;
 try {

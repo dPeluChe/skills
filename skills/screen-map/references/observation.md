@@ -14,6 +14,8 @@ Dynamic routes (`[id]`, `[...slug]`) are not visited: there is no id to put in t
 The note says how many were skipped.
 
 Cap: 40 routes, 8 seconds each. A route that times out is `status: 0` and a note, not a 404.
+A static screen past the cap, or missing from an `--observed` file, is listed as not visited,
+and with no findings the verdict stays `incomplete`, never `clean`.
 
 ## What a visit records
 

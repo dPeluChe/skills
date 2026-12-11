@@ -7,27 +7,16 @@ import os
 import re
 
 from fsutil import read, walk
+from screen_common import DESTR, NAV, rel as _rel, skip_dir as _skip
 
 SRC = (".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".astro", ".svelte", ".vue", ".mdx")
-SKIP = {"node_modules", ".git", "dist", "build", "out", ".next", "coverage", ".turbo",
-        "storybook-static", "docs", "public", "vendor", ".venv", "venv", "__pycache__"}
 SKIP_PARTS = {"__tests__", "e2e", "cypress", "__mocks__"}
 BACK = {"back", "atras", "atrás", "volver", "regresar"}
 CANCEL = {"cancel", "cancelar"}
 RETRY = {"retry", "reintentar"}
-DESTR = re.compile(r"\b(delete|remove|destroy|eliminar|borrar)\b", re.I)
-NAV = re.compile(r"^(open|view|go|see|ver|abrir|continue|continuar)$", re.I)
 CALL = re.compile(r"\b(router\s*\.\s*(?:push|replace)|permanentRedirect|navigate|redirect)\s*\(")
 ATTR = re.compile(r"\b(href|to|action)\s*=\s*")
 FROM = re.compile(r"""(?:import|export)\s+(?:type\s+)?(?:[^'"\n;]*?\sfrom\s+)?['"]([^'"]+)['"]""")
-
-
-def _skip(name):
-    return name in SKIP or name.startswith(".")
-
-
-def _rel(root, path):
-    return os.path.relpath(path, root).replace(os.sep, "/")
 
 
 def _source(text, i):

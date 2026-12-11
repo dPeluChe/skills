@@ -1,9 +1,6 @@
-"""screen-map: routes, edges and the graph checks for the screen-map skill.
+"""screen-map: routes, edges and graph checks. Exit 0 clean, 1 findings, 2 not run.
 
-Run by scripts/lib/screen-map.sh as `python3 -I screen_map.py [flags] [repo]`.
-Exit 0 when nothing is wrong with the graph, 1 when a finding is open, 2 when
-the scan did not run. `verdict: incomplete` means the browser pass did not run:
-that is not a clean map, and this command does not pretend it is.
+`verdict: incomplete` means some screen was never seen in a browser: not a clean map.
 """
 import hashlib
 import json
@@ -17,9 +14,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fsutil import read, run  # noqa: E402
 from screen_edges import config_redirects, scan_edges  # noqa: E402
 from screen_graph import SEVERITY, RANK, analyze, applies, bind, classify_all  # noqa: E402
+from screen_observed import flows, merge  # noqa: E402
 from screen_routes import discover, public_paths  # noqa: E402
 
 OUT = ("docs", "ux", "screen-map")
+OBSERVE_MAX = 40  # routes per browser pass; the rest is reported as not visited
 
 
 def parse(argv):
@@ -48,6 +47,9 @@ def parse(argv):
         return None, "pass only one of --observe and --observed"
     if observe and not re.match(r"https?://", observe):
         return None, "--observe needs an http(s) URL"
+    for flag, path in (("--observed", observed), ("--since", since)):
+        if path and not os.path.isfile(path):
+            return None, "%s file not found: %s" % (flag, path)
     return (write, observe, observed, since, root), None
 
 
@@ -75,30 +77,21 @@ def load_ignore(root):
     return ids
 
 
-def edge_view(e):
-    return {
-        "source": e.get("source") or "",
-        "target": e.get("target") or "",
-        "target_expr": e.get("target_expr"),
-        "label": e.get("label") or "",
-        "type": e.get("type") or "",
-        "condition": e.get("condition"),
-        "provenance": e.get("provenance") or "extracted",
-        "file": e.get("file") or "",
-        "line": e.get("line") or 0,
-        "applies_to": e.get("applies_to") or [],
-        "redirect_from": e.get("redirect_from"),
-        "target_kind": e.get("target_kind") or "",
-        "hit": e.get("hit"),
-    }
+VIEW = ("source", "target", "target_expr", "label", "type", "condition", "provenance", "file", "line",
+        "applies_to", "redirect_from", "target_kind", "hit")
+VIEW_DEFAULT = {"source": "", "target": "", "label": "", "type": "", "provenance": "extracted",
+                "file": "", "line": 0, "applies_to": [], "target_kind": ""}
 
 
-def keep(e):
-    if e.get("target_kind") in ("hash",):
-        return False
-    if e.get("target_kind") == "noop" and not e.get("button_only"):
-        return False
-    return True
+def views_of(edges):
+    """The edges a reader sees: hash links and plain no-ops are not moves between screens."""
+    out = []
+    for e in edges:
+        kind = e.get("target_kind")
+        if kind == "hash" or (kind == "noop" and not e.get("button_only")):
+            continue
+        out.append({k: e.get(k) or VIEW_DEFAULT.get(k) for k in VIEW})
+    return out
 
 
 def ekey(e):
@@ -113,14 +106,14 @@ def diff(old, new):
     return added, removed
 
 
-def observe(root, url, routes):
-    paths = [r["path"] for r in routes if r["kind"] == "screen" and "[" not in r["path"]]
+def observe(root, url, paths):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screen_observe.mjs")
     if not shutil.which("node"):
         return None, "node is not installed"
     try:
+        # 8 s per route in the page script, plus browser start
         proc = subprocess.run(["node", script, root, url], input=json.dumps(paths),
-                              capture_output=True, text=True, timeout=180, cwd=root)
+                              capture_output=True, text=True, timeout=60 + 10 * len(paths), cwd=root)
     except subprocess.TimeoutExpired:
         return None, "the browser pass timed out"
     if proc.returncode != 0:
@@ -173,36 +166,53 @@ def mermaid(screens, edges):
     return "\n".join(lines) + "\n"
 
 
-def write_out(root, screens, edges, findings, notes, names, verdict, obs_line):
+def write_out(root, screens, views, findings, notes, names, verdict, obs_line):
     dest = os.path.join(root, *OUT)
     os.makedirs(dest, exist_ok=True)
-    views = [edge_view(e) for e in edges if keep(e)]
-    blob = lambda obj: json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    with open(os.path.join(dest, "screens.json"), "w", encoding="utf-8") as fh:
-        fh.write(blob([{"path": s["path"], "file": s["file"], "kind": s["kind"], "dynamic": s["dynamic"],
-                        "framework": s["framework"]} for s in screens]))
-    with open(os.path.join(dest, "edges.json"), "w", encoding="utf-8") as fh:
-        fh.write(blob(views))
-    with open(os.path.join(dest, "baseline.json"), "w", encoding="utf-8") as fh:
-        fh.write(blob({"screens": [s["path"] for s in screens],
-                       "edges": [{k: v[k] for k in ("source", "target", "label", "type")} for v in views]}))
+
+    def put(name, text):
+        with open(os.path.join(dest, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+    def blob(obj):
+        return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+    put("screens.json", blob([{k: s[k] for k in ("path", "file", "kind", "dynamic", "framework")} for s in screens]))
+    put("edges.json", blob(views))
+    put("baseline.json", blob({"screens": [s["path"] for s in screens],
+                               "edges": [{k: v[k] for k in ("source", "target", "label", "type")} for v in views]}))
     legend = ("Legend: rectangle is a screen, stadium `([...])` is a dynamic route, "
               "a dotted arrow is a dynamic target, a thick arrow is a redirect.\n\n")
-    with open(os.path.join(dest, "map.md"), "w", encoding="utf-8") as fh:
-        fh.write("# Screen map\n\n" + legend + "```mermaid\n" + mermaid(screens, views) + "```\n")
+    put("map.md", "# Screen map\n\n" + legend + "```mermaid\n" + mermaid(screens, views) + "```\n")
     rows = ["# Screen map findings", "", "Router: %s" % "+".join(names), obs_line, "verdict: %s" % verdict, ""]
     if findings:
-        rows.append("| Id | Severity | Where | What |")
-        rows.append("|---|---|---|---|")
+        rows += ["| Id | Severity | Where | What |", "|---|---|---|---|"]
         for f in findings:
             rows.append("| %s | %s | %s | %s |" % (f["id"], f["severity"], f["where"].replace("|", "\\|"), f["what"].replace("|", "\\|")))
     else:
         rows.append("No graph findings.")
     if notes:
         rows += ["", "## Notes", ""] + ["- %s" % n for n in notes]
-    rows.append("")
-    with open(os.path.join(dest, "findings.md"), "w", encoding="utf-8") as fh:
-        fh.write("\n".join(rows))
+    put("findings.md", "\n".join(rows + [""]))
+
+
+def load_json(path, flag):
+    try:
+        return json.loads(read(path) or ""), None
+    except ValueError:
+        return None, "%s is not JSON: %s" % (flag, path)
+
+
+def since_report(base_path, views):
+    old, err = load_json(base_path, "--since")
+    if err:
+        return err
+    added, removed = diff((old or {}).get("edges") or [], views)
+    print("since: added %d, removed %d" % (len(added), len(removed)))
+    for mark, rows in (("+", added[:8]), ("-", removed[:8])):
+        for e in rows:
+            print("%s %s -> %s \"%s\" (%s)" % (mark, e.get("source"), e.get("target"), e.get("label") or "", e.get("type")))
+    return None
 
 
 def main():
@@ -226,34 +236,40 @@ def main():
     screens = bind(raw, routes, layouts)
     applies(raw, screens, layouts, imports, root)
     classify_all(raw, routes, public_paths(root))
+    static = sorted({r["path"] for r in screens if "[" not in r["path"]})
+    dynamic = sorted({r["path"] for r in screens if "[" in r["path"]})
     observed, why = None, None
     if observed_path:
-        if not os.path.isfile(observed_path):
-            print("x screen-map: --observed file not found: %s" % observed_path)
-            return 2
-        try:
-            observed = json.loads(read(observed_path) or "")
-        except ValueError:
-            print("x screen-map: --observed is not JSON: %s" % observed_path)
+        observed, err = load_json(observed_path, "--observed")
+        if err:
+            print("x screen-map: %s" % err)
             return 2
     elif observe_url:
-        observed, why = observe(root, observe_url, routes)
-    skipped = [r["path"] for r in routes if r["kind"] == "screen" and "[" in r["path"]]
-    found, notes = analyze(routes, raw, observed, flags, root)
-    if observe_url and why and skipped:
-        notes.append("%d dynamic route(s) not visited" % len(skipped))
+        observed, why = observe(root, observe_url, static[:OBSERVE_MAX])
+    found, notes = analyze(routes, raw, flags)
+    flows(root, routes, found)
+    ran = bool(observed and observed.get("ran"))
+    unvisited = []
+    if ran:
+        merge(raw, observed, routes, found, notes)
+        seen = {r.get("path") for r in observed.get("routes") or []}
+        unvisited = [p for p in static if p not in seen]
+        if unvisited:
+            notes.append("%d screen(s) not visited: %s" % (len(unvisited), ", ".join(unvisited[:8])))
+    if dynamic and (ran or observe_url):
+        notes.append("%d dynamic route(s) not visited" % len(dynamic))
     rows = sorted((pack(i) for i in found), key=lambda f: (RANK[f["severity"]], f["id"]))
     ignored = load_ignore(root)
     shown = [f for f in rows if f["id"] not in ignored]
     dropped = len(rows) - len(shown)
-    if observed and observed.get("ran"):
+    if ran:
         obs_line = "observation: ran (%d route(s))" % len(observed.get("routes") or [])
-        verdict = "findings" if shown else "clean"
+        verdict = "findings" if shown else ("incomplete" if unvisited else "clean")
     else:
         obs_line = "observation: not run" + ((": " + why) if why else "")
         verdict = "incomplete"
-    n_edges = sum(1 for e in raw if keep(e))
-    print("-- screen-map: %s, %d screen(s), %d edge(s)" % ("+".join(names), len(screens), n_edges))
+    views = views_of(raw)
+    print("-- screen-map: %s, %d screen(s), %d edge(s)" % ("+".join(names), len(screens), len(views)))
     print(obs_line)
     print("verdict: %s" % verdict)
     for f in shown:
@@ -262,30 +278,16 @@ def main():
         print("note: %s" % n)
     if dropped:
         print("note: ignored: %d finding(s)" % dropped)
-    base_path = since
-    if not base_path and write:
-        candidate = os.path.join(root, *OUT, "baseline.json")
-        if os.path.isfile(candidate):
-            base_path = candidate
-    if since and not os.path.isfile(since):
-        print("x screen-map: --since file not found: %s" % since)
-        return 2
+    base_path = since or (os.path.join(root, *OUT, "baseline.json") if write else None)
     if base_path and os.path.isfile(base_path):
-        try:
-            old = json.loads(read(base_path) or "").get("edges") or []
-        except ValueError:
-            print("x screen-map: --since is not JSON: %s" % base_path)
+        err = since_report(base_path, views)
+        if err:
+            print("x screen-map: %s" % err)
             return 2
-        views = [edge_view(e) for e in raw if keep(e)]
-        added, removed = diff(old, views)
-        print("since: added %d, removed %d" % (len(added), len(removed)))
-        for e in (added[:8] + removed[:8]):
-            mark = "+" if e in added else "-"
-            print("%s %s -> %s \"%s\" (%s)" % (mark, e.get("source"), e.get("target"), e.get("label") or "", e.get("type")))
     elif write:
         print("since: first run")
     if write:
-        write_out(root, screens, raw, shown, notes, names, verdict, obs_line)
+        write_out(root, screens, views, shown, notes, names, verdict, obs_line)
     return 1 if shown else 0
 
 

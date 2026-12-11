@@ -202,3 +202,25 @@ if [[ "$rc" -eq 0 ]] && grep -q 'verdict: clean' "$TMP/smcl.log" && ! grep -q '^
 else
   nope "screen-map: clean (rc=$rc, see $TMP/smcl.log)"
 fi
+
+cat > "$TMP/sm-part.json" <<'JSON'
+{"ran": true, "routes": [
+  {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/ok", "label": "Ok"}], "buttons": [], "forms": []}
+]}
+JSON
+"$FLOWKIT" screen-map --observed "$TMP/sm-part.json" "$CL" > "$TMP/smpt.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: incomplete' "$TMP/smpt.log" && grep -q 'note: 1 screen(s) not visited: /ok' "$TMP/smpt.log"; then
+  ok "screen-map: a screen the browser pass never visited keeps the verdict incomplete"
+else
+  nope "screen-map: unvisited (rc=$rc, see $TMP/smpt.log)"
+fi
+
+mkdir -p "$CL/app/item/[id]"
+printf 'import Link from "next/link";\nexport default function I(){return <Link href="/">Home</Link>}\n' > "$CL/app/item/[id]/page.tsx"
+printf 'import Link from "next/link";\nexport default function O(){return <><Link href="/">Home</Link><Link href="/item/1">Item</Link></>}\n' > "$CL/app/ok/page.tsx"
+"$FLOWKIT" screen-map --observed "$TMP/sm-clean.json" "$CL" > "$TMP/smdy.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: clean' "$TMP/smdy.log" && grep -q 'note: 1 dynamic route(s) not visited' "$TMP/smdy.log"; then
+  ok "screen-map: a clean verdict still says which dynamic routes the browser pass skipped"
+else
+  nope "screen-map: dynamic skipped (rc=$rc, see $TMP/smdy.log)"
+fi

@@ -4,11 +4,11 @@ Orphans, dead ends and closed cycles are properties of that graph. A dynamic
 edge is not an exit and not an incoming link: it was not resolved.
 """
 import os
-import re
+
+from screen_common import DESTR
 
 ASSET = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".css", ".js", ".mjs", ".map",
          ".pdf", ".txt", ".xml", ".json", ".woff", ".woff2", ".ttf", ".webmanifest", ".mp4", ".mp3", ".avif")
-NOT_FOUND = re.compile(r"^(404|not found|page not found|no encontrado|pagina no encontrada|página no encontrada)$", re.I)
 SEVERITY = {"SM-BROKEN": "broken", "SM-404": "broken", "SM-ERROR": "broken", "SM-DESTRUCTIVE": "broken",
             "SM-COLLISION": "broken", "SM-FLOW": "broken", "SM-ORPHAN": "friction", "SM-DEADEND": "friction",
             "SM-CYCLE": "friction", "SM-DUP": "friction", "SM-BUTTON": "friction"}
@@ -51,29 +51,16 @@ def _best(routes, target):
 
 
 def _join(base, href):
-    if href.startswith("/"):
-        parts = [p for p in href.split("/") if p and p != "."]
-        # absolute: ".." still applies, rarely
-        out = []
-        for seg in parts:
-            if seg == "..":
-                if out:
-                    out.pop()
-            else:
-                out.append(seg)
-        path = "/" + "/".join(out) if out else "/"
-    else:
-        out = [p for p in base.rstrip("/").split("/") if p]
-        for seg in href.split("/"):
-            if seg in ("", "."):
-                continue
-            if seg == "..":
-                if out:
-                    out.pop()
-            else:
-                out.append(seg)
-        path = "/" + "/".join(out) if out else "/"
-    path = path.split("#", 1)[0].split("?", 1)[0]
+    out = [] if href.startswith("/") else [p for p in base.rstrip("/").split("/") if p]
+    for seg in href.split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if out:
+                out.pop()
+        else:
+            out.append(seg)
+    path = ("/" + "/".join(out) if out else "/").split("#", 1)[0].split("?", 1)[0]
     if len(path) > 1 and path.endswith("/"):
         path = path[:-1]
     return path or "/"
@@ -160,12 +147,18 @@ def bind(edges, routes, layouts):
 
 
 def applies(edges, screens, layouts, imports, root):
-    file_screens = {}
+    memo, file_screens = {}, {}
+
+    def reach(f):
+        if f not in memo:
+            memo[f] = _closure([f], imports)
+        return memo[f]
+
     for s in screens:
         abs_file = os.path.join(root, s["file"])
-        start = [s["file"]] + [l["file"] for l in layouts if _covers(l, abs_file)]
-        for f in _closure(start, imports):
-            file_screens.setdefault(f, set()).add(s["path"])
+        for start in [s["file"]] + [l["file"] for l in layouts if _covers(l, abs_file)]:
+            for f in reach(start):
+                file_screens.setdefault(f, set()).add(s["path"])
     for e in edges:
         if e.get("config"):
             e["applies_to"] = []
@@ -183,170 +176,139 @@ def classify_all(edges, routes, public):
         classify(e, routes, public, base)
 
 
-def _incoming(path, edges):
-    if path == "/":
-        return True
+def _by_screen(edges):
+    out = {}
     for e in edges:
-        if e.get("hit") != path:
-            continue
-        if e.get("config"):
-            return True
-        if any(src != path for src in e.get("applies_to") or ()):
-            return True
-    return False
+        for src in e.get("applies_to") or ():
+            out.setdefault(src, []).append(e)
+    return out
 
 
-def _exit(path, edges):
-    """'out', 'dynamic' or '' ."""
-    dynamic = False
+def _incoming(edges):
+    hits = {"/"}
     for e in edges:
-        if path not in (e.get("applies_to") or ()):
-            continue
+        hit = e.get("hit")
+        if hit and (e.get("config") or any(src != hit for src in e.get("applies_to") or ())):
+            hits.add(hit)
+    return hits
+
+
+def _exit(path, here):
+    """'out', 'dynamic' or '', plus whether the screen leaves the app (external or handler)."""
+    state, leaves = "", False
+    for e in here:
         kind = e.get("target_kind")
         if kind == "dynamic":
-            dynamic = True
-            continue
-        if kind in ("external", "handler"):
-            return "out"
-        if kind == "screen" and e.get("hit") and e["hit"] != path:
-            return "out"
-    return "dynamic" if dynamic else ""
+            state = state or "dynamic"
+        elif kind in ("external", "handler"):
+            state, leaves = "out", True
+        elif kind == "screen" and e.get("hit") and e["hit"] != path:
+            state = "out"
+    return state, leaves
 
 
 def _sccs(graph):
-    nodes = list(graph)
+    """Kosaraju, iterative: a long chain of screens must not hit the recursion limit."""
     seen, order = set(), []
-
-    def walk(n):
-        seen.add(n)
-        for m in graph.get(n, ()):
-            if m in graph and m not in seen:
-                walk(m)
-        order.append(n)
-
-    for n in nodes:
-        if n not in seen:
-            walk(n)
-    rev = {n: set() for n in nodes}
+    for root in graph:
+        if root in seen:
+            continue
+        seen.add(root)
+        stack = [(root, iter(graph[root]))]
+        while stack:
+            node, it = stack[-1]
+            nxt = next((m for m in it if m in graph and m not in seen), None)
+            if nxt is None:
+                order.append(node)
+                stack.pop()
+            else:
+                seen.add(nxt)
+                stack.append((nxt, iter(graph[nxt])))
+    rev = {n: set() for n in graph}
     for n, ms in graph.items():
         for m in ms:
             if m in rev:
                 rev[m].add(n)
     seen, comps = set(), []
-
-    def walk2(n, acc):
-        seen.add(n)
-        acc.append(n)
-        for m in rev.get(n, ()):
-            if m not in seen:
-                walk2(m, acc)
-
     for n in reversed(order):
-        if n not in seen:
-            acc = []
-            walk2(n, acc)
-            comps.append(acc)
+        if n in seen:
+            continue
+        seen.add(n)
+        acc, stack = [], [n]
+        while stack:
+            cur = stack.pop()
+            acc.append(cur)
+            for m in rev[cur]:
+                if m not in seen:
+                    seen.add(m)
+                    stack.append(m)
+        comps.append(acc)
     return comps
 
 
-def _flows(root, routes):
-    out = []
-    base = os.path.join(root, "docs", "ux", "screen-map", "flows")
-    if not os.path.isdir(base):
-        return out
-    for name in sorted(os.listdir(base)):
-        if not name.endswith((".yaml", ".yml")):
-            continue
-        text = open(os.path.join(base, name), encoding="utf-8", errors="replace").read()
-        title, cur, steps = name, None, []
-        for line in text.splitlines():
-            if re.match(r"^name:\s*\S", line):
-                title = line.split(":", 1)[1].strip().strip("'\"")
-            elif re.match(r"^\s*-\s+at:\s*", line) or re.match(r"^\s+at:\s*", line):
-                if cur:
-                    steps.append(cur)
-                cur = {"at": line.split(":", 1)[1].strip().strip("'\"")}
-            elif cur is not None and re.match(r"^\s+(label|to|do):\s*", line):
-                k, v = line.strip().split(":", 1)
-                cur[k] = v.strip().strip("'\"")
-        if cur:
-            steps.append(cur)
-        for step in steps:
-            for key in ("at", "to"):
-                val = step.get(key) or ""
-                if val.startswith("/") and "[" not in val and not _best(routes, val.split("?")[0]):
-                    out.append((title, key, val.split("?")[0], name))
-    return out
-
-
-def analyze(routes, edges, observed, flags, root):
-    findings, notes = [], []
+def _unique_screens(routes, findings):
     by = {}
-    for s in [r for r in routes if r["kind"] == "screen"]:
-        by.setdefault(s["path"], []).append(s["file"])
-    for path, files in sorted(by.items()):
-        if len(set(files)) > 1:
-            findings.append(("SM-COLLISION", path, "two files own this route: %s" % ", ".join(sorted(set(files)))))
+    for s in routes:
+        if s["kind"] == "screen":
+            by.setdefault(s["path"], []).append(s)
+    for path, rows in sorted(by.items()):
+        files = sorted({r["file"] for r in rows})
+        if len(files) > 1:
+            findings.append(("SM-COLLISION", path, "two files own this route: %s" % ", ".join(files)))
     # one path, one node: a pages+app collision is a finding, not two dead ends
-    screens, seen = [], set()
-    for s in [r for r in routes if r["kind"] == "screen"]:
-        if s["path"] in seen:
-            continue
-        seen.add(s["path"])
-        screens.append(s)
-    paths = [s["path"] for s in screens]
+    return [rows[0] for rows in by.values()]
+
+
+def _check_reach(paths, edges, by_screen, findings, notes):
+    incoming = _incoming(edges)
     for path in paths:
-        if _incoming(path, edges):
+        if path in incoming:
             continue
         if "[" in path:
             notes.append("dynamic route %s has no static incoming link" % path)
         else:
             findings.append(("SM-ORPHAN", path, "no incoming link"))
-    dyn_exit = set()
-    for s in screens:
-        state = _exit(s["path"], edges)
+    dyn_exit, leaves = set(), set()
+    for path in paths:
+        state, out = _exit(path, by_screen.get(path, ()))
+        if out:
+            leaves.add(path)
         if state == "dynamic":
-            dyn_exit.add(s["path"])
-            notes.append("%s may be a dead end: its only way out is dynamic" % s["path"])
+            dyn_exit.add(path)
+            notes.append("%s may be a dead end: its only way out is dynamic" % path)
         elif state == "":
-            findings.append(("SM-DEADEND", s["path"], "no outgoing link"))
+            findings.append(("SM-DEADEND", path, "no outgoing link"))
     graph = {p: set() for p in paths}
     for e in edges:
-        if e.get("target_kind") != "screen" or not e.get("hit"):
+        hit = e.get("hit")
+        if e.get("target_kind") != "screen" or hit not in graph:
             continue
         for src in e.get("applies_to") or ():
-            if src in graph and e["hit"] in graph and e["hit"] != src:
-                graph[src].add(e["hit"])
-    def leaves_app(path):
-        for e in edges:
-            if path not in (e.get("applies_to") or ()):
-                continue
-            if e.get("target_kind") in ("external", "handler"):
-                return True
-        return False
-
+            if src in graph and hit != src:
+                graph[src].add(hit)
     for comp in _sccs(graph):
         if len(comp) < 2 or len(comp) == len(graph):
             continue
         inside = set(comp)
-        if any(m not in inside for n in comp for m in graph[n]) or any(leaves_app(n) for n in comp):
+        if any(m not in inside for n in comp for m in graph[n]) or inside & leaves:
             continue
         members = ", ".join(sorted(comp))
-        if any(n in dyn_exit for n in comp):
+        if inside & dyn_exit:
             notes.append("cycle %s may have a dynamic exit" % members)
         else:
             findings.append(("SM-CYCLE", members, "cycle with no exit: %s" % members))
+
+
+def _check_controls(paths, edges, by_screen, findings):
     for e in edges:
         if e.get("target_kind") != "broken":
             continue
         where = "%s -> %s" % (e.get("source") or e["file"], e["target"])
         label = e.get("label") or e["type"]
         findings.append(("SM-BROKEN", where + "|" + label, "link \"%s\" has no route" % label, where))
-    for s in screens:
-        groups = {}
-        for e in edges:
-            if s["path"] not in (e.get("applies_to") or ()):
-                continue
+    for path in paths:
+        here, groups = by_screen.get(path, ()), {}
+        for e in here:
             if not e.get("label") or e.get("target_kind") not in ("screen", "broken", "handler", "external"):
                 continue
             slot = groups.setdefault(e["label"].strip().casefold(), {"label": e["label"].strip(), "targets": set()})
@@ -354,14 +316,16 @@ def analyze(routes, edges, observed, flags, root):
         for slot in groups.values():
             if len(slot["targets"]) > 1:
                 shown = " and ".join(sorted(slot["targets"]))
-                findings.append(("SM-DUP", s["path"] + "|" + slot["label"].casefold(),
-                                 "label \"%s\" opens %s" % (slot["label"], shown), s["path"]))
-        here = [e for e in edges if s["path"] in (e.get("applies_to") or ())]
-        bad = [e for e in here if re.search(r"\b(delete|remove|destroy|eliminar|borrar)\b", e.get("label") or "", re.I)]
+                findings.append(("SM-DUP", path + "|" + slot["label"].casefold(),
+                                 "label \"%s\" opens %s" % (slot["label"], shown), path))
+        bad = [e for e in here if DESTR.search(e.get("label") or "")]
         if bad and not any(e.get("type") == "cancel" for e in here):
             for e in bad:
-                findings.append(("SM-DESTRUCTIVE", s["path"] + "|" + e["label"],
-                                 "destructive \"%s\" with no cancel on this screen" % e["label"], s["path"]))
+                findings.append(("SM-DESTRUCTIVE", path + "|" + e["label"],
+                                 "destructive \"%s\" with no cancel on this screen" % e["label"], path))
+
+
+def _scan_notes(edges, flags, notes):
     if not flags.get("error"):
         notes.append("no error or not-found view in the router")
     if flags.get("middleware"):
@@ -374,76 +338,15 @@ def analyze(routes, edges, observed, flags, root):
         notes.append("%d hash-only href(s), not edges between screens" % n_hash)
     if flags.get("relative"):
         notes.append("%d relative Route path(s) not joined" % flags["relative"])
-    for title, key, val, name in _flows(root, routes):
-        findings.append(("SM-FLOW", name + "|" + key + "|" + val,
-                         "flow \"%s\" %s %s has no route" % (title, key, val), name))
-    if observed and observed.get("ran"):
-        _merge(edges, observed, routes, findings, notes)
+
+
+def analyze(routes, edges, flags):
+    """Checks on the extracted graph; screen_observed adds flows and the browser pass."""
+    findings, notes = [], []
+    paths = [s["path"] for s in _unique_screens(routes, findings)]
+    by_screen = _by_screen(edges)
+    _check_reach(paths, edges, by_screen, findings, notes)
+    _check_controls(paths, edges, by_screen, findings)
+    _scan_notes(edges, flags, notes)
     return findings, notes
 
-
-def _merge(edges, observed, routes, findings, notes):
-    index = {}
-    for e in edges:
-        if e.get("target_kind") in ("hash", "noop", "dynamic"):
-            continue
-        label = (e.get("label") or "").strip().casefold()
-        for src in e.get("applies_to") or ():
-            index.setdefault((src, e.get("target"), label), e)
-    seen_keys = set()
-    for route in observed.get("routes") or []:
-        src = route.get("path") or ""
-        status = route.get("status") or 0
-        h1 = (route.get("h1") or "").strip()
-        if status >= 500:
-            findings.append(("SM-ERROR", src, "HTTP %s" % status, src))
-        elif status >= 400 or NOT_FOUND.match(h1):
-            findings.append(("SM-404", src, "HTTP %s" % status if status >= 400 else "renders a not-found page", src))
-        elif status == 0 and route.get("error"):
-            notes.append("%s was not observed: %s" % (src, route["error"][:120]))
-        for link in route.get("links") or []:
-            href = (link.get("href") or "").strip()
-            if not href or href.startswith("#"):
-                continue
-            kind = _kind_of(href, "${" in href)
-            target = href
-            if kind == "path":
-                target = _join(src or "/", href)
-            label = (link.get("label") or "").strip().casefold()
-            key = (src, target, label)
-            seen_keys.add((src, target, label))
-            hit = index.get(key)
-            if hit:
-                hit["provenance"] = "both"
-            else:
-                edges.append({"file": "", "line": 0, "raw": href, "dynamic": kind == "dynamic",
-                              "label": link.get("label") or "", "type": "link", "condition": None,
-                              "config": False, "button_only": False, "source": src, "applies_to": [src],
-                              "target_kind": "observed", "target": target, "target_expr": href if kind == "dynamic" else None,
-                              "hit": None, "provenance": "observed"})
-        for e in list(edges):
-            if e.get("provenance") != "extracted" or src not in (e.get("applies_to") or ()):
-                continue
-            if e.get("target_kind") in ("hash", "noop", "dynamic", "asset"):
-                continue
-            key = (src, e.get("target"), (e.get("label") or "").strip().casefold())
-            if key not in seen_keys:
-                notes.append("extracted but not seen: %s -> %s \"%s\"" % (src, e.get("target"), e.get("label") or ""))
-        for btn in route.get("buttons") or []:
-            label = (btn.get("label") or "").strip()
-            if btn.get("type") == "submit" or not label:
-                continue
-            if not re.match(r"^(open|view|go|see|ver|abrir|continue|continuar)$", label, re.I):
-                continue
-            if any((l.get("label") or "").strip().casefold() == label.casefold() for l in route.get("links") or []):
-                continue
-            findings.append(("SM-BUTTON", src + "|" + label, "button \"%s\" has no destination" % label, src))
-    # an observed link to a path no route owns is still a broken route
-    for e in edges:
-        if e.get("provenance") == "observed" and e.get("target_kind") == "observed":
-            target = e.get("target") or ""
-            if target.startswith("/") and not _asset(target, set()) and not _best(routes, target):
-                e["target_kind"] = "broken"
-                where = "%s -> %s" % (e.get("source"), target)
-                findings.append(("SM-BROKEN", where + "|" + (e.get("label") or ""),
-                                 "seen link \"%s\" has no route" % (e.get("label") or target), where))

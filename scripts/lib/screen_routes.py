@@ -7,22 +7,12 @@ import os
 import re
 
 from fsutil import read, walk
+from screen_common import rel as _rel, skip_dir as _skip
 
 PAGE_EXT = (".tsx", ".ts", ".jsx", ".js", ".mdx")
-SKIP = {"node_modules", ".git", "dist", "build", "out", ".next", "coverage", ".turbo",
-        "storybook-static", "docs", "public", "vendor", ".venv", "venv", "__pycache__"}
-
-
-def _skip(name):
-    return name in SKIP or name.startswith(".")
-
 
 def _has(text, name):
     return bool(re.search(r'"%s"\s*:' % re.escape(name), text or ""))
-
-
-def _rel(root, path):
-    return os.path.relpath(path, root).replace(os.sep, "/")
 
 
 def _files(base):
