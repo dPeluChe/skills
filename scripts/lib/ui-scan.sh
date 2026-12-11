@@ -101,9 +101,9 @@ _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%0
 # this run but with the same rule in the same file is likely renamed (the id scheme can change
 # between versions); an id the report already lists is never a rename target. R-, J- and DG-
 # ids need the rendered or judgment pass.
-_ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines of this run
+_ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines, [$3 id prefix, $4 hand-checked ids, $5 ignore file]
   echo "-- since $1"
-  UI_MARKS="$2" awk -F'|' '
+  UI_MARKS="$2" P="${3:-UI}" H="${4:-R-|J-|DG-}" IGN="${5:-.ui-review/ignore.md}" awk -F'|' '
     BEGIN {
       n = split(ENVIRON["UI_MARKS"], m, "\n")
       for (i = 1; i <= n; i++) {
@@ -115,14 +115,14 @@ _ui_since() { # $1 report, $2 "fid<TAB>file<TAB>open|ignored" lines of this run
     /^[[:space:]]*\|/ {
       id = $2; w = $4; gsub(/[`[:space:]]/, "", id); gsub(/`/, "", w)
       sub(/^[[:space:]]+/, "", w); sub(/[[:space:]].*$/, "", w); sub(/:[0-9]+(-[0-9]+)?$/, "", w)
-      if (id ~ /^(UI-[0-9][0-9]-[0-9a-f]+|R-|J-|DG-)/) { rid[++nr] = id; rw[nr] = w; old[id] = 1 }
+      if (id ~ ("^(" ENVIRON["P"] "-[0-9][0-9]-[0-9a-f]+|" ENVIRON["H"] ")")) { rid[++nr] = id; rw[nr] = w; old[id] = 1 }
     }
     END {
       for (i = 1; i <= nr; i++) {
         id = rid[i]; w = rw[i]; at = (w != "" ? " (" w ")" : "")
-        if (id !~ /^UI-/) { print "  check by hand  " id at; nh++; continue }
+        if (id !~ ("^" ENVIRON["P"] "-")) { print "  check by hand  " id at; nh++; continue }
         if (st[id] == "open") { print "  still open     " id; no++; continue }
-        if (st[id] == "ignored") { print "  accepted       " id " (listed in .ui-review/ignore.md)"; continue }
+        if (st[id] == "ignored") { print "  accepted       " id " (listed in " ENVIRON["IGN"] ")"; continue }
         rule = id; sub(/-[^-]*$/, "-", rule); alt = ""
         for (j = 1; w != "" && j <= nc; j++) {
           c = cur[j]
