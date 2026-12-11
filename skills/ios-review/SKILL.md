@@ -3,16 +3,16 @@ name: ios-review
 description: >
   Reviews an iOS or Swift app's code for what loses data or fails in the field: Swift 6
   concurrency (unchecked Sendable, polling, a stale copy saved across an await), silent
-  try? on writes, SwiftData store handling, the privacy manifest, unpinned packages, CI
-  simulators and background modes. Runs flowkit ios-scan (stable ids, rerun against the last
-  report), then judges what a scan cannot read. Never builds: says not built, not tested,
-  and gives the command for the Mac. Read-only.
+  try? on writes, SwiftData stores, the privacy manifest, unpinned packages, CI that cannot
+  fail, background modes, Dynamic Type, Reduce Motion and untranslated strings. Runs flowkit
+  ios-scan (stable ids, rerun against the last report), then judges what a scan cannot read.
+  Never builds: says not built, not tested, and gives the command for the Mac. Read-only.
   Trigger from informal prose and typos: "revisa la app de ios", "revisa el codigo swift",
-  "audita la app del iphone", "review de swiftui", "hay carreras en esta app?", "se pierden
-  datos al guardar", "revisa el privacy manifest", "review the iOS app", "audit this Swift
-  code", "check Swift 6 concurrency". Not ui-review (web screens), not coding-standards (file
-  size, comments, reuse), not preship (PR gates), not deploy-doctor (a failing build or
-  server), not deps-review (dependency cost).
+  "audita la app del iphone", "hay carreras en esta app?", "se pierden
+  datos al guardar", "revisa el privacy manifest", "faltan traducciones en la app", "review
+  the iOS app", "check Swift 6 concurrency". Not ui-review (web screens), not
+  coding-standards (file size, comments, reuse), not preship (PR gates), not deploy-doctor
+  (a failing build or server), not deps-review (dependency cost).
 allowed-tools: Read, Glob, Grep, Bash, Write
 ---
 
@@ -69,8 +69,9 @@ stable.
 When the owner reports a symptom (notes lost after a rename, a crash on launch), trace that
 path first, from the user action to the write, through every `await` on the way; then walk the
 rest of the app against `references/judgment.md`: state that crosses an `await`, who owns each
-piece of state, cancellation, what happens when a write fails, tests that would catch the
-risks above, and privacy and product choices. Each row it produces takes a `J-<slug>` id.
+piece of state, cancellation, what happens when a write fails, accessibility and localization
+beyond what the scan reads, tests that would catch the risks above, the CI that runs them, and
+privacy and product choices. Each row it produces takes a `J-<slug>` id.
 Rows that need a build or a device take a `D-<slug>` id and go under Not tested.
 
 ## Step 3: report
