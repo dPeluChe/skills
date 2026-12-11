@@ -24,27 +24,20 @@ A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it t
 
 ### Design and UI review
 
-- design-guide and ui-review agree on every figure, and taste stops posing as a defect. (#272)
-  - design-guide `tokens.md` holds the type scale, radii, hit areas and input size in one table, and ui-review cites it. The seeded scale (12/14/16, then steps of 1.25 or more from body up) passes the review's type check.
-  - Each ui-review catalog row is a defect (with its WCAG criterion or measured failure) or a signal (taste). A signal alone stays at polish, so hype words, icon-card grids, process strips and default fonts drop from friction.
-  - design-guide asks first for an existing brand (logo, palette, faces, manual) and uses its values; the mappings from a product's world to a hue are gone.
-  - `flowkit ui-scan`: UI-32 skips a face DESIGN.md declares and flags six faces instead of twenty (Roboto, Open Sans, Lato and Nunito no longer); UI-16 no longer flags Continue or Confirm.
+- design-guide and ui-review agree on every figure: design-guide `tokens.md` holds the type scale, radii, hit areas and input size in one table that ui-review cites, and design-guide asks first for an existing brand and uses its values. (#272)
+- Taste stops posing as a defect: each ui-review catalog row is a defect (with its WCAG criterion or measured failure) or a signal that stays at polish, and `flowkit ui-scan` UI-32 skips a face DESIGN.md declares and flags six faces instead of twenty. (#272)
 - design-guide now starts when someone asks for brand colors in plain words ("dame colores para mi marca"), instead of staying silent. (#279)
 - A pattern the owner rejects can now be written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` or `` `ban-text: <text>` ``, and `flowkit ui-scan` flags every screen that repeats it (UI-40). ui-review's rendered pass also checks that empty and error states offer a way out, that the title, toolbar and nav do not move between states, and that the loading skeleton is the height of the content it stands for. (#237)
 - `flowkit ui-scan` adds UI-35 (`ease-in`), UI-36 (`scale(0)` entrances) and UI-37 (`100vh`, use `dvh`). design-guide motion tokens now ban ease-in and keyboard-triggered animation, and gain a learn mode that turns the owner's corrections into approved rules. ui-review's rendered pass adds interrupt, timing, popover origin, extreme content, input zoom and CLS checks. (#257)
 - ui-review checks accessibility on every surface, apps included: a semantics snippet (labels, accessible names, `alt`, `lang`, headings, landmarks, duplicate ids, error links), a keyboard walk that catches a focus ring missing or hidden under a sticky header, 320 and 768 widths, text at 200%, text spacing, and a written reduced-motion procedure. It also triggers on "revisa la accesibilidad", "a11y" and "WCAG". (#268)
-- ui-review no longer pushes away from accessible patterns: a dialog body that scrolls and a focusable table wrapper are not UI-30/31, an icon next to its label is kept (`aria-hidden`), errors name `aria-invalid`/`aria-describedby`, and truncated text must be reachable without a hover. UI-20 also catches `@keyframes`, GSAP and Lottie with no `prefers-reduced-motion` guard. The report header now has two lines, `Defects:` and `Style:`, so a screen with broken defects never reads "clean"; any broken row makes the Status DONE_WITH_CONCERNS. Landing motion advice keeps the LCP visible from the first frame. (#269)
+- ui-review no longer pushes away from accessible patterns (scrolling dialog bodies, focusable table wrappers, icons next to their labels), and UI-20 also catches `@keyframes`, GSAP and Lottie with no `prefers-reduced-motion` guard. The report header has two lines, `Defects:` and `Style:`, so a screen with broken defects never reads "clean", and any broken row makes the Status DONE_WITH_CONCERNS. (#269)
 - ui-review's contrast snippet measures gradient text, placeholders and `::before`/`::after` text, uses the page's dark canvas under `color-scheme: dark` instead of white (a false pass before), skips screen-reader-only text and reports disabled controls as `inactive` instead of failing them. (#266)
 - `flowkit design-health` measures the WCAG contrast of every component's `textColor` on its `backgroundColor` in DESIGN.md (hex, rgb, hsl, oklch and oklab, alpha included): under 4.5:1, or 3:1 for large text, is a finding. `-disabled` components are skipped. (#270)
 
 ### SEO and writing
 
 - seo-review checks the share card, not only that `og:image` exists: `flowkit seo-scan` reads the image in the build and notes one under 600 px or outside the 1.91:1 shape (1200x630), an SVG, one over 1 MB (a finding over 5 MB), and a page without `og:image:width`/`height` or `twitter:card`; `flowkit seo-live` flags a served image over 5 MB and notes SVG and over 1 MB. The judgment pass reads the card at thumbnail size and the quality of its alt text. (#275)
-- humanize has a register for UI and landing copy, keeps other people's dashes, and asks for consistent quotes instead of ASCII. (#273)
-  - New UI and landing register (buttons, errors, empty states, confirmations, `alt`, headlines) with English and Spanish before and after; ui-review points to it as the one list of UI copy rules.
-  - Verbatim quotes (`>`, `«»`, `“”`) and Spanish dialogue keep their em dashes; the author's own prose still has zero. `flowkit text-scan` skips them.
-  - Quotes and apostrophes must be consistent rather than ASCII; `flowkit text-scan` reports straight and curly mixed in one text. ASCII stays required in code, markdown source, commits and ATS CVs.
-  - The unsourced "90%" figure is gone.
+- humanize has a register for UI and landing copy (buttons, errors, empty states, `alt`, headlines) in English and Spanish, keeps the em dashes of verbatim quotes and Spanish dialogue, and asks for consistent quotes instead of ASCII; `flowkit text-scan` skips quoted text and reports straight and curly quotes mixed in one text. (#273)
 
 ### flowkit and speed
 
