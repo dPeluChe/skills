@@ -50,7 +50,7 @@ JSON
   tidy_out="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import eval_ledger as e
 e.tidy(sys.argv[2]); print(e.kept_run_dirs({"cases": [{"arms": {"with": [{"tracePath": sys.argv[3]}]}}]}))' \
     "$REPO_DIR/scripts/lib" "$EL/kept" "$EL/linked/out/trace.jsonl" 2>&1)"
-  mode="$(stat -f %Lp "$EL/outside" 2>/dev/null || stat -c %a "$EL/outside")"
+  mode="$(python3 -I -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777)[2:])' "$EL/outside")"
   if [ ! -e "$EL/kept" ] && [ -d "$EL/outside" ] && [ "$mode" = 500 ] && [ "$tidy_out" = "[]" ]; then
     ok "eval ledger: tidy removes a sealed run folder and leaves a linked target as it was"
   else nope "eval ledger: tidy left kept=$([ -e "$EL/kept" ] && echo yes) outside mode=$mode, printed $tidy_out"; fi
