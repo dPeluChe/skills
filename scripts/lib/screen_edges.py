@@ -19,6 +19,8 @@ CALL = re.compile(r"\b(router\s*\.\s*(?:push|replace)|permanentRedirect|navigate
 ATTR = re.compile(r"\b(href|to|action)\s*=\s*")
 BUTTON = re.compile(r"<button\b", re.I)
 BUTTON_END = re.compile(r"</button\s*>", re.I)
+HANDLER = re.compile(r"""\bon[A-Z]\w*\s*=|\btype\s*=\s*['"{]*submit""")
+TAGNAME = re.compile(r"<([A-Za-z][\w.]*)")
 Button = namedtuple("Button", "start open_tag body end")
 FROM = re.compile(r"""(?:import|export)\s+(?:type\s+)?(?:[^'"\n;]*?\sfrom\s+)?['"]([^'"]+)['"]""")
 
@@ -116,18 +118,23 @@ def _values(text, i):
 
 
 def _tag_end(text, lt):
-    # skip {...}, quotes and comments: the > of an arrow handler is not the end of the tag
-    j = lt + 1
+    # skip {...}, quotes and comments; count <...> of generic type args, where a bare => can sit
+    name = TAGNAME.match(text, lt)
+    j, depth = (name.end() if name else lt + 1), 0
     while j < len(text):
         end = _comment_end(text, j) if text[j] == "/" else None
         if end is not None:
             j = end
         elif text[j] == "{":
             j = _brace(text, j)[1]
-        elif text[j] in "'\"":
+        elif text[j] in "'\"`":
             j = _source(text, j)[1]
-        elif text[j] == ">":
-            return j
+        elif text[j] == "<":
+            depth, j = depth + 1, j + 1
+        elif text[j] == ">" and not (depth and text[j - 1] == "="):
+            if not depth:
+                return j
+            depth, j = depth - 1, j + 1
         else:
             j += 1
     return -1
@@ -155,19 +162,22 @@ def _label(open_tag, body):
 
 
 def _around(text, pos):
+    """(name, open tag, body, (tag start, closing tag start) or None) of the element around pos."""
     lt = text.rfind("<", max(0, pos - 400), pos)
-    if lt < 0:
-        return "", "", ""
-    m = re.match(r"<([A-Za-z][\w.]*)", text[lt:])
+    m = TAGNAME.match(text, lt) if lt >= 0 else None
     if not m:
-        return "", "", ""
+        return "", "", "", None
     name = m.group(1)
     gt = _tag_end(text, lt)
     if gt < 0:
-        return name, text[lt:pos], ""
-    close = re.search(r"</%s\s*>" % re.escape(name), text[gt + 1:gt + 500])
-    body = text[gt + 1:gt + 1 + close.start()] if close else ""
-    return name, text[lt:gt + 1], body
+        return name, text[lt:pos], "", None
+    # a tag that closed before pos does not enclose it (`<Icon />; const href = ...`)
+    if gt < pos:
+        return "", "", "", None
+    close = re.compile(r"</%s\s*>" % re.escape(name)).search(text, gt + 1, gt + 500)
+    if not close:
+        return name, text[lt:gt + 1], "", None
+    return name, text[lt:gt + 1], text[gt + 1:close.start()], (lt, close.start())
 
 
 def _button_label(text, pos):
@@ -224,7 +234,7 @@ def _edge(rel, line, raw, dynamic, label, kind, condition):
 
 
 def extract(text, rel):
-    edges, seen = [], set()
+    edges, seen, link_spans = [], set(), []
 
     def push(pos, raw, dynamic, label, kind, condition):
         if not raw:
@@ -239,7 +249,7 @@ def extract(text, rel):
         if _commented(text, m.start()):
             continue
         values, _end = _values(text, m.end())
-        name, open_tag, body = _around(text, m.start())
+        name, open_tag, body, span = _around(text, m.start())
         attr = m.group(1)
         if attr == "action" or name.lower() == "form":
             kind = "form"
@@ -248,6 +258,8 @@ def extract(text, rel):
         else:
             kind = "button" if name.lower() == "button" else "link"
             label = _label(open_tag, body)
+            if kind == "link" and span:
+                link_spans.append(span)
         cond = _condition(text, m.start())
         for raw, dynamic in values:
             push(m.start(), raw, dynamic, label, kind, cond)
@@ -257,12 +269,15 @@ def extract(text, rel):
         values, _end = _values(text, m.end())
         verb = re.sub(r"\s+", "", m.group(1))
         kind = "redirect" if "edirect" in verb else "button"
-        label = _button_label(text, m.start()) or _label(*_around(text, m.start())[1:])
+        label = _button_label(text, m.start()) or _label(*_around(text, m.start())[1:3])
         cond = _condition(text, m.start())
         for raw, dynamic in values:
             push(m.start(), raw, dynamic, label, kind, cond)
     for b in _buttons(text):
         if ATTR.search(text, b.start, b.end) or CALL.search(text, b.start, b.end):
+            continue
+        # a bare button inside a link only navigates; the link edge already covers it
+        if not HANDLER.search(b.open_tag) and any(s < b.start and b.end <= e for s, e in link_spans):
             continue
         label = _label(b.open_tag, b.body)
         if not label or not (DESTR.search(label) or NAV.match(label.strip())
