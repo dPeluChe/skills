@@ -279,6 +279,20 @@ else
   nope "screen-map: comments in buttons, destructive links (see $TMP/smcm.log)"
 fi
 
+# a bare <button> wrapped by a Link only navigates; generic type args are not the end of the tag
+GN="$TMP/screen-generic"; mkdir -p "$GN/app/borrar" "$GN/app/residentes"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$GN/package.json"
+printf 'import Link from "next/link"\nexport default function H(){return <main><Link href="/borrar"><button>Borrar</button></Link><Link href="/cuentas">Cuentas</Link></main>}\n' > "$GN/app/page.tsx"
+printf 'export default function B(){return <main><button>Confirmar</button><button>Cancelar</button></main>}\n' > "$GN/app/borrar/page.tsx"
+printf 'export default function R(){return <><button<Props<T>> onClick={() => setOpen(true)}>Eliminar residente</button></>}\n' > "$GN/app/residentes/page.tsx"
+"$FLOWKIT" screen-map --write "$GN" > "$TMP/smgn.log" 2>&1
+if ! grep -q 'SM-DESTRUCTIVE-.*"Borrar"' "$TMP/smgn.log" && grep -q 'SM-DESTRUCTIVE-.*/residentes destructive "Eliminar residente"' "$TMP/smgn.log" \
+   && ! grep -q 'onClick' "$GN/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: a <button> inside a Link is not SM-DESTRUCTIVE; <button<Props>> keeps its label clean"
+else
+  nope "screen-map: button in link, generic button (see $TMP/smgn.log)"
+fi
+
 # a wizard's Continuar advances by state (humanize register); Ver with no destination is still friction
 WZ="$TMP/screen-wizard"; mkdir -p "$WZ/app/alta"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$WZ/package.json"

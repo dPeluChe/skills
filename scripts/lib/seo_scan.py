@@ -26,7 +26,7 @@ ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it th
 # older sites migrated as-is still publish .htm pages
 PAGE_EXT = (".html", ".htm")
 _EXT = "(?:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
-ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
+ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT), re.I)
 # RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
 BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
                    r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
@@ -46,17 +46,22 @@ BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice
 
 
 
+def is_page(name):
+    return name.lower().endswith(PAGE_EXT)
+
+
 def html_files(p):
     if not os.path.isdir(p):
         return []
     files = (os.path.join(d, f) for d, fs in walk_dirs(p, lambda x: x in ("node_modules", ".git")) for f in sorted(fs))
-    return [f for f in files if f.endswith(PAGE_EXT) and os.path.isfile(f)]
+    return [f for f in files if is_page(f) and os.path.isfile(f)]
 
 
 def public_is_build(root):
     if any(os.path.exists(os.path.join(root, f)) for f in PUBLIC_GENERATORS):
         return True
-    return not os.path.exists(os.path.join(root, "package.json")) and any(os.path.exists(os.path.join(root, "public", "index" + e)) for e in PAGE_EXT)
+    return not os.path.exists(os.path.join(root, "package.json")) and os.path.isdir(os.path.join(root, "public")) and any(
+        f.lower() in ("index.html", "index.htm") for f in os.listdir(os.path.join(root, "public")))
 
 
 def build_dirs(root):
@@ -67,15 +72,15 @@ def build_dirs(root):
         if files:
             found.append((max(os.path.getmtime(f) for f in files), os.path.join(root, d), files))
     # a root index.html next to package.json is a Vite source template, not a build
-    if not found and not os.path.exists(os.path.join(root, "package.json")) and any(f.endswith(PAGE_EXT) for f in os.listdir(root)):
+    if not found and not os.path.exists(os.path.join(root, "package.json")) and any(is_page(f) for f in os.listdir(root)):
         found.append((0, root, html_files(root)))
     return sorted(found, key=lambda t: t[:2], reverse=True)
 
 
 def route(rel):
     r = "/" + rel.replace(os.sep, "/")
-    r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r)
-    r = re.sub(_EXT + "$", "", r)
+    r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r, flags=re.I)
+    r = re.sub(_EXT + "$", "", r, flags=re.I)
     return r.rstrip("/") or "/"
 
 

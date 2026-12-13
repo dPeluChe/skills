@@ -14,13 +14,14 @@ _IOS_TESTS='(^|/)[^/]*(Tests?|Specs?|Mocks?|Fixtures?)/|(Tests?|Spec)\.swift$|(^
 # IOS-05 a store moved or deleted with no -wal/-shm anywhere in the file, IOS-06 print outside #if DEBUG,
 # IOS-12 costly object built per call inside a View type (body or a helper it calls; a stored or static property is built once),
 # IOS-14 a Text with a fixed point size on iOS (IOS_IS_IOS=1; AppKit files are macOS),
-# IOS-04 try? on a write (also a file opened for writing over two lines; not in a resume-data func),
+# IOS-04 try? on a write (also a file opened for writing over two lines; a plain write in a resume-data func skipped),
 # IOS-13 a try? decode that falls back to empty: `?? []` on the line, or a guard's else returning it.
 # shellcheck disable=SC2016  # perl code, not shell
 _IOS_PL='
   BEGIN { $safe = qr/\b(lock|locked|mutex|queue|serial|thread|main|confined|guarded|immutable|actor|once|isolat|safe|Sendable)/i;
     $wr = qr/try\?\s*(?:await\s+)?[^=]*[.\s](?:save|write[A-Za-z]*)\(/;
-    $wun = qr/defer|[Cc]ache|[Tt]emp|[Ll]og[A-Z(.]|Log[A-Za-z]*\.swift:|Diagnostic|[Rr]esume/;
+    $wun = qr/defer|[Cc]ache|[Tt]emp|[Ll]og[A-Z(.]|Log[A-Za-z]*\.swift:|Diagnostic/;
+    $rsm = qr/[Rr]esumeData|\.resume\b/;
     $wopen = qr/try\?\s*(?:await\s+)?(AVAudioFile|FileHandle)\(\s*(?:(forWriting(?:To)?|forUpdating)\s*:)?/;
     $dec = qr/try\?\s*(?:JSONDecoder|PropertyListDecoder)\(\)\.decode\([^?]*\?\?\s*(?:\[\]|\[:\]|""|nil)/;
     $empty = qr/^\s*return\s+(?:\[\]|\[:\]|""|\.init\(\)|[\w.]*\w\(\))\s*(?:\}|$)/;
@@ -58,8 +59,9 @@ _IOS_PL='
     # a new declaration ends any guard or two-line open left pending
     if ($code =~ /^\s*(?:[\w@()]+\s+)*(?:func\s|init[?!]?\s*[(<]|deinit\b)/) { $g = 0; $gd = undef; $ge = 0; $pw = undef; $fn = "" }
     ($fn, $fnd) = ($1, $bd) if $code =~ /\bfunc\s+(\w+)/;
-    my $wok = "$ARGV:$l" !~ $wun && $fn !~ /[Rr]esume/;
-    out("IOS-04", $1) if $wok && $code =~ /($wr)/;
+    # resume data is best-effort download state; resuming a recording or a flow writes user data
+    my $wok = "$ARGV:$l" !~ $wun;
+    out("IOS-04", $1) if $wok && $l !~ $rsm && $fn !~ /Resume(?:Data)?$|ResumeData/ && $code =~ /($wr)/;
     out("IOS-13", $1) if $l =~ /($dec)/;
     if ($pw && $code =~ /\S/) {
       out("IOS-04", "$$pw[2](forWriting", @$pw[0, 1]) if $code =~ /^\s*(?:forWriting(?:To)?|forUpdating)\s*:/ && "$ARGV:$l" !~ $wun;

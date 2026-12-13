@@ -258,10 +258,12 @@ else nope "seo-scan: .html URLs (see $TMP/ss-dothtml.log)"; fi
 SH9="$TMP/seo-dothtm"
 pg "$SH9/dist/index.html" en "$S/"
 printf '<!doctype html><html lang="en"><head><title>Old page</title></head><body><h1>Old</h1></body></html>\n' > "$SH9/dist/vieja.htm"
-printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/vieja.htm</loc></url></urlset>\n' "$S" "$S" > "$SH9/dist/sitemap.xml"
+for f in ANTIGUA.HTM otra.Htm MAYUS.HTML; do cp "$SH9/dist/vieja.htm" "$SH9/dist/$f"; done
+printf '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url><url><loc>%s/vieja.htm</loc></url><url><loc>%s/ANTIGUA.HTM</loc></url><url><loc>%s/otra.Htm</loc></url><url><loc>%s/MAYUS.HTML</loc></url><url><loc>%s/fantasma.html</loc></url></urlset>\n' "$S" "$S" "$S" "$S" "$S" "$S" > "$SH9/dist/sitemap.xml"
 "$FLOWKIT" seo-scan "$SH9" > "$TMP/ss-dothtm.log" 2>&1
-if grep -q 'vieja.htm: no meta description' "$TMP/ss-dothtm.log" && ! grep -q 'lists /vieja.htm' "$TMP/ss-dothtm.log"; then
-  ok "seo-scan: a .htm page is checked like .html and its sitemap entry is a page in the build"
+if grep -q 'vieja.htm: no meta description' "$TMP/ss-dothtm.log" && grep -q 'MAYUS.HTML: no meta description' "$TMP/ss-dothtm.log" \
+   && ! grep -qE 'lists /(vieja.htm|ANTIGUA.HTM|otra.Htm|MAYUS.HTML)' "$TMP/ss-dothtm.log" && grep -q 'lists /fantasma.html' "$TMP/ss-dothtm.log"; then
+  ok "seo-scan: .htm and upper-case .HTM/.HTML pages are checked like .html and their sitemap entries are pages in the build"
 else nope "seo-scan: .htm pages (see $TMP/ss-dothtm.log)"; fi
 SH10="$TMP/seo-pubhtm"; mkdir -p "$SH10/public"
 printf '<!doctype html><html lang="en"><head><title>Old site</title></head><body><h1>Old</h1></body></html>\n' > "$SH10/public/index.htm"

@@ -359,6 +359,12 @@ final class Rec2 {
         let h = try? FileHandle(
             forWritingTo: cacheURL)
     }
+    func resumeRecording(url: URL) {
+        file = try? AVAudioFile(forWriting: url, settings: [:])
+        try? file?.write(from: buf)
+    }
+    func keepResumeData(_ d: Data, url: URL) { try? d.write(to: url) }
+    func stash(t: T, url: URL) { try? t.resumeData?.write(to: url) }
 }
 SWIFT
 cat > "$IA2/Kit/Package.swift" <<'SWIFT'
@@ -372,11 +378,11 @@ SWIFT
 printf '{ "pins" : [ { "identity" : "core", "location" : "https://example.com/x/core", "state" : { "revision" : "aaaa1111ffff" } }, { "identity" : "old", "location" : "https://example.com/x/old", "state" : { "revision" : "dddd4444" } } ], "version" : 2 }\n' > "$IA2/Kit/Package.resolved"
 git_t "$IA2" add -A; git_t "$IA2" commit -qm init
 "$FLOWKIT" ios-scan "$IA2" > "$TMP/ia2b.log" 2>&1
-m="$(missing_lines "$TMP/ia2b.log" 'Rec2.swift:4 ' 'Rec2.swift:9 ' 'Rec2.swift:16 ')"
+m="$(missing_lines "$TMP/ia2b.log" 'Rec2.swift:4 ' 'Rec2.swift:9 ' 'Rec2.swift:16 ' 'Rec2.swift:23 ' 'Rec2.swift:24 ')"
 bad=""
-for p in 'Rec2.swift:13 ' 'Rec2.swift:19 ' 'IOS-28-'; do grep -qF -- "$p" "$TMP/ia2b.log" && bad="$bad '$p'"; done
+for p in 'Rec2.swift:13 ' 'Rec2.swift:19 ' 'Rec2.swift:26 ' 'Rec2.swift:27 ' 'IOS-28-'; do grep -qF -- "$p" "$TMP/ia2b.log" && bad="$bad '$p'"; done
 if [[ -z "$m" && -z "$bad" ]]; then
-  ok "ios-scan: an Allman else still closes the guard, an init after a resume func is checked, a cache open over two lines skipped; IOS-28 ignores a commented .package and matches revisions in any case"
+  ok "ios-scan: an Allman else still closes the guard, an init after a resume func is checked, resumeRecording writes are IOS-04 while resume data is not, a cache open over two lines skipped; IOS-28 ignores a commented .package and matches revisions in any case"
 else
   nope "ios-scan: guard/decl state or pins (missing:$m, unexpected:$bad, see $TMP/ia2b.log)"
 fi
