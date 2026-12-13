@@ -54,17 +54,27 @@ def trace_facts(path):
     model, usage, msgs = None, None, {}
     try:
         with open(path, encoding="utf-8") as f:
-            for line in f:
-                if line.startswith('{"type":"result"'):
-                    usage = json.loads(line).get("usage")
-                elif line.startswith('{"type":"assistant"'):
-                    m = json.loads(line).get("message") or {}
-                    if m.get("id") and m.get("usage"):
-                        msgs[m["id"]] = m["usage"]
-                elif '"subtype":"init"' in line and model is None:
-                    model = json.loads(line).get("model")
-    except (OSError, ValueError, TypeError):
-        pass
+            lines = f.readlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        # Key order is not stable across CLI versions (2.1.346 starts the result line with
+        # "duration_api_ms"), so read the type field instead of matching the line's prefix.
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(o, dict):
+            continue
+        kind = o.get("type")
+        if kind == "result":
+            usage = o.get("usage")
+        elif kind == "assistant":
+            m = o.get("message") or {}
+            if m.get("id") and m.get("usage"):
+                msgs[m["id"]] = m["usage"]
+        elif kind == "system" and o.get("subtype") == "init" and model is None:
+            model = o.get("model")
     if usage is None and msgs:
         usage = {k: sum(u.get(k) or 0 for u in msgs.values())
                  for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")}

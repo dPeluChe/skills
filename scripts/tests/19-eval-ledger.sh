@@ -6,8 +6,10 @@ if ! command -v python3 >/dev/null 2>&1; then
 else
   EL="$TMP/eval-ledger"
   mkdir -p "$EL/run"
-  printf '%s\n' '{"type":"system","subtype":"init","model":"claude-test-1"}' \
-    '{"type":"result","usage":{"input_tokens":10,"output_tokens":300,"cache_read_input_tokens":2000,"cache_creation_input_tokens":500,"output_tokens_details":{"thinking_tokens":40}}}' \
+  # the result line in the shape Claude Code 2.1.346 writes: "type" last, not first
+  printf '%s\n' '{"type":"system","subtype":"init","session_id":"s1","model":"claude-test-1"}' \
+    'not json' \
+    '{"duration_api_ms":7815,"stop_reason":"end_turn","session_id":"s1","usage":{"input_tokens":10,"cache_creation_input_tokens":500,"cache_read_input_tokens":2000,"output_tokens":300,"output_tokens_details":{"thinking_tokens":40},"service_tier":"standard"},"is_error":false,"num_turns":3,"subtype":"success","type":"result"}' \
     > "$EL/trace.jsonl"
   # a run cut at the turn cap: no result line, one message streamed over two lines
   printf '%s\n' '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":100,"cache_creation_input_tokens":50}}}' \
