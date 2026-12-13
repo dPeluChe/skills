@@ -25,8 +25,8 @@ MAX_HTML = 20_000_000
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 # older sites migrated as-is still publish .htm pages
 PAGE_EXT = (".html", ".htm")
-_EXT = "(?:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
-ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT), re.I)
+_EXT = "(?i:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
+ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
 # RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
 BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
                    r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
@@ -61,7 +61,7 @@ def public_is_build(root):
     if any(os.path.exists(os.path.join(root, f)) for f in PUBLIC_GENERATORS):
         return True
     return not os.path.exists(os.path.join(root, "package.json")) and os.path.isdir(os.path.join(root, "public")) and any(
-        f.lower() in ("index.html", "index.htm") for f in os.listdir(os.path.join(root, "public")))
+        is_page(f) and f.rsplit(".", 1)[0] == "index" for f in os.listdir(os.path.join(root, "public")))
 
 
 def build_dirs(root):
@@ -79,8 +79,8 @@ def build_dirs(root):
 
 def route(rel):
     r = "/" + rel.replace(os.sep, "/")
-    r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r, flags=re.I)
-    r = re.sub(_EXT + "$", "", r, flags=re.I)
+    r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r)
+    r = re.sub(_EXT + "$", "", r)
     return r.rstrip("/") or "/"
 
 
