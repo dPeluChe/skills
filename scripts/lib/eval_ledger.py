@@ -26,6 +26,7 @@ COLS = ("run_id source sha claude agent_model judge_model case arm runs score pa
 TOKENS = (("in_tok_mean", "input_tokens"), ("out_tok_mean", "output_tokens"),
           ("cache_read_mean", "cache_read_input_tokens"), ("cache_write_mean", "cache_creation_input_tokens"))
 FINE = {"score", "pass_rate", "delta", "cost_mean", "cost_max", "judge_cost_mean"}
+WANTED = ('"type":"result"', '"type":"assistant"', '"subtype":"init"')
 KEPT = re.compile(r"^(?:/private)?/tmp/e-[A-Za-z0-9]{6}$")
 
 
@@ -53,17 +54,26 @@ def trace_facts(path):
     cache tokens then come from its messages; output and thinking stay unknown (partial counts)."""
     model, usage, msgs = None, None, {}
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
-                if line.startswith('{"type":"result"'):
-                    usage = json.loads(line).get("usage")
-                elif line.startswith('{"type":"assistant"'):
-                    m = json.loads(line).get("message") or {}
+                # Key order is not stable across CLI versions (2.1.346 ends the result line with
+                # "type"), so match on substrings and read the type field; tool output is never parsed.
+                if not any(k in line for k in WANTED):
+                    continue
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                kind = o.get("type") if isinstance(o, dict) else None
+                if kind == "result":
+                    usage = o.get("usage")
+                elif kind == "assistant":
+                    m = o.get("message") or {}
                     if m.get("id") and m.get("usage"):
                         msgs[m["id"]] = m["usage"]
-                elif '"subtype":"init"' in line and model is None:
-                    model = json.loads(line).get("model")
-    except (OSError, ValueError, TypeError):
+                elif kind == "system" and o.get("subtype") == "init" and model is None:
+                    model = o.get("model")
+    except OSError:
         pass
     if usage is None and msgs:
         usage = {k: sum(u.get(k) or 0 for u in msgs.values())
