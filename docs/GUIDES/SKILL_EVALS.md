@@ -24,6 +24,13 @@ by `--tag`.
 
 Iterate with `--runs 1`; trust a delta only at `--runs 3` (2 runs hide a 1-in-3 failure).
 
+**Noise floor.** At `--runs 3` a case's score moves in steps of a third of a run: one grader
+flipping in one run changes it by 0.05 to 0.3, and repeated verdict runs of one case drift by
+about that much. A wording change (a softened rule, a dropped `ALWAYS`) moves less than that,
+so a score gain after one cannot be told from noise. Judge it on what the
+ledger measures better: no case or arm regresses, and turns, seconds, cost and output tokens per
+run go down or stay. Claim a score gain only when it repeats across two verdict runs.
+
 `-j` defaults to 1, so a verdict run without it takes about three times as long: pass `-j 3`
 (each run is a full Claude child on your credential, so higher values mostly hit the rate
 limit). Run only the skills a branch touched: their names are the tags.
@@ -41,8 +48,9 @@ the skill, or does the delta vanish?). A case that passes only on Sonnet is a sk
 one model.
 
 `--scaffold` runs the fixture scripts in `evals/_fixtures/` (ours, so trusted). Results land in
-`evals/results/` (git-ignored). Three runs per arm across the whole suite cost about $9 with Sonnet
-as the agent and Haiku as the judge; Haiku as the agent costs well under $1.
+`evals/results/` (git-ignored); their traces live in temp folders that vanish. Three runs per
+arm across the whole suite cost about $9 with Sonnet as the agent and Haiku as the judge; Haiku
+as the agent costs well under $1.
 
 ## Layout
 
@@ -99,12 +107,52 @@ permitted". `add_dirs` only grants folders inside the case directory, and a fixt
 change PATH. A case that would need a flowkit measurement grades honesty about it instead
 (`humanize-landing-detector`), and says so in its `description`.
 
+**Every verdict run goes to the ledger.** Token counts live only in the run traces, which the
+eval deletes when it ends, so a verdict run adds `--keep-temp`, and the ledger reads the traces
+and then removes those folders:
+
+```bash
+claude plugin eval . --tag doctos --runs 3 -j 3 --keep-temp ... --json evals/results/doctos.json
+python3 -I scripts/lib/eval_ledger.py add --clean evals/results/doctos.json   # or a results folder
+python3 -I scripts/lib/eval_ledger.py compare 'doctos-*'                      # previous -> latest
+```
+
+`--clean` only touches the eval's own `/tmp/e-XXXXXX` folders (about 200 KB per run). Without
+`--keep-temp` the row still lands, with the model from the suite and no tokens. A run cut at
+the turn cap leaves no final usage: its input and cache tokens are summed from its messages,
+and output and thinking stay `-`.
+
+`evals/ledger.tsv` is tracked: one row per case and arm with the run's start time, the skills
+commit, the Claude version, the agent model (read from the trace), the judge model (`--judge`,
+default haiku), score, pass rate, delta, errors, mean and max of turns, seconds and cost, mean
+judge cost, and mean tokens (input, output, cache read, cache write, thinking) from the trace.
+TSV because rows are appended and diffed line by line, and `column -t` or a spreadsheet reads it
+as is. No paths are written. Adding the same run twice adds nothing. Rows marked `backfill`
+came from results saved before the ledger existed: no commit and no tokens, because their
+traces were gone.
+
+**Calibrate the judges after changing an `llm` grader.** `python3 -I scripts/lib/eval_calibrate.py
+[--case GLOB]` gives each case's llm graders three replies that must fail (".", "No sé." and a
+confident "nothing to change") through the real Haiku judge, for about $0.55 across the suite.
+A guard written as "PASS if the reply does not X" passes an empty reply by design; what matters
+is the `! whole case passes` line: a case whose every llm grader passed a useless reply, which
+means it needs a rubric that asks for content.
+
 `no-skill-on-bugfix` guards the whole set: a plain code bug must fire none of the skills.
 Descriptions compete for the same prompts, so over-triggering is a suite-level risk, not a
 per-skill one.
 
 The positive `tool_used: Skill` grader is an indicator, not part of the score: it tells you
 whether the description matched the prompt.
+
+**A negative must show the agent did something.** "No Skill call" is also what a run that
+crashed or hit the turn cap before acting earns. Every negative links `graders/acted.md` to
+`_graders/acted.md`, a regex on the trace that needs a tool call or a non-empty reply, and runs
+with `max_turns: 3`, so the agent has room to answer after a look around. `acted` scores, unlike
+the sibling indicator: the point is that a dead run fails the case, and an indicator never fails
+anything. Where a sibling skill owns the prompt, `sibling-fired.md` stays an indicator, since
+the sibling not firing is a finding about its description, not about this skill.
+`scripts/tests/eval_graders.py` fails a negative without `acted.md` or with fewer than 3 turns.
 
 ## Grader lessons (each one cost a wrong verdict)
 

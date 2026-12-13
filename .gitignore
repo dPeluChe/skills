@@ -4,4 +4,5 @@ dpeluche-skills-workspace/
 lefthook-local.yml
 .gitleaks-baseline.json
 evals/results/
+evals-calib/
 __pycache__/

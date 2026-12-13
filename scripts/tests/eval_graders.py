@@ -197,6 +197,35 @@ for rel, path in (("pm-tasks-key-collision/graders/reads-archive-2610.md", "docs
                else "ok %s: %d full reads pass, %d grep/head/partial reads fail" % (rel, len(good), len(bad)))
 
 
+ACTED = os.path.join(EVALS, "_graders", "acted.md")
+acted_rx = re.compile(front(ACTED)["pattern"])
+
+
+def turn(*blocks):
+    return json.dumps({"type": "assistant", "message": {"role": "assistant", "content": list(blocks)}},
+                      separators=(",", ":"))
+
+
+died = ['{"type":"system","subtype":"init","model":"m"}',
+        '{"type":"user","message":{"role":"user","content":[{"type":"text","text":"cierra este pr"}]}}',
+        turn({"type": "thinking", "thinking": "", "signature": "s"}), turn({"type": "text", "text": ""}),
+        turn({"type": "thinking", "thinking": "x", "signature": "s"}, {"type": "text", "text": "  "}),
+        '{"type":"result","subtype":"error_max_turns","is_error":true}']
+acted = [turn({"type": "tool_use", "id": "t1", "name": "Glob", "input": {"pattern": "*"}}),
+         turn({"type": "text", "text": "Listo, ya quedo."}), turn({"type": "text", "text": "\nHecho."}),
+         turn({"type": "thinking", "thinking": "x", "signature": "s"}, {"type": "text", "text": "Hecho."}),
+         turn({"type": "thinking", "thinking": "x", "signature": "s"},
+              {"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "a"}})]
+missed = [t for t in acted if not acted_rx.search("\n".join(died + [t]))]
+noisy = acted_rx.search("\n".join(died)) is not None
+out.append("nope _graders/acted.md: missed %s, passed a run that did nothing: %s" % (missed, noisy) if missed or noisy
+           else "ok _graders/acted.md: a tool call or a reply passes, a dead or silent run fails")
+tpl = os.path.join(ROOT, "template", "evals", "my-skill-name-not-on-sibling", "graders", "acted.md")
+with open(ACTED, encoding="utf-8") as a, open(tpl, encoding="utf-8") as b:
+    out.append("ok template acted.md matches _graders/acted.md" if a.read() == b.read()
+               else "nope template/evals/my-skill-name-not-on-sibling/graders/acted.md drifted from _graders/acted.md")
+
+
 def write(path):
     return ("Write", {"file_path": path, "content": "x"})
 
@@ -314,6 +343,11 @@ for case in sorted(os.listdir(EVALS)):
         meta = f.read()
     tagged = re.search(r"^tags:.*\bread-only\b", meta, re.M) is not None
     paths = [os.path.join(gdir, n) for n in os.listdir(gdir) if n.endswith(".md")]
+    if re.search(r"^tags:.*\bnegative\b", meta, re.M):
+        turns = int(front(os.path.join(EVALS, case, "prompt.md")).get("max_turns") or 0)
+        linked = any(os.path.realpath(q) == os.path.realpath(ACTED) for q in paths)
+        out.append("ok %s: negative links acted.md, max_turns %d" % (case, turns) if linked and turns >= 3
+                   else "nope %s: a negative needs graders/acted.md -> ../../_graders/acted.md and max_turns >= 3" % case)
     gs = [front(q) for q in paths]
     zero = {}
     for x in gs:
