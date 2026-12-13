@@ -42,6 +42,19 @@ JSON
   esac
   if [ -f "$EL/trace.jsonl" ]; then ok "eval ledger: --clean leaves folders that are not the eval's /tmp/e-XXXXXX"
   else nope "eval ledger: --clean removed a trace outside the eval's run folders"; fi
+  # tidy: a sealed folder goes, a link inside is removed without touching (or chmod-ing) its target
+  mkdir -p "$EL/kept/sealed/x" "$EL/outside"
+  chmod 500 "$EL/outside"
+  ln -s "$EL/outside" "$EL/kept/link"
+  chmod 000 "$EL/kept/sealed"
+  tidy_out="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import eval_ledger as e
+e.tidy(sys.argv[2]); print(e.kept_run_dirs({"cases": [{"arms": {"with": [{"tracePath": sys.argv[3]}]}}]}))' \
+    "$REPO_DIR/scripts/lib" "$EL/kept" "$EL/linked/out/trace.jsonl" 2>&1)"
+  mode="$(stat -f %Lp "$EL/outside" 2>/dev/null || stat -c %a "$EL/outside")"
+  if [ ! -e "$EL/kept" ] && [ -d "$EL/outside" ] && [ "$mode" = 500 ] && [ "$tidy_out" = "[]" ]; then
+    ok "eval ledger: tidy removes a sealed run folder and leaves a linked target as it was"
+  else nope "eval ledger: tidy left kept=$([ -e "$EL/kept" ] && echo yes) outside mode=$mode, printed $tidy_out"; fi
+  chmod 700 "$EL/outside"
   if grep -q "$EL" "$EL/ledger.tsv"; then nope "eval ledger: a trace path leaked into the ledger"
   else ok "eval ledger: no paths written"; fi
   cmp="$(EVAL_LEDGER="$EL/ledger.tsv" python3 -I "$LEDGER_PY" compare 'demo-*' 2>&1)"

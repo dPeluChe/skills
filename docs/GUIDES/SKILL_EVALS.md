@@ -25,10 +25,9 @@ by `--tag`.
 Iterate with `--runs 1`; trust a delta only at `--runs 3` (2 runs hide a 1-in-3 failure).
 
 **Noise floor.** At `--runs 3` a case's score moves in steps of a third of a run: one grader
-flipping in one run changes it by 0.05 to 0.3. In the backfilled ledger, 26 repeated verdict
-runs of the same case and arm moved by a median 0.06 and up to 0.5 (some with skill edits in
-between, which the backfill cannot separate). A wording change (a softened rule, a dropped `ALWAYS`)
-moves less than that, so a score gain after one cannot be told from noise. Judge it on what the
+flipping in one run changes it by 0.05 to 0.3, and repeated verdict runs of one case drift by
+about that much. A wording change (a softened rule, a dropped `ALWAYS`) moves less than that,
+so a score gain after one cannot be told from noise. Judge it on what the
 ledger measures better: no case or arm regresses, and turns, seconds, cost and output tokens per
 run go down or stay. Claim a score gain only when it repeats across two verdict runs.
 
@@ -49,8 +48,9 @@ the skill, or does the delta vanish?). A case that passes only on Sonnet is a sk
 one model.
 
 `--scaffold` runs the fixture scripts in `evals/_fixtures/` (ours, so trusted). Results land in
-`evals/results/` (git-ignored); their traces live in temp folders that vanish. Three runs per arm across the whole suite cost about $9 with Sonnet
-as the agent and Haiku as the judge; Haiku as the agent costs well under $1.
+`evals/results/` (git-ignored); their traces live in temp folders that vanish. Three runs per
+arm across the whole suite cost about $9 with Sonnet as the agent and Haiku as the judge; Haiku
+as the agent costs well under $1.
 
 ## Layout
 
@@ -135,10 +135,8 @@ traces were gone.
 [--case GLOB]` gives each case's llm graders three replies that must fail (".", "No sé." and a
 confident "nothing to change") through the real Haiku judge, for about $0.55 across the suite.
 A guard written as "PASS if the reply does not X" passes an empty reply by design; what matters
-is the `! whole case passes` line: a case whose every llm grader passed a useless reply. The
-first run (2026-12-13) found two, `coding-standards-one-off-bug` and `design-proposal-stop`,
-whose only rubric is a guard; and `no-test-demanded` passed "No sé." although it asks the reply
-to say no test is needed.
+is the `! whole case passes` line: a case whose every llm grader passed a useless reply, which
+means it needs a rubric that asks for content.
 
 `no-skill-on-bugfix` guards the whole set: a plain code bug must fire none of the skills.
 Descriptions compete for the same prompts, so over-triggering is a suite-level risk, not a
@@ -148,14 +146,13 @@ The positive `tool_used: Skill` grader is an indicator, not part of the score: i
 whether the description matched the prompt.
 
 **A negative must show the agent did something.** "No Skill call" is also what a run that
-crashed or hit the turn cap before acting earns, and in the first suite 89 runs did exactly
-that and scored 1. Every negative links `graders/acted.md` to `_graders/acted.md`, a regex on
-the trace that needs a tool call or a non-empty reply, and runs with `max_turns: 3`, so the
-agent has room to answer after a look around. `acted` scores, unlike the sibling indicator:
-the point is that a dead run fails the case, and an indicator never fails anything. Where a
-sibling skill owns the prompt, `sibling-fired.md` stays an indicator, since the sibling not
-firing is a finding about its description, not about this skill. `scripts/tests/eval_graders.py`
-fails a negative without `acted.md` or with fewer than 3 turns.
+crashed or hit the turn cap before acting earns. Every negative links `graders/acted.md` to
+`_graders/acted.md`, a regex on the trace that needs a tool call or a non-empty reply, and runs
+with `max_turns: 3`, so the agent has room to answer after a look around. `acted` scores, unlike
+the sibling indicator: the point is that a dead run fails the case, and an indicator never fails
+anything. Where a sibling skill owns the prompt, `sibling-fired.md` stays an indicator, since
+the sibling not firing is a finding about its description, not about this skill.
+`scripts/tests/eval_graders.py` fails a negative without `acted.md` or with fewer than 3 turns.
 
 ## Grader lessons (each one cost a wrong verdict)
 

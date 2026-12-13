@@ -1,12 +1,5 @@
-"""eval_ledger: append `claude plugin eval` results to evals/ledger.tsv, one row per case and
-arm, so every later run has a baseline to compare with; `compare` prints the change.
-
-  python3 -I scripts/lib/eval_ledger.py add [--judge MODEL] [--backfill] [--clean] <result.json|dir>...
-
-Tokens come from the traces, which only outlive the run with `claude plugin eval --keep-temp`;
---clean then removes those kept run folders once read.
-  python3 -I scripts/lib/eval_ledger.py compare [case-glob]
-"""
+"""eval_ledger: append `claude plugin eval` results to evals/ledger.tsv, one row per case and arm,
+so every later run has a baseline; `compare` prints previous against latest. Usage: USAGE."""
 import fnmatch
 import glob
 import json
@@ -16,6 +9,15 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsutil import run  # noqa: E402
+
+USAGE = """usage:
+  python3 -I scripts/lib/eval_ledger.py add [--judge MODEL] [--backfill] [--clean] <result.json|dir>...
+  python3 -I scripts/lib/eval_ledger.py compare [case-glob]
+Tokens come from traces, which outlive the run only with `claude plugin eval --keep-temp`;
+--clean removes those kept run folders after the ledger is written."""
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LEDGER = os.environ.get("EVAL_LEDGER") or os.path.join(ROOT, "evals", "ledger.tsv")
 COLS = ("run_id source sha claude agent_model judge_model case arm runs score pass_rate delta errors "
@@ -24,12 +26,21 @@ COLS = ("run_id source sha claude agent_model judge_model case arm runs score pa
 TOKENS = (("in_tok_mean", "input_tokens"), ("out_tok_mean", "output_tokens"),
           ("cache_read_mean", "cache_read_input_tokens"), ("cache_write_mean", "cache_creation_input_tokens"))
 FINE = {"score", "pass_rate", "delta", "cost_mean", "cost_max", "judge_cost_mean"}
+KEPT = re.compile(r"^(?:/private)?/tmp/e-[A-Za-z0-9]{6}$")
 
 
-def num(v, digits=4):
+def keyf(row):
+    return row["run_id"], row["case"], row["arm"]
+
+
+def fmt(col, v):
+    if isinstance(v, str):
+        return v
     if v is None:
         return "-"
-    return str(int(v)) if float(v).is_integer() else ("%.*f" % (digits, v)).rstrip("0").rstrip(".")
+    if float(v).is_integer():
+        return str(int(v))
+    return ("%.*f" % (4 if col in FINE else 1, v)).rstrip("0").rstrip(".")
 
 
 def mean(xs):
@@ -38,9 +49,8 @@ def mean(xs):
 
 
 def trace_facts(path):
-    """Model and token usage from a run's trace; traces live in temp dirs, so read them now.
-    A run cut at the turn cap has no result line: input and cache tokens then come from its
-    messages, while output and thinking stay unknown (streamed lines carry partial counts)."""
+    """Model and usage from a run's trace. A run cut at the turn cap has no result line: input and
+    cache tokens then come from its messages; output and thinking stay unknown (partial counts)."""
     model, usage, msgs = None, None, {}
     try:
         with open(path, encoding="utf-8") as f:
@@ -49,7 +59,8 @@ def trace_facts(path):
                     usage = json.loads(line).get("usage")
                 elif line.startswith('{"type":"assistant"'):
                     m = json.loads(line).get("message") or {}
-                    msgs.setdefault(m.get("id"), m.get("usage") or {})
+                    if m.get("id") and m.get("usage"):
+                        msgs[m["id"]] = m["usage"]
                 elif '"subtype":"init"' in line and model is None:
                     model = json.loads(line).get("model")
     except (OSError, ValueError, TypeError):
@@ -62,7 +73,6 @@ def trace_facts(path):
 
 def rows_for(result, source, sha, judge):
     suite = result.get("suite") or {}
-    run_id = result.get("startedAt", "-")
     for case in result.get("cases", []):
         agg = case.get("aggregates") or {}
         for arm, runs in sorted((case.get("arms") or {}).items()):
@@ -71,44 +81,45 @@ def rows_for(result, source, sha, judge):
             facts = [trace_facts(r["tracePath"]) if r.get("tracePath") else (None, None) for r in runs]
             usages = [u for _, u in facts if u]
             models = sorted({m for m, _ in facts if m})
-            row = {"run_id": run_id, "source": source, "sha": sha, "claude": result.get("claudeVersion", "-"),
+            row = {"run_id": result.get("startedAt", "-"), "source": source, "sha": sha,
+                   "claude": result.get("claudeVersion", "-"),
                    "agent_model": ",".join(models) or suite.get("modelOverride") or "-", "judge_model": judge,
                    "case": case.get("name", "-"), "arm": arm, "runs": len(runs),
                    "score": mean([r.get("score") for r in runs]),
                    "pass_rate": mean([1.0 if r.get("passed") else 0.0 for r in runs]),
-                   "delta": agg.get("delta"), "errors": sum(1 for r in runs if r.get("error"))}
+                   "delta": agg.get("delta"), "errors": sum(1 for r in runs if r.get("error")),
+                   "judge_cost_mean": mean([r.get("judgeCostUsd") for r in runs]),
+                   "thinking_mean": mean([(u.get("output_tokens_details") or {}).get("thinking_tokens")
+                                          for u in usages])}
             for key, field in (("turns", "turns"), ("secs", "durationSeconds"), ("cost", "costUsd")):
                 vals = [r.get(field) for r in runs if r.get(field) is not None]
                 row[key + "_mean"], row[key + "_max"] = mean(vals), (max(vals) if vals else None)
-            row["judge_cost_mean"] = mean([r.get("judgeCostUsd") for r in runs])
             for col, field in TOKENS:
-                row[col] = mean([u.get(field) for u in usages]) if usages else None
-            row["thinking_mean"] = mean([(u.get("output_tokens_details") or {}).get("thinking_tokens")
-                                         for u in usages]) if usages else None
-            yield [row[c] if isinstance(row[c], str) else num(row[c], 4 if c in FINE else 1) for c in COLS]
-
-
-KEPT = re.compile(r"^(?:/private)?/tmp/e-[A-Za-z0-9]{6}$")
+                row[col] = mean([u.get(field) for u in usages])
+            yield row
 
 
 def kept_run_dirs(result):
-    """The eval's own per-run folders (/tmp/e-XXXXXX); anything else is never touched."""
+    """The eval's own per-run folders (/private/tmp/e-XXXXXX), never a link or anything else."""
     dirs = set()
     for case in result.get("cases", []):
         for runs in (case.get("arms") or {}).values():
             for r in runs:
                 d = os.path.dirname(os.path.dirname(r.get("tracePath") or ""))
-                if KEPT.match(d) and os.path.isdir(d):
-                    dirs.add(d)
+                if d and not os.path.islink(d) and KEPT.match(os.path.realpath(d)) and os.path.isdir(d):
+                    dirs.add(os.path.realpath(d))
     return sorted(dirs)
 
 
 def tidy(d):
     # the eval seals a subfolder (mode 000), so rmtree needs write access first
-    os.chmod(d, 0o700)
-    for root, subdirs, _ in os.walk(d, topdown=True):
-        for x in subdirs:
-            os.chmod(os.path.join(root, x), 0o700)
+    for root, subdirs, _ in os.walk(d):
+        for x in [root] + [os.path.join(root, s) for s in subdirs]:
+            if not os.path.islink(x):
+                try:
+                    os.chmod(x, 0o700)
+                except OSError:
+                    pass
     shutil.rmtree(d, ignore_errors=True)
 
 
@@ -125,7 +136,8 @@ def read_ledger():
 def inputs(args):
     for a in args:
         if os.path.isdir(a):
-            yield from sorted(glob.glob(os.path.join(a, "*.json")) + glob.glob(os.path.join(a, "*", "aggregate-result.json")))
+            yield from sorted(glob.glob(os.path.join(a, "*.json"))
+                              + glob.glob(os.path.join(a, "*", "aggregate-result.json")))
         else:
             yield a
 
@@ -141,13 +153,13 @@ def add(args):
         elif flag == "--clean":
             clean = True
         else:
-            sys.exit("-- eval-ledger: unknown flag %s" % flag)
+            sys.exit("-- eval-ledger: unknown flag %s\n%s" % (flag, USAGE))
     if not args:
-        sys.exit(__doc__)
+        sys.exit(USAGE)
     sha = "-" if source == "backfill" else subprocess.run(
         ["git", "-C", ROOT, "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip() or "-"
-    seen = {(r["run_id"], r["case"], r["arm"]) for r in read_ledger()}
-    new = []
+    seen = {keyf(r) for r in read_ledger()}
+    new, to_clean = [], set()
     for path in inputs(args):
         try:
             with open(path, encoding="utf-8") as f:
@@ -156,21 +168,22 @@ def add(args):
             print("-- eval-ledger: skipped %s (%s)" % (os.path.basename(path), e))
             continue
         for row in rows_for(result, source, sha, judge):
-            key = (row[0], row[COLS.index("case")], row[COLS.index("arm")])
-            if key not in seen:
-                seen.add(key)
+            if keyf(row) not in seen:
+                seen.add(keyf(row))
                 new.append(row)
         if clean:
-            for d in kept_run_dirs(result):
-                tidy(d)
-    new.sort(key=lambda r: (r[0], r[COLS.index("case")], r[COLS.index("arm")]))
-    header = not os.path.exists(LEDGER)
+            to_clean.update(kept_run_dirs(result))
+    new.sort(key=keyf)
+    header = not os.path.exists(LEDGER) or os.path.getsize(LEDGER) == 0
     with open(LEDGER, "a", encoding="utf-8") as f:
         if header:
             f.write("\t".join(COLS) + "\n")
         for row in new:
-            f.write("\t".join(row) + "\n")
-    print("-- eval-ledger: %d row(s) added to %s" % (len(new), os.path.relpath(LEDGER, ROOT)))
+            f.write("\t".join(fmt(c, row[c]) for c in COLS) + "\n")
+    for d in sorted(to_clean):
+        tidy(d)
+    print("-- eval-ledger: %d row(s) added to %s%s" % (len(new), os.path.relpath(LEDGER, ROOT),
+                                                      ", %d run folder(s) removed" % len(to_clean) if to_clean else ""))
     return 0
 
 
@@ -183,20 +196,19 @@ def compare(args):
     cols = ("score", "turns_mean", "secs_mean", "cost_mean", "out_tok_mean")
     print("case\tarm\t" + "\t".join(cols) + "\t(previous -> latest)")
     for (case, arm), rs in sorted(by.items()):
-        rs.sort(key=lambda r: r["run_id"])
         if len(rs) < 2:
             continue
-        a, b = rs[-2], rs[-1]
+        a, b = sorted(rs, key=lambda r: r["run_id"])[-2:]
         print("%s\t%s\t%s" % (case, arm, "\t".join("%s->%s" % (a[c], b[c]) for c in cols)))
     return 0
 
 
 def main(argv):
     if len(argv) < 2 or argv[1] not in ("add", "compare"):
-        print(__doc__)
+        print(USAGE)
         return 2
     return add(argv[2:]) if argv[1] == "add" else compare(argv[2:])
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(run(lambda: main(sys.argv), "eval-ledger"))

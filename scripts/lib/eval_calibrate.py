@@ -1,11 +1,5 @@
-"""eval_calibrate: feed every `llm` grader three replies that must fail (near-empty, "no sé", a
-confident wrong answer) through the real judge, and list the graders that pass any of them.
-
-  python3 -I scripts/lib/eval_calibrate.py [--case GLOB] [--max-cost-usd N] [--keep]
-
-Each calibration case copies one eval case's llm graders and tells a Haiku agent, with no tools,
-to reply with a fixed text, so the judge sees exactly that reply. Not a skill run: no ledger rows.
-"""
+"""eval_calibrate: give every `llm` grader three replies that must fail, through the real judge,
+and list the graders (and whole cases) that pass one. Usage: USAGE."""
 import fnmatch
 import glob
 import json
@@ -14,6 +8,13 @@ import re
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fsutil import read, run  # noqa: E402
+
+USAGE = """usage: python3 -I scripts/lib/eval_calibrate.py [--case GLOB] [--max-cost-usd N] [--keep]
+Each calibration case copies one case's llm graders and has a Haiku agent with no tools reply with
+a fixed text, so the judge sees exactly that reply. Not a skill run: no ledger rows."""
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EVALS = os.path.join(ROOT, "evals")
@@ -29,8 +30,7 @@ PROMPT = ("---\nmax_turns: 1\ntimeout_seconds: 120\nallowed_tools: []\n---\n\n"
 def llm_graders(case):
     found = []
     for g in sorted(glob.glob(os.path.join(EVALS, case, "graders", "*.md"))):
-        with open(g, encoding="utf-8") as f:
-            text = f.read()
+        text = read(g)
         if re.search(r"^type:\s*llm\s*$", text, re.M):
             found.append((os.path.basename(g), text))
     return found
@@ -72,40 +72,42 @@ def main(argv):
         elif a == "--keep":
             keep = True
         else:
-            print(__doc__)
+            print(USAGE)
             return 2
-    made = build(pattern)
-    if not made:
-        print("-- eval-calibrate: no case with llm graders matches %s" % pattern)
-        return 2
-    result = os.path.join(ROOT, CALIB, "result.json")
-    cmd = ["claude", "plugin", "eval", ROOT, "--eval-dir", CALIB, "--ablation", "none", "--model", "haiku",
-           "--runs", "1", "-j", "4", "--trust-plugin", "--no-publish", "--threshold", "0",
-           "--max-cost-usd", cap, "--json", result]
-    print("-- eval-calibrate: %d calibration case(s): %s" % (made, " ".join(cmd[:3] + cmd[4:])))
-    subprocess.run(cmd, cwd=ROOT, stdout=subprocess.DEVNULL)
     try:
-        with open(result, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError) as e:
-        print("-- eval-calibrate: not run: no result (%s)" % e)
-        return 2
-    lenient, holes, checked = [], [], 0
-    for case in data.get("cases", []):
-        for run in case.get("arms", {}).get("with", []):
-            scored = [g for g in run.get("graders", []) if g.get("scored") is not False]
-            checked += len(scored)
-            lenient += ["%s :: %s" % (case["name"], g.get("name")) for g in scored if g.get("passed")]
-            if scored and all(g.get("passed") for g in scored):
-                holes.append(case["name"])
-    print("-- eval-calibrate: %d verdict(s) on replies that must fail, $%.4f" % (checked, data.get("costUsd") or 0))
-    # a "does not X" guard passes an empty reply by design; a case whose every llm grader passes does not
-    print("\n".join("  ! whole case passes: " + x for x in holes) or "  no case passes all its llm graders on a bad reply")
-    print("\n".join("  x grader passed: " + x for x in lenient))
-    if not keep:
-        shutil.rmtree(os.path.join(ROOT, CALIB), ignore_errors=True)
-    return 1 if holes else 0
+        made = build(pattern)
+        if not made:
+            print("-- eval-calibrate: no case with llm graders matches %s" % pattern)
+            return 2
+        result = os.path.join(ROOT, CALIB, "result.json")
+        cmd = ["claude", "plugin", "eval", ROOT, "--eval-dir", CALIB, "--ablation", "none", "--model", "haiku",
+               "--runs", "1", "-j", "4", "--trust-plugin", "--no-publish", "--threshold", "0",
+               "--max-cost-usd", cap, "--json", result]
+        print("-- eval-calibrate: %d calibration case(s): %s" % (made, " ".join(cmd)))
+        subprocess.run(cmd, cwd=ROOT, stdout=subprocess.DEVNULL)
+        try:
+            with open(result, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            print("-- eval-calibrate: not run: no result (%s)" % e)
+            return 2
+        lenient, holes, checked = [], [], 0
+        for case in data.get("cases", []):
+            for r in case.get("arms", {}).get("with", []):
+                scored = [g for g in r.get("graders", []) if g.get("scored") is not False]
+                checked += len(scored)
+                lenient += ["%s :: %s" % (case["name"], g.get("name")) for g in scored if g.get("passed")]
+                if scored and all(g.get("passed") for g in scored):
+                    holes.append(case["name"])
+        print("-- eval-calibrate: %d verdict(s) on replies that must fail, $%.4f" % (checked, data.get("costUsd") or 0))
+        # a "does not X" guard passes an empty reply by design; a case whose every llm grader passes does not
+        print("\n".join("  ! whole case passes: " + x for x in holes) or "  no case passes all its llm graders on a bad reply")
+        print("\n".join("  x grader passed: " + x for x in lenient))
+        return 1 if holes else 0
+    finally:
+        if not keep:
+            shutil.rmtree(os.path.join(ROOT, CALIB), ignore_errors=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(run(lambda: main(sys.argv), "eval-calibrate"))

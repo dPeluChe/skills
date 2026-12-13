@@ -209,9 +209,13 @@ def turn(*blocks):
 died = ['{"type":"system","subtype":"init","model":"m"}',
         '{"type":"user","message":{"role":"user","content":[{"type":"text","text":"cierra este pr"}]}}',
         turn({"type": "thinking", "thinking": "", "signature": "s"}), turn({"type": "text", "text": ""}),
+        turn({"type": "thinking", "thinking": "x", "signature": "s"}, {"type": "text", "text": "  "}),
         '{"type":"result","subtype":"error_max_turns","is_error":true}']
 acted = [turn({"type": "tool_use", "id": "t1", "name": "Glob", "input": {"pattern": "*"}}),
-         turn({"type": "text", "text": "Listo, ya quedo."}), turn({"type": "text", "text": "\nHecho."})]
+         turn({"type": "text", "text": "Listo, ya quedo."}), turn({"type": "text", "text": "\nHecho."}),
+         turn({"type": "thinking", "thinking": "x", "signature": "s"}, {"type": "text", "text": "Hecho."}),
+         turn({"type": "thinking", "thinking": "x", "signature": "s"},
+              {"type": "tool_use", "id": "t2", "name": "Read", "input": {"file_path": "a"}})]
 missed = [t for t in acted if not acted_rx.search("\n".join(died + [t]))]
 noisy = acted_rx.search("\n".join(died)) is not None
 out.append("nope _graders/acted.md: missed %s, passed a run that did nothing: %s" % (missed, noisy) if missed or noisy
