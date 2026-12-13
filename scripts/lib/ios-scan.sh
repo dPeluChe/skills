@@ -21,7 +21,7 @@ _IOS_PL='
   BEGIN { $safe = qr/\b(lock|locked|mutex|queue|serial|thread|main|confined|guarded|immutable|actor|once|isolat|safe|Sendable)/i;
     $wr = qr/try\?\s*(?:await\s+)?[^=]*[.\s](?:save|write[A-Za-z]*)\(/;
     $wun = qr/defer|[Cc]ache|[Tt]emp|[Ll]og[A-Z(.]|Log[A-Za-z]*\.swift:|Diagnostic/;
-    $rsm = qr/[Rr]esumeData|\.resume\b/;
+    $rsm = qr/[Rr]esumeData|\.resume\b|Resume\b/;
     $wopen = qr/try\?\s*(?:await\s+)?(AVAudioFile|FileHandle)\(\s*(?:(forWriting(?:To)?|forUpdating)\s*:)?/;
     $dec = qr/try\?\s*(?:JSONDecoder|PropertyListDecoder)\(\)\.decode\([^?]*\?\?\s*(?:\[\]|\[:\]|""|nil)/;
     $empty = qr/^\s*return\s+(?:\[\]|\[:\]|""|\.init\(\)|[\w.]*\w\(\))\s*(?:\}|$)/;
@@ -61,7 +61,7 @@ _IOS_PL='
     ($fn, $fnd) = ($1, $bd) if $code =~ /\bfunc\s+(\w+)/;
     # resume data is best-effort download state; resuming a recording or a flow writes user data
     my $wok = "$ARGV:$l" !~ $wun;
-    out("IOS-04", $1) if $wok && $l !~ $rsm && $fn !~ /Resume(?:Data)?$|ResumeData/ && $code =~ /($wr)/;
+    out("IOS-04", $1) if $wok && "$fn $l" !~ $rsm && $code =~ /($wr)/;
     out("IOS-13", $1) if $l =~ /($dec)/;
     if ($pw && $code =~ /\S/) {
       out("IOS-04", "$$pw[2](forWriting", @$pw[0, 1]) if $code =~ /^\s*(?:forWriting(?:To)?|forUpdating)\s*:/ && "$ARGV:$l" !~ $wun;

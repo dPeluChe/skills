@@ -284,7 +284,7 @@ GN="$TMP/screen-generic"; mkdir -p "$GN/app/borrar" "$GN/app/residentes"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$GN/package.json"
 printf 'import Link from "next/link"\nexport default function H(){return <main><Link href="/borrar"><button>Borrar</button></Link><Link href="/cuentas">Cuentas</Link></main>}\n' > "$GN/app/page.tsx"
 printf 'export default function B(){return <main><button>Confirmar</button><button>Cancelar</button></main>}\n' > "$GN/app/borrar/page.tsx"
-printf 'export default function R(){return <><button<Props<T>> onClick={() => setOpen(true)}>Eliminar residente</button></>}\n' > "$GN/app/residentes/page.tsx"
+printf 'export default function R(){return <><button<Props<() => void>> onClick={() => setOpen(true)}>Eliminar residente</button></>}\n' > "$GN/app/residentes/page.tsx"
 "$FLOWKIT" screen-map --write "$GN" > "$TMP/smgn.log" 2>&1
 if ! grep -q 'SM-DESTRUCTIVE-.*"Borrar"' "$TMP/smgn.log" && grep -q 'SM-DESTRUCTIVE-.*/residentes destructive "Eliminar residente"' "$TMP/smgn.log" \
    && ! grep -q 'onClick' "$GN/docs/ux/screen-map/edges.json"; then

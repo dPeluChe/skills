@@ -60,8 +60,9 @@ def html_files(p):
 def public_is_build(root):
     if any(os.path.exists(os.path.join(root, f)) for f in PUBLIC_GENERATORS):
         return True
-    return not os.path.exists(os.path.join(root, "package.json")) and os.path.isdir(os.path.join(root, "public")) and any(
-        is_page(f) and f.rsplit(".", 1)[0] == "index" for f in os.listdir(os.path.join(root, "public")))
+    pub = os.path.join(root, "public")
+    return not os.path.exists(os.path.join(root, "package.json")) and os.path.isdir(pub) and any(
+        is_page(f) and os.path.splitext(f)[0] == "index" for f in os.listdir(pub))
 
 
 def build_dirs(root):
