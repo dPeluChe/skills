@@ -11,6 +11,8 @@ else
     'not json' \
     '{"duration_api_ms":7815,"stop_reason":"end_turn","session_id":"s1","usage":{"input_tokens":10,"cache_creation_input_tokens":500,"cache_read_input_tokens":2000,"output_tokens":300,"output_tokens_details":{"thinking_tokens":40},"service_tier":"standard"},"is_error":false,"num_turns":3,"subtype":"success","type":"result"}' \
     > "$EL/trace.jsonl"
+  # tool output with a byte that is not UTF-8 must not crash add
+  printf '{"type":"user","content":"\377"}\n' >> "$EL/trace.jsonl"
   # a run cut at the turn cap: no result line, one message streamed over two lines
   printf '%s\n' '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":100,"cache_creation_input_tokens":50}}}' \
     '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":100,"cache_creation_input_tokens":50}}}' \
