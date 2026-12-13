@@ -102,7 +102,7 @@ Don't run the full doctos/pm-tasks logic: one signal per issue is enough to rout
 
 ## Step 5: The Kickoff Report
 
-ALWAYS use this structure:
+Use this structure, so every kickoff reads the same and doctos and pm-tasks can take its routed findings:
 
 ```markdown
 # Kickoff: [Project Name]
