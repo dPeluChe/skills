@@ -171,6 +171,9 @@ def _around(text, pos):
     gt = _tag_end(text, lt)
     if gt < 0:
         return name, text[lt:pos], "", None
+    # a tag that closed before pos does not enclose it (`<Icon />; const href = ...`)
+    if gt < pos:
+        return "", "", "", None
     close = re.compile(r"</%s\s*>" % re.escape(name)).search(text, gt + 1, gt + 500)
     if not close:
         return name, text[lt:gt + 1], "", None

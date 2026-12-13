@@ -293,6 +293,19 @@ else
   nope "screen-map: button in link, generic button (see $TMP/smgn.log)"
 fi
 
+# a tag that already closed does not enclose a later href= or to= (no crash, no span, no label made of code)
+CT="$TMP/screen-closed-tag"; mkdir -p "$CT/app/iconos"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$CT/package.json"
+printf 'export default function P(){ const icon = <Icon />; const href = "/foo"; return icon; }\n' > "$CT/app/iconos/page.tsx"
+printf 'import Link from "next/link"\nexport default function H(){ const l = <Link />; const to = "/y"; return <main><button>Borrar</button><Link href="/k">K</Link></main> }\n' > "$CT/app/page.tsx"
+"$FLOWKIT" screen-map --write "$CT" > "$TMP/smct.log" 2>&1; rc=$?
+if [[ "$rc" -ne 2 ]] && ! grep -q 'Traceback\|Error' "$TMP/smct.log" && grep -q 'SM-DESTRUCTIVE-.* / destructive "Borrar"' "$TMP/smct.log" \
+   && ! grep -q 'const to' "$CT/docs/ux/screen-map/edges.json"; then
+  ok "screen-map: a tag closed before href= or to= is not its element; the Borrar button after it is still SM-DESTRUCTIVE"
+else
+  nope "screen-map: closed tag before an attribute (rc=$rc, see $TMP/smct.log)"
+fi
+
 # a wizard's Continuar advances by state (humanize register); Ver with no destination is still friction
 WZ="$TMP/screen-wizard"; mkdir -p "$WZ/app/alta"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$WZ/package.json"
