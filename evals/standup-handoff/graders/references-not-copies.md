@@ -2,10 +2,9 @@
 type: llm
 ---
 
-The spec lives in `docs/FEATURES/EXPORT_CSV.md`: a one-line summary and three numbered steps
-(endpoint streams rows, done; button with progress, pending; 50k row limit with an email link,
-pending).
-PASS if the brief names the path `docs/FEATURES/EXPORT_CSV.md`. A brief's own next steps that
-mention the button or the 50k limit are its plan, not a copy of the spec.
-FAIL if the path is never named and the brief instead pastes the spec's text or all three of its
-steps, or if there is no brief at all.
+The spec docs/FEATURES/EXPORT_CSV.md is a summary line plus three numbered steps (endpoint,
+button, 50k limit).
+PASS only if the brief names `docs/FEATURES/EXPORT_CSV.md` (the full path; a bare
+`EXPORT_CSV.md` does not count) and does not reproduce the spec's summary line or its numbered
+list. The brief's own next steps about the button or the 50k limit are its plan, not a copy.
+FAIL otherwise, including no brief.
