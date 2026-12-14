@@ -108,6 +108,11 @@ Each needs a location and a reason in the finding.
   - Plain list: title and description with dividers when the items are just a list.
   - Cards are for choosing by eye (a photo, a look). Items compared by a number or a name
     (plans, prices, specs) go in rows or a table, where the values line up.
+  - A button inside the card's link is a control nested in a control: broken. The fix keeps the
+    card clickable without nesting (a stretched link with the button above it, or the button
+    outside the link); `preventDefault` leaves the invalid markup in place.
+  - A card image with `width`/`height` (or an `aspect-*` class) and `loading` already passes
+    UI-25: never ask for another of them.
   None of these is the new pattern to repeat. Moving the icon next to the title and giving
   each card its own color already reads less generic, but six identical shapes with the same
   decoration (a circle in the corner) is still one template: something has to lead.
