@@ -84,7 +84,9 @@ ui-scan's UI-08, UI-09, UI-10 and UI-16. Sample people, companies and amounts ar
 look invented. Never copy a real client name, email, id or figure from the repo, its issues or
 its data.
 
-Write files with the Write tool. Do not pipe the HTML through the shell.
+Write every file the proposal leaves in the repo (brief, structure, INDEX, the HTML, checks) with
+the Write or Edit tool, never through the shell (`cat > file`, `tee`, a heredoc). A scratch
+script for a check goes to an absolute `$TMPDIR/...` path.
 
 ## Step 3: validate, then show
 
