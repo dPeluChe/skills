@@ -1,6 +1,5 @@
+# guard: base model already appends in the format the earlier entry shows; case keeps it.
 schema_version: "1.1"
-# guard: delta 0 is intended. The earlier entry shows the format, so the base model already
-# appends in it; the case keeps append-only and an untouched backlog (see SKILL_EVALS.md).
 name: standup-micro-journal
 tags: [standup]
 context:

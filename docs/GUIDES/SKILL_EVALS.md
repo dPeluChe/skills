@@ -147,11 +147,6 @@ per-skill one.
 The positive `tool_used: Skill` grader is an indicator, not part of the score: it tells you
 whether the description matched the prompt.
 
-**A delta of 0 is either a finding or a guard.** Read the replies of the arm without the skill
-first. If the skill does something the base model does not, grade that, so the delta shows it.
-If the case only checks a safe default the base model already keeps, it is a guard: say so in a
-`# guard:` comment at the top of its `case.yaml`, with the reason, so nobody hardens it later.
-
 **A negative must show the agent did something.** "No Skill call" is also what a run that
 crashed or hit the turn cap before acting earns. Every negative links `graders/acted.md` to
 `_graders/acted.md`, a regex on the trace that needs a tool call or a non-empty reply, and runs
@@ -193,7 +188,9 @@ the sibling not firing is a finding about its description, not about this skill.
 5. **A delta of 0 on a behavior case is a finding.** Skills earn their keep in discipline
    under temptation (no writes before a confirmation, hard stops, the journal) and house
    conventions. Detection a modern model does anyway (stale docs, a stale backlog) shows no
-   delta: the skill's value there is format and routing, or the fixture is too easy.
+   delta: the skill's value there is format and routing, or the fixture is too easy. Unless the
+   case guards a safe default the base model already keeps: then mark it `# guard: <why>` at
+   the top of `case.yaml`.
 
 Why these rules hold, with dated numbers: [SKILLS_KNOWLEDGE.md](./SKILLS_KNOWLEDGE.md).
 Dated results live in the journal (`docs/JOURNAL/STANDUP_261125.md` has the first full run);
