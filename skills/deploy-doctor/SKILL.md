@@ -16,7 +16,7 @@ allowed-tools: Read, Glob, Grep, Bash, Edit
 
 # Deploy-doctor: infra diagnosis before iteration
 
-The longest stuck sessions this skill was written from were infra, not logic: hours pasting identical logs,
+The longest stuck sessions behind this skill were infra, not logic: hours pasting identical logs,
 fixes iterated against a stale binary, 2.5h on a pool timeout that a state check would have
 caught. The cure is methodological: **diagnose state first, then change ONE thing at a time**
 (adapted from systematic-debugging: no fixes without root cause; diagnosing state first
