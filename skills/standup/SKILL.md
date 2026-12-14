@@ -71,7 +71,7 @@ The core editorial move: group commits by **outcome**, not chronology, and write
 
 ## Step 4: The Standup Report
 
-ALWAYS use this structure:
+Use this structure, so weekly reports compare against each other:
 
 ```markdown
 # Standup: [Project] · [window]

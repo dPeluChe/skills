@@ -40,8 +40,9 @@ When the request is ambiguous, run the read-only mode.
 
 ## Mode: DEFAULT
 
-1. Numbered steps the agent follows mechanically; a script for anything deterministic
-   (`flowkit <subcommand>`), not "do X by hand".
+1. The outcome, the constraints and how to tell it is done. Number the steps only where the
+   order matters (scan before judging, read-only before fixing) or the work is mechanical; a
+   script for anything deterministic (`flowkit <subcommand>`), not "do X by hand".
 2. Name each stop and what stopping means, plus the tempting wrong move ("do not unstage the
    secret and commit the rest").
 3. The output is a fixed template, not "N lines max":
