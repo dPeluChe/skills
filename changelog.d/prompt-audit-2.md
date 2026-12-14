@@ -1,1 +1,1 @@
-preship's note on Claude Code's built-in /ship now matches the current docs: in a public repo /ship ships only committed work, its watch ends after seven days or when the PR is merged or closed, /steward starts the watch without the review, and git hooks are skipped only on the watch's own commits.
+preship's note on Claude Code's built-in /ship now matches the current docs: a public repo ships only committed work, and the watch's fix commits skip git hooks.
