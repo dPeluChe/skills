@@ -35,7 +35,8 @@ other repos. The README has the list of skills and what each one does.
   owner's language, Spanish here; never translate them.
 - **Shell targets macOS bash 3.2**: no `mapfile`, no associative arrays; it has to pass
   shellcheck (the lint command is in the `## preship config` block of `CLAUDE.md`).
-- **Comments say why, not what**: at most three lines, none by default.
+- **Comments say why, not what**: at most three lines, at the density of the code around them;
+  never narrate what the code does.
 - **No personal identity, client names or secrets** hardcoded anywhere: this repo is public.
 - **Files under 500 code lines**; split by responsibility before a file crosses.
 - PRs never edit VERSION; user-facing changes add a changelog.d/ fragment (`docs/GUIDES/RELEASE.md`).
