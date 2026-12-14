@@ -306,10 +306,16 @@ else
   nope "screen-map: closed tag before an attribute (rc=$rc, see $TMP/smct.log)"
 fi
 
-# #317: a child's => does not cut the link label; #318: `const to = ...` outside a tag is no edge
+# #317: a child's => or a literal < does not cut the link label; #318: `to = ...` outside a tag
+# (after <Link />, a<b or x <y, or cfg.to) is no edge
 CL="$TMP/screen-child-arrow"; mkdir -p "$CL/app/borrar" "$CL/app/cuentas" "$CL/app/salir"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$CL/package.json"
-for d in borrar cuentas salir; do printf 'export default function P(){return <p>x</p>}\n' > "$CL/app/$d/page.tsx"; done
+for d in borrar cuentas; do printf 'export default function P(){return <p>x</p>}\n' > "$CL/app/$d/page.tsx"; done
+cat > "$CL/app/salir/page.tsx" <<'TSX'
+export default function S(){ const cfg = {}; cfg.to = "/z1"; const state = {}; state.action = "/z2";
+  if (a<b) { return null; } const to = "/z3"; const ok = x <y; const href = "/z4"; const n: Array<T> = [];
+  return <main><Link href="/cuentas"><span>{n < 3 ? "Poco" : "Mucho"}</span> Precio < 10 <b>Ver</b></Link></main> }
+TSX
 cat > "$CL/app/page.tsx" <<'TSX'
 import Link from "next/link";
 export default function H(){ const l = <Link />; const to = "/y"; const a = <a />; const href = "/cuentas";
@@ -324,9 +330,9 @@ export default function H(){ const l = <Link />; const to = "/y"; const a = <a /
 TSX
 "$FLOWKIT" screen-map --write "$CL" > "$TMP/smcl.log" 2>&1
 got="$(python3 -I -c 'import json,sys; print(sorted((e["target"], e["label"]) for e in json.load(open(sys.argv[1])) if e["type"] == "link"))' "$CL/docs/ux/screen-map/edges.json" 2>&1)"
-want="[('/borrar', 'Anidada'), ('/borrar', 'Ir'), ('/borrar', 'Quitar'), ('/borrar', 'Texto'), ('/cuentas', 'Cuentas'), ('/salir', '')]"
+want="[('/borrar', 'Anidada'), ('/borrar', 'Ir'), ('/borrar', 'Quitar'), ('/borrar', 'Texto'), ('/cuentas', 'Cuentas'), ('/cuentas', 'Precio < 10 Ver'), ('/salir', '')]"
 if [[ "$got" == "$want" ]] && ! grep -q 'SM-BROKEN' "$TMP/smcl.log" && grep -q 'SM-DESTRUCTIVE-.* / destructive "Borrar"' "$TMP/smcl.log"; then
-  ok "screen-map: a child's => keeps the link label; const to/href after <Link /> or <a /> is no edge; a nested tag in an attribute keeps its Link; location.href still navigates"
+  ok "screen-map: a child's => or a literal < keeps the link label; to/href/action outside a tag (after <Link />, a<b, x <y, cfg.to) is no edge; a nested tag in an attribute keeps its Link; location.href still navigates"
 else
   nope "screen-map: arrow labels and stray to= (got $got, see $TMP/smcl.log)"
 fi
