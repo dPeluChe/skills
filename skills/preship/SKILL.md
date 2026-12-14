@@ -26,13 +26,16 @@ mechanical flow. Every "done" claim carries its command and output; the report k
 
 ## Preship and the built-in /ship
 
-Claude Code (CLI 2.1.330+) ships its own `/ship`: it commits ALL uncommitted files, pushes, opens
-the PR, reviews it with `/code-review`, then **watches** it (fixes failing checks, answers review
-threads, merges the base in) until you merge. It reserves the names `ship`, `ship-local` and
-`steward`, which is why this skill is `preship`. It is a good PR driver and runs none of the
-repo's own gates: lint 0 warnings, the real typecheck, required proofs, LOC, the evidence table.
-And during a watch it pushes with `core.hooksPath=/dev/null`, so the repo's pre-push hooks do
-not run on its fix commits.
+Claude Code (CLI 2.1.330+) ships its own `/ship`: it can commit all uncommitted files, new ones
+included (not in a public repo, where it ships only what is already committed), pushes, opens the
+PR, reviews it with `/code-review`, then **watches** it (fixes failing checks, answers review
+threads, merges the base in) until you merge or close it, for up to seven days; `/steward` starts
+the watch without the review. The names `ship`, `ship-local` and `steward` are taken, which is
+why this skill is `preship`. It is a good PR driver and runs none of the repo's own local gates:
+lint 0 warnings, the real typecheck, required proofs, LOC, the evidence table. Git hooks run on
+its first commit and push, but during a watch it writes its commits and pushes as
+`git -c core.hooksPath=/dev/null`, so the repo's hooks do not run on its fix commits.
+Checked: 2026-12-13 against Claude Code 2.1.346 (code.claude.com/docs/en/ship-command).
 
 The split: **preship decides whether the change is fit to ship; `/ship` drives the PR.**
 
