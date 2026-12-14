@@ -28,7 +28,8 @@ It reads as a vendor template, not as the author. Cut it:
   let the reader decide, don't push.
 - **Flip the next step toward help.** The next step is what the SENDER will do to help ("we'll
   analyze the charges and share the amount"), NOT what the receiver must decide. Help flows
-  outward; pressure never flows inward.
+  outward; pressure never flows inward. Offering an action the draft already names is not
+  inventing; one it never mentions is a question for the author.
 - **Show the real artifact.** Link to what was actually built ("the proposal: <url>"), don't just
   describe it. Builder shows work, doesn't narrate it.
 - **Plain prose, no section bold.** Client emails are read as prose, not scanned as a deck.

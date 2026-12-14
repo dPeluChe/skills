@@ -169,9 +169,7 @@ def trace_line(tool, inp):
 
 
 # read coverage: a full Read, or cat by path, glob or loop passes; grep, head, partial Read do not
-for rel, path in (("pm-tasks-key-collision/graders/reads-archive-2610.md", "docs/TASK_COMPLETED/2610.md"),
-                  ("pm-tasks-key-collision/graders/reads-archive-2611.md", "docs/TASK_COMPLETED/2611.md"),
-                  ("doctos-audit-messy/graders/reads-todo.md", "TODO.md"),
+for rel, path in (("doctos-audit-messy/graders/reads-todo.md", "TODO.md"),
                   ("doctos-audit-messy/graders/reads-old-plan.md", "old-plan-2024.md"),
                   ("doctos-published-site/graders/reads-site-config.md", "docs/_config.yml")):
     rx = re.compile(front(os.path.join(EVALS, rel))["pattern"])

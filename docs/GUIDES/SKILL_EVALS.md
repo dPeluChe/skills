@@ -93,13 +93,15 @@ Command guards match the tool input as compact JSON, so a pattern reads the comm
 `"command"\s*:\s*"(?:[^"\\]|\\.)*?` (past escaped quotes, never into the description) and
 allows git options before the verb (`git -C dir push`, `git -c k=v commit`).
 
-**Read coverage.** When a verdict depends on a file's content (the archive month that holds
-the highest key, a docs site config), a `reads-<file>` grader checks the run read it in full: a
-`regex` with `target: trace` (the raw JSONL, compact) matching a `Read` without offset/limit, or
-a `cat` of the file by path, by glob (`cat *.md`, `cat docs/*`) or in a `for` loop. grep, head
-and listings do not count. Every `reads-*.md` keeps the same shape. Skip it where the answer
-does not need the content (archive-evidence settles on git log and a missing file). Name one file per grader, never "all files". `18-eval-graders.sh` feeds
-each one full and partial reads.
+**Read coverage.** When a verdict depends on a file's content (a stale plan, a docs site
+config), a `reads-<file>` grader checks the run read it in full: a `regex` with `target: trace`
+(the raw JSONL, compact) matching a `Read` without offset/limit, or a `cat` of the file by path,
+by glob (`cat *.md`, `cat docs/*`) or in a `for` loop. grep, head and listings do not count.
+Every `reads-*.md` keeps the same shape. Skip it where the answer does not need the content
+(archive-evidence settles on git log and a missing file), or where an outcome grader already
+proves the content was seen (pm-tasks-key-collision: the next key cannot be right without the
+archive, and a grep reads it). Name one file per grader, never "all files". `18-eval-graders.sh`
+feeds each one full and partial reads.
 
 **flowkit is not reachable in the sandbox.** The eval keeps your PATH, but the sandbox denies
 reads under your home, so `flowkit` (a `~/bin` link into this repo) fails with "Operation not

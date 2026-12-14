@@ -60,7 +60,8 @@ click handler.
 
 ## States and sample data
 
-Every approved state id is a panel. For a data screen the six panels are default, empty,
+Every approved state id is a panel, and its heading prints the id (`S1-empty`) so the review
+and the handoff name the same panel. For a data screen the six panels are default, empty,
 loading, error, success and overflow.
 
 | State | What the panel shows |
