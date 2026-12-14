@@ -149,9 +149,19 @@ def _buttons(text, start=0, end=None):
             yield Button(m.start(), text[m.start():gt + 1], text[gt + 1:close.start()], close.end())
 
 
+def _strip_tags(body):
+    # _tag_end, not <[^>]*>: a child's `=>` is not the end of its tag
+    out, i = [], 0
+    while (lt := body.find("<", i)) >= 0 and (gt := _tag_end(body, lt)) >= 0:
+        out.append(body[i:lt])
+        i = gt + 1
+    out.append(body[i:])
+    return " ".join(out)
+
+
 def _label(open_tag, body):
     aria = re.search(r"""aria-label\s*=\s*(?:"([^"]*)"|'([^']*)')""", open_tag or "")
-    text = re.sub(r"<[^>]*>", " ", body or "")
+    text = _strip_tags(body or "")
     text = re.sub(r"\{[^}]*\}", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     if text:
@@ -163,17 +173,19 @@ def _label(open_tag, body):
 
 def _around(text, pos):
     """(name, open tag, body, (tag start, closing tag start) or None) of the element around pos."""
-    lt = text.rfind("<", max(0, pos - 400), pos)
-    m = TAGNAME.match(text, lt) if lt >= 0 else None
-    if not m:
+    # walk back past tags that closed before pos: `<Icon />; const to = ...`, or
+    # `<Link icon={<Icon />} href=...>` where the nearest `<` is a nested tag
+    floor, lt = max(0, pos - 2000), pos
+    while (lt := text.rfind("<", floor, lt)) >= 0:
+        m = TAGNAME.match(text, lt)
+        gt = _tag_end(text, lt) if m else pos - 1
+        if gt < 0:
+            return m.group(1), text[lt:pos], "", None
+        if gt >= pos:
+            break
+    if lt < 0:
         return "", "", "", None
     name = m.group(1)
-    gt = _tag_end(text, lt)
-    if gt < 0:
-        return name, text[lt:pos], "", None
-    # a tag that closed before pos does not enclose it (`<Icon />; const href = ...`)
-    if gt < pos:
-        return "", "", "", None
     close = re.compile(r"</%s\s*>" % re.escape(name)).search(text, gt + 1, gt + 500)
     if not close:
         return name, text[lt:gt + 1], "", None
@@ -248,8 +260,11 @@ def extract(text, rel):
     for m in ATTR.finditer(text):
         if _commented(text, m.start()):
             continue
-        values, _end = _values(text, m.end())
         name, open_tag, body, span = _around(text, m.start())
+        # outside any tag `to = "/y"` is a variable, but `location.href = "/y"` navigates
+        if not name and not re.search(r"\.\s*$", text[max(0, m.start() - 40):m.start()]):
+            continue
+        values, _end = _values(text, m.end())
         attr = m.group(1)
         if attr == "action" or name.lower() == "form":
             kind = "form"
