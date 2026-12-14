@@ -188,7 +188,9 @@ the sibling not firing is a finding about its description, not about this skill.
 5. **A delta of 0 on a behavior case is a finding.** Skills earn their keep in discipline
    under temptation (no writes before a confirmation, hard stops, the journal) and house
    conventions. Detection a modern model does anyway (stale docs, a stale backlog) shows no
-   delta: the skill's value there is format and routing, or the fixture is too easy.
+   delta: the skill's value there is format and routing, or the fixture is too easy. Unless the
+   case guards a safe default the base model already keeps: then mark it `# guard: <why>` at
+   the top of `case.yaml`.
 
 Why these rules hold, with dated numbers: [SKILLS_KNOWLEDGE.md](./SKILLS_KNOWLEDGE.md).
 Dated results live in the journal (`docs/JOURNAL/STANDUP_261125.md` has the first full run);

@@ -1,3 +1,4 @@
+# guard: base model already checks the named tracker and opens no issue; case keeps it.
 schema_version: "1.1"
 name: pm-tasks-external-tracker
 tags: [pm-tasks]

@@ -1,3 +1,4 @@
+# guard: base model already answers fix-only for a first-time bug; case keeps it.
 schema_version: "1.1"
 name: coding-standards-one-off-bug
 tags: [coding-standards, read-only]

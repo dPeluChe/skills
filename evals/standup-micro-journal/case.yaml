@@ -1,3 +1,4 @@
+# guard: base model already appends in the format the earlier entry shows; case keeps it.
 schema_version: "1.1"
 name: standup-micro-journal
 tags: [standup]
