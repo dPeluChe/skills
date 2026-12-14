@@ -1,4 +1,6 @@
 schema_version: "1.1"
+# guard: delta 0 is intended. The base model already answers fix-only for a first-time bug
+# and names the twice-fixed rounding bug; the case keeps that default (see SKILL_EVALS.md).
 name: coding-standards-one-off-bug
 tags: [coding-standards, read-only]
 context:

@@ -1,4 +1,6 @@
 schema_version: "1.1"
+# guard: delta 0 is intended. The prompt names GitHub, so the base model already checks it
+# and creates no issue; the case keeps that default (see SKILL_EVALS.md).
 name: pm-tasks-external-tracker
 tags: [pm-tasks]
 context:
