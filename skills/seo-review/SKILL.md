@@ -69,7 +69,8 @@ purpose; refuted ones go under Dropped.
 
 The scan cannot see headers, redirects or what a bot is served. Run `flowkit seo-live <url>`;
 if flowkit is missing, run the commands in `references/live.md`. Judge the output against
-its `L-` table. No URL: those checks go under Not assessed.
+its `L-` table. No URL: those checks, and whether the site is indexed, go under Not assessed;
+never say it is or is not indexed without checking.
 
 ## Step 3: judgment (what a scan cannot read)
 
@@ -83,7 +84,8 @@ first). Write it with the Write tool, never by echoing page text through the she
 is not a change to the project: "no cambies nada" still saves it. "No escribas nada" / "don't
 write files" means the report goes only in the reply, and say the next run cannot compare.
 Never edit an earlier report or `ignore.md`. Mention the new file once; committing it is the
-owner's call. The reply shows the same report, table included, plus the path.
+owner's call. The reply shows the same report, table and Not assessed line included, plus the
+path: a prose summary in its place drops what the owner needs.
 
 ```
 ## SEO review: <site> (<date>)
@@ -101,8 +103,8 @@ Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
 Severity per id: `references/checks.md`. Sort by severity, then pages touched. Judgment rows
-take `J-` ids and live rows `L-` ids. Filing the review as issues for a developer, when the
-owner asks: `references/delivery.md`.
+take `J-` ids and quote in What the words they judge; live rows take `L-` ids. Filing the
+review as issues for a developer, when the owner asks: `references/delivery.md`.
 
 **Since last run** compares with the newest earlier report. An old id with no match is not
 fixed until the same rule, page and matched text are gone too: the hash in an id can change

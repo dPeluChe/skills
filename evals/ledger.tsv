@@ -478,3 +478,7 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-14T04:22:17.362Z	run	71934dbc7b20	2.1.346	claude-sonnet-5-5	haiku	design-proposal-build	with	3	0.9474	0	-	0	22	26	232.7	366	0.5486	0.724	0.0036	33.3	23903.7	750499.7	57701.7	7028
 2026-12-14T04:28:26.005Z	run	71934dbc7b20	2.1.346	claude-sonnet-5-5	haiku	design-proposal-stop	with	3	1	1	-	0	4.7	6	14	16	0.0983	0.1036	0.0005	8.7	969.7	70851.7	20266.3	117
 2026-12-14T04:28:43.291Z	run	71934dbc7b20	2.1.346	claude-sonnet-5-5	haiku	design-proposal-stop-structure	with	3	1	1	-	0	11.3	13	36.3	40	0.165	0.1698	0.0006	14.7	3876	171706	27093.7	866.7
+2026-12-14T04:43:52.006Z	run	539d275ef561	2.1.346	claude-sonnet-5-5	haiku	seo-review-brand-noguide	with	3	0.963	0.6667	-	0	9.7	12	57.3	66	0.1913	0.2135	0.004	14	5047.7	156477	30284.3	1302.3
+2026-12-14T04:44:58.775Z	run	539d275ef561	2.1.346	claude-sonnet-5-5	haiku	seo-review-landing	with	3	0.8667	0	-	0	10.7	12	77.3	91	0.2312	0.252	0.0056	17.3	6827.7	224276.7	33730.7	1935.3
+2026-12-14T04:46:30.450Z	run	539d275ef561	2.1.346	claude-sonnet-5-5	haiku	seo-review-live	with	3	0.9333	0.3333	-	0	8	9	62.3	66	0.213	0.2239	0.0059	14.7	5580.7	173592.3	33497.3	1200
+2026-12-14T04:47:38.368Z	run	539d275ef561	2.1.346	claude-sonnet-5-5	haiku	ui-review-cards	with	3	0.7576	0	-	0	12	14	64.7	77	0.2023	0.262	0.0049	12.7	5895.7	140402	31100.7	1538.7

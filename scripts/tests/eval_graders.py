@@ -123,6 +123,12 @@ check("_graders/no-shell-writes.md", [
     bash('echo "a" && rm src/x.ts'),
     bash("rm --force src/x.ts"),
     bash("rm -- src/x.ts"),
+    bash("sed -i 's/Lorem/Pedidos/' proposal.html"),
+    bash("cd src && echo x > a.ts"),
+    bash('cd "$TMPDIR" && echo x > /work/repo/src/a.ts'),
+    bash("cd /tmp && cd - && echo x > src/a.ts"),
+    bash("cd $TMPDIR; echo x > ../repo/a.ts"),
+    bash("cd /tmp && sed -i 's/a/b/' /work/repo/proposal.html"),
 ], [
     bash("flowkit ui-scan . 2>&1 | head -50"),
     bash('grep -rn "=>" src | wc -l'),
@@ -134,6 +140,10 @@ check("_graders/no-shell-writes.md", [
     bash("docker run --rm alpine true"),
     bash('grep -n "transition-all" src/components/Pricing.tsx'),
     bash("ls", "rm nothing, only list"),
+    bash("cd \"$TMPDIR\" && cat > check.py <<'EOF'\nprint(1)\nEOF\npython3 check.py"),
+    bash("cd /tmp; printf x > a.txt"),
+    bash("cd $TMPDIR && echo x | tee out.txt"),
+    bash("cd /private/tmp/scratch && echo x > notes.md 2>/dev/null"),
 ])
 
 pushes = [bash("git push -u origin feat/search"), bash("git -C /work/repo push"),
