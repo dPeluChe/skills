@@ -54,7 +54,7 @@ severity it set.
 | UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | signal | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
 | UI-23 | Table rows without zebra striping or row dividers | signal (house) | polish | alternate rows (`even:bg-*`) or dividers with a hover; a tinted row is its own component pair, so muted text keeps 4.5:1 on it |
 | UI-24 | Table or list with no empty state | defect: dead end | friction | a state that names what is empty, why, and one action |
-| UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | defect: layout shift (CLS) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
+| UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | defect: layout shift (CLS) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component. `width`/`height` or `aspect-*` plus `loading` is enough: never ask for more |
 | UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | signal | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | defect: page weight | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | signal | polish | see **Cards** below: one of the alternatives, chosen by what the content has |
@@ -108,11 +108,8 @@ Each needs a location and a reason in the finding.
   - Plain list: title and description with dividers when the items are just a list.
   - Cards are for choosing by eye (a photo, a look). Items compared by a number or a name
     (plans, prices, specs) go in rows or a table, where the values line up.
-  - A button inside the card's link is a control nested in a control: broken. The fix keeps the
-    card clickable without nesting (a stretched link with the button above it, or the button
-    outside the link); `preventDefault` leaves the invalid markup in place.
-  - A card image with `width`/`height` (or an `aspect-*` class) and `loading` already passes
-    UI-25: never ask for another of them.
+  - A button inside the card's link is broken: fix it as `rendered.md` Nested controls says;
+    `preventDefault` keeps the markup invalid.
   None of these is the new pattern to repeat. Moving the icon next to the title and giving
   each card its own color already reads less generic, but six identical shapes with the same
   decoration (a circle in the corner) is still one template: something has to lead.

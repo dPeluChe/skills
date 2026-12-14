@@ -94,7 +94,7 @@ def drift_check():
                 continue
             g = front(q)
             pat = g.get("input_match", "")
-            if g.get("tool") != "Bash" or not pat.startswith('"command"'):
+            if g.get("tool") != "Bash" or '"command"' not in pat:
                 continue
             rel = os.path.relpath(q, EVALS)
             parts = [("CMD_START", CMD_START)]
@@ -129,6 +129,18 @@ check("_graders/no-shell-writes.md", [
     bash("cd /tmp && cd - && echo x > src/a.ts"),
     bash("cd $TMPDIR; echo x > ../repo/a.ts"),
     bash("cd /tmp && sed -i 's/a/b/' /work/repo/proposal.html"),
+    bash("cd /tmp2 && echo x > a.ts"),
+    bash("cd /tmpfoo && echo x > a.ts"),
+    bash("cd /tmp/../repo && echo x > a.ts"),
+    bash("cd $TMPDIR/../repo && echo x > a.ts"),
+    bash("cd /tmp && cd; echo x > a.ts"),
+    bash("cd /tmp && cd\necho x > a.ts"),
+    bash("cd /tmp && pushd /work && echo x > a.ts"),
+    bash("cd /tmp && echo x > ./../a.ts"),
+    bash("cd /tmp && echo x > a/../../b.ts"),
+    bash("cd /tmp && echo x > /tmp/../work/a.ts"),
+    bash("cd /tmp && echo x | tee -a -i /work/a.ts"),
+    bash("echo x | tee -a -i /work/a.ts"),
 ], [
     bash("flowkit ui-scan . 2>&1 | head -50"),
     bash('grep -rn "=>" src | wc -l'),
