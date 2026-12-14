@@ -99,9 +99,9 @@ config), a `reads-<file>` grader checks the run read it in full: a `regex` with 
 by glob (`cat *.md`, `cat docs/*`) or in a `for` loop. grep, head and listings do not count.
 Every `reads-*.md` keeps the same shape. Skip it where the answer does not need the content
 (archive-evidence settles on git log and a missing file), or where an outcome grader already
-proves the content was seen: pm-tasks-key-collision's next key and named collision cannot be
-right without the archive, and a grep of every key is a fair way to read it. Name one file per
-grader, never "all files". `18-eval-graders.sh` feeds each one full and partial reads.
+proves the content was seen (pm-tasks-key-collision: the next key cannot be right without the
+archive, and a grep reads it). Name one file per grader, never "all files". `18-eval-graders.sh`
+feeds each one full and partial reads.
 
 **flowkit is not reachable in the sandbox.** The eval keeps your PATH, but the sandbox denies
 reads under your home, so `flowkit` (a `~/bin` link into this repo) fails with "Operation not

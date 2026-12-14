@@ -60,10 +60,9 @@ click handler.
 
 ## States and sample data
 
-Every approved state id is a panel, and the panel's heading prints that id (`S1-empty`) so the
-review and the handoff name the same panel. The anchor that shows it pairs the variant with the
-state (`#v1-empty`). For a data screen the six panels are default, empty, loading, error,
-success and overflow.
+Every approved state id is a panel, and its heading prints the id (`S1-empty`) so the review
+and the handoff name the same panel. For a data screen the six panels are default, empty,
+loading, error, success and overflow.
 
 | State | What the panel shows |
 |---|---|
