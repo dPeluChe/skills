@@ -8,10 +8,11 @@ description: >
   docs, READMEs, landing and UI copy (buttons, errors, empty states), posts, applications,
   client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
   que es IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "hazlo más
-  humano", "pulir este copy", "pule los textos de la pantalla", "microcopy", "revisa este texto", "humanizer", "make it
-  sound human", "does this read as AI?", "quita las rayas". Also when another
-  skill produces user-facing prose. Never invents content. Not standup or kickoff (they generate reports and may
-  hand prose here), not doctos (doc structure), not ui-review (screens).
+  humano", "pulir este copy", "pule los textos de la pantalla", "revisa este texto", "solo
+  dime que lo delata", "make it sound human", "does this read as AI?", "quita las rayas". Also
+  when another skill produces user-facing prose. Never invents content. Not standup or kickoff
+  (they generate reports and may hand prose here), not doctos (doc structure), not ui-review
+  (screens).
 allowed-tools: Read, Glob, Grep, Edit, Bash
 ---
 

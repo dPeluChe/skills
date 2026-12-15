@@ -1,3 +1,4 @@
+# guard: base model already names the tells; case keeps detect mode read-only and firing.
 schema_version: "1.1"
 name: humanize-detect-only
 tags: [humanize, read-only]
