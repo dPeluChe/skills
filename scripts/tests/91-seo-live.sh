@@ -43,6 +43,10 @@ m="$(missing_lines "$TMP/sl1.log" '/old: 2 hops to' 'temporary redirect (302)' '
 if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x L-10-[0-9a-f]+ .*(Googlebot|Bingbot)|JSON-LD (url|logo)' "$TMP/sl1.log"; then
   ok "seo-live: one planted defect per L- id is found with its severity; the other bots and same-host JSON-LD pass"
 else nope "seo-live: broken fixture (rc=$rc, port '$PB', missing:$m, see $TMP/sl1.log; server: $(cat "$TMP/sl-broken.err"))"; fi
+ids="$(grep -oE 'x L-0[0-9]' "$TMP/sl1.log" | sort -u | tr -d 'x ' | tr '\n' ' ')"
+if [[ "$ids" == *"L-02"*"L-03"*"L-05"*"L-07"*"L-08"*"L-09"* ]]; then
+  ok "seo-live: L-02, L-03, L-05, L-07, L-08 and L-09 ids are pinned on the broken fixture"
+else nope "seo-live: L- ids on the broken fixture ($ids, see $TMP/sl1.log)"; fi
 live "$PC" "$TMP/sl2.log"
 if [[ "$rc" -eq 0 ]] && grep -q 'ok seo-live: no findings among what was assessed' "$TMP/sl2.log" && ! grep -q ' x L-' "$TMP/sl2.log"; then
   ok "seo-live: a clean fixture exits 0 (301 and 308 redirects, 404, text/plain, X-Robots-Tag, image types)"

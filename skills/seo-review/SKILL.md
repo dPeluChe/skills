@@ -59,7 +59,8 @@ to what the evidence supports.
 
 Run `flowkit seo-scan [path]`. Each line is `x` (finding, with an id that survives the next
 run and its severity in brackets), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
-what each id means. Exit 1 findings, 0 none among what was assessed, 2 not run (say so).
+what each id means. The `note: page` lines print each page's title and h1 verbatim: J- rows
+copy their quote from there. Exit 1 findings, 0 none among what was assessed, 2 not run (say so).
 Without flowkit, check the same list by hand and say the ids are not stable.
 
 Before reporting a finding, try to refute it against `references/checks.md` § Skipped on
@@ -91,9 +92,11 @@ path.
 ## SEO review: <site> (<date>)
 Ran: seo-scan (exit N) · live checks on <url> | not run: <why> · judgment
 Site: <name> · <descriptor> · <city/region> · <languages>
+Brand: checked against <DESIGN.md | the guide> | not evaluated (no DESIGN.md or brand guide)
 
 | Id | Severity | Where | What | Fix |
 |---|---|---|---|---|
+| J-01 | <severity> | <page> | "<quoted title, h1 or body text>": <what it fails to say> | <fix> |
 
 Owner tasks (off-site): <Search Console, Bing Webmaster Tools, DNS/CDN, profiles> | none
 Dropped as false positives: <id: why> | none

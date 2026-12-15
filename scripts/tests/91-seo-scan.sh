@@ -15,6 +15,13 @@ if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x SEO-.*(404.html|plans.html|than
   ok "seo-scan: the eval fixture's defects are found; 404, redirect stub, noindex thank-you, alt=\"\" and @graph pass"
 else nope "seo-scan: fixture (rc=$rc, missing:$m, see $TMP/ss1.log)"; fi
 
+# ids pinned, and the page lines judgment rows quote from (verbatim, capped at five pages)
+m="$(missing_lines "$TMP/ss1.log" 'x SEO-02-' 'x SEO-11-' 'note: page index.html: title "Seed orders for small farms | Sprout" · h1 "Seed orders for small farms"' \
+  'note: page app.html: title "Sprout app" · h1 none' 'note: page: ')"
+if [[ -z "$m" && "$(grep -c 'note: page [^:]*: title' "$TMP/ss1.log")" -eq 5 ]]; then
+  ok "seo-scan: SEO-02 and SEO-11 ids; title and h1 printed verbatim for five pages, the rest counted"
+else nope "seo-scan: page lines (missing:$m, see $TMP/ss1.log)"; fi
+
 SN="$TMP/seo-nobuild"; mkdir -p "$SN/src"; printf '<h1>x</h1>\n' > "$SN/src/page.astro"
 rc=0; "$FLOWKIT" seo-scan "$SN" > "$TMP/ss2.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 2 ]] && grep -q 'not run: no built HTML' "$TMP/ss2.log"; then
@@ -46,6 +53,17 @@ if [[ "$rc" -eq 2 ]] && grep -q 'not run: no built HTML' "$TMP/ss3.log" && [[ -z
    && ! grep -qE 'does not link back|SEO-12|no sitemap' "$TMP/ss4.log"; then
   ok "seo-scan: Vite template is not a build; stacked user-agents, nested sitemap, second robots meta, other-origin hreflang, llms anchors"
 else nope "seo-scan: review cases (rc=$rc, missing:$m, see $TMP/ss3.log $TMP/ss4.log)"; fi
+
+# SEO-02 and SEO-03 on a missing title and a shared description; the near miss is a page with both
+SD="$TMP/seo-dup"; mkdir -p "$SD/dist"
+printf '<!doctype html><html lang="en"><head><meta name="description" content="Same"></head><body><h1>A</h1></body></html>\n' > "$SD/dist/a.html"
+printf '<!doctype html><html lang="en"><head><title>B</title><meta name="description" content="Same"></head><body><h1>B</h1></body></html>\n' > "$SD/dist/b.html"
+printf '<!doctype html><html lang="en"><head><title>C</title><meta name="description" content="Own"></head><body><h1>C</h1></body></html>\n' > "$SD/dist/index.html"
+"$FLOWKIT" seo-scan "$SD" > "$TMP/ss-dup.log" 2>&1
+m="$(missing_lines "$TMP/ss-dup.log" 'x SEO-02-' 'a.html: no <title>' 'x SEO-03-' "same description on 2 pages")"
+if [[ -z "$m" ]] && ! grep -qE 'SEO-0[23]-[0-9a-f]+ .*index.html' "$TMP/ss-dup.log"; then
+  ok "seo-scan: SEO-02 missing title and SEO-03 shared description pinned; a page with its own pass"
+else nope "seo-scan: SEO-02/03 (missing:$m, see $TMP/ss-dup.log)"; fi
 
 # an accepted id in .seo-review/ignore.md is dropped and counted; the others stay
 mkdir -p "$SE/.seo-review"
