@@ -293,8 +293,8 @@ ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root date): one block 
     [[ "$lock" == yes ]] || { rst="no lock-root"; ract="add the lock-root job: flowkit workspace-health"; }
     { printf 'repo\tstate\thooks ref\tlast commit\taction\n'
       [[ -z "$lock" ]] || printf '%s\t%s\t-\t%s\t%s\n' "$root" "$rst" "${date:--}" "$ract"
-      printf '%s\n' "$sel" | LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | ra_icons 2 | ra_table
-  done < <(printf '%s' "$1" | cut -f1 | LC_ALL=C sort -u)
+      printf '%s\n' "$sel" | env LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | ra_icons 2 | ra_table
+  done < <(printf '%s' "$1" | cut -f1 | env LC_ALL=C sort -u)
   echo ""
   if [[ "$REPIN_MD" == 1 ]]; then printf '## By folder\n\n'; else echo "-- by folder:"; fi
   { printf 'folder\tkind\tstate\trepos\n'; printf '%s' "$idx"; } | ra_icons 3 | ra_table
@@ -344,7 +344,7 @@ run_repin_all() {
         > "$tmpd/$n" ) &
     n=$((n + 1))
     [[ $((n % 8)) != 0 ]] || wait
-  done < <(ra_walk "$root" 3 | LC_ALL=C sort)
+  done < <(ra_walk "$root" 3 | env LC_ALL=C sort)
   wait
   for ((i = 0; i < n; i++)); do plan="${plan}$(cat "$tmpd/$i")"$'\n'; done
   rm -rf "$tmpd"
