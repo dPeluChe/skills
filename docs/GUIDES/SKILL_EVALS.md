@@ -173,6 +173,19 @@ the sibling not firing is a finding about its description, not about this skill.
    replies that routed `TODO.md` to `docs/TASK_TODO.md` in the same words as the one it passed.
    `tasks-routed` is now `TASK_TODO|pm-tasks` on the reply.
 
+## Lessons from the prompt-audit and eval-audit cycle
+
+- **Wording rules moved nothing here.** Dropping ALWAYS/NEVER and an outcome-first template
+  changed no score, turn count or cost on 17 cases (#323). A generalized ui-review wording made
+  two cases worse, 3/3 to 1/3, and was reverted (#330).
+- **Descriptions are mostly what-it-does text.** Trimming trigger lists saves about 9%; make
+  targeted firing fixes, not a general trim.
+- **The value was in the evals** ([audit](../RESEARCH/EVAL_AUDIT_261214.md)): dead negatives
+  counted as passes, judges passing "No sé.", `llm` graders on fixed text (lesson 6 above), and
+  JS `\b` not seeing accented letters, so regex graders get Python/JS cases in `reply_check`.
+- **No wording change stays without a ledger before/after**, and costs are estimated from the
+  ledger's `cost_mean`, not from older numbers in this guide.
+
 ## Skill-writing lessons (apply to every new skill)
 
 1. **Numeric limits in prose do not hold.** "Report in ≤10 lines" produced 24 lines in every
