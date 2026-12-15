@@ -27,7 +27,7 @@ def brand_guide(root):
 def icons(scan, root):
     rel = scan.by_route.get("/")
     if not rel or scan.pages[rel].kind != "page":
-        scan.gaps.append("SEO-14 icons: no indexable home page in the build")
+        scan.gap("SEO-14 icons: no indexable home page in the build", "SEO-14")
         return
     scan.ran(rel, "SEO-14")
     pg, base = scan.pages[rel], scan.base
@@ -51,13 +51,13 @@ def icons(scan, root):
     if guide:
         scan.notes.append("SEO-14 brand guide %s: judge icons and card against it (judgment.md § Brand)" % guide)
     else:
-        scan.gaps.append("SEO-14 brand fit of icons and card (no brand guide; judgment.md § Brand)")
+        scan.gap("SEO-14 brand fit of icons and card (no brand guide; judgment.md § Brand)", "SEO-14")
 
 
 def manifest(scan, rel, href, host):
     p = in_build(scan.base, rel, href, host)
     if p is None:
-        scan.gaps.append("SEO-14 web manifest %s is on another host" % href)
+        scan.gap("SEO-14 web manifest %s is on another host" % href, "SEO-14", where=rel)
         return
     if not os.path.isfile(p):
         scan.x("SEO-14", rel, "web manifest %s is not in the build" % href, "manifest" + href)

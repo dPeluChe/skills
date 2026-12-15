@@ -79,11 +79,11 @@ NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PC" --page /dow
 lc="$(python3 -I -c 'import json,sys
 ids = lambda p, k: {r["rule_id"] for r in json.load(open(p))["coverage"][k]}
 print(all(x in ids(sys.argv[1], "assessed") for x in ("L-01", "L-02", "L-03", "L-04", "L-05", "L-08", "L-10")),
-      "L-04" in ids(sys.argv[2], "not_assessed") and "L-04" not in ids(sys.argv[2], "assessed"),
-      "L-07" in ids(sys.argv[3], "not_assessed") and "L-07" not in ids(sys.argv[3], "assessed") and "L-02" in ids(sys.argv[3], "assessed"))' \
+      "L-04" in ids(sys.argv[2], "not_assessed") and "L-04" not in ids(sys.argv[2], "assessed") and "L-07" in ids(sys.argv[2], "assessed"),
+      "L-07" not in ids(sys.argv[3], "not_assessed") | ids(sys.argv[3], "assessed") and "L-02" in ids(sys.argv[3], "assessed"))' \
   "$TMP/slj1.json" "$TMP/slj4.json" "$TMP/slj5.json" 2>/dev/null)"
 if [[ "$lc" == "True True True" ]]; then
-  ok "seo-live --json: coverage lists L-01..L-05, L-08 and L-10 where they ran; L-04 with no --also and L-07 on an inner 500 are not assessed, tagged"
+  ok "seo-live --json: coverage lists L-01..L-05, L-08 and L-10 where they ran; L-04 with no --also is not assessed, tagged; L-07 only when an inner 200 was compared"
 else nope "seo-live --json: coverage ($lc, see $TMP/slj1.json)"; fi
 kill "$(cut -d' ' -f2 "$TMP/sl-broken.port")" "$(cut -d' ' -f2 "$TMP/sl-clean.port")" 2>/dev/null
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?

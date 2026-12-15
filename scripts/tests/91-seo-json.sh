@@ -75,13 +75,15 @@ else nope "seo-scan --json: crash (rc=$rc, see $TMP/sj5.json $TMP/sj5.err)"; fi
 rules="$(python3 -I -c 'import json,sys; print(" ".join(sorted({r["rule_id"] for r in json.load(open(sys.argv[1]))["coverage"]["assessed"]})))' "$TMP/sj1.json" 2>/dev/null)"
 SN="$TMP/seo-json-nohome"; mkdir -p "$SN/dist"
 printf '<html lang="en"><head><title>About us</title></head><body><h1>About</h1></body></html>\n' > "$SN/dist/about.html"
+printf '<html lang="en"><head><title>Team</title><link rel="alternate" hreflang="en" href="/team.html"><link rel="alternate" hreflang="es" href="/es/team.html"><link rel="alternate" hreflang="x-default" href="/team.html"></head><body><h1>Team</h1></body></html>\n' > "$SN/dist/team.html"
 "$FLOWKIT" seo-scan --json "$SN" > "$TMP/sj7.json" 2> /dev/null || true
 skip="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1]))["coverage"]
 print(any(r["rule_id"] == "SEO-14" for r in c["not_assessed"]), any(r["rule_id"] == "SEO-14" for r in c["assessed"]),
-      any(r["rule_id"] is None for r in c["not_assessed"]), {"rule_id": "SEO-07", "url": "about.html"} in c["assessed"])' "$TMP/sj7.json" 2>/dev/null)"
+      any(r["rule_id"] is None for r in c["not_assessed"]), {"rule_id": "SEO-07", "url": "about.html"} in c["assessed"],
+      {"rule_id": "SEO-07", "url": "team.html"} not in c["assessed"] and {"rule_id": "SEO-08", "url": "team.html"} in c["assessed"])' "$TMP/sj7.json" 2>/dev/null)"
 if [[ "$rules" == "SEO-01 SEO-02 SEO-03 SEO-04 SEO-05 SEO-06 SEO-07 SEO-08 SEO-09 SEO-10 SEO-11 SEO-12 SEO-13 SEO-14" ]] \
-   && [[ "$skip" == "True False True True" ]] && seo_json_check "$TMP/sj7.json" seo-scan findings > "$TMP/sj7.log" 2>&1; then
-  ok "seo-scan --json: coverage lists the 14 checks that ran; a home-less build has SEO-14 not assessed, with its rule id; SEO-07 ran on a page with no hreflang"
+   && [[ "$skip" == "True False True True True" ]] && seo_json_check "$TMP/sj7.json" seo-scan findings > "$TMP/sj7.log" 2>&1; then
+  ok "seo-scan --json: coverage lists the 14 checks that ran; a home-less build has SEO-14 not assessed, with its rule id; SEO-07 ran on a page with no hreflang, not on one whose reciprocity was not checked"
 else nope "seo-scan --json: coverage (ran='$rules', SEO-14 skipped/ran/untagged, SEO-07 ran=$skip, $(cat "$TMP/sj7.log" 2>/dev/null))"; fi
 
 # --base-url adds page_url and nothing else: same url, fingerprints and text; a non-http base is usage, exit 2

@@ -54,17 +54,20 @@ Each finding:
 
 ## Coverage
 
-`coverage.assessed` lists one `{rule_id, url}` per check and place it really ran on in this run,
-sorted by rule. `url` is spelled as in `findings`, so every finding's `rule_id` and `url` is in it.
+`coverage.assessed` lists one `{rule_id, url}` per check and place that had an answer to judge in
+this run, sorted by rule. `url` is spelled as in `findings`, so every finding's `rule_id` and `url` is in it.
 Mark a stored finding fixed only when its `rule_id` and `url` are in `assessed` and its fingerprint
 is gone; a place missing from `assessed` was not checked this time (a page over the size limit,
 a file that was not there, a host that did not answer).
 
 `coverage.not_assessed` is the `not_assessed` lines as `{rule_id, reason}`: `rule_id` is the check
-the line names (a line naming two checks gives two entries) or null for one outside any check
-(Search Console, a page skipped whole). A rule can appear in both lists: `SEO-07` ran on a page
-whose hreflang reciprocity could not be checked, `SEO-14` ran on the icons but not on the brand
-fit. `assessed` decides; `not_assessed` says what was left.
+that left the line (a line for two checks gives two entries) or null for one outside any check
+(Search Console, a page skipped whole). A page where part of a check could not run (`SEO-07`
+reciprocity to a page outside the build, a JSON-LD block that does not parse) is left out of
+`assessed` for that rule unless a finding was made there. A rule can still appear in both lists:
+`SEO-14` ran on the icons but not on the brand fit. `assessed` decides; `not_assessed` says what
+was left. seo-live judges `L-07` only when the inner page answers 200 and is compared with its
+trailing-slash twin; when the twin does not answer, a `not_assessed` line says so.
 
 `seo-scan --base-url https://example.com` adds `page_url` to each finding, ignored finding and
 `assessed` row: `index.html` and `about/index.html` become `https://example.com/` and

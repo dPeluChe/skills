@@ -24,7 +24,6 @@ BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
-PAGE_RULES = ("SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-06", "SEO-07", "SEO-08", "SEO-10", "SEO-11", "SEO-13")
 PAGE_TEXT = 5  # pages whose title and h1 are printed verbatim, so judgment rows quote, not paraphrase
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 # older sites migrated as-is still publish .htm pages
@@ -107,8 +106,7 @@ class Scan(Report):
             pg.kind = ("skipped" if size > MAX_HTML else "stub" if pg.refresh else "error" if ERROR_PAGES.search("/" + rel)
                        else "noindex" if noindex(pg.robots) else "page")
             if pg.kind == "skipped":
-                self.gaps.append("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)"
-                                 % (rel, size / 1e6, MAX_HTML / 1e6))
+                self.gap("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)" % (rel, size / 1e6, MAX_HTML / 1e6))
             self.pages[rel] = pg
             self.by_route[pg.route] = rel
 
@@ -138,7 +136,7 @@ class Scan(Report):
                 self.x("SEO-05", rel, "lang '%s' is not a BCP 47 code" % pg.lang, pg.lang)
             if pg.kind != "page":
                 continue
-            self.ran(rel, *PAGE_RULES)
+            self.ran(rel, "SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-11", "SEO-13")
             if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
                 self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
             if noindex(pg.meta.get("bingbot", "")):
@@ -191,6 +189,7 @@ class Scan(Report):
                                   % (tok, len(bing[tok]), ", ".join(bing[tok][:3]), what))
 
     def canonical(self, rel, pg, site):
+        self.ran(rel, "SEO-06")
         if len(pg.canon) > 1:
             self.x("SEO-06", rel, "%d canonical links; one only" % len(pg.canon), "many")
             return
@@ -208,6 +207,7 @@ class Scan(Report):
             self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % url_path(c), cr, "missing")
 
     def hreflang(self, rel, pg, site):
+        self.ran(rel, "SEO-07")
         if not pg.alts:
             return
         if pg.route not in pg.alt_routes:
@@ -222,14 +222,14 @@ class Scan(Report):
             elif not BCP47.match(code):
                 self.x("SEO-07", rel, "hreflang '%s' is not a language(-region) code" % code, code)
             elif not GOOGLE_HREFLANG.match(code):
-                self.gaps.append("SEO-07 hreflang '%s' is valid BCP 47 but outside the ISO 639-1 / ISO 3166-1 alpha-2"
-                                 " form Google documents; whether Google uses it" % code)
+                self.gap("SEO-07 hreflang '%s' is valid BCP 47 but outside the ISO 639-1 / ISO 3166-1 alpha-2"
+                         " form Google documents; whether Google uses it" % code, "SEO-07", where=rel)
             r, host = url_route(href), urlsplit(href).netloc
             if site and host and host != site and self.foreign(rel, code, host, site):
                 continue
             target = None if site and host not in ("", site) else self.pages.get(self.by_route.get(r))
             if target is None or target.kind == "skipped":
-                self.gaps.append("SEO-07 reciprocity for %s -> %s (not in this build)" % (rel, r))
+                self.gap("SEO-07 reciprocity for %s -> %s (not in this build)" % (rel, r), "SEO-07", where=rel)
             elif pg.route not in target.alt_routes:
                 self.x("SEO-07", rel, "%s (%s) does not link back with hreflang" % (r, code), r)
 
@@ -248,6 +248,7 @@ class Scan(Report):
         return True
 
     def social(self, rel, pg):
+        self.ran(rel, "SEO-10")
         for k in ("og:title", "og:image"):
             if not pg.meta.get(k):
                 self.x("SEO-10", rel, "no %s: links shared in chats and social show no card" % k, k)
@@ -262,7 +263,7 @@ class Scan(Report):
             self.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
         f = None if "/api/" in img or iu.query else os.path.join(self.base, url_path(img).lstrip("/"))
         if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
-            self.gaps.append("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path)
+            self.gap("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path, "SEO-10", where=rel)
         if not pg.meta.get("og:image:alt"):
             self.notes.append("SEO-10 %s: og:image has no og:image:alt" % rel)
         if not (pg.meta.get("og:image:width") and pg.meta.get("og:image:height")):
@@ -294,11 +295,12 @@ class Scan(Report):
                               % (rel, w, h))
 
     def jsonld(self, rel, pg):
+        self.ran(rel, "SEO-08")
         for i, raw in enumerate(pg.ld, 1):
             try:
                 self.ld_block(rel, raw)
             except Exception as e:  # one odd block must not cost the scan of every other page
-                self.gaps.append("SEO-08 JSON-LD block %d of %s (%s: %s)" % (i, rel, type(e).__name__, e))
+                self.gap("SEO-08 JSON-LD block %d of %s (%s: %s)" % (i, rel, type(e).__name__, e), "SEO-08", where=rel)
 
     def ld_block(self, rel, raw):
         try:
@@ -405,7 +407,7 @@ class Scan(Report):
         """Each sitemap URL against robots.txt, the canonical origin and its page; returns the routes listed."""
         listed = set()
         if not origin:
-            self.gaps.append("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)")
+            self.gap("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)", "SEO-09", where="sitemap")
         # bots without a group of their own follow `*`, which speaks for them; closed at / is reported by robots()
         agents = [a for a in SEARCH_BOTS if has_group(g, a)] + ["*"]
         for u in locs:
@@ -485,8 +487,8 @@ def main():
     vitals(root, s)
     kinds = Counter(p.kind for p in s.pages.values())
     if kinds["page"] == 1 and any(p.kind == "page" and p.shell for p in s.pages.values()):
-        s.gaps.append("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
-                      " routes and check each one live (SKILL.md Step 2)")
+        s.gap("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
+              " routes and check each one live (SKILL.md Step 2)", "SEO-13")
     seo_json.say("-- seo-scan (%s, %d page(s), %d redirect stub(s) and %d error page(s) skipped)"
                  % (base, len(s.pages), kinds["stub"], kinds["error"]))
     return s.emit("seo-scan", ignore_path, NOT_ASSESSED, base)

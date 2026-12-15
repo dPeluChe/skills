@@ -10,7 +10,6 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 SCHEMA_VERSION = 1
 JSON = False
 TRACKING = re.compile(r"^(utm_\w+|gclid|fbclid|msclkid|mc_cid|mc_eid)$", re.I)
-RULES = re.compile(r"^(?:SEO|L)-\d\d(?:\s+and\s+(?:SEO|L)-\d\d)*\b")
 
 
 def say(msg):
@@ -49,14 +48,15 @@ def page_url(base, where):
     return base + "/" + where if "." in where else None
 
 
+def placed(row, base):
+    """The row with page_url when --base-url was given."""
+    return dict(row, page_url=page_url(base, row["url"])) if base else row
+
+
 def coverage(cov, gaps, base=None):
-    """assessed: every (rule, place) a check ran on; not_assessed: each gap, with its leading rule ids when it names any."""
-    rows = [dict({"rule_id": r, "url": w}, **({"page_url": page_url(base, w)} if base else {})) for r, w in sorted(cov)]
-    skipped = []
-    for g in gaps:
-        m = RULES.match(g)
-        skipped += [{"rule_id": r, "reason": g} for r in (re.findall(r"(?:SEO|L)-\d\d", m.group(0)) if m else [None])]
-    return {"assessed": rows, "not_assessed": skipped}
+    """assessed: every (rule, place) a check judged; not_assessed: one row per rule a gap names, null when it names none."""
+    return {"assessed": [placed({"rule_id": r, "url": w}, base) for r, w in sorted(cov)],
+            "not_assessed": [{"rule_id": r, "reason": text} for rules, text in gaps for r in rules or (None,)]}
 
 
 def version():
@@ -68,9 +68,9 @@ def version():
         return "unknown"
 
 
-def finding(fid, sev, where, text, rule, basis, fp):
-    return {"id": fid, "rule_id": rule, "severity": sev.split()[0].rstrip(":"), "severity_text": sev,
-            "url": where, "message": text, "evidence": basis, "fingerprint": fp}
+def finding(fid, sev, where, text, rule, basis, fp, base=None):
+    return placed({"id": fid, "rule_id": rule, "severity": sev.split()[0].rstrip(":"), "severity_text": sev,
+                   "url": where, "message": text, "evidence": basis, "fingerprint": fp}, base)
 
 
 def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_path=None, reason=None, cov=(), base=None):
@@ -78,12 +78,9 @@ def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_pat
            "generated_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
            "target": target, "exit_code": code,
            "status": {0: "clean", 1: "findings"}.get(code, "not_run"), "not_run_reason": reason,
-           "findings": [finding(*f) for f in found], "notes": list(notes), "not_assessed": list(gaps),
-           "ignored": [{"id": i, "rule_id": r, "url": w, "fingerprint": fp} for i, r, w, fp in ignored],
+           "findings": [finding(*f, base=base) for f in found], "notes": list(notes), "not_assessed": [g for _, g in gaps],
+           "ignored": [placed({"id": i, "rule_id": r, "url": w, "fingerprint": fp}, base) for i, r, w, fp in ignored],
            "ignore_file": ignore_path, "coverage": coverage(cov, gaps, base)}
-    if base:
-        for f in doc["findings"] + doc["ignored"]:
-            f["page_url"] = page_url(base, f["url"])
     json.dump(doc, sys.stdout, indent=2, ensure_ascii=False)
     sys.stdout.write("\n")
     return code
