@@ -87,23 +87,6 @@ block() { # $1 = what matched, $2 = guidance
   exit 2
 }
 
-# lefthook 2.x installs into a GLOBAL core.hooksPath unless the repo pins a local one,
-# replacing the chain wrappers every repo relies on: ask the human, flowkit hooks pins first
-if [[ "$lh_install" == 1 ]] && [[ -n "$(git config --global core.hooksPath 2>/dev/null)" ]]; then
-  if command -v jq >/dev/null 2>&1; then
-    cwd="$(printf '%s' "$RAW" | jq -r '.cwd // empty' 2>/dev/null || true)"
-  else
-    cwd="$(printf '%s' "$RAW" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("cwd") or "")
-except Exception: pass' 2>/dev/null || true)"
-  fi
-  if [[ -z "$(git -C "${cwd:-$PWD}" config --local --get core.hooksPath 2>/dev/null)" ]]; then
-    reason="lefthook install with a global core.hooksPath and no local pin writes its stubs over the global chain wrappers, and per-repo hooks stop running. Use 'flowkit hooks', which pins core.hooksPath to .git/hooks first."
-    python3 -c 'import json,sys;print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":sys.argv[1]}}))' "$reason"
-    exit 0
-  fi
-fi
-
 # 'git' + optional global flags (-c k=v, -C dir, --flag[=v], -shorts) + subcommand
 G='(^|[;&|[:space:]()])git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[^[:space:]]+|-[[:alnum:]]+))*[[:space:]]+'
 # a force flag as its own word: -f, a short cluster holding f, or --force
@@ -184,5 +167,23 @@ re_worktree_force=${G}'worktree[[:space:]]+remove[^;&|]*'${F_FORCE}
 re_update_ref=${G}'update-ref[[:space:]]+(-d|--delete)([[:space:]]|$)'
 [[ "$PROBE" =~ $re_update_ref ]] && block "git update-ref -d" \
   "Deleting refs by hand loses history anchors; a human runs this deliberately."
+
+# lefthook 2.x installs into a GLOBAL core.hooksPath unless the repo pins a local one,
+# replacing the chain wrappers every repo relies on: ask the human, flowkit hooks pins first.
+# Last, so a block above always wins over the ask
+if [[ "$lh_install" == 1 ]] && [[ -n "$(git config --global core.hooksPath 2>/dev/null)" ]]; then
+  if command -v jq >/dev/null 2>&1; then
+    cwd="$(printf '%s' "$RAW" | jq -r '.cwd // empty' 2>/dev/null || true)"
+  else
+    cwd="$(printf '%s' "$RAW" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("cwd") or "")
+except Exception: pass' 2>/dev/null || true)"
+  fi
+  if [[ -z "$(git -C "${cwd:-$PWD}" config --local --get core.hooksPath 2>/dev/null)" ]]; then
+    reason="lefthook install with a global core.hooksPath and no local pin writes its stubs over the global chain wrappers, and per-repo hooks stop running. Use 'flowkit hooks', which pins core.hooksPath to .git/hooks first."
+    python3 -c 'import json,sys;print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":sys.argv[1]}}))' "$reason"
+    exit 0
+  fi
+fi
 
 exit 0

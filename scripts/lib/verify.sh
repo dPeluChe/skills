@@ -410,11 +410,9 @@ check_global_wrappers() { # flowkit check: silent with no global hooksPath
 run_restore_wrappers() {
   local gp st hook file bak
   st="$(global_hookspath_status)"
+  [[ "$st" == none ]] && { echo "ok no global core.hooksPath: nothing to restore"; exit 0; }
   gp="$(global_hooks_dir)"
-  case "$st" in
-    none) echo "ok no global core.hooksPath: nothing to restore"; exit 0 ;;
-    chained) echo "ok chain wrappers intact in $gp"; exit 0 ;;
-  esac
+  [[ "$st" == chained ]] && { echo "ok chain wrappers intact in $gp"; exit 0; }
   mkdir -p "$gp"
   for hook in ${st#broken:}; do
     file="$gp/$hook"

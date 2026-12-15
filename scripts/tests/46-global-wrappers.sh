@@ -62,6 +62,23 @@ else
 fi
 gw_env bash "$INSTALL" --check > "$TMP/gw-check.log" 2>&1 < /dev/null
 ( cd "$GW" && gw_env bash "$FLOWKIT" hooks --restore-wrappers ) > "$TMP/gw-restore2.log" 2>&1 < /dev/null
+chmod -x "$GW/hooks/pre-push"
+( cd "$GW" && gw_env bash "$FLOWKIT" hooks --restore-wrappers ) > "$TMP/gw-restore3.log" 2>&1 < /dev/null
+gw_rc=$?
+if [[ "$gw_rc" -eq 0 ]] && grep -q "restored chain wrapper: .*/pre-push" "$TMP/gw-restore3.log" && [[ -x "$GW/hooks/pre-push" ]]; then
+  ok "global wrappers: a non-executable wrapper (git skips it) counts as broken and is restored"
+else
+  nope "global wrappers: non-executable wrapper not caught (rc=$gw_rc, see $TMP/gw-restore3.log)"
+fi
+: > "$GW/gitconfig-none"
+( cd "$GW" && env HOME="$GW/home" GIT_CONFIG_GLOBAL="$GW/gitconfig-none" bash "$FLOWKIT" hooks --restore-wrappers ) \
+  > "$TMP/gw-restore4.log" 2>&1 < /dev/null
+gw_rc=$?
+if [[ "$gw_rc" -eq 0 ]] && grep -q "ok no global core.hooksPath: nothing to restore" "$TMP/gw-restore4.log"; then
+  ok "global wrappers: --restore-wrappers with no global hooksPath says so and exits 0"
+else
+  nope "global wrappers: restore with no global hooksPath failed (rc=$gw_rc, see $TMP/gw-restore4.log)"
+fi
 if grep -q "ok global chain wrappers" "$TMP/gw-check.log" && ! grep -q "replaced or missing" "$TMP/gw-check.log" \
    && grep -q "ok chain wrappers intact" "$TMP/gw-restore2.log"; then
   ok "global wrappers: healthy wrappers pass check, a second restore changes nothing"
@@ -74,7 +91,6 @@ make_repo "$GW/unpinned"
 make_repo "$GW/pinned"
 git -C "$GW/pinned" config core.hooksPath "$GW/pinned/.git/hooks"
 gw_gg() { GIT_CONFIG_GLOBAL="$3" run_gg "$1" "$2"; } # $1 = command, $2 = cwd, $3 = global gitconfig
-: > "$GW/gitconfig-none"
 if gw_gg "lefthook install" "$GW/unpinned" "$GW_CFG" \
    && grep -q '"permissionDecision": "ask"' "$TMP/out.log" && grep -q "flowkit hooks" "$TMP/out.log" \
    && gw_gg "cd app && npx lefthook install --force" "$GW/unpinned" "$GW_CFG" \
@@ -83,6 +99,13 @@ if gw_gg "lefthook install" "$GW/unpinned" "$GW_CFG" \
 else
   nope "git-guard: lefthook install did not ask (see $TMP/out.log)"
 fi
+gw_gg_hard=1
+for cmd in "lefthook install && git push --force" "lefthook install && git commit --no-verify -m x"; do
+  if gw_gg "$cmd" "$GW/unpinned" "$GW_CFG"; [[ $? -ne 2 ]] || grep -q permissionDecision "$TMP/out.log"; then
+    gw_gg_hard=0; nope "git-guard: a block lost to the lefthook ask: $cmd"
+  fi
+done
+[[ "$gw_gg_hard" -eq 1 ]] && ok "git-guard: a destructive or bypass command after lefthook install still blocks (exit 2)"
 gw_gg_quiet=1
 for c in "$GW/pinned|$GW_CFG|lefthook install" "$GW/unpinned|$GW/gitconfig-none|lefthook install" \
          "$GW/unpinned|$GW_CFG|lefthook run pre-commit" "$GW/unpinned|$GW_CFG|echo lefthook installed"; do

@@ -175,7 +175,8 @@ global_hookspath_status() { # prints: none | chained | broken:<missing hooks>
     # commit-msg is optional, but a lefthook stub there is the same clobbering
     [[ "$hook" == commit-msg && ! -e "$file" ]] && continue
     # read, not grep: this runs on every session start
-    body=""; [[ -f "$file" ]] && IFS= read -r -d '' body < "$file"
+    # git skips a non-executable hook, so it is no wrapper
+    body=""; [[ -f "$file" && -x "$file" ]] && { IFS= read -r -d '' body < "$file" || true; }
     [[ "$body" == *'git rev-parse --git-dir'* ]] || missing="$missing $hook"
   done
   if [[ -z "$missing" ]]; then echo "chained"; else echo "broken:${missing# }"; fi
