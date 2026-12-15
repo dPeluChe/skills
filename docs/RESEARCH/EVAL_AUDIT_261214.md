@@ -147,12 +147,9 @@ Actual numbers from each batch's ledger rows, next to the estimates above.
 | #332 Home line | #348 | $2.07 (budget ~$3 of the $5 approved): live round 1 $0.66, live round 2 $0.72, brand-noguide $0.69 | about 3.5 min of runs | seo-review-live with the skill, twice; seo-review-brand-noguide with the skill | live 0/3 -> 3/3. Round 1 added a fixed Home line (title and h1 copied verbatim): the saved report quoted both 3/3, but every reply was a translated prose summary, so 0/3. Round 2 made the reply the saved report pasted as written, then the answer: 3/3. The quotes-page-text grader was right (one quote anywhere, never per absence row) and is unchanged. brand-noguide 2/3 -> 3/3 |
 | Close (optional) | | pending the owner's decision (est. ~$38) | | all cases with the skill on the final main | |
 
-Cycle total: $29.58 for the four groups against ~$27 estimated plus $3.40 approved ($30.40). Follow-ups #341 and #332: $3.14 against ~$4 approved. Second follow-up round, #344 and #332: $5 approved by the user; #344 used $1.14, #332 $2.07: $3.21 of $5.
+Cycle total: $29.58 for the four groups against ~$27 estimated plus $3.40 approved ($30.40). Follow-ups #341 and #332: $3.14 against ~$4 approved. Second follow-up round, #344 and #332: $5 approved by the user; #344 used $1.14, #332 $2.07: $3.21 of $5. Total $35.93.
 
 **Status at close (2026-12-15).** Every issue the audit opened or picked up is closed: #317,
 #318, #322, #324, #325, #326, #332, #337, #341 and #344. Rows above that say an issue stays open
-are history; this paragraph supersedes them. Total spend: $29.58 + $3.14 + $3.21 = $35.93.
-Deferred, each a task in `docs/TASK_TODO.md`: the deploy-doctor stop-rule case (~$0.70),
-screen-map observe and rerun (the eval sandbox cannot run a server), ui-review-cards at 2/3 (one
-report gave no fix), and the CS-04 residual (one reply lists `normalize` in the table as "not a
-duplicate" instead of below it).
+are history; this paragraph supersedes them. Deferred (tasks in `docs/TASK_TODO.md`): the
+deploy-doctor stop-rule case, screen-map observe and rerun, ui-review-cards at 2/3, the CS-04 residual.

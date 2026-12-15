@@ -184,11 +184,11 @@ the sibling not firing is a finding about its description, not about this skill.
 - **Estimate costs from `cost_mean` in the ledger**, and record actual cost and time per change.
 - **Name the scope a reply may use, not what it must leave out.** "Leave the untouched file out"
   sent coding-standards-branch to 0/3 (the reply named the file to say it was skipped); naming the
-  diff list as the only scope gave 3/3 (#343). Same for CS-04: a name match only makes a candidate,
-  a duplicate is two bodies doing the same job (#347).
-- **When wording does not move a score, make it structural.** A fixed template line copied from
-  the scanner (Brand #339, Home #348), and a reply that is the saved report itself. #332 failed four
-  wordings: its real cause was a reply that summarized the report instead of showing it.
+  diff list as the only scope gave 3/3 (#343).
+- **Compare what the code does, not names**: a name match only makes a candidate (#347).
+- **When wording does not move a score, make it structural.** Examples: a fixed template line
+  copied from the scanner (#339, #348), and a reply that is the saved report pasted as written
+  (#332 failed four wordings before this).
 
 ## Skill-writing lessons (apply to every new skill)
 

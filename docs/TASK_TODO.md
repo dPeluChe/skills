@@ -24,11 +24,13 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 ## Evals: pendientes para otro día
 
-- [ ] **Benchmark firme por modelo**: la suite completa a `--runs 3` por brazo en Haiku, Sonnet y Opus (unos $15 a $20), publicado en el journal como la referencia. Hoy Haiku tiene 2 corridas y Opus 1 sobre 8 casos (`docs/JOURNAL/STANDUP_261125.md`). La corrida completa con skill en Sonnet sobre el main final (~$38, opcional antes de 0.5.0, fila Close de `docs/RESEARCH/EVAL_AUDIT_261214.md`) cubre la parte de Sonnet. `added: 2026-11-25`
-- [ ] **Caso de deploy-doctor para la regla de parar**: la fase 3 (parar tras hipótesis fallidas) y la fase 4 (la causa raíz se vuelve regla) no tienen caso. El prompt debe decir de quién son los arreglos fallidos que cuentan para el tope de 3. ~$0.70 con ambos brazos. Ver `docs/RESEARCH/EVAL_AUDIT_261214.md` (Status at close). `added: 2026-12-15`
-- [ ] **screen-map: modos observe y rerun sin caso**: el sandbox de evals no levanta un servidor, así que la capa 2 (app corriendo) y el `--write` rerun no se miden. Necesita un fixture que sirva páginas estáticas sin servidor o un sandbox que lo permita. Ver la auditoría. `added: 2026-12-15`
-- [ ] **ui-review-cards en 2/3**: una de tres respuestas da el hallazgo sin arreglo concreto; la regla de arreglo concreto se probó y se revirtió (#339). Ver la auditoría. `added: 2026-12-15`
-- [ ] **Residual de CS-04 en coding-standards-reuse-dead**: una de tres respuestas pone las dos `normalize` en la tabla de CS-04 marcadas "no es duplicado" en vez de debajo como candidato revisado (#347). Pasa el juez; medir antes de tocar redacción. Ver la auditoría. `added: 2026-12-15`
+Los diferidos de la auditoría de evals están en el estado de cierre de `docs/RESEARCH/EVAL_AUDIT_261214.md`.
+
+- [ ] **Benchmark firme por modelo**: la suite completa a `--runs 3` por brazo en Haiku, Sonnet y Opus (unos $15 a $20), publicado en el journal como la referencia. Hoy Haiku tiene 2 corridas y Opus 1 sobre 8 casos (`docs/JOURNAL/STANDUP_261125.md`). La corrida completa con skill sobre el main final (~$38, opcional) está en la fila Close de `docs/RESEARCH/EVAL_AUDIT_261214.md`. `added: 2026-11-25`
+- [ ] **Caso de deploy-doctor para la regla de parar**: la fase 3 (parar tras hipótesis fallidas) y la fase 4 (la causa raíz se vuelve regla) no tienen caso. El prompt debe decir de quién son los arreglos fallidos que cuentan para el tope de 3. ~$0.70 con ambos brazos. `added: 2026-12-15`
+- [ ] **screen-map: modos observe y rerun sin caso**: el sandbox de evals no levanta un servidor, así que la capa 2 (app corriendo) y el `--write` rerun no se miden. Necesita un fixture que sirva páginas estáticas sin servidor o un sandbox que lo permita. `added: 2026-12-15`
+- [ ] **ui-review-cards en 2/3**: una de tres respuestas da el hallazgo sin arreglo concreto; la regla de arreglo concreto se probó y se revirtió (#339). `added: 2026-12-15`
+- [ ] **Residual de CS-04 en coding-standards-reuse-dead**: una de tres respuestas lista las dos `normalize` en la tabla como "no es duplicado" (#347). Pasa el juez; medir antes de tocar redacción. `added: 2026-12-15`
 - [ ] **Set de triggers por skill**: 8 a 10 frases que deben activarla y otras tantas que casi la activan, al estilo skill-creator. Origen: en Haiku, pm-tasks no se activó con "que hay pendiente en este proyecto?" en 1 de 2 corridas. `added: 2026-11-25`
 
 ## Research en pausa

@@ -1,23 +1,20 @@
 # Standup 2026-12-15
 
-## Cierre del ciclo de auditoría de evals (#333 a #348)
+## Eval-audit cycle closed (#333 to #348)
 
 **Delta**
-- Auditoría de las 17 skills en el repo, con lecciones (#335, `f8e41af`). Cuatro lotes mergeados: #336 (`2e5f1e0`), #338 (`a52b54b`), #339 (`bcea4a6`), #340 (`5cc0539`); $29.58 contra ~$27 estimados más $3.40 aprobados.
-- Bugs: flechas de screen-map (#334, `b2b481f`); segfault intermitente de la suite por el locale del bash de Homebrew (#342, `b1d2518`).
-- Seguimientos con skill medido: modo branch de coding-standards limitado al diff, 3/3 (#343, `db2d6b8`); CS-04 por contrato, reuse-dead 2/3 a 3/3 (#347, `833943a`); seo-review con línea Home y la respuesta como reporte, live 0/3 a 3/3 (#348, `864db15`), tras el intento revertido registrado en #345 (`b53232c`).
-- flowkit: `--json` con fingerprint estable en seo-scan y seo-live (#346, `ddd855d`). Suite 815/0.
-- Gasto del ciclo: $35.93 ($29.58 lotes, $3.14 y $3.21 en seguimientos).
+- Audit of the 17 skills in the repo (#335), four batches merged (#336, #338, #339, #340).
+- Bugs: screen-map arrows (#334), intermittent suite segfault from Homebrew bash restoring its locale (#342).
+- Follow-ups: branch scope (#343), CS-04 by contract (#347), seo-review Home line (#348, after #345); `--json` for seo-scan and seo-live (#346). Suite 815/0.
+- Item list in `docs/TASK_COMPLETED/2612.md`; spend in `docs/RESEARCH/EVAL_AUDIT_261214.md`.
 
-**Impact**: docs al día en el PR de cierre: lecciones en `docs/GUIDES/SKILL_EVALS.md`, estado de cierre en `docs/RESEARCH/EVAL_AUDIT_261214.md`, pendientes diferidos en `docs/TASK_TODO.md`, archivo en `docs/TASK_COMPLETED/2612.md`.
+**Impact**: lessons, status at close, deferred tasks and archive updated in #349.
 
-**Retro**: un loop de espera de CI quedó vivo horas tras cambiar el head del PR que vigilaba; esperar por el estado del PR, no por un sha fijo.
+**Retro**: a CI wait loop stayed alive for hours after the PR head it waited for changed; wait on the PR state, not a fixed sha.
 
-**Routed**: ninguno.
-
-**Abierto**
-- #293: espera los hashes del dueño; es lo último antes de 0.5.0.
-- Corrida completa con skill sobre el main final (~$38), opcional, a decisión del dueño.
+**Open**
+- #293: waits on the owner's hashes; the last item before 0.5.0.
+- Optional full with-skill run on the final main (~$38), the owner's call.
 
 **Next**
-- Release 0.5.0 cuando el dueño lo pida.
+- Release 0.5.0 when the owner asks.
