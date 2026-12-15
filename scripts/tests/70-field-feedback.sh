@@ -105,6 +105,11 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     else
       nope "--team: baseline personal default or exclude entry missing (see $TMP/out.log)"
     fi
+    if grep -qxF "lefthook.yml" "$ff_excl" && [[ ! -f "$FFTEAM/lefthook-local.yml" ]]; then
+      ok "--team: the remotes live in a personal lefthook.yml (excluded), no inert lefthook-local.yml"
+    else
+      nope "--team: remotes not in an excluded lefthook.yml (see $TMP/out.log)"
+    fi
   else
     nope "--team portability: install exited non-zero"
   fi
@@ -297,12 +302,13 @@ EOF
   # ── (8) unhook a --team repo: local yml + our exclude entries removed;
   # a TRACKED project lefthook.yml is respected
   printf 'pre-commit:\n  jobs: []\n' > "$FFTEAM/lefthook.yml"
-  git -C "$FFTEAM" add lefthook.yml
+  git -C "$FFTEAM" add -f lefthook.yml
   git -C "$FFTEAM" -c user.email=t@t.t -c user.name=t commit -q -m "own config"
   if run_ff --unhook "$FFTEAM"; then
     if [[ ! -f "$FFTEAM/lefthook-local.yml" && -f "$FFTEAM/lefthook.yml" ]] \
        && ! grep -qxF "CLAUDE.local.md" "$FFTEAM/.git/info/exclude" \
        && ! grep -qxF ".gitleaks-baseline.json" "$FFTEAM/.git/info/exclude" \
+       && ! grep -qxF "lefthook.yml" "$FFTEAM/.git/info/exclude" \
        && grep -q "tracked (project-owned) -- left in place" "$TMP/out.log" \
        && grep -q "exclude entry" "$TMP/out.log"; then
       ok "unhook --team: our yml + exclude entries removed, tracked project yml respected"

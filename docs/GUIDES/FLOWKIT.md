@@ -98,7 +98,7 @@ flowkit about      # what flowkit is + this repo's detected flow status (for age
 flowkit version    # flowkit 0.1.x (<short sha>), also --version / -v
 ```
 
-`flowkit hooks` accepts `--team` and `--include-parent`: same semantics as the
+`flowkit hooks` accepts `--team`, `--include-parent` and `--lock-root`: same semantics as the
 installer (see [HOOKS.md](./HOOKS.md)). The CLI is pure dispatch:
 all logic lives in `scripts/install.sh`, so the alternatives below stay equivalent.
 

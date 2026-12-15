@@ -35,6 +35,7 @@ Usage: flowkit <subcommand>
   check      doctor mode -- validate every link, change nothing (exit 0/1)
   prune      sync + remove orphan links left by renamed/deleted skills
   hooks      wire centralized git hooks into the repo you are standing in ($PWD) [--team] [--include-parent]
+             --lock-root: at a workspace root, install only the stub its lock-root job needs
              --rebaseline: also grandfather history findings missing from .gitleaks-baseline.json
              (a re-wire lists them and leaves them out until reviewed)
              --verify: check the EFFECTIVE hook state (config + hooksPath + merged jobs

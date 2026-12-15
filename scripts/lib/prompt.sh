@@ -91,7 +91,11 @@ run_prompt_hooks() {
     echo "In each sub-repo marked \"not wired\", cd into it and:"
     printf '%s\n' "$PH_STEPS"
   fi
-  if [[ "$locked" != yes ]]; then
+  if [[ "$locked" == inactive ]]; then
+    echo ""
+    echo "The root has a lock-root job, but git runs no pre-commit stub for it: a commit at the root is not stopped."
+    echo "Run \`flowkit hooks --lock-root\` at the root (it installs only that stub), then \`flowkit workspace-health\`."
+  elif [[ "$locked" != yes ]]; then
     echo ""
     echo "The root holds sub-repos, so do not run flowkit hooks there: it has no lock-root job."
     echo "Run \`flowkit workspace-health\` at the root and add the lock-root job it names, through the root's own flow."

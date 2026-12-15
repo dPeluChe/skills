@@ -102,6 +102,9 @@ EOF
 
   # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
   make_repo "$RA_TREE/ws"; printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: exit 1\n' > "$RA_TREE/ws/lefthook.yml"
+  # the lock git runs: pinned .git/hooks with an executable lefthook stub
+  git -C "$RA_TREE/ws" config core.hooksPath "$RA_TREE/ws/.git/hooks"
+  printf '#!/bin/sh\nlefthook run pre-commit "$@"\n' > "$RA_TREE/ws/.git/hooks/pre-commit"; chmod +x "$RA_TREE/ws/.git/hooks/pre-commit"
   make_repo "$RA_TREE/ws/inner"; mkdir -p "$RA_TREE/ws/stray/.git/hooks"
   make_repo "$RA_TREE/ws2"; make_repo "$RA_TREE/ws2/sub"
   make_repo "$RA_TREE/old-unwired"
@@ -147,6 +150,15 @@ EOF
   else
     nope "repin --all --md: markdown output wrong (see $TMP/out.log)"; ra_log
   fi
+  chmod -x "$RA_TREE/ws/.git/hooks/pre-commit"
+  ra_run "$RA_TREE" --repin --all
+  if ra_blk ws | grep -qE '^  \(root\) ws +✗ lock-root inactive +- .*flowkit hooks --lock-root$' \
+     && ra_blk ws | grep -q '^== ws  \[workspace, lock-root inactive\]'; then
+    ok "repin --all: a lock-root job git never runs (stub not executable) is inactive, with its fix"
+  else
+    nope "repin --all: inactive lock-root shown as active (see $TMP/out.log)"; ra_log
+  fi
+  chmod +x "$RA_TREE/ws/.git/hooks/pre-commit"
 
   pr_run() { # $1 = cwd, rest = prompt args
     local cwd="$1"; shift
