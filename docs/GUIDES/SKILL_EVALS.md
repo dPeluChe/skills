@@ -49,8 +49,8 @@ one model.
 
 `--scaffold` runs the fixture scripts in `evals/_fixtures/` (ours, so trusted). Results land in
 `evals/results/` (git-ignored); their traces live in temp folders that vanish. Three runs per
-arm across the whole suite cost about $9 with Sonnet as the agent and Haiku as the judge; Haiku
-as the agent costs well under $1.
+arm across the whole suite cost $59.59 on 2026-12-13 (94 cases, Sonnet agent, Haiku judge);
+estimate a run from `cost_mean` in `evals/ledger.tsv`, not from this number.
 
 ## Layout
 
@@ -172,6 +172,15 @@ the sibling not firing is a finding about its description, not about this skill.
 6. **A rubric that checks for one token belongs in a regex.** The Haiku judge failed 2 of 3
    replies that routed `TODO.md` to `docs/TASK_TODO.md` in the same words as the one it passed.
    `tasks-routed` is now `TASK_TODO|pm-tasks` on the reply.
+
+## Lessons from the prompt-audit and eval-audit cycle
+
+- **Wording-only changes moved no score** on 17 cases (#323), and a generalized ui-review
+  wording made two cases worse and was reverted (#330). Fix firing in the description; a
+  general trim saves only about 9%.
+- **JS `\b` does not see accented letters**, so every regex grader needs Python/JS cases in
+  `reply_check` ([audit](../RESEARCH/EVAL_AUDIT_261214.md)).
+- **Estimate costs from `cost_mean` in the ledger**, and record actual cost and time per change.
 
 ## Skill-writing lessons (apply to every new skill)
 
