@@ -604,3 +604,8 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-15T03:52:04.163Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	without	3	1	1	-0.0952	0	2	2	15.3	16	0.0595	0.06	0	4	896.7	27623.7	11929.7	255.3
 2026-12-15T03:53:55.139Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	0.9583	0.6667	-	0	6.3	7	22	26	0.1292	0.1375	0	10.7	1651	105533.7	25539.3	286.7
 2026-12-15T03:53:55.160Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-env-secret	with	3	1	1	-	0	4	4	26.3	29	0.1116	0.1137	0.0008	8	965.3	63798.7	23695.7	139.7
+2026-12-15T05:14:30.630Z	run	da09a929deea	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	0.8571	0	-0.1429	0	7	8	23.7	27	0.1417	0.1673	0	10.7	1793.3	102655.7	28359.3	372
+2026-12-15T05:14:30.630Z	run	da09a929deea	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	without	3	1	1	-0.1429	0	2.3	3	16.7	19	0.06	0.0628	0	4.7	896	34194	11905	217
+2026-12-15T05:15:45.808Z	run	da09a929deea	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	1	1	-	0	7	8	21.7	23	0.1271	0.1288	0	10	1621	90977.3	25445.7	315.7
+2026-12-15T05:17:12.274Z	run	da09a929deea	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	1	1	-	0	6	6	21	22	0.1273	0.128	0	10	1641	94274	25364.7	406
+2026-12-15T05:16:18.576Z	run	da09a929deea	2.1.347	claude-sonnet-5-5	haiku	coding-standards-reuse-dead	with	3	0.9583	0.6667	-	0	6.7	8	49.3	52	0.159	0.1676	0.0082	12	2925.7	127670	27208.7	434
