@@ -109,6 +109,13 @@ bash_hook_json() { # $1 = shell command → PreToolUse(Bash) JSON on stdout
   python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"
 }
 run_gg() { bash_hook_json "$1" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
+own_job_yml() { # $1 = file; a project's own lefthook config: one job, no remote, no lock-root
+  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$1"
+}
+fake_lock_stub() { # $1 = repo; the lock git runs: pinned .git/hooks with an executable lefthook stub
+  git -C "$1" config core.hooksPath "$1/.git/hooks"
+  printf '#!/bin/sh\nlefthook run pre-commit "$@"\n' > "$1/.git/hooks/pre-commit"; chmod +x "$1/.git/hooks/pre-commit"
+}
 remotes_yml() { # $1 = file, $2 = git_url, $3 = ref, [$4 = refetch_frequency] -> our remotes item
   { printf 'remotes:\n  - git_url: %s\n    ref: %s\n' "$2" "$3"
     [ -z "${4:-}" ] || printf '    refetch_frequency: %s\n' "$4"

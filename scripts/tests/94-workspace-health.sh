@@ -18,9 +18,7 @@ printf '.gitignore\r\nREADME.md\nrepos.txt\nlefthook.yml\n.workspace-allowed' > 
 printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' > "$WS/lefthook.yml"
 printf '# ws\n- alpha: api\n- beta: web\n' > "$WS/README.md"
 git_t "$WS" add -A; git_t "$WS" commit -qm index
-# the lock git runs: a pinned .git/hooks stub that calls lefthook (what flowkit hooks --lock-root installs)
-git -C "$WS" config core.hooksPath "$WS/.git/hooks"
-printf '#!/bin/sh\nlefthook run pre-commit "$@"\n' > "$WS/.git/hooks/pre-commit"; chmod +x "$WS/.git/hooks/pre-commit"
+fake_lock_stub "$WS"
 
 "$FLOWKIT" workspace-health "$WS" > "$TMP/wh1.log" 2>&1; rc=$?
 if [[ "$rc" -eq 0 ]] && grep -q 'ok workspace-health: the root indexes 2 sub-repos' "$TMP/wh1.log" && ! grep -q 'note:' "$TMP/wh1.log"; then

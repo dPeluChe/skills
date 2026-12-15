@@ -61,14 +61,13 @@ ra_is_skills() { # $1 = repo root, $2 = this clone (pwd -P), $3 = remote_key; th
 }
 
 ra_kind() { # $1 = repo, $2 = this clone, $3 = remote_key -> RA_KIND skills|wired|workspace|unwired
-  RA_CFGS=""; RA_KIDS=0; RA_LOCKED=no
+  RA_CFGS=""; RA_KIDS=0; RA_LOCKED=""
   if ra_is_skills "$1" "$2" "$3"; then RA_KIND=skills
   elif RA_CFGS="$(lefthook_cfg_files "$1")"; then RA_KIND=wired
   else
     RA_KIDS="$(list_child_repos "$1" | grep -c . || true)"
     if [[ "$RA_KIDS" -gt 0 ]]; then
-      RA_KIND=workspace
-      case "$(_wh_lock_state "$1")" in active) RA_LOCKED=yes ;; inactive) RA_LOCKED=inactive ;; esac
+      RA_KIND=workspace; RA_LOCKED="$(lock_root_state "$1")"
     else RA_KIND=unwired; fi
   fi
   return 0
@@ -292,7 +291,7 @@ ra_render() { # $1 = rows, $2 = workspaces (rel kids lock-root date): one block 
     root="(root) $g"; [[ "$g" != . ]] || root="(root)"
     rst="lock-root"; ract="-"
     if [[ "$lock" == inactive ]]; then rst="lock-root inactive"; ract="flowkit hooks --lock-root"
-    elif [[ "$lock" != yes ]]; then rst="no lock-root"; ract="add the lock-root job: flowkit workspace-health"; fi
+    elif [[ "$lock" != active ]]; then rst="no lock-root"; ract="add the lock-root job: flowkit workspace-health"; fi
     { printf 'repo\tstate\thooks ref\tlast commit\taction\n'
       [[ -z "$lock" ]] || printf '%s\t%s\t-\t%s\t%s\n' "$root" "$rst" "${date:--}" "$ract"
       printf '%s\n' "$sel" | env LC_ALL=C sort -t$'\t' -k2,2n -k3,3 | cut -f3-; } | ra_icons 2 | ra_table

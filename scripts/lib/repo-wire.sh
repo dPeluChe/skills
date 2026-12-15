@@ -111,22 +111,6 @@ EOF
   return 0
 }
 
-ensure_global_gitignore() { # team mode: lefthook-local.yml must be globally ignored
-  local gi
-  gi="$(git config --global core.excludesFile 2>/dev/null || true)"
-  gi="${gi/#\~/$HOME}"
-  [[ -n "$gi" ]] || gi="$HOME/.config/git/ignore"
-  if [[ -f "$gi" ]] && grep -qxF "lefthook-local.yml" "$gi"; then
-    note "-> global gitignore already covers lefthook-local.yml ($gi)"
-  else
-    mkdir -p "$(dirname "$gi")"
-    printf 'lefthook-local.yml\n' >> "$gi"
-    [[ -n "$(git config --global core.excludesFile 2>/dev/null || true)" ]] \
-      || git config --global core.excludesFile "$gi"
-    note "-> added lefthook-local.yml to global gitignore ($gi)"
-  fi
-}
-
 chain_husky() { # $1 = target repo; append lefthook to husky hooks, never replace
   local target="$1" hook file
   note "-> husky detected -- chaining lefthook after it (not replacing)"
@@ -218,6 +202,15 @@ verify_tracked_hooks_dir_clean() { # $1 = target repo, $2 = tracked hooks dir
   fi
 }
 
+remotes_snippet() { # the remotes block to merge by hand
+  echo "  remotes:"
+  echo "    - git_url: $REMOTE_URL"
+  load_hooks_tags
+  echo "      ref: ${HOOKS_LATEST:-main}"
+  echo "      refetch_frequency: 24h"
+  echo "      configs: [hooks/lefthook-base.yml]"
+}
+
 install_stubs() { # $1 = target repo; lefthook stubs where git runs them, never in a global hooksPath
   local target="$1" hookspath gitdir local_hp
   hookspath="$(global_hookspath_status)"
@@ -275,8 +268,8 @@ install_stubs() { # $1 = target repo; lefthook stubs where git runs them, never 
   else
     bad "lefthook install failed -- see its message above (e.g. a custom core.hooksPath); fix and re-run"
   fi
-
 }
+
 
 wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no exit
   local target="$1" team="$TEAM" cfg_file answer had_lefthook_yml=0
@@ -292,31 +285,21 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
   # lefthook 2.x merges remotes only from lefthook.yml, never from lefthook-local.yml:
   # team mode keeps lefthook.yml personal (.git/info/exclude) unless the team tracks one
   cfg_file="$target/lefthook.yml"
-  local tracked=0
-  git -C "$target" ls-files --error-unmatch lefthook.yml >/dev/null 2>&1 && tracked=1
-  [[ "$team" == 1 ]] && ensure_global_gitignore
   if [[ -f "$cfg_file" ]] && grep -qF "$(remote_key)" "$cfg_file"; then
     # already wired: keep the file, it may hold the repo's own migrated jobs
     note "-> lefthook.yml already references the central hooks -- left as is"
     # report only: these locals shadow the upgrade globals for this one call
     local REPIN=0 UPGRADE_PENDING=0 f
     for f in $(lefthook_cfg_files "$target"); do report_hooks_pin "$target" "$f"; done
-  elif [[ -f "$cfg_file" ]] && { [[ "$tracked" == 1 ]] || grep -Eqv '^[[:space:]]*(#|$)' "$cfg_file"; }; then
-    local refuse=0
-    if [[ "$tracked" == 1 && "$team" == 1 ]]; then
-      refuse=1
+  elif [[ -f "$cfg_file" ]] && { git -C "$target" ls-files --error-unmatch lefthook.yml >/dev/null 2>&1 \
+       || grep -Eqv '^[[:space:]]*(#|$)' "$cfg_file"; }; then
+    if [[ "$team" == 1 ]] && git -C "$target" ls-files --error-unmatch lefthook.yml >/dev/null 2>&1; then
       bad "the team's tracked lefthook.yml has no remotes block, and lefthook 2.x ignores remotes in lefthook-local.yml: add this block to lefthook.yml through the repo's own flow (a PR), then re-run flowkit hooks --team:"
-    else
-      bad "lefthook.yml exists and does not reference $REMOTE_URL -- merge this snippet manually:"
+      remotes_snippet
+      return 0  # nothing else is written: a half-wired team repo would look done
     fi
-    echo "  remotes:"
-    echo "    - git_url: $REMOTE_URL"
-    load_hooks_tags
-    echo "      ref: ${HOOKS_LATEST:-main}"
-    echo "      refetch_frequency: 24h"
-    echo "      configs: [hooks/lefthook-base.yml]"
-    # nothing else is written: a half-wired team repo would look done
-    [[ "$refuse" == 1 ]] && return 0
+    bad "lefthook.yml exists and does not reference $REMOTE_URL -- merge this snippet manually:"
+    remotes_snippet
   else
     # absent, or only comments (the sample 'lefthook install' writes): nothing to keep
     write_remotes_config "$cfg_file"
@@ -371,7 +354,7 @@ list_child_repos() { # $1 = candidate workspace root; prints 1st-level dirs that
 
 verify_workspace_root() { # $1 = root with a lock-root job and no central hooks: the lock, then each sub-repo
   local target="$1" child rc=0 st
-  st="$(_wh_lock_state "$target")"
+  st="$(lock_root_state "$target")"
   if [[ "$st" == active ]]; then echo "ok lock-root: a commit at the root needs WORKSPACE_INDEX=1"
   else echo "x lock-root: job present, but git runs no pre-commit stub for it; run: flowkit hooks --lock-root"; rc=1; fi
   while IFS= read -r child; do
@@ -382,9 +365,10 @@ verify_workspace_root() { # $1 = root with a lock-root job and no central hooks:
 
 wire_root_lock() { # $1 = workspace root; only the stub its lock-root job needs, no central hooks
   local target="$1" st
+  if [[ "$(lock_root_state "$target")" == active ]]; then note "-> lock-root already active at the root"; return 0; fi
   note "-- lock-root: installing the root's own pre-commit stub (no central hooks at a root)"
   install_stubs "$target"
-  st="$(_wh_lock_state "$target")"
+  st="$(lock_root_state "$target")"
   if [[ "$st" == active ]]; then note "-> lock-root active: a commit at the root now needs WORKSPACE_INDEX=1"
   else bad "lock-root still $st at $target -- see the lines above"; fi
 }
@@ -396,14 +380,14 @@ install_repo() {
 
   # --verify: effective-state check only, no wiring, exit 0/1
   if [[ "$VERIFY_ONLY" == 1 ]]; then
-    if _wh_lock_root "$target" && [[ -z "$(lefthook_cfg_files "$target")" ]]; then verify_workspace_root "$target"; exit $?; fi
+    if lock_root_job "$target" && [[ -z "$(lefthook_cfg_files "$target")" ]]; then verify_workspace_root "$target"; exit $?; fi
     if verify_repo_hooks "$target"; then exit 0; else exit 1; fi
   fi
 
   check_tool_versions
 
   if [[ "$LOCK_ROOT" == 1 ]]; then
-    _wh_lock_root "$target" || die "no lock-root job in $target/lefthook.yml (flowkit workspace-health names it)"
+    lock_root_job "$target" || die "no lock-root job in $target/lefthook.yml (flowkit workspace-health names it)"
     wire_root_lock "$target"
     if [[ "$PROBLEMS" -gt 0 ]]; then problem_summary; exit 1; fi
     exit 0
@@ -436,7 +420,7 @@ install_repo() {
     targets+=("$target")
   else
     note "-> parent skipped (use --include-parent to wire it too)"
-    if _wh_lock_root "$target"; then
+    if lock_root_job "$target"; then
       before="$PROBLEMS"; wire_root_lock "$target"
       if [[ "$PROBLEMS" -gt "$before" ]]; then results+=("(root lock-root)|lock-root not active")
       else results+=("(root lock-root)|ok"); fi

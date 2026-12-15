@@ -99,7 +99,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   # stubs serving a project's own config (no lock-root, no central remote) are live, not orphans
   WRO="$TMP/wr-own"; make_repo "$WRO"
-  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRO/lefthook.yml"
+  own_job_yml "$WRO/lefthook.yml"
   ( cd "$WRO" && GIT_CONFIG_GLOBAL="$TMP/wr-none" lefthook install >/dev/null 2>&1 )
   wr --repo "$WRO" --verify
   if [[ -x "$WRO/.git/hooks/pre-commit" ]] && grep -q "verify: effective hook state" "$TMP/out.log" \
@@ -110,7 +110,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   # same for flowkit about with the dot-named config lefthook also reads
   WRD="$TMP/wr-dot"; make_repo "$WRD"
-  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRD/.lefthook.yml"
+  own_job_yml "$WRD/.lefthook.yml"
   ( cd "$WRD" && GIT_CONFIG_GLOBAL="$TMP/wr-none" lefthook install >/dev/null 2>&1 )
   ( cd "$WRD" && wr_fk about ) > "$TMP/wr-about.log" 2>&1
   if [[ -x "$WRD/.git/hooks/pre-commit" ]] && grep -q "This repo (wr-dot)" "$TMP/wr-about.log" \
@@ -122,13 +122,14 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
 
   # --team refusing a tracked lefthook.yml without remotes writes nothing at all
   WRT="$TMP/wr-team-tracked"; make_repo "$WRT"
-  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRT/lefthook.yml"
+  own_job_yml "$WRT/lefthook.yml"
   git_t "$WRT" add lefthook.yml; git_t "$WRT" commit -qm own
   wr_before="$(cd "$WRT" && find . -path ./.git/objects -prune -o -type f -print | sort | xargs cksum)"
-  if ! wr --repo "$WRT" --team \
+  if ! HOME="$TMP/wr-home" wr --repo "$WRT" --team \
+     && [[ ! -e "$TMP/wr-global-ignore" && ! -e "$TMP/wr-home/.config/git/ignore" ]] \
      && [[ "$wr_before" == "$(cd "$WRT" && find . -path ./.git/objects -prune -o -type f -print | sort | xargs cksum)" ]] \
      && grep -q "ignores remotes in lefthook-local.yml" "$TMP/out.log"; then
-    ok "--team refusal: exit 1 and no file written (no stubs, baseline, CLAUDE files, overlay)"
+    ok "--team refusal: exit 1 and no file written (no stubs, baseline, CLAUDE files, overlay, global ignore)"
   else
     nope "--team refusal left partial files or exited 0 (see $TMP/out.log)"
   fi

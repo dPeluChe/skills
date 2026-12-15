@@ -17,15 +17,6 @@ _wh_scan() { # classify the direct children of $PWD into sub-repos and other fol
   done
 }
 
-_wh_lock_root() { # $1 = dir; a lock-root job outside comments
-  sed 's/#.*//' "$1/lefthook.yml" 2>/dev/null | grep -q 'lock-root'
-}
-
-_wh_lock_state() { # $1 = dir -> none | inactive | active
-  # the job text stops nothing until git runs a pre-commit stub that calls lefthook
-  _wh_lock_root "$1" || { echo none; return 0; }
-  if hook_invokes_lefthook "$1" pre-commit; then echo active; else echo inactive; fi
-}
 
 _wh_declared() { # $1 = parent dir, $2 = child folder; 0 when the parent indexes that child on purpose
   # a lock-root job alone is not enough: a plain folder of projects can lock its root too
@@ -65,7 +56,7 @@ _wh_state() { # $1 = sub-repo -> "; "-joined branch, dirty, ahead/behind, docs a
     (( behind > 0 )) && out+=("$behind behind (as of last fetch)")
   fi
   [[ -f "$s/CLAUDE.md" || -f "$s/AGENTS.md" ]] || out+=("no CLAUDE.md/AGENTS.md")
-  [[ -f "$s/lefthook.yml" || -f "$s/.lefthook.yml" || -f "$s/lefthook-local.yml" ]] \
+  lefthook_any_cfg "$s" \
     || out+=("no lefthook config file (flowkit hooks, then --verify)")
   [[ ${#out[@]} -gt 0 ]] || return 0
   local j; j="$(printf '%s; ' "${out[@]}")"; printf '%s' "${j%; }"
@@ -150,7 +141,7 @@ run_workspace_health() {
   else
     echo "   note: no .workspace-allowed: nothing fails when a file is forced in with 'git add -f'"
   fi
-  case "$(_wh_lock_state "$root")" in
+  case "$(lock_root_state "$root")" in
     none) echo "   note: no lock-root pre-commit job: a commit at the root is not stopped (lefthook job + WORKSPACE_INDEX=1 escape)" ;;
     inactive) echo "  x lock-root job in lefthook.yml, but git runs no pre-commit stub for it: a commit at the root is not stopped; run: flowkit hooks --lock-root"
       findings=1 ;;

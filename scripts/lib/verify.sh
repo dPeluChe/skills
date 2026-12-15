@@ -111,10 +111,9 @@ canary_probe() { # $1 = target, $2 = git dir. Each shape is staged in its own te
   [[ -x "$hookfile" ]] || return 3
   tmpidx="$gitdir/flowkit-canary-index.$$"
   # the verdict is the secret job's; skipping the advisory jobs saves ~60ms a run
-  local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge"
+  # lock-root rejects every commit at a workspace root by design; the secret jobs are the verdict
+  local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge,lock-root"
   export LEFTHOOK_EXCLUDE
-  # a workspace root's lock-root job rejects every commit by design; its escape lets the secret jobs judge
-  if _wh_lock_root "$target"; then local WORKSPACE_INDEX=1; export WORKSPACE_INDEX; fi
 
   stage_one() { # $1 = filename, $2 = line content -> fresh isolated temp index
     rm -f "$tmpidx"
@@ -206,6 +205,16 @@ lefthook_any_cfg() { # $1 = target; any lefthook config file, ours or the projec
   local f
   for f in lefthook.yml .lefthook.yml lefthook-local.yml; do [[ -f "$1/$f" ]] && return 0; done
   return 1
+}
+
+lock_root_job() { # $1 = dir; a lock-root job outside comments
+  sed 's/#.*//' "$1/lefthook.yml" 2>/dev/null | grep -q 'lock-root'
+}
+
+lock_root_state() { # $1 = dir -> none | inactive | active
+  # the job text stops nothing until git runs a pre-commit stub that calls lefthook
+  lock_root_job "$1" || { echo none; return 0; }
+  if hook_invokes_lefthook "$1" pre-commit; then echo active; else echo inactive; fi
 }
 
 lefthook_cfg_file() { # $1 = target; the first of lefthook_cfg_files

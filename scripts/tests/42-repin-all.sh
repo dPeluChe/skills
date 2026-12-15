@@ -102,9 +102,7 @@ EOF
 
   # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
   make_repo "$RA_TREE/ws"; printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: exit 1\n' > "$RA_TREE/ws/lefthook.yml"
-  # the lock git runs: pinned .git/hooks with an executable lefthook stub
-  git -C "$RA_TREE/ws" config core.hooksPath "$RA_TREE/ws/.git/hooks"
-  printf '#!/bin/sh\nlefthook run pre-commit "$@"\n' > "$RA_TREE/ws/.git/hooks/pre-commit"; chmod +x "$RA_TREE/ws/.git/hooks/pre-commit"
+  fake_lock_stub "$RA_TREE/ws"
   make_repo "$RA_TREE/ws/inner"; mkdir -p "$RA_TREE/ws/stray/.git/hooks"
   make_repo "$RA_TREE/ws2"; make_repo "$RA_TREE/ws2/sub"
   make_repo "$RA_TREE/old-unwired"
@@ -130,13 +128,13 @@ EOF
      && [[ "$(ra_blk '\.' | grep -cE '^  (bare-unwired|other-hooks|old-unwired) +✗ not wired ')" == 3 ]] \
      && ra_blk '\.' | grep -q '^== \.  \[repos right in this folder\] pending (' \
      && ! grep -qE "stray|_archive_" "$TMP/out.log" \
-     && ra_blk ws | grep -q '^== ws  \[workspace, lock-root yes\] not wired (1 not wired)$' \
+     && ra_blk ws | grep -q '^== ws  \[workspace, lock-root active\] not wired (1 not wired)$' \
      && ra_blk ws | grep -qE '^  inner +✗ not wired ' \
      && ra_blk ws | grep -qE '^  \(root\) ws +✓ lock-root +- ' \
      && ra_blk ws2 | grep -qE '^  \(root\) ws2 +✗ no lock-root +- .*flowkit workspace-health$' \
      && grep -q "hooks ref: the ref: in the repo's lefthook config" "$TMP/out.log" \
-     && ra_blk ws2 | grep -q '^== ws2  \[workspace, lock-root no\] not wired (1 not wired)$' \
-     && grep -A12 -- "^-- by folder:" "$TMP/out.log" | grep -qE '^  ws2 +workspace, lock-root no +✗ not wired' \
+     && ra_blk ws2 | grep -q '^== ws2  \[workspace, lock-root none\] not wired (1 not wired)$' \
+     && grep -A12 -- "^-- by folder:" "$TMP/out.log" | grep -qE '^  ws2 +workspace, lock-root none +✗ not wired' \
      && grep -q "^-- summary: .*; 5 not wired; 2 workspace(s)" "$TMP/out.log"; then
     ok "repin --all dry run: one block per top folder, a workspace's own row first, state icons, stray .git and _archive_ skipped"
   else
@@ -145,7 +143,7 @@ EOF
   ra_run "$RA_TREE" --repin --all --md
   if grep -qx '## ws' "$TMP/out.log" && grep -qx '| repo | state | hooks ref | last commit | action |' "$TMP/out.log" \
      && grep -qx '| (root) ws | ✓ lock-root | - | .* | - |' "$TMP/out.log" && grep -qx '## By folder' "$TMP/out.log" \
-     && grep -qE '^workspace, lock-root no · ✗ not wired \(1 not wired\)$' "$TMP/out.log"; then
+     && grep -qE '^workspace, lock-root none · ✗ not wired \(1 not wired\)$' "$TMP/out.log"; then
     ok "repin --all --md: the same blocks as markdown tables"
   else
     nope "repin --all --md: markdown output wrong (see $TMP/out.log)"; ra_log
@@ -166,7 +164,7 @@ EOF
       bash "$INSTALL" --prompt hooks "$@" ) > "$TMP/out.log" 2>&1 < /dev/null
   }
   pr_run "$RA_TREE/ws"; pr_rc=$?
-  if [[ "$pr_rc" == 0 ]] && grep -q "^-- prompt hooks: workspace .*/ws: 1 of 1 sub-repo(s) not wired; root lock-root job: yes" "$TMP/out.log" \
+  if [[ "$pr_rc" == 0 ]] && grep -q "^-- prompt hooks: workspace .*/ws: 1 of 1 sub-repo(s) not wired; root lock-root job: active" "$TMP/out.log" \
      && grep -qE "^  inner +not wired " "$TMP/out.log" \
      && grep -q "^Next steps for the agent in this workspace" "$TMP/out.log" && grep -q "flowkit hooks --verify" "$TMP/out.log" \
      && ! grep -qE "bare-unwired|other-hooks|main-open|stray|no lock-root job" "$TMP/out.log"; then

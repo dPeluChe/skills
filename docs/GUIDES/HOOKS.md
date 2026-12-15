@@ -131,7 +131,7 @@ hooks with no resolvable config, they break every push) and points to `flowkit u
 that serve any config lefthook resolves (a workspace root's own lock-root job) are not orphans.
 `--verify` at a workspace root with a lock-root job and no central hooks checks that the lock
 is active and then verifies each sub-repo; a root that also runs the central hooks gets the
-canary with `WORKSPACE_INDEX=1`, so the lock does not hide the secret verdict.
+canary with the lock-root job excluded, so the lock does not hide the secret verdict.
 
 A deliberate gap is a decision, not a permanent failure: declare it inside the
 `## preship config` block of CLAUDE.md as a nested map,
@@ -234,8 +234,8 @@ It walks every git repo under the folder (default: the current one, 4 levels dee
 checkout) and the skills repo itself; it does not descend into a repo except to find a
 workspace's sub-repos one level down) and prints
 one block per top-level folder, repos right in it first. Each block's header names the folder
-kind (a **workspace**, a root that holds sub-repos, with its lock-root job yes/no; or a plain
-folder) and its state: `up to date`, `pending` or `not wired`, with the counts. A workspace's
+kind (a **workspace**, a root that holds sub-repos, with its lock-root job active, inactive or
+none; or a plain folder) and its state: `up to date`, `pending` or `not wired`, with the counts. A workspace's
 first row is the root itself (`✓ lock-root`, `✗ lock-root inactive` when git runs no stub
 for it, or `✗ no lock-root`, each with the fix). Each other row
 is a repo with its state (`→ to move`, `‼ skipped`, `✓ up to date`, `○ inactive`,
