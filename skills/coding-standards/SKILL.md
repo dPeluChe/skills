@@ -28,9 +28,10 @@ runs without anyone remembering it.
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
-Branch mode starts from `git diff --name-only <default>...HEAD`: only those files are read,
-scanned and reported. A file the branch did not touch stays out of the table, out of "Checked,
-not findings" and out of the reply, even when a whole-repo command lists it (audit mode covers it).
+Branch mode starts from `git diff --name-only <default>...HEAD`, and that list is the whole
+world of the run: only those files are listed, read, scanned and named. Do not `ls` or `wc` the
+tree. Every path in the reply comes from that list; any other file goes unmentioned, not even
+to say it was skipped (audit mode covers it).
 
 The routing table for references: load `references/rules.md` in every mode (the catalog with
 ids, how to check each one, what counts as a finding). Load `references/ports-docker.md` when
@@ -89,7 +90,7 @@ Ran: <check> (<command>, exit N) · ... · Not run: <check> (<why>)
 |---|---|---|---|
 | CS-01 | src/orders/service.ts | 712 code lines (limit 500) | split by <seam> |
 
-Checked, not findings: <candidate> (<rule's exception>) (one line each, or "none")
+Checked, not findings: <candidate> (<rule's exception>) (one line each, or "none"; branch mode: diff files only)
 Routed: <finding> -> doctos | pm-tasks | deploy-doctor (one line each, or "none")
 Lift candidates: <rule> broke in <N> places or runs -> <proposed check> (or "none")
 Next: <the single most valuable fix>
