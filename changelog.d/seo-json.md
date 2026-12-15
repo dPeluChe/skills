@@ -1,0 +1,1 @@
+`flowkit seo-scan` and `flowkit seo-live` take `--json`: one JSON document on stdout with a stable fingerprint per finding, plus the notes, the checks not assessed and the ignored findings; the text output and exit codes do not change.

@@ -107,7 +107,8 @@ Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 
 Severity per id: `references/checks.md`. Sort by severity, then pages touched. Judgment rows
 (J-) quote the judged text in What; live rows take L- ids. Filing the review as issues for a
-developer, when the owner asks: `references/delivery.md`.
+developer, when the owner asks: `references/delivery.md`. For a tool that tracks runs, both
+commands take `--json` (`references/json.md`); this review reads the text output.
 
 **Since last run** compares with the newest earlier report. An old id with no match is not
 fixed until the same rule, page and matched text are gone too: the hash in an id can change

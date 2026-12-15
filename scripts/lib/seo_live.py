@@ -1,6 +1,6 @@
 """seo-live: the bounded live checks of skills/seo-review/references/live.md (L-01..L-10), stdlib + curl.
 
-Run by scripts/lib/seo-scan.sh as `python3 -I seo_live.py <url> [options]`. GET only, each request
+Run by scripts/lib/seo-scan.sh as `python3 -I seo_live.py <url> [options] [--json]`. GET only, each request
 capped in time and size, redirects followed by hand up to a hop cap. Exit 0 clean, 1 findings, 2 not run.
 """
 import argparse
@@ -13,7 +13,7 @@ import time
 from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fsutil import run  # noqa: E402
+import seo_json  # noqa: E402
 from seo_checks import CARD_MAX, Report, card_weight, ignore_file  # noqa: E402
 from seo_parse import SEARCH_BOTS, SITEMAP_LINE, Page, as_list, image_urls, ld_nodes, noindex  # noqa: E402
 
@@ -269,24 +269,22 @@ def main():
     ap.add_argument("--noindex", action="append", default=[], help="a path that should carry noindex (L-03)")
     ap.add_argument("--also", action="append", default=[], help="another host serving the build: staging, preview, old domain (L-04)")
     ap.add_argument("--from", dest="redirect_from", action="append", default=[], help="an extra URL that should redirect to the canonical one (L-01)")
+    ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md); text lines go to stderr")
     opts = ap.parse_args()
     opts.page = opts.page and "/" + opts.page.lstrip("/")
     opts.noindex = ["/" + p.lstrip("/") for p in opts.noindex]
     u = urlsplit(opts.url)
     if u.scheme not in ("http", "https") or not u.netloc:
-        print("-- seo-live: not run: '%s' is not an http(s) URL" % opts.url)
-        return 2
+        return seo_json.not_run("seo-live", opts.url, "-- seo-live: not run: '%s' is not an http(s) URL" % opts.url)
     if not shutil.which("curl"):
-        print("-- seo-live: not run: needs curl")
-        return 2
+        return seo_json.not_run("seo-live", opts.url, "-- seo-live: not run: needs curl")
     ignore_path, ignore = ignore_file(".")
     lv = Live("%s://%s" % (u.scheme, u.netloc), opts, ignore)
     try:
         h, pg = lv.home()
     except NotRun as e:
-        print("-- seo-live: not run: %s" % e)
-        return 2
-    print("-- seo-live (%s, GET only, %d s per request, at most %d redirects, %d s in all)" % (lv.base, TIMEOUT, MAX_HOPS, BUDGET))
+        return seo_json.not_run("seo-live", lv.base, "-- seo-live: not run: %s" % e)
+    seo_json.say("-- seo-live (%s, GET only, %d s per request, at most %d redirects, %d s in all)" % (lv.base, TIMEOUT, MAX_HOPS, BUDGET))
     for entry in lv.variants():
         lv.redirects(entry)
     lv.status(pg)
@@ -297,7 +295,8 @@ def main():
     lv.icons(pg)
     lv.one_host(pg)
     lv.bots()
-    return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"])
+    return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"], lv.base)
 
 if __name__ == "__main__":
-    sys.exit(run(main, "seo-live"))
+    seo_json.JSON = "--json" in sys.argv[1:]
+    sys.exit(seo_json.run(main, "seo-live"))

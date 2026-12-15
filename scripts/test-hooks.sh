@@ -24,7 +24,8 @@
 #   90-gitleaks-scope.sh   repo-local .gitleaks.toml adds to the central rules;
 #                          verify measures efficacy (0-jobs inert gate, canary,
 #                          hooks_skip, commit-msg, flowkit hooks --help)
-#   91-seo-live.sh         seo-live against a local fixture server (offline)
+#   91-seo-json.sh         seo-scan --json: schema, stable fingerprints, text and exit codes kept
+#   91-seo-live.sh         seo-live against a local fixture server (offline), and its --json
 #   91-seo-scan.sh         built-site SEO: eval fixture found, traps skipped, no build exits 2
 #   92-deps-scan.sh        deps/app-cost: eval fixture found, clean only 'among assessed', unread lock, empty
 #   93-text-scan.sh        prose tells: ES slop, clean human ES, evasion residue, EN stdin, too short
