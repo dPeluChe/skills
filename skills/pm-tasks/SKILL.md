@@ -1,11 +1,13 @@
 ---
 name: pm-tasks
 description: >
-  Task lifecycle: audits docs/TASK_TODO.md for completed items, checks they really
-  shipped, archives them to monthly docs/TASK_COMPLETED/ files, scans code for TODO comments and
-  initializes the structure. Trigger on tasks, backlog or pending work, slash or not, typos
+  Task lifecycle: audits docs/TASK_TODO.md for completed items, checks they really shipped,
+  archives them to monthly docs/TASK_COMPLETED/ files, adds tasks without duplicating one, and
+  initializes the structure. Its scan does more than grep for TODO comments: it also finds task
+  lists and pending items leaked into protected files (CLAUDE.md, AGENTS.md, README) and
+  reports them as data. Trigger on tasks, backlog or pending work, slash or not, typos
   included: "que tareas faltan", "que hay pendiente", "que nos falta", "limpia las tareas",
-  "archiva lo completado", "actualiza el backlog", "clean up the backlog", "what tasks are done",
+  "archiva lo completado", "agrega al backlog", "audita el backlog", "clean up the backlog",
   "check for TODOs", "busca los TODO", "hay TODOs regados", or any mention of TASK_TODO.md.
   Not standup (progress report, no lifecycle changes); not doctos (doc structure and naming,
   not task content).

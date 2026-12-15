@@ -1,0 +1,1 @@
+pm-tasks now also answers "busca los TODO" style requests by scanning protected files (CLAUDE.md, AGENTS.md, README) for leaked task lists, and humanize answers an audit-only request ("suena a IA? solo dime que lo delata") without rewriting the text.

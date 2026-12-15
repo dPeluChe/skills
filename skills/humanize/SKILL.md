@@ -2,16 +2,16 @@
 name: humanize
 description: >
   Makes AI-assisted prose read as written by its author: edits drafts to remove generated-text
-  patterns while keeping the author's real voice, or audits a text without rewriting, English
-  and Spanish. Measures before and after with flowkit text-scan (sentence spread, em dashes,
-  frames, tiered words) instead of guessing. Use for any prose the user writes or reviews:
-  docs, READMEs, landing and UI copy (buttons, errors, empty states), posts, applications,
-  client emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note
-  que es IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "hazlo más
-  humano", "pulir este copy", "pule los textos de la pantalla", "microcopy", "revisa este texto", "humanizer", "make it
-  sound human", "does this read as AI?", "quita las rayas". Also when another
-  skill produces user-facing prose. Never invents content. Not standup or kickoff (they generate reports and may
-  hand prose here), not doctos (doc structure), not ui-review (screens).
+  patterns while keeping the author's real voice, or audits a text without rewriting (detect:
+  says what gives it away, edits nothing), English and Spanish. Measures before and after with
+  flowkit text-scan instead of guessing. Use for any prose the user writes or reviews: docs,
+  READMEs, landing and UI copy (buttons, errors, empty states), posts, applications, client
+  emails. Trigger from informal prose and typos: "humaniza este texto", "que no se note que es
+  IA", "que pase los detectores de IA", "suena muy IA", "quita el slop", "suena a IA? solo dime
+  que lo delata", "pule los textos de la pantalla", "pule este correo", "microcopy", "make it
+  sound human", "does this read as AI?", "quita las rayas". Also when another skill produces
+  user-facing prose. Never invents content. Not standup or kickoff (they generate reports and
+  may hand prose here), not doctos (doc structure), not ui-review (screens).
 allowed-tools: Read, Glob, Grep, Edit, Bash
 ---
 
