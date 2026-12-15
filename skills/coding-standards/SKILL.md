@@ -28,6 +28,10 @@ runs without anyone remembering it.
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
+Branch mode reports only what the diff adds or changes. A file the branch did not touch stays
+out of the ledger and the reply even when it breaks a rule: that is audit mode's job, and naming
+it in a branch review blames the branch for debt it did not add.
+
 The routing table for references: load `references/rules.md` in every mode (the catalog with
 ids, how to check each one, what counts as a finding). Load `references/ports-docker.md` when
 the repo has a compose file, a dev server or a Makefile that starts processes. Load

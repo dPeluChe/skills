@@ -1,0 +1,1 @@
+coding-standards in branch mode keeps files the branch did not touch out of its review, so a branch is not blamed for older debt, and preship says plainly that `/ship` commits every uncommitted file except in a public repo, where it ships only what is already committed.

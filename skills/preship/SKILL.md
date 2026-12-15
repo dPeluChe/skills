@@ -40,7 +40,8 @@ The split: **preship decides whether the change is fit to ship; `/ship` drives t
 - **Handoff (default when available)**: CLI session, repo on GitHub, user wants the review and
   the watch. Preship runs Steps 0-3, prints the evidence table, and tells the user to type
   `/ship` (a built-in command the user runs, not one preship invokes). Before handing off, the
-  tree must hold only the intended files: `/ship` commits everything, new files included.
+  tree must hold only the intended files: `/ship` commits every uncommitted file, new ones
+  included, and in a public repo it ships only what is already committed.
 - **Before the merge, re-gate**: if the watch pushed commits, they skipped the hooks. Run
   `flowkit gate` on the final head (or confirm the CI gate is green) before the user merges.
   `flowkit hooks` stamps `.claude/skills/steward/SKILL.md` so the watch runs it before each push.
