@@ -15,6 +15,8 @@
 #   42-repin-all.sh        upgrade --repin --all: dry-run plan, --active, --apply outcomes
 #   43-prompt-tools.sh     prompt tools across five agent stores; docs-health on agent files
 #   45-workspace-root.sh   workspace roots: lock-root stub, --team config, verify at a root, orphans
+#   46-global-wrappers.sh  global chain wrappers: check, notice, restore; git-guard on lefthook
+#                          install; the pre-push gate drops the hook's GIT_DIR
 #   50-harness.sh          Claude Code PreToolUse guards + SessionStart entry, settings merge
 #   51-notice.sh           flowkit notice: stale/fresh cache, offline, pins, timing bound
 #   60-flowkit.sh          flowkit CLI dispatch, symlink resolution, about, version

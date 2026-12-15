@@ -45,6 +45,11 @@ fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -
     END { printf "%d %d\n", code, com }'
 }
 
+fk_clean_git_env() { # call in a subshell before user commands that run their own git
+  # a hook inherits GIT_DIR and friends: a test's temp repo would act on the real one
+  for _v in $(git rev-parse --local-env-vars 2>/dev/null); do unset "$_v"; done
+}
+
 fk_root() { # [$1 = dir]
   git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null || echo "${1:-.}"
 }

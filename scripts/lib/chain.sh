@@ -166,6 +166,7 @@ run_sync() { # $@ = specific skill names (default: all repo skills)
     scan_orphans "$AGENTS_DIR"
     scan_orphans "$CLAUDE_DIR"
     [[ "$MODE" == "check" ]] && check_harness
+    [[ "$MODE" == "check" ]] && check_global_wrappers
   fi
 
   # repo hygiene: skills are served from the checked-out branch

@@ -60,6 +60,7 @@ case "${1:-}" in
     ;;
   --harness) MODE="harness"; shift ;;
   --notice)  MODE="notice"; shift ;;
+  --restore-wrappers) MODE="restore-wrappers"; shift ;;
   --about)   MODE="about"; shift ;;
   --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan)
     MODE="${1#--}"; shift
@@ -155,6 +156,7 @@ case "$MODE" in
   unhook)  run_unhook ;;
   about)   run_about ;;
   harness) install_harness ;;
+  restore-wrappers) run_restore_wrappers ;;
   prompt)  "run_prompt_$PROMPT_TOPIC" ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;

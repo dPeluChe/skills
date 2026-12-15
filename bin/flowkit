@@ -36,6 +36,8 @@ Usage: flowkit <subcommand>
   prune      sync + remove orphan links left by renamed/deleted skills
   hooks      wire centralized git hooks into the repo you are standing in ($PWD) [--team] [--include-parent]
              --lock-root: at a workspace root, install only the stub its lock-root job needs
+             --restore-wrappers: put back the global core.hooksPath chain wrappers a
+             lefthook stub replaced (the replaced file is kept as .bak)
              --rebaseline: also grandfather history findings missing from .gitleaks-baseline.json
              (a re-wire lists them and leaves them out until reviewed)
              --verify: check the EFFECTIVE hook state (config + hooksPath + merged jobs
@@ -161,7 +163,10 @@ case "$cmd" in
   install) exec bash "$INSTALL" "$@" ;;
   check)   exec bash "$INSTALL" --check "$@" ;;
   prune)   exec bash "$INSTALL" --prune "$@" ;;
-  hooks)   exec bash "$INSTALL" --repo "$PWD" "$@" ;;
+  hooks)
+    # machine-wide, not per repo: no --repo target
+    [[ "${1:-}" == --restore-wrappers ]] && exec bash "$INSTALL" --restore-wrappers
+    exec bash "$INSTALL" --repo "$PWD" "$@" ;;
   unhook)  exec bash "$INSTALL" --unhook "$PWD" "$@" ;;
   harness) exec bash "$INSTALL" --harness "$@" ;;
   notice)

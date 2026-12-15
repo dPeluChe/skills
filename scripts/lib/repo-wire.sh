@@ -145,13 +145,16 @@ warn_displaced_hooks() { # $1 = target. `lefthook install` backs a pre-existing 
 # Global core.hooksPath is NOT a blocker when it holds CHAIN wrappers -- files
 # that delegate to $(git rev-parse --git-dir)/hooks/<hook> when it exists, so
 # locally installed lefthook hooks still run through the chain.
+GLOBAL_WRAPPER_HOOKS="pre-commit pre-push commit-msg"
 global_hookspath_status() { # prints: none | chained | broken:<missing hooks>
   local gp missing="" hook file
   gp="$(git config --global core.hooksPath 2>/dev/null || true)"
   [[ -n "$gp" ]] || { echo "none"; return 0; }
   gp="${gp/#\~/$HOME}"
-  for hook in pre-commit pre-push; do
+  for hook in $GLOBAL_WRAPPER_HOOKS; do
     file="$gp/$hook"
+    # commit-msg is optional, but a lefthook stub there is the same clobbering
+    [[ "$hook" == commit-msg && ! -e "$file" ]] && continue
     if [[ ! -f "$file" ]] || ! grep -q 'git rev-parse --git-dir' "$file"; then
       missing="$missing $hook"
     fi
@@ -243,7 +246,7 @@ install_stubs() { # $1 = target repo; lefthook stubs where git runs them, never 
       agent_action "Hooks NOT active in this repo (tracked core.hooksPath $local_hp). Either PR the lefthook delegation line into $local_hp/pre-commit and $local_hp/pre-push, or record the conscious skip."
     fi
   elif [[ "$hookspath" == broken:* ]]; then
-    bad "global core.hooksPath set but chain wrapper(s) missing for: ${hookspath#broken:} -- each wrapper must delegate to \$(git rev-parse --git-dir)/hooks/<hook>; add them and re-run"
+    bad "global core.hooksPath set but chain wrapper(s) missing for: ${hookspath#broken:} -- each wrapper must delegate to \$(git rev-parse --git-dir)/hooks/<hook>; restore them with: flowkit hooks --restore-wrappers, then re-run"
   elif [[ "$hookspath" == "chained" ]]; then
     # lefthook 2.x installs into a GLOBAL core.hooksPath and clobbers the chain;
     # a LOCAL pin wins over global, so stubs and checksum stay in .git/hooks

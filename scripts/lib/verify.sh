@@ -395,3 +395,47 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
   fi
   return "$rc"
 }
+
+# ── global chain wrappers: detect a lefthook stub in their place, put them back ──
+chain_wrapper_body() { # $1 = hook name
+  # shellcheck disable=SC2016  # the wrapper expands these at hook time
+  printf '%s\n' '#!/bin/sh' \
+    '# Chain wrapper: a global core.hooksPath disables per-repo hooks, so delegate.' \
+    '# Worktree git-dir first, then the common dir (the stubs live there).' \
+    'for d in "$(git rev-parse --git-dir)" "$(git rev-parse --git-common-dir)"; do' \
+    "  h=\"\$d/hooks/$1\"" \
+    '  if [ -x "$h" ]; then' '    "$h" "$@" || exit $?' '    break' '  fi' 'done'
+}
+
+check_global_wrappers() { # flowkit check: silent with no global hooksPath
+  local st
+  st="$(global_hookspath_status)"
+  case "$st" in
+    none) ;;
+    chained) note "ok global chain wrappers" ;;
+    *) bad "global core.hooksPath: chain wrapper(s) replaced or missing for: ${st#broken:} -- per-repo hooks do not run; run: flowkit hooks --restore-wrappers" ;;
+  esac
+}
+
+run_restore_wrappers() {
+  local gp st hook file bak
+  gp="$(git config --global core.hooksPath 2>/dev/null || true)"
+  [[ -n "$gp" ]] || { echo "ok no global core.hooksPath: nothing to restore"; exit 0; }
+  gp="${gp/#\~/$HOME}"
+  st="$(global_hookspath_status)"
+  [[ "$st" == broken:* ]] || { echo "ok chain wrappers intact in $gp"; exit 0; }
+  mkdir -p "$gp"
+  for hook in ${st#broken:}; do
+    file="$gp/$hook"
+    if [[ -e "$file" ]]; then
+      bak="$file.replaced-$(date +%Y%m%d%H%M%S).bak"
+      mv "$file" "$bak" && echo "-> $hook: the file it replaced is kept as $bak"
+    fi
+    chain_wrapper_body "$hook" > "$file" && chmod +x "$file" && echo "-> restored chain wrapper: $file"
+  done
+  if [[ "$(global_hookspath_status)" == chained ]]; then
+    echo "ok chain wrappers restored; repos wired with flowkit hooks run their hooks again"
+  else
+    echo "x chain wrappers still broken in $gp"; exit 1
+  fi
+}

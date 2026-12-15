@@ -58,6 +58,11 @@ run_notice() { # silent on any error: a session start must never see a failure
     echo "flowkit: $(skills_behind_msg): cd $q && git pull && make install"
   fi
 
+  local gw
+  gw="$(global_hookspath_status)"
+  [[ "$gw" == broken:* ]] \
+    && echo "flowkit: global git hook wrapper(s) replaced for: ${gw#broken:}, so per-repo hooks do not run: flowkit hooks --restore-wrappers"
+
   out="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --show-toplevel --git-common-dir)" || exit 0
   root="${out%%$'\n'*}"
   # the clone (or a worktree of it) runs its own tree, never a pin

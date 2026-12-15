@@ -22,7 +22,7 @@ fi
 
 # Cheap pre-filter on every Bash call: text with neither 'git' nor 'LEFTHOOK=' can
 # never match below, and the heredoc/quote passes cost seconds on large commands.
-[[ "$CMD" == *git* || "$CMD" == *LEFTHOOK=* ]] || exit 0
+[[ "$CMD" == *git* || "$CMD" == *LEFTHOOK=* || "$CMD" == *lefthook* ]] || exit 0
 
 # Newlines become ';' so a bypass on line 2+ anchors like after ';' (bash =~ ^ is
 # start of string). Heredoc bodies are data and dropped, unless they feed a shell.
@@ -64,7 +64,8 @@ re_guard_off=${re_assign_pre}'FLOWKIT_GIT_GUARD=off([[:space:]]|$)'
 # Not a git command and no hook-bypass assignment -> silent pass. The git probe
 # keeps the full command; the bypass-assignment probe uses the unquoted copy.
 re_has_git='(^|[^[:alnum:]_./-])git([[:space:]]|$)'
-if ! [[ "$CMD" =~ $re_has_git || "$CMD_NOQ" =~ $re_lefthook0 ]]; then
+re_lh_install='(^|[;&|[:space:]()])lefthook[[:space:]]+install([[:space:]]|$)'
+if ! [[ "$CMD" =~ $re_has_git || "$CMD_NOQ" =~ $re_lefthook0 || "$CMD_TOK" =~ $re_lh_install ]]; then
   exit 0
 fi
 
@@ -83,6 +84,19 @@ block() { # $1 = what matched, $2 = guidance
   } >&2
   exit 2
 }
+
+# lefthook 2.x installs into a GLOBAL core.hooksPath unless the repo pins a local one,
+# replacing the chain wrappers every repo relies on: ask the human, flowkit hooks pins first
+if [[ "$CMD_TOK" =~ $re_lh_install ]] && [[ -n "$(git config --global core.hooksPath 2>/dev/null)" ]]; then
+  cwd="$(printf '%s' "$RAW" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("cwd") or "")
+except Exception: pass' 2>/dev/null)"
+  if [[ -z "$(git -C "${cwd:-$PWD}" config --local --get core.hooksPath 2>/dev/null)" ]]; then
+    reason="lefthook install with a global core.hooksPath and no local pin writes its stubs over the global chain wrappers, and per-repo hooks stop running. Use 'flowkit hooks', which pins core.hooksPath to .git/hooks first."
+    python3 -c 'import json,sys;print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":sys.argv[1]}}))' "$reason"
+    exit 0
+  fi
+fi
 
 # 'git' + optional global flags (-c k=v, -C dir, --flag[=v], -shorts) + subcommand
 G='(^|[;&|[:space:]()])git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[^[:space:]]+|-[[:alnum:]]+))*[[:space:]]+'

@@ -1,0 +1,1 @@
+`flowkit check` and the session notice now report a global git hook wrapper that a lefthook stub replaced, `flowkit hooks --restore-wrappers` puts the wrappers back, git-guard asks before a `lefthook install` that would overwrite them, and the pre-push gate no longer passes the hook's `GIT_DIR` to the repo's own lint and typecheck commands.
