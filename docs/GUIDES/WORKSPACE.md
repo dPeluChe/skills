@@ -20,7 +20,7 @@ these that is missing (a file that exists is kept and named in the output):
 | `.workspace-allowed` | the only paths the root may track |
 | `repos.txt` | one sub-repo per line; folders already cloned here are listed from their origin |
 | `lefthook.yml` | the `lock-root` pre-commit job |
-| `Makefile`, `setup.sh` | `make setup` clones what `repos.txt` lists and is missing; `make check` runs workspace-health |
+| `Makefile`, `setup.sh` | its setup target clones what `repos.txt` lists and is missing; its check target runs workspace-health |
 | `README.md`, `CLAUDE.md` | the map people and agents read |
 
 Last it installs the lock (`flowkit hooks --lock-root`: the local pin and stubs only, never the
@@ -33,7 +33,7 @@ central hooks) and proves it with the hook git runs, each probe in a temp index:
 
 A rejection counts only when the `lock-root` job is what failed.
 
-Exit 1 when any probe fails. Then list the sub-repos, `make setup`, and commit the index with
+Exit 1 when any probe fails. Then list the sub-repos, run the workspace Makefile's setup target, and commit the index with
 `git add -A && WORKSPACE_INDEX=1 git commit -m "workspace index"`.
 
 ## The lock
