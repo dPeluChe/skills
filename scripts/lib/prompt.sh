@@ -34,7 +34,7 @@ ph_state() { # $1 = repo -> "<hooks state>\t<last commit>\t<note>"
     wired) printf '%s\t%s\t%s\n' "$(ra_pins "$1" "$RA_CFGS")" "${line#* }" "$(ph_pin_note "$1" "$RA_CFGS")" ;;
     workspace) printf 'workspace\t%s\trun flowkit prompt hooks inside it\n' "${line#* }" ;;
     *) printf 'not wired\t%s\t%s\n' "${line#* }" \
-         "$([[ -f "$1/lefthook.yml" || -f "$1/lefthook-local.yml" ]] && echo "has its own lefthook config" || echo -)" ;;
+         "$(lefthook_any_cfg "$1" && echo "has its own lefthook config" || echo -)" ;;
   esac
 }
 
@@ -83,7 +83,7 @@ run_prompt_hooks() {
 
   echo "-- prompt hooks: workspace $root: $todo of $total sub-repo(s) not wired; root lock-root job: $locked"
   { printf 'sub-repo\thooks\tlast commit\tnote\n'; printf '%s' "$rows"; } | fk_table "  "
-  if [[ "$todo" == 0 && "$locked" == yes ]]; then echo "-- nothing to do here"; return 0; fi
+  if [[ "$todo" == 0 && "$locked" == active ]]; then echo "-- nothing to do here"; return 0; fi
   echo ""
   echo "Next steps for the agent in this workspace (only this workspace and the sub-repos above, one at a time), then report back:"
   if [[ "$todo" -gt 0 ]]; then
@@ -91,7 +91,11 @@ run_prompt_hooks() {
     echo "In each sub-repo marked \"not wired\", cd into it and:"
     printf '%s\n' "$PH_STEPS"
   fi
-  if [[ "$locked" != yes ]]; then
+  if [[ "$locked" == inactive ]]; then
+    echo ""
+    echo "The root has a lock-root job, but git runs no pre-commit stub for it: a commit at the root is not stopped."
+    echo "Run \`flowkit hooks --lock-root\` at the root (it installs only that stub), then \`flowkit workspace-health\`."
+  elif [[ "$locked" != active ]]; then
     echo ""
     echo "The root holds sub-repos, so do not run flowkit hooks there: it has no lock-root job."
     echo "Run \`flowkit workspace-health\` at the root and add the lock-root job it names, through the root's own flow."

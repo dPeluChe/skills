@@ -244,27 +244,27 @@ EOF
     fi
   fi
 
-  # --team: lefthook.yml auto-created by 'lefthook install' must be removed
-  # (untracked + default content); config stays in lefthook-local.yml only.
-  # excludesFile pre-set in the temp gitconfig so the test never touches the
-  # user's real global ignore.
+  # --team on a fresh repo (#350): lefthook 2.x reads remotes only from lefthook.yml, so the
+  # remotes go there as a personal file (.git/info/exclude), never into lefthook-local.yml.
+  # excludesFile pre-set in the temp gitconfig so the test never touches the real global ignore.
   GCFG_TEAM="$TMP/gitconfig-team"
   git config --file "$GCFG_TEAM" core.excludesFile "$TMP/team-global-ignore"
   TEAMA="$TMP/team-auto"
   make_repo "$TEAMA"
   printf '# EXAMPLE USAGE:\n#\n#   https://lefthook.dev/configuration/\n' > "$TEAMA/lefthook.yml"
   if run_install "$GCFG_TEAM" --repo "$TEAMA" --team; then
-    if [[ ! -f "$TEAMA/lefthook.yml" && -f "$TEAMA/lefthook-local.yml" ]] \
-       && grep -q "removed lefthook.yml auto-created" "$TMP/out.log"; then
-      ok "--team: auto-created (untracked, default) lefthook.yml removed, local yml kept"
+    if grep -qF "$REMOTE_URL" "$TEAMA/lefthook.yml" && [[ ! -f "$TEAMA/lefthook-local.yml" ]] \
+       && grep -qxF "lefthook.yml" "$TEAMA/.git/info/exclude" && ! git -C "$TEAMA" status --porcelain | grep -q lefthook \
+       && grep -q "ok jobs: pre-commit resolves" "$TMP/out.log"; then
+      ok "--team: remotes in a personal lefthook.yml (excluded), central jobs merge, no lefthook file to commit"
     else
-      nope "--team: auto-created lefthook.yml survived or removal not reported (see $TMP/out.log)"
+      nope "--team: gate inert or config left to commit (see $TMP/out.log)"
     fi
   else
-    nope "--team: install exited non-zero on the auto-created-yml fixture"
+    nope "--team: install exited non-zero on a fresh repo (see $TMP/out.log)"
   fi
 
-  # --team: a TRACKED lefthook.yml belongs to the project -- keep it untouched
+  # --team with a TRACKED lefthook.yml and no remotes: the team's file, so fail loudly with the block
   TEAMB="$TMP/team-tracked"
   make_repo "$TEAMB"
   printf 'pre-commit:\n  jobs: []\n' > "$TEAMB/lefthook.yml"
@@ -272,14 +272,13 @@ EOF
   git -C "$TEAMB" -c user.email=t@t.t -c user.name=t commit -q -m "own lefthook config"
   cp "$TEAMB/lefthook.yml" "$TMP/team-tracked.orig"
   if run_install "$GCFG_TEAM" --repo "$TEAMB" --team; then
-    if cmp -s "$TEAMB/lefthook.yml" "$TMP/team-tracked.orig" \
-       && grep -q "lefthook-local.yml extends it" "$TMP/out.log"; then
-      ok "--team: tracked lefthook.yml untouched, extends-note printed"
-    else
-      nope "--team: tracked lefthook.yml modified or note missing (see $TMP/out.log)"
-    fi
+    nope "--team: a tracked lefthook.yml with no remotes exited 0 (the central jobs never merge)"
+  elif cmp -s "$TEAMB/lefthook.yml" "$TMP/team-tracked.orig" && [[ ! -f "$TEAMB/lefthook-local.yml" ]] \
+       && grep -q "lefthook 2.x ignores remotes in lefthook-local.yml" "$TMP/out.log" \
+       && grep -qF "git_url: $REMOTE_URL" "$TMP/out.log"; then
+    ok "--team: tracked lefthook.yml without remotes fails loudly with the block, file untouched, no inert overlay"
   else
-    nope "--team: install exited non-zero on the tracked-yml fixture"
+    nope "--team: tracked-yml failure unclear, file modified or overlay written (see $TMP/out.log)"
   fi
 
   # repo-LOCAL core.hooksPath pointing at a TRACKED dir (versioned hooks):

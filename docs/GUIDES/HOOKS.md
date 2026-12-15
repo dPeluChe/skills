@@ -9,10 +9,10 @@ every wired repo gets the same pre-commit/pre-push checks without copying config
 to `main` reaches nobody until it is promoted.
 
 ```bash
-flowkit hooks [--team] [--include-parent]   # from inside the target repo (wires $PWD)
+flowkit hooks [--team] [--include-parent|--lock-root]   # from inside the target repo (wires $PWD)
 # equivalents from this repo's clone:
 make hooks REPO=/path/to/repo           # solo repo → writes lefthook.yml
-make hooks REPO=/path/to/repo TEAM=1    # team repo → lefthook-local.yml (globally ignored)
+make hooks REPO=/path/to/repo TEAM=1    # team repo → personal lefthook.yml (.git/info/exclude)
 ./scripts/install.sh --repo /path/to/repo [--team]
 ```
 
@@ -127,7 +127,11 @@ FAIL. In particular, a repo whose LOCAL `core.hooksPath` points at a tracked
 hooks dir (e.g. a versioned `.githooks/`) gets a plain **"hooks NOT active in this repo"**
 with the two ways out: PR the exact lefthook delegation line into the project's own hooks,
 or skip consciously. No false "wired ok". `--verify` also flags **orphan stubs** (lefthook
-hooks with no resolvable config, they break every push) and points to `flowkit unhook`.
+hooks with no resolvable config, they break every push) and points to `flowkit unhook`; stubs
+that serve any config lefthook resolves (a workspace root's own lock-root job) are not orphans.
+`--verify` at a workspace root with a lock-root job and no central hooks checks that the lock
+is active and then verifies each sub-repo; a root that also runs the central hooks gets the
+canary with the lock-root job excluded, so the lock does not hide the secret verdict.
 
 A deliberate gap is a decision, not a permanent failure: declare it inside the
 `## preship config` block of CLAUDE.md as a nested map,
@@ -148,7 +152,15 @@ and `.git/hooks`, deletes OUR config files (`lefthook.yml`/`lefthook-local.yml` 
 this repo, a tracked or foreign one is respected with a notice), clears our
 `.git/info/exclude` entries, and reports a table of everything removed.
 
-**Team repos (`--team`) stay portable**: the `FLOW_CLAUDE.md` import references a
+**Team repos (`--team`) keep the hook config personal.** lefthook 2.x merges `remotes:` only
+from `lefthook.yml`; in `lefthook-local.yml` it fetches them and merges nothing, and `extends:`
+of the fetched file fails because its scripts resolve against the repo's own `.lefthook/`. So
+`--team` writes the remotes into `lefthook.yml` and adds it to `.git/info/exclude` (nothing to
+commit). A `lefthook.yml` that already names this repo is left as is, with no overlay. A
+*tracked* `lefthook.yml` without the remotes is the team's file: the install fails and prints
+the block to add through the repo's own flow (a PR), and writes no inert overlay.
+
+**Team repos also stay portable**: the `FLOW_CLAUDE.md` import references a
 machine-local path, so it goes to `CLAUDE.local.md` (supported by Claude Code, added to
 `.git/info/exclude`), the committed CLAUDE.md only receives the portable `## preship config`
 block. The baseline asks *"share baseline with team (commit) or keep personal (git
@@ -159,7 +171,11 @@ today's behavior (import in CLAUDE.md, baseline committable).
 Pointing `--repo` at a **workspace** (a git repo whose 1st-level children are git repos
 themselves) wires every child instead, same solo/team logic per child, closing with a
 child → result table. The parent is skipped by default (workspace roots carry their own
-no-commit locks); add `--include-parent` to wire it too.
+no-commit locks); add `--include-parent` to wire it too. A root whose `lefthook.yml` has a
+**lock-root** job gets only the pre-commit stub that job needs, every time (`--lock-root` does
+just that, even before the first sub-repo): the job text alone stops nothing until git runs a
+stub, so `workspace-health`, `prompt hooks` and `upgrade --repin --all` check the stub, not
+the text, and name `flowkit hooks --lock-root` when it is missing.
 
 A global `core.hooksPath` is not a blocker when it holds **chain wrappers** (files that
 delegate to `$(git rev-parse --git-dir)/hooks/<hook>`): the installer verifies pre-commit
@@ -218,9 +234,10 @@ It walks every git repo under the folder (default: the current one, 4 levels dee
 checkout) and the skills repo itself; it does not descend into a repo except to find a
 workspace's sub-repos one level down) and prints
 one block per top-level folder, repos right in it first. Each block's header names the folder
-kind (a **workspace**, a root that holds sub-repos, with its lock-root job yes/no; or a plain
-folder) and its state: `up to date`, `pending` or `not wired`, with the counts. A workspace's
-first row is the root itself (`✓ lock-root`, or `✗ no lock-root` with the fix). Each other row
+kind (a **workspace**, a root that holds sub-repos, with its lock-root job active, inactive or
+none; or a plain folder) and its state: `up to date`, `pending` or `not wired`, with the counts. A workspace's
+first row is the root itself (`✓ lock-root`, `✗ lock-root inactive` when git runs no stub
+for it, or `✗ no lock-root`, each with the fix). Each other row
 is a repo with its state (`→ to move`, `‼ skipped`, `✓ up to date`, `○ inactive`,
 `✗ not wired`), its **hooks ref** (the `ref:` in its lefthook config, not the repo's branch:
 `main` follows this repo's `main` instead of a release, `a+b` means two config files disagree),
@@ -342,7 +359,7 @@ hooks state plus its own next steps: read its CLAUDE.md or AGENTS.md, start clea
 default branch or stop, `flowkit hooks` (`--team` when others commit there), `flowkit hooks
 --verify` must exit 0, commit through the repo's own flow, report. In a workspace root it covers
 the root and its direct sub-repos only (one table: pin, last commit, a note when a newer tag or
-`main` can be repinned) and names a missing lock-root job; a sub-repo that is itself a
+`main` can be repinned) and names a missing or inactive lock-root job; a sub-repo that is itself a
 workspace gets its own run. It never walks a whole tree: a plain folder of repos is refused.
 Re-running it in the same place is the check. It reads only.
 

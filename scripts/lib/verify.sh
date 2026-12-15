@@ -111,7 +111,8 @@ canary_probe() { # $1 = target, $2 = git dir. Each shape is staged in its own te
   [[ -x "$hookfile" ]] || return 3
   tmpidx="$gitdir/flowkit-canary-index.$$"
   # the verdict is the secret job's; skipping the advisory jobs saves ~60ms a run
-  local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge"
+  # lock-root rejects every commit at a workspace root by design; the secret jobs are the verdict
+  local LEFTHOOK_EXCLUDE="block-env-files,loc-warning,lint-health-staged,lockfile-canary-nudge,default-branch-nudge,lock-root"
   export LEFTHOOK_EXCLUDE
 
   stage_one() { # $1 = filename, $2 = line content -> fresh isolated temp index
@@ -200,6 +201,22 @@ lefthook_cfg_files() { # $1 = target; prints every config file referencing our r
   return "$found"
 }
 
+lefthook_any_cfg() { # $1 = target; any lefthook config file, ours or the project's
+  local f
+  for f in lefthook.yml .lefthook.yml lefthook-local.yml; do [[ -f "$1/$f" ]] && return 0; done
+  return 1
+}
+
+lock_root_job() { # $1 = dir; a lock-root job outside comments
+  sed 's/#.*//' "$1/lefthook.yml" 2>/dev/null | grep -q 'lock-root'
+}
+
+lock_root_state() { # $1 = dir -> none | inactive | active
+  # the job text stops nothing until git runs a pre-commit stub that calls lefthook
+  lock_root_job "$1" || { echo none; return 0; }
+  if hook_invokes_lefthook "$1" pre-commit; then echo active; else echo inactive; fi
+}
+
 lefthook_cfg_file() { # $1 = target; the first of lefthook_cfg_files
   local all
   all="$(lefthook_cfg_files "$1")" || return 1
@@ -212,11 +229,12 @@ hook_invokes_lefthook() { # $1 = target, $2 = hook name; does the hook git will
   local target="$1" hook="$2" ehp file gitdir
   ehp="$(effective_hooks_dir "$target")"
   file="$ehp/$hook"
-  [[ -f "$file" ]] || return 1
+  # git skips a hook file that is not executable
+  [[ -f "$file" && -x "$file" ]] || return 1
   grep -q lefthook "$file" && return 0
   if grep -q 'git rev-parse --git-dir' "$file"; then
     gitdir="$(git -C "$target" rev-parse --absolute-git-dir)"
-    [[ -f "$gitdir/hooks/$hook" ]] && grep -q lefthook "$gitdir/hooks/$hook" && return 0
+    [[ -x "$gitdir/hooks/$hook" ]] && grep -q lefthook "$gitdir/hooks/$hook" && return 0
   fi
   # husky: git runs .husky/_/<hook>, a stub that sources `h`, which runs .husky/<hook>
   # where our delegation lives; reading only the stub gave a false RED
@@ -285,7 +303,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
       echo "ok jobs: pre-commit resolves $jobs job(s) (lefthook dump)"
     else
       if [[ -f "$target/lefthook-local.yml" && ! -f "$target/lefthook.yml" ]]; then
-        echo "x jobs: pre-commit resolves 0 jobs -- only personal overlay present; without a base config lefthook merges no jobs (lefthook-local.yml alone is inert: write lefthook.yml with the remotes block, or re-run: flowkit hooks)"
+        echo "x jobs: pre-commit resolves 0 jobs -- only personal overlay present; without a base config lefthook merges no jobs (lefthook 2.x ignores remotes in lefthook-local.yml: re-run flowkit hooks, or flowkit hooks --team to keep lefthook.yml personal)"
       else
         echo "x jobs: pre-commit resolves 0 jobs ('lefthook dump') -- the gate is inert (empty config or remotes cache never fetched; run: flowkit upgrade inside this repo to refresh it)"
       fi
@@ -335,7 +353,8 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
     [[ -f "$f" ]] && grep -q lefthook "$f" 2>/dev/null && { stubs=1; break; }
   done
   if [[ "$stubs" == 1 ]]; then
-    if [[ "$resolvable" == 0 && -n "$cfg" ]] && command -v lefthook >/dev/null 2>&1 \
+    # any config lefthook resolves makes them live stubs: a workspace root's lock-root has no remote
+    if [[ "$resolvable" == 0 ]] && lefthook_any_cfg "$target" && command -v lefthook >/dev/null 2>&1 \
        && ( cd "$target" && lefthook dump >/dev/null 2>&1 ); then
       resolvable=1
     fi

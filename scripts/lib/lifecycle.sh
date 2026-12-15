@@ -62,7 +62,7 @@ run_unhook() {
   fi
 
   # OUR .git/info/exclude entries (written by wiring).
-  for line in "CLAUDE.local.md" ".gitleaks-baseline.json" ".claude/skills/steward/SKILL.md"; do
+  for line in "lefthook.yml" "CLAUDE.local.md" ".gitleaks-baseline.json" ".claude/skills/steward/SKILL.md"; do
     if exclude_remove "$target" "$line"; then
       removed+=("exclude entry|$line (.git/info/exclude)")
     fi
@@ -112,6 +112,8 @@ EOF
     hooks_mode="lefthook.yml (committed)"
   elif [[ -f "$root/lefthook-local.yml" ]]; then
     hooks_mode="lefthook-local.yml (personal)"
+  elif [[ -f "$root/lefthook.yml" ]] && git -C "$root" check-ignore -q lefthook.yml 2>/dev/null; then
+    hooks_mode="lefthook.yml (personal, ignored)"
   elif [[ -f "$root/lefthook.yml" ]]; then
     hooks_mode="lefthook.yml (untracked)"
   fi
@@ -134,7 +136,7 @@ EOF
   fi
   # orphan stubs: lefthook hook files present with no config at all --
   # every push errors out; unhook is the way out (same advice as --verify)
-  if [[ ! -f "$root/lefthook.yml" && ! -f "$root/lefthook-local.yml" ]]; then
+  if ! lefthook_any_cfg "$root"; then
     ehp="$(effective_hooks_dir "$root")"
     gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
     for f in "$ehp"/* "$gitdir"/hooks/*; do

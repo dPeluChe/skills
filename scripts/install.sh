@@ -13,7 +13,7 @@ CLAUDE_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
-MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0
+MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0; LOCK_ROOT=0
 VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; REPIN_MD=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
@@ -109,12 +109,13 @@ case "${1:-}" in
     ;;
   --repo)
     MODE="repo"; shift
-    TARGET_REPO="${1:?usage: install.sh --repo <path> [--team] [--children-only|--include-parent]}"; shift
+    TARGET_REPO="${1:?usage: install.sh --repo <path> [--team] [--children-only|--include-parent|--lock-root]}"; shift
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --team)           TEAM=1; shift ;;
         --children-only)  INCLUDE_PARENT=0; shift ;;  # default; kept explicit
         --include-parent) INCLUDE_PARENT=1; shift ;;
+        --lock-root)      LOCK_ROOT=1; shift ;;
         --verify)         VERIFY_ONLY=1; shift ;;
         --rebaseline)     REBASELINE=1; shift ;;
         *) echo "x unknown --repo option: $1" >&2; exit 1 ;;
