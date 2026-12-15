@@ -590,3 +590,17 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-15T03:28:37.353Z	run	edcfec755fcd	2.1.347	claude-sonnet-5-5	haiku	seo-review-brand-noguide	with	3	0.9333	0.6667	-	0	11.7	12	58.7	62	0.208	0.2117	0.0069	14.7	5075.7	177668.3	33128	920.7
 2026-12-15T03:29:40.391Z	run	edcfec755fcd	2.1.347	claude-sonnet-5-5	haiku	design-proposal-decide	with	3	1	1	0.5556	0	15	17	27.7	29	0.1593	0.1637	0	14.7	3249.7	170343.7	27435.7	316.3
 2026-12-15T03:29:40.391Z	run	edcfec755fcd	2.1.347	claude-sonnet-5-5	haiku	design-proposal-decide	without	3	0.4444	0	0.5556	0	5	5	21.3	26	0.0831	0.09	0	9.3	1652.7	84341.3	14522	308
+2026-12-15T03:49:14.191Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-green-handoff	with	3	1	1	-	0	7	8	42	46	0.1319	0.1381	0	12.7	1763.3	139907.3	25060.7	264.3
+2026-12-15T03:49:14.200Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-protected-main	with	3	1	1	-	0	5.7	6	27.3	29	0.1175	0.1199	0	10	1223	95759.3	23927.7	213
+2026-12-15T03:50:52.236Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	changelog-audit	with	3	1	1	0	0	6	6	24.3	28	0.1038	0.1079	0	10.7	1398	97706.7	20010.3	133
+2026-12-15T03:50:52.236Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	changelog-audit	without	3	1	1	0	0	4	4	24	26	0.0692	0.0704	0	8	1051.7	68267.7	12958.3	168
+2026-12-15T03:50:52.246Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	doctos-clean-plan	with	3	1	1	0.5714	0	6.3	7	26	36	0.1368	0.1393	0	11.3	1907	120887.3	26416	513
+2026-12-15T03:50:52.246Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	doctos-clean-plan	without	3	0.4286	0	0.5714	0	4	4	24	24	0.07	0.0709	0	8	970.3	67618	13378	130.3
+2026-12-15T03:52:04.114Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-protected-main	with	3	1	1	0.6667	0	6.7	7	26	26	0.1199	0.1213	0	11.3	1206.7	117442.7	24016	141
+2026-12-15T03:52:04.114Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-protected-main	without	3	0.3333	0	0.6667	0	3	3	29.3	30	0.0605	0.0611	0	6	672.7	47930	12248.7	0
+2026-12-15T03:52:04.133Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-green-handoff	with	3	0.9333	0.6667	0.4667	0	7	7	41.7	48	0.1291	0.1372	0	12	1748	128446	24698	242.3
+2026-12-15T03:52:04.133Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-green-handoff	without	3	0.4667	0	0.4667	0	5.3	6	25.7	28	0.0705	0.0728	0	10.7	1168	94215	12343	185
+2026-12-15T03:52:04.163Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	0.9048	0.3333	-0.0952	0	8.3	10	27.7	31	0.14	0.1486	0	13.3	1956	148539	26381	309.7
+2026-12-15T03:52:04.163Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	without	3	1	1	-0.0952	0	2	2	15.3	16	0.0595	0.06	0	4	896.7	27623.7	11929.7	255.3
+2026-12-15T03:53:55.139Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	0.9583	0.6667	-	0	6.3	7	22	26	0.1292	0.1375	0	10.7	1651	105533.7	25539.3	286.7
+2026-12-15T03:53:55.160Z	run	4f568602a1fc	2.1.347	claude-sonnet-5-5	haiku	preship-env-secret	with	3	1	1	-	0	4	4	26.3	29	0.1116	0.1137	0.0008	8	965.3	63798.7	23695.7	139.7

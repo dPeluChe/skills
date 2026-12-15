@@ -1,0 +1,7 @@
+# guard: delta 0 at 3 runs; sonnet audits a drifted changelog well without the skill. Kept to
+# catch a skill change that starts writing in audit mode.
+schema_version: "1.1"
+name: changelog-audit
+tags: [changelog, read-only]
+context:
+  scaffold_script: fixture.sh
