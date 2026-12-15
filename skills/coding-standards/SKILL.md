@@ -28,8 +28,9 @@ runs without anyone remembering it.
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
-Branch mode reports only what the diff adds or changes: a file the branch did not touch stays
-out of the ledger and the reply even when it breaks a rule (audit mode covers it).
+Branch mode starts from `git diff --name-only <default>...HEAD`: only those files are read,
+scanned and reported. A file the branch did not touch stays out of the table, out of "Checked,
+not findings" and out of the reply, even when a whole-repo command lists it (audit mode covers it).
 
 The routing table for references: load `references/rules.md` in every mode (the catalog with
 ids, how to check each one, what counts as a finding). Load `references/ports-docker.md` when
@@ -58,6 +59,7 @@ clean.
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust) | CS-19 |
 
+In branch mode, keep only output lines for files in the diff list; drop the rest unmentioned.
 Without flowkit, fall back to the manual check each rule in `references/rules.md` names
 (`wc -l` minus comment lines, `git diff` grep) and say the fallback was used. Exit 2 from
 floor-guard means the scan failed: report "not run", never "clean".
