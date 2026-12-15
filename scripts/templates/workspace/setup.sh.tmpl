@@ -1,0 +1,13 @@
+#!/bin/sh
+# Clone every repos.txt entry that is not here yet. owner/name expands with
+# WORKSPACE_GIT_BASE (default https://github.com/); a full clone URL is used as is.
+set -eu
+cd "$(dirname "$0")"
+base="${WORKSPACE_GIT_BASE:-https://github.com/}"
+while read -r dir repo _ || [ -n "${dir:-}" ]; do
+  case "$dir" in ''|\#*) continue ;; esac
+  [ -n "${repo:-}" ] || { echo "x $dir: no repo named in repos.txt"; continue; }
+  if [ -d "$dir/.git" ]; then echo "ok $dir"; continue; fi
+  case "$repo" in *://*|*@*:*) url="$repo" ;; *) url="$base${repo%.git}.git" ;; esac
+  git clone "$url" "$dir"
+done < repos.txt

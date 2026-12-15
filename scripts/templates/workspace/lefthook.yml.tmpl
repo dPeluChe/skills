@@ -1,0 +1,24 @@
+# Workspace root lock: commits belong in the sub-repos. Index maintenance passes with
+# WORKSPACE_INDEX=1 (an env var, not --no-verify: the job still runs and decides), and
+# even then only paths in .workspace-allowed. Installed by flowkit workspace init.
+pre-commit:
+  jobs:
+    - name: lock-root
+      run: |
+        if [ "$WORKSPACE_INDEX" != 1 ]; then
+          echo "x workspace root: commit inside the sub-repo, not here"
+          echo "  index maintenance only: WORKSPACE_INDEX=1 git commit -m ..."
+          exit 1
+        fi
+        set --
+        if [ -f .workspace-allowed ]; then
+          while IFS= read -r p || [ -n "$p" ]; do
+            p="$(printf '%s' "$p" | sed -e 's/#.*//' -e 's/[[:space:]]*$//' | tr -d '\r')"
+            [ -n "$p" ] && set -- "$@" ":(exclude,glob)$p"
+          done < .workspace-allowed
+        fi
+        out="$(git diff --cached --name-only --diff-filter=ACMR -- . "$@")"
+        if [ -n "$out" ]; then
+          echo "x outside .workspace-allowed:" $out
+          exit 1
+        fi

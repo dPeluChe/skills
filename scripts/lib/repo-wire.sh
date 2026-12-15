@@ -409,7 +409,9 @@ install_repo() {
 
   check_tool_versions
 
-  if [[ "$LOCK_ROOT" == 1 ]]; then
+  # an empty workspace root has no clones yet: the lock is all it takes, never the central hooks
+  if [[ "$LOCK_ROOT" == 1 ]] || { lock_root_job "$target" && [[ -z "$(lefthook_cfg_files "$target")" ]] \
+       && [[ -z "$(list_child_repos "$target")" ]]; }; then
     lock_root_job "$target" || die "no lock-root job in $target/lefthook.yml (flowkit workspace-health names it)"
     wire_root_lock "$target"
     if [[ "$PROBLEMS" -gt 0 ]]; then problem_summary; exit 1; fi

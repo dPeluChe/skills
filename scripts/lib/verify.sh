@@ -217,6 +217,10 @@ lock_root_state() { # $1 = dir -> none | inactive | active
   if hook_invokes_lefthook "$1" pre-commit; then echo active; else echo inactive; fi
 }
 
+ws_root_declared() { # $1 = dir; a workspace root before its first clone: an allowlist or a lock-root job
+  [[ -f "$1/.workspace-allowed" ]] || lock_root_job "$1"
+}
+
 lefthook_cfg_file() { # $1 = target; the first of lefthook_cfg_files
   local all
   all="$(lefthook_cfg_files "$1")" || return 1

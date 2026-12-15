@@ -1,0 +1,10 @@
+# __NAME__
+
+Workspace root: an index of independent repos cloned side by side. Code lives and is
+committed in each sub-repo; this root only tracks its index (the paths in `.workspace-allowed`).
+
+- `repos.txt`: the sub-repos, `<folder> <owner/name or clone URL>` per line
+- `make setup`: clone the ones missing here
+- `make check`: `flowkit workspace-health`
+
+Index maintenance: `WORKSPACE_INDEX=1 git commit -m "..."`.

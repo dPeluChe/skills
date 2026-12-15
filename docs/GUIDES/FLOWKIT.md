@@ -54,6 +54,9 @@ flowkit seo-live <url>  # the live site, live.md L-01..L-10: redirects, status, 
 flowkit workspace-health  # a root repo that indexes sub-repos: root ignores them, repos.txt
                      # matches the clones and their remotes, .workspace-allowed, lock-root job,
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)
+flowkit workspace init <name> [dir]  # start a workspace root: index files from templates
+                     # (existing ones kept), the lock-root job, its stub, and a canary that
+                     # proves the lock with the hook git runs (GUIDES/WORKSPACE.md)
 flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-100 score to
                      # compare a draft before and after; exit 0/1/2; 1 follows humanize's
                      # precision rule.

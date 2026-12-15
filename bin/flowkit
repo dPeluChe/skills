@@ -83,6 +83,10 @@ Usage: flowkit <subcommand>
              repos.txt and the clones disagree, a sub-repo has no remote, or a tracked path is
              outside .workspace-allowed; notes name the missing piece (repos.txt, allowlist,
              lock-root job, map) and each sub-repo's branch, dirty and unpushed state. Exit 0/1/2
+  workspace init <name> [dir]  start a workspace root in dir (default .): .gitignore with '*',
+             .workspace-allowed, repos.txt, lefthook.yml with the lock-root job, Makefile,
+             setup.sh, README.md, CLAUDE.md (files that exist are kept), then installs the lock
+             and proves it with the hook git runs. Exit 0/1
   deps-scan [path]  dependency and app-cost risk measured offline, for the deps-review skill:
              lockfiles, install scripts, non-registry sources, floating versions, client-bundle
              secrets, remote fonts, privacy page; questions for SMS/email, billed APIs,
@@ -182,6 +186,9 @@ case "$cmd" in
   floor-guard) exec bash "$INSTALL" --floor-guard "$@" ;;
   docs-health) exec bash "$INSTALL" --docs-health "$@" ;;
   workspace-health) exec bash "$INSTALL" --workspace-health "$@" ;;
+  workspace)
+    [[ "${1:-}" == init ]] || { echo "x usage: flowkit workspace init <name> [dir]" >&2; exit 1; }
+    shift; exec bash "$INSTALL" --workspace-init "$@" ;;
   deps-scan) exec bash "$INSTALL" --deps-scan "$@" ;;
   seo-scan) exec bash "$INSTALL" --seo-scan "$@" ;;
   seo-live) exec bash "$INSTALL" --seo-live "$@" ;;

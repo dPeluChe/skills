@@ -66,7 +66,7 @@ ra_kind() { # $1 = repo, $2 = this clone, $3 = remote_key -> RA_KIND skills|wire
   elif RA_CFGS="$(lefthook_cfg_files "$1")"; then RA_KIND=wired
   else
     RA_KIDS="$(list_child_repos "$1" | grep -c . || true)"
-    if [[ "$RA_KIDS" -gt 0 ]]; then
+    if [[ "$RA_KIDS" -gt 0 ]] || ws_root_declared "$1"; then
       RA_KIND=workspace; RA_LOCKED="$(lock_root_state "$1")"
     else RA_KIND=unwired; fi
   fi
