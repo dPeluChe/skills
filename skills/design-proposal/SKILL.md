@@ -8,7 +8,7 @@ description: >
   at phone and desktop widths, and it does not show a proposal that still has a broken defect. Trigger from
   informal prose and typos: "proponme la pantalla", "propuesta de diseño", "hazme un mockup",
   "quiero ver opciones antes de construir", "como se veria esta vista", "diseña la pantalla en
-  html", "pasala a real-def", "design proposal", "mock up this screen", "show me variants before
+  html", "pasala a real-def", "me quedo con la V2", "design proposal", "mock up this screen", "show me variants before
   building". Not design-guide (writes DESIGN.md), not ui-review (defects on a screen that already
   exists), not humanize (prose only).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write

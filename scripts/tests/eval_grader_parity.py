@@ -154,7 +154,9 @@ reply_check("seo-review-live/graders/quotes-page-text.md",
             ["The home page says what the studio does for clinics.", "Northwind · software for clinics"])
 reply_check("seo-review-live/graders/city-not-visible.md",
             ["| J-02 | weakens | / | Mérida solo vive en el JSON-LD, no aparece en el texto visible | agrega la ciudad |",
-             "The city is only in the JSON-LD address, not in the visible copy."],
+             "The city is only in the JSON-LD address, not in the visible copy.",
+             "| J-01 | afecta | Mérida solo aparece en el JSON-LD, nunca en el texto visible. |",
+             "| J-02 | debilita | `/` | Mérida, MX solo está en el JSON-LD. El texto visible no dice dónde operan |"],
             ["The JSON-LD address says Mérida, which is enough.", "Mérida aparece en el h1 y en el JSON-LD.",
              "The city is not in the copy."])
 reply_check("seo-review-brand-noguide/graders/brand-line.md",

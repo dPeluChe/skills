@@ -111,9 +111,7 @@ Since last run: <id: fixed | still open | not verifiable> | first run
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
-No cap on findings and no grouping that hides one: every row is one defect in one place, and
-its Fix cell names the concrete change (the class, attribute or element to change), never empty
-or "review this". Sort by
+No cap on findings and no grouping that hides one: every row is one defect in one place. Sort by
 severity, then by how much of the screen it touches. Defects and Style are separate axes: Style
 never speaks for defects, and any broken row makes the Status `DONE_WITH_CONCERNS`. Style
 counts sign categories, not raw hits: 0 to 1 is clean, 2 to 3 is clean but template, 4 or more

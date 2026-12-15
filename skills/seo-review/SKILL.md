@@ -61,7 +61,8 @@ Run `flowkit seo-scan [path]`. Each line is `x` (finding, with an id that surviv
 run and its severity in brackets), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
 what each id means. The `note: page` lines print each page's title and h1 verbatim: J- rows
 copy their quote from there. Exit 1 findings, 0 none among what was assessed, 2 not run (say so).
-Without flowkit, check the same list by hand and say the ids are not stable.
+Without flowkit, check the same list by hand and say the ids are not stable; copy each page's
+`<title>` and `<h1>` text from the HTML as the scan would print it.
 
 Before reporting a finding, try to refute it against `references/checks.md` § Skipped on
 purpose; refuted ones go under Dropped.
@@ -85,8 +86,8 @@ first). Write it with the Write tool, never by echoing page text through the she
 is not a change to the project: "no cambies nada" still saves it. "No escribas nada" / "don't
 write files" means the report goes only in the reply, and say the next run cannot compare.
 Never edit an earlier report or `ignore.md`. Mention the new file once; committing it is the
-owner's call. The reply shows the same report, table and Not assessed line included, plus the
-path.
+owner's call. The reply shows the same report, table, Brand line and Not assessed line
+included, plus the path, even when the owner asked about one thing (the share card, the icon).
 
 ```
 ## SEO review: <site> (<date>)
