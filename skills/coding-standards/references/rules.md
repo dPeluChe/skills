@@ -56,6 +56,9 @@ Check: `jscpd --min-lines 15` when installed (it reads TS, Python, Rust, Go and 
 each new or changed component, function or class, search the repo for its name stem and its
 signature (`rg -n "def round_|fn round_|function round|Button"`) and look for near-twins:
 same props or arguments, names that differ by `New`, `2`, `V2`, `Old`, `Custom`, `My`.
+A name or signature match only makes a candidate. Read both bodies: it is a duplicate when they
+do the same job, near-copies included (one differs by a class, a default or an option), and the
+row names that job.
 Not a finding: test setup repeated for readability; two functions with the same name and
 different behavior; a copy inside a package that cannot depend on the other (say why).
 
