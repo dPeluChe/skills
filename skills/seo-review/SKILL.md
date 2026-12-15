@@ -85,13 +85,15 @@ first). Write it with the Write tool, never by echoing page text through the she
 is not a change to the project: "no cambies nada" still saves it. "No escribas nada" / "don't
 write files" means the report goes only in the reply, and say the next run cannot compare.
 Never edit an earlier report or `ignore.md`. Mention the new file once; committing it is the
-owner's call. The reply shows the same report, table, Brand line and Not assessed line
-included, plus the path, even when the owner asked about one thing (the share card, the icon).
+owner's call. The reply is the saved report pasted as written, Home line included and quotes
+untranslated, then the path; a short answer to the owner's question goes after it, never instead
+of it, even when the owner asked about one thing (the share card, the icon).
 
 ```
 ## SEO review: <site> (<date>)
 Ran: seo-scan (exit N) · live checks on <url> | not run: <why> · judgment
 Site: <name> · <descriptor> · <city/region> · <languages>
+Home: title "<title, copied verbatim>" · h1 "<h1, copied verbatim>"
 Brand: checked against <DESIGN.md | the guide> | not evaluated (no DESIGN.md or brand guide)
 
 | Id | Severity | Where | What | Fix |
