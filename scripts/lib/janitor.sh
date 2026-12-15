@@ -34,7 +34,7 @@ _jn_recent() { # $1 = path; 0 when a recent transcript names it (as git lists it
     rg --no-config -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null; rc=$?
     (( rc <= 1 )) && return "$rc" # 0 found, 1 not found; anything else: rg broke, ask grep
   fi
-  LC_ALL=C grep -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null
+  env LC_ALL=C grep -qF -e "$1/" -e "$1\"" -- "${_JN_RECENT[@]}" 2>/dev/null
 }
 
 _jn_sq() { # shell-quote one word for a printed command

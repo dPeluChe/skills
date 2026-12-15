@@ -33,7 +33,9 @@ _need_val() { # $1 tool, $2 flag, $3 its value: a missing value or another flag 
 
 fk_table() { # TSV on stdin -> aligned columns, $1 = left margin; `column` is missing on minimal Linux
   # every awk counts bytes under C; minus UTF-8 continuation bytes = characters, so icons (✓) align
-  LC_ALL=C awk -F'\t' -v pad="${1:-}" '
+  # env, not a bare LC_ALL= prefix: Homebrew bash can segfault restoring its locale (#337)
+  # shellcheck disable=SC2016  # the awk program is single-quoted on purpose
+  env LC_ALL=C awk -F'\t' -v pad="${1:-}" '
     function wd(x,  t) { t = x; return length(x) - gsub(/[\200-\277]/, "", t) }
     { n[NR] = NF; for (i = 1; i <= NF; i++) { c[NR, i] = $i; if (wd($i) > w[i]) w[i] = wd($i) } }
     END { for (r = 1; r <= NR; r++) { line = pad
