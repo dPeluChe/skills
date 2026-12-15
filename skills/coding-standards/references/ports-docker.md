@@ -95,7 +95,8 @@ docker volume prune -a --filter label=project=orders   # its volumes, when the d
 
 Compose also labels its containers, networks and volumes with `com.docker.compose.project=<name>`,
 a filter for a project that set `name:`. Since Docker 23, `volume prune` skips named volumes
-unless `-a`; older versions prune every unused volume, so check the version first.
+unless `-a` is passed; older versions have no `-a` flag and prune the unused volumes matching
+the filter without it.
 
 ## Processes
 
@@ -116,7 +117,7 @@ by the project's own port and stopped only when its working directory is this re
 
 ```sh
 pid=$(lsof -nP -iTCP:7300 -sTCP:LISTEN -t | head -1)           # the project's port (CS-16)
-cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+cwd=$([ -n "$pid" ] && lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
 [ -n "$pid" ] && [ "$cwd" = "$(pwd -P)" ] && kill "$pid"        # TERM; -9 only for this PID
 ```
 

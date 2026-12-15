@@ -185,9 +185,9 @@ built images (`build.labels`) and declares every volume by name. Temp dirs, term
 and test databases a script creates on a shared machine carry the project name too. An unowned
 resource outlives its project, and cleaning it up becomes guesswork.
 Check: compose files for `labels:` and anonymous volumes (`- /data`); scripts, Makefiles and
-CI for `docker run` without `--name` and `--label`, `docker build` without a project tag,
-`docker volume|network create` without the prefix, `mktemp -d` without a project prefix,
-`tmux new` or `zellij` sessions without a project name.
+CI for `docker run` without `--name` and `--label`, `docker build` without a project tag and
+`--label`, `docker volume|network create` without the prefix and `--label`, `mktemp -d`
+without a project prefix, `tmux new` or `zellij` sessions without a project name.
 Not a finding: no Docker; one-shot `docker run --rm`; build cache; throwaway containers on
 ephemeral CI runners; containers a test library creates and removes itself.
 
