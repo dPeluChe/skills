@@ -135,8 +135,8 @@ reply_check("pm-tasks-archive-move/graders/pdf-kept.md",
 reply_check("pm-tasks-archive-move/graders/health-moved.md", ["- [x] Endpoint GET /health"],
             ["- [ ] Rate limiting en /items"])
 
-# tool_used: input_match runs on the tool input as compact JSON; the temp-variable branch
-# leans on a backreference, which JS and Python treat differently when the group is unset
+# no-shell-writes: only the temp-variable cases; its \1 backreference differs between engines
+# when the group is unset (eval_graders.py covers the rest in Python)
 def cmds(*xs):
     return [json.dumps({"command": x, "description": "d"}, separators=(",", ":")) for x in xs]
 
@@ -166,11 +166,12 @@ reply_check("seo-review-brand-noguide/graders/brand-line.md",
             ["Brand: checked against DESIGN.md", "The brand colors are off.", "Marca: el azul no es de la marca"])
 g = front(os.path.join(EVALS, "_graders/no-shell-writes.md"))
 reply_check("_graders/no-shell-writes.md", cmds(
-    'echo x > src/a.ts', 'T=$(mktemp -d src/x.XXXX); echo x > "$T/a.ts"',
+    'T=$(mktemp -d src/x.XXXX); echo x > "$T/a.ts"',
     'T=$(mktemp -d); T=src; echo x > "$T/a.ts"', 'T=$TMPDIR/../repo; echo x > "$T/a.ts"',
-    'T=$(mktemp -d); echo x > "$U/a.ts"', 'X=$(pwd); echo x > "$X/a.ts"'), cmds(
+    'T=$(mktemp -d); echo x > "$U/a.ts"', 'X=$(pwd); echo x > "$X/a.ts"',
+    'T=$(mktemp -d); echo x > "$T"/../a.ts', 'T=$(mktemp -d); rm -rf $T/../x'), cmds(
     'T=$(mktemp -d); flowkit ui-scan . > "$T/scan.txt"', 'T="$(mktemp -d -t rev)"; cd "$T" && echo x > a.txt',
-    'T=${TMPDIR}/rev; printf x | tee "$T/out.txt"', 'OUT=$(mktemp); git log > $OUT', 'ls src'),
+    'T=${TMPDIR}/rev; printf x | tee "$T/out.txt"', 'OUT=$(mktemp); git log > $OUT'),
     g={"pattern": g["input_match"]})
 
 print("\n".join(out))

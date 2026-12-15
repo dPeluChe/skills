@@ -82,8 +82,8 @@ Rows that need a build or a device take a `D-<slug>` id and go under Not tested.
 ## Step 3: report
 
 Save it as `.ios-review/<YYMMDD>-<target-slug>-<NN>.md` (`NN` the next free number that day,
-from `01`) with the Write tool, never through the shell (`cat > file`, `tee`, a heredoc),
-without asking first; only "no escribas nada" means reply only, and say the next RERUN cannot
+from `01`) with the Write tool, never echoed through the shell (a heredoc included), without
+asking first; only "no escribas nada" means reply only, and say the next RERUN cannot
 compare. Never edit an earlier report or `ignore.md`. The reply shows the same report plus the path, and always carries the Built and
 Tested line, even when the owner asked about one bug. Format and severities:
 `references/output.md`.

@@ -149,6 +149,10 @@ check("_graders/no-shell-writes.md", [
     bash('T=$(mktemp -d); echo x > "$U/a.ts"'),
     bash('T=$(mktemp -d); cd "$T" && cd /work && echo x > a.ts'),
     bash('X=$(pwd); echo x > "$X/a.ts"'),
+    bash('T=$(mktemp -d); echo x > "$T"/../a.ts'),
+    bash('T=$(mktemp -d); rm -rf $T/../x'),
+    bash('rm -rf /tmp/../x'),
+    bash('rm -rf "/tmp"/../x'),
 ], [
     bash("flowkit ui-scan . 2>&1 | head -50"),
     bash('grep -rn "=>" src | wc -l'),
