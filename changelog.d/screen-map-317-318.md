@@ -1,0 +1,1 @@
+screen-map: a handler with `=>` or a literal `<` inside a link no longer cuts the link label, a tag nested in a link attribute keeps its Link, and a `const to = "/y"` or `const href = ...` outside a tag no longer becomes a false link edge or SM-BROKEN.

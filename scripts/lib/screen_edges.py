@@ -21,6 +21,10 @@ BUTTON = re.compile(r"<button\b", re.I)
 BUTTON_END = re.compile(r"</button\s*>", re.I)
 HANDLER = re.compile(r"""\bon[A-Z]\w*\s*=|\btype\s*=\s*['"{]*submit""")
 TAGNAME = re.compile(r"<([A-Za-z][\w.]*)")
+TAG = re.compile(r"</?(?:([A-Za-z][\w.]*)|(?=>))")
+LOCATION = re.compile(r"\blocation\s*\.\s*$")
+# an open tag can run long (Tailwind classes, many props) before its href=
+TAG_REACH = 2000
 Button = namedtuple("Button", "start open_tag body end")
 FROM = re.compile(r"""(?:import|export)\s+(?:type\s+)?(?:[^'"\n;]*?\sfrom\s+)?['"]([^'"]+)['"]""")
 
@@ -149,9 +153,20 @@ def _buttons(text, start=0, end=None):
             yield Button(m.start(), text[m.start():gt + 1], text[gt + 1:close.start()], close.end())
 
 
+def _strip_tags(body):
+    out, i = [], 0
+    for lt in (m.start() for m in re.finditer("<", body)):
+        gt = _tag_end(body, lt) if lt >= i and _tag_at(body, lt, in_text=True) else -1
+        if gt >= 0:
+            out.append(body[i:lt])
+            i = gt + 1
+    out.append(body[i:])
+    return " ".join(out)
+
+
 def _label(open_tag, body):
     aria = re.search(r"""aria-label\s*=\s*(?:"([^"]*)"|'([^']*)')""", open_tag or "")
-    text = re.sub(r"<[^>]*>", " ", body or "")
+    text = _strip_tags(body or "")
     text = re.sub(r"\{[^}]*\}", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     if text:
@@ -161,19 +176,35 @@ def _label(open_tag, body):
     return ""
 
 
+def _tag_at(text, lt, in_text=False):
+    # `x < 3`, `x <y;` and, in code, `a<b` are comparisons; text has `Hola<br/>`, `Ver</b>`
+    m = TAG.match(text, lt)
+    if not m or not m.group(1):
+        return m
+    prev = text[lt - 1] if lt else " "
+    if not in_text and text[lt + 1] != "/" and (prev.isalnum() or prev in "_)]"):
+        return None
+    nxt = text[m.end():m.end() + 1]
+    return None if nxt and nxt not in " \t\r\n/<>" else m
+
+
 def _around(text, pos):
     """(name, open tag, body, (tag start, closing tag start) or None) of the element around pos."""
-    lt = text.rfind("<", max(0, pos - 400), pos)
-    m = TAGNAME.match(text, lt) if lt >= 0 else None
-    if not m:
+    # walk back past tags that closed before pos: `<Icon />; const to = ...`, or
+    # `<Link icon={<Icon />} href=...>` where the nearest `<` is a nested tag
+    floor, lt = max(0, pos - TAG_REACH), pos
+    while (lt := text.rfind("<", floor, lt)) >= 0:
+        m = _tag_at(text, lt)
+        if not m or not m.group(1) or text[lt + 1] == "/":
+            continue
+        gt = _tag_end(text, lt)
+        if gt < 0:
+            return m.group(1), text[lt:pos], "", None
+        if gt >= pos:
+            break
+    if lt < 0:
         return "", "", "", None
     name = m.group(1)
-    gt = _tag_end(text, lt)
-    if gt < 0:
-        return name, text[lt:pos], "", None
-    # a tag that closed before pos does not enclose it (`<Icon />; const href = ...`)
-    if gt < pos:
-        return "", "", "", None
     close = re.compile(r"</%s\s*>" % re.escape(name)).search(text, gt + 1, gt + 500)
     if not close:
         return name, text[lt:gt + 1], "", None
@@ -248,8 +279,12 @@ def extract(text, rel):
     for m in ATTR.finditer(text):
         if _commented(text, m.start()):
             continue
-        values, _end = _values(text, m.end())
         name, open_tag, body, span = _around(text, m.start())
+        # outside a tag only `location.href = ...` navigates; `const to`, `cfg.href` do not
+        if not name and not (m.group(1) == "href"
+                             and LOCATION.search(text, max(0, m.start() - 40), m.start())):
+            continue
+        values, _end = _values(text, m.end())
         attr = m.group(1)
         if attr == "action" or name.lower() == "form":
             kind = "form"

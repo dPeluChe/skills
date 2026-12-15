@@ -306,6 +306,37 @@ else
   nope "screen-map: closed tag before an attribute (rc=$rc, see $TMP/smct.log)"
 fi
 
+# #317: a child's => or a literal < does not cut the link label; #318: `to = ...` outside a tag
+# (after <Link />, a<b or x <y, or cfg.to) is no edge
+CL="$TMP/screen-child-arrow"; mkdir -p "$CL/app/borrar" "$CL/app/cuentas" "$CL/app/salir"
+printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$CL/package.json"
+for d in borrar cuentas; do printf 'export default function P(){return <p>x</p>}\n' > "$CL/app/$d/page.tsx"; done
+cat > "$CL/app/salir/page.tsx" <<'TSX'
+export default function S(){ const cfg = {}; cfg.to = "/z1"; cfg.href = "/z5"; const state = {}; state.action = "/z2";
+  if (a<b) { return null; } const to = "/z3"; const ok = x <y; const href = "/z4"; const n: Array<T> = [];
+  return <main><Link href="/cuentas"><span>{n < 3 ? "Poco" : "Mucho"}</span> Precio < 10 <b>Ver</b>mas<br/></Link></main> }
+TSX
+cat > "$CL/app/page.tsx" <<'TSX'
+import Link from "next/link";
+export default function H(){ const l = <Link />; const to = "/y"; const a = <a />; const href = "/cuentas";
+  function out(){ window.location.href = "/salir" }
+  return <main><button>Borrar</button>
+    <Link href="/borrar"><button onClick={() => del()}>Quitar</button></Link>
+    <Link href="/borrar"><span onKeyDown={(e) => { if (e.key) { run(() => del()) } }}>Anidada</span></Link>
+    <Link href="/borrar"><b title="a => b">Texto</b></Link>
+    <Link icon={<Icon />} href="/cuentas">Cuentas</Link>
+    <NavLink className="p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 p-4 " to="/borrar">Ir</NavLink>
+  </main> }
+TSX
+"$FLOWKIT" screen-map --write "$CL" > "$TMP/smcl.log" 2>&1
+got="$(python3 -I -c 'import json,sys; print(sorted((e["target"], e["label"]) for e in json.load(open(sys.argv[1])) if e["type"] == "link"))' "$CL/docs/ux/screen-map/edges.json" 2>&1)"
+want="[('/borrar', 'Anidada'), ('/borrar', 'Ir'), ('/borrar', 'Quitar'), ('/borrar', 'Texto'), ('/cuentas', 'Cuentas'), ('/cuentas', 'Precio < 10 Ver mas'), ('/salir', '')]"
+if [[ "$got" == "$want" ]] && ! grep -q 'SM-BROKEN' "$TMP/smcl.log" && grep -q 'SM-DESTRUCTIVE-.* / destructive "Borrar"' "$TMP/smcl.log"; then
+  ok "screen-map: a child's => or a literal < keeps the link label; to/href/action outside a tag (after <Link />, a<b, x <y, cfg.to, cfg.href) is no edge; a nested tag in an attribute or a long open tag keeps its Link; location.href still navigates"
+else
+  nope "screen-map: arrow labels and stray to= (got $got, see $TMP/smcl.log)"
+fi
+
 # a wizard's Continuar advances by state (humanize register); Ver with no destination is still friction
 WZ="$TMP/screen-wizard"; mkdir -p "$WZ/app/alta"
 printf '%s\n' '{ "dependencies": { "next": "15.0.0" } }' > "$WZ/package.json"
