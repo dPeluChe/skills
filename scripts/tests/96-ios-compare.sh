@@ -66,6 +66,13 @@ if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
 else
   nope "ios-compare: wrong candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/ix1.log)"
 fi
+m="$(missing_ids "$TMP/ix1.log" 'IOS-22|base:AGENTS.md:2' 'IOS-27|alpha:lefthook.yml' 'IOS-23|base:scripts/janitor.sh' \
+  'IOS-23|base:Makefile' 'IOS-24|base:Makefile' 'IOS-26|alpha:Sources/AlphaStore.swift' 'IOS-25|alpha:Sources/Util')"
+if [[ -z "$m" ]]; then
+  ok "ios-compare: IOS-22..27 each carry their own rule id on the planted case"
+else
+  nope "ios-compare: rule ids drifted (missing:$m, see $TMP/ix1.log)"
+fi
 
 id="$(grep -oE 'IOS-25-[0-9a-f]{6}' "$TMP/ix1.log" | head -1)"
 mkdir -p "$IX/base/.ios-review"; printf -- '- %s accepted: generated on purpose\n' "$id" > "$IX/base/.ios-review/ignore.md"

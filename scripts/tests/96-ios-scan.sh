@@ -140,6 +140,13 @@ if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
 else
   nope "ios-scan: wrong candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/is1.log)"
 fi
+m="$(missing_ids "$TMP/is1.log" 'IOS-02|App/Sources/Store.swift:14' 'IOS-03|App/Sources/Store.swift:36' \
+  'IOS-05|App/Sources/Store.swift:49' 'IOS-09|Core/Package.swift:5' 'IOS-21|Core/Package.swift')"
+if [[ -z "$m" ]]; then
+  ok "ios-scan: IOS-02, 03, 05, 09 and 21 carry their own rule id on the planted lines"
+else
+  nope "ios-scan: rule ids drifted (missing:$m, see $TMP/is1.log)"
+fi
 
 id="$(grep -oE 'IOS-13-[0-9a-f]{6}' "$TMP/is1.log" | head -1)"
 id4="$(grep -oE 'IOS-04-[0-9a-f]{6}' "$TMP/is1.log" | head -1)"

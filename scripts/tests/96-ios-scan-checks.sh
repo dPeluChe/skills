@@ -102,6 +102,14 @@ if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
 else
   nope "ios-scan: wrong a11y/l10n/CI candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/ia1.log)"
 fi
+m="$(missing_ids "$TMP/ia1.log" 'IOS-16|App/Resources/Localizable.xcstrings' 'IOS-18|.github/workflows/ci.yml:6' \
+  'IOS-18|.github/workflows/ci.yml:9' 'IOS-19|.github/workflows/ci.yml:9' 'IOS-20|.github/workflows/ci.yml:16' \
+  'IOS-20|.github/workflows/ci.yml:11' 'IOS-21|Kit/Package.swift')"
+if [[ -z "$m" ]]; then
+  ok "ios-scan: IOS-16, 18, 19, 20 and 21 carry their own rule id on the planted lines"
+else
+  nope "ios-scan: rule ids drifted (missing:$m, see $TMP/ia1.log)"
+fi
 
 # the safe twins: Reduce Motion read, prompts localized, a macOS-only app keeps fixed fonts
 printf 'import SwiftUI\nstruct M: View { @Environment(\\.accessibilityReduceMotion) var rm\n  var body: some View { Text("x") } }\n' > "$IA/App/Sources/Motion.swift"
