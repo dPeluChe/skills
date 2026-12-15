@@ -1,0 +1,1 @@
+- `flowkit seo-scan` flags a page with two `<title>` elements or two meta descriptions (SEO-02, SEO-03) and an `og:url` that is not the page's canonical (SEO-10).

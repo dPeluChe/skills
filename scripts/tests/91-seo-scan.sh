@@ -289,3 +289,15 @@ printf '<!doctype html><html lang="en"><head><title>Old site</title></head><body
 if grep -q 'index.htm: no meta description' "$TMP/ss-pubhtm.log"; then
   ok "seo-scan: a public/ with only index.htm is a build"
 else nope "seo-scan: public/index.htm (see $TMP/ss-pubhtm.log)"; fi
+
+# one page, one title and one description; og:url agrees with the canonical (host case and a trailing slash fold)
+SH11="$TMP/seo-meta-dup"; mkdir -p "$SH11/dist"
+hd='<meta property="og:title" content="t"><meta property="og:image" content="%s/og.png">'
+printf '<!doctype html><html lang="en"><head><title>A</title><title>A2</title><meta name="description" content="a"><meta name="description" content="a2"><link rel="canonical" href="%s/a"><meta property="og:url" content="%s/b">'"$hd"'</head><body><h1>A</h1></body></html>\n' "$S" "$S" "$S" > "$SH11/dist/a.html"
+printf '<!doctype html><html lang="en"><head><title>B</title><meta name="description" content="b"><link rel="canonical" href="%s/b"><meta property="og:url" content="%s/b/">'"$hd"'<svg><title>icon</title></svg></head><body><h1>B</h1></body></html>\n' "$S" "https://E.EXAMPLE" "$S" > "$SH11/dist/b.html"
+printf '<!doctype html><html lang="en"><head><title>C</title><meta name="description" content="c"><link rel="canonical" href="/c"><meta property="og:url" content="%s/x">'"$hd"'</head><body><h1>C</h1></body></html>\n' "$S" "$S" > "$SH11/dist/c.html"
+"$FLOWKIT" seo-scan "$SH11" > "$TMP/ss-metadup.log" 2>&1
+m="$(missing_lines "$TMP/ss-metadup.log" 'a.html: 2 <title> elements' 'a.html: 2 meta descriptions' "a.html: og:url $S/b is not the canonical $S/a")"
+if [[ -z "$m" ]] && ! grep -qE '(b|c)\.html: (og:url|[0-9]+ <title>|[0-9]+ meta desc)' "$TMP/ss-metadup.log"; then
+  ok "seo-scan: two titles or descriptions on a page and an og:url off the canonical are findings; folded hosts, svg titles and relative canonicals are not"
+else nope "seo-scan: duplicate metas and og:url (missing:$m, see $TMP/ss-metadup.log)"; fi
