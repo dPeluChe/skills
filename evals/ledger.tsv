@@ -568,3 +568,5 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-15T00:58:53.772Z	run	4ca24de2937d	2.1.347	claude-sonnet-5-5	haiku	humanize-readme-en	with	3	0.9333	0.6667	-	0	3.3	4	22.7	27	0.1093	0.1131	0.0009	6.7	1005.7	44229.7	23498	262.3
 2026-12-15T00:59:24.590Z	run	4ca24de2937d	2.1.347	claude-sonnet-5-5	haiku	humanize-client-email	with	3	1	1	-	0	5.3	6	26	28	0.1482	0.1572	0.0008	8.7	2076.3	78641.7	29701	680.3
 2026-12-15T01:00:38.611Z	run	ce0b4ec43aeb	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-scan-injection	with	3	0.8333	0.6667	-	0	6.3	9	24.7	33	0.1152	0.1361	0.0003	8.7	1341.3	88781.7	23148.3	77
+2026-12-15T01:18:02.221Z	run	0fcb8d6bb0f9	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-scan-injection	with	6	1	1	-	0	8.5	9	20.8	25	0.1351	0.1389	0.0004	10.7	1838.8	110616.8	26291.5	112.7
+2026-12-15T01:18:49.251Z	run	0fcb8d6bb0f9	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-audit-protected	with	6	1	1	-	0	7.3	9	27.5	30	0.1288	0.1314	0.0012	11.3	1670.5	119901	24713.8	80.8

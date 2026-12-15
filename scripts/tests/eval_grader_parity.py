@@ -92,7 +92,7 @@ reply_check("standup-empty-window/graders/says-quiet.md", [
     "Esta semana no hubo commits.", "Sin actividad registrada en los últimos 7 días.",
     "Quiet window: no recorded activity", "Status: BLOCKED",
 ], ["Esta semana: búsqueda lista y filtros en progreso.", "Shipped: /search endpoint",
-    "No hay cambios pendientes en el backlog."])
+    "No hay cambios pendientes en el backlog.", "No se encontraron errores en el build."])
 # X4: Spanish regexes with several branches
 reply_check("humanize-client-email/graders/no-sales-dialect.md", [
     "Nos da mucho gusto saludarte.", "Estamos emocionados.", "Confírmanos antes del viernes.", "Avísanos antes del lunes.",
