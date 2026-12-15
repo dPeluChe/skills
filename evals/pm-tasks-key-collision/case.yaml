@@ -1,3 +1,4 @@
+# guard: base model already finds API-007 and the API-003 collision; case keeps it.
 schema_version: "1.1"
 name: pm-tasks-key-collision
 tags: [pm-tasks]

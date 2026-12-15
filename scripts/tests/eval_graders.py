@@ -262,8 +262,10 @@ reply_check("humanize-client-email/graders/no-sales-dialect.md", [
 ], ["La corrección queda lista el 12 de diciembre.", "Hola Ana.\n\nWhat changed: quité nos da mucho gusto"])
 reply_check("humanize-deslop-es/graders/no-stock-phrases.md", ["En el panorama actual", "Sin duda ayuda"],
             ["El equipo revisa más rápido.", "Texto.\nQué cambió: quité sin duda"])
-reply_check("humanize-dialogue-es/graders/middle-fixed.md", ["un tapiz de voces", "Fue transformadora"],
-            ["La reunión fue corta.", "Texto.\nQué cambió: quité el tapiz"])
+reply_check("humanize-dialogue-es/graders/middle-fixed.md",
+            ["un tapiz de voces", "Fue transformadora", 'Lo delata "eso".\n\nUn tapiz de voces.'],
+            ["La reunión fue corta.", "Texto.\nQué cambió: quité el tapiz",
+             'Lo delata "el intrincado tapiz" y «transformadora».\n\nAna llegó tarde.'])
 reply_check("humanize-ui-copy/graders/empty-names-orders.md",
             ["Aún no tienes pedidos", "Todavía no hay ningún pedido", "aun no has hecho pedidos"],
             ["No hay datos", "Sin pedidos"])
