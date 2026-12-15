@@ -171,6 +171,7 @@ Which language each part of `docs/` uses: [CONTRIBUTING.md](./CONTRIBUTING.md).
 | [`AGENTS.md`](./AGENTS.md) | The same rules, short, for coding agents working in this repo |
 | [`docs/GUIDES/FLOWKIT.md`](./docs/GUIDES/FLOWKIT.md) | The CLI: every subcommand, the `make` and script equivalents, versioning |
 | [`docs/GUIDES/HOOKS.md`](./docs/GUIDES/HOOKS.md) | Hooks in depth: gitleaks rules, baselines, lint health, loc health, harness guards |
+| [`docs/GUIDES/WORKSPACE.md`](./docs/GUIDES/WORKSPACE.md) | Workspace roots: `flowkit workspace init`, the lock, `repos.txt` and `.workspace-allowed` formats |
 | [`docs/GUIDES/SKILL_AUTHORING.md`](./docs/GUIDES/SKILL_AUTHORING.md) | Checklist for writing or growing a skill |
 | [`docs/GUIDES/SKILL_EVALS.md`](./docs/GUIDES/SKILL_EVALS.md) | How the evals run and what they taught |
 | [`docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) | The editorial and hygiene doctrine behind `humanize` and `doctos` |

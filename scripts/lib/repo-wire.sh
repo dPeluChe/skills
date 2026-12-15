@@ -409,15 +409,18 @@ install_repo() {
 
   check_tool_versions
 
-  if [[ "$LOCK_ROOT" == 1 ]]; then
-    lock_root_job "$target" || die "no lock-root job in $target/lefthook.yml (flowkit workspace-health names it)"
+  local kids children=()
+  kids="$(list_child_repos "$target")"
+  # an empty workspace root has no clones yet: the lock is all it takes, never the central hooks
+  if [[ "$LOCK_ROOT" == 1 ]] || ws_root_empty "$target" "$kids"; then
+    lock_root_job "$target" \
+      || die "no lock-root job in $target/lefthook.yml: a workspace root takes only its lock; run flowkit workspace init <name>, or add the job flowkit workspace-health names"
     wire_root_lock "$target"
     if [[ "$PROBLEMS" -gt 0 ]]; then problem_summary; exit 1; fi
     exit 0
   fi
 
-  local children=()
-  while IFS= read -r child; do children+=("$child"); done < <(list_child_repos "$target")
+  while IFS= read -r child; do [[ -z "$child" ]] || children+=("$child"); done <<< "$kids"
 
   # plain repo (no git children) → wire it directly, previous behavior
   if [[ "${#children[@]}" -eq 0 ]]; then

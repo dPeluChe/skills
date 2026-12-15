@@ -61,6 +61,11 @@ case "${1:-}" in
   --harness) MODE="harness"; shift ;;
   --notice)  MODE="notice"; shift ;;
   --restore-wrappers) MODE="restore-wrappers"; shift ;;
+  --workspace-init)
+    MODE="workspace-init"; shift
+    [[ "${1:-}" =~ ^[^-] ]] || { echo "x usage: flowkit workspace init <name> [dir]" >&2; exit 1; }
+    WS_NAME="$1"; TARGET_REPO="${2:-.}"
+    ;;
   --about)   MODE="about"; shift ;;
   --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan)
     MODE="${1#--}"; shift
@@ -145,7 +150,7 @@ fi
 FK_LIB_DIR="$SCRIPT_DIR/../.lefthook/lib"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
-for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle notice repin-all prompt lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan ios-scan ios-compare workspace-health text-scan deps-scan seo-scan screen-map ci; do
+for _mod in util chain repo-wire stamp stamp-shipconfig verify lifecycle notice repin-all prompt lint-health lint-canary loc-health floor-guard docs-health janitor changelog design-health ui-scan ios-scan ios-compare workspace-health workspace-init text-scan deps-scan seo-scan screen-map ci; do
   # shellcheck disable=SC1090  # module set is fixed; SCRIPT_DIR is the real path
   source "$SCRIPT_DIR/lib/$_mod.sh"
 done
@@ -170,6 +175,7 @@ case "$MODE" in
   floor-guard) run_floor_guard "${TARGET_REPO:-.}" ;;
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;
+  workspace-init) run_workspace_init "$WS_NAME" "$TARGET_REPO" ;;
   deps-scan) run_deps_scan "${TARGET_REPO:-.}" ;;
   seo-scan) run_seo_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   seo-live) run_seo_live ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;

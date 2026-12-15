@@ -171,6 +171,7 @@ La estructura se declara en [`.doctos.yml`](./.doctos.yml) y el índice está en
 | [`AGENTS.md`](./AGENTS.md) | Las mismas reglas, cortas, para agentes de código que trabajen en este repo |
 | [`docs/GUIDES/FLOWKIT.md`](./docs/GUIDES/FLOWKIT.md) | El CLI: cada subcomando, sus equivalentes con `make` y scripts, el versionado |
 | [`docs/GUIDES/HOOKS.md`](./docs/GUIDES/HOOKS.md) | Los hooks a fondo: reglas de gitleaks, baselines, lint health, loc health, guards del harness |
+| [`docs/GUIDES/WORKSPACE.md`](./docs/GUIDES/WORKSPACE.md) | Raíces de workspace: `flowkit workspace init`, el candado, los formatos de `repos.txt` y `.workspace-allowed` |
 | [`docs/GUIDES/SKILL_AUTHORING.md`](./docs/GUIDES/SKILL_AUTHORING.md) | Checklist para escribir o hacer crecer un skill |
 | [`docs/GUIDES/SKILL_EVALS.md`](./docs/GUIDES/SKILL_EVALS.md) | Cómo corren los evals y qué enseñaron |
 | [`docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md`](./docs/GUIDES/DESLOP_AND_HYGIENE_DOCTRINE.md) | La doctrina editorial y de higiene detrás de `humanize` y `doctos` |

@@ -1,0 +1,14 @@
+# CLAUDE.md: __NAME__
+
+This folder is a workspace root, not a project. Each sub-folder in `repos.txt` is its own
+git repo with its own rules: work and commit inside it.
+
+- Never commit here except index maintenance (`WORKSPACE_INDEX=1 git commit`), and only
+  paths listed in `.workspace-allowed`.
+- `flowkit workspace-health` checks the root; `flowkit prompt hooks` lists the sub-repos'
+  hooks state.
+
+## Map
+
+| Folder | What it is |
+|--------|------------|

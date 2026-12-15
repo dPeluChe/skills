@@ -17,6 +17,7 @@
 #   45-workspace-root.sh   workspace roots: lock-root stub, --team config, verify at a root, orphans
 #   46-global-wrappers.sh  global chain wrappers: check, notice, restore; git-guard on lefthook
 #                          install; the pre-push gate drops the hook's GIT_DIR
+#   47-workspace-init.sh   workspace init: templates, lock canary vs real commits, empty workspace
 #   50-harness.sh          Claude Code PreToolUse guards + SessionStart entry, settings merge
 #   51-notice.sh           flowkit notice: stale/fresh cache, offline, pins, timing bound
 #   60-flowkit.sh          flowkit CLI dispatch, symlink resolution, about, version
@@ -32,7 +33,8 @@
 #   91-seo-scan.sh         built-site SEO: eval fixture found, traps skipped, no build exits 2
 #   92-deps-scan.sh        deps/app-cost: eval fixture found, clean only 'among assessed', unread lock, empty
 #   93-text-scan.sh        prose tells: ES slop, clean human ES, evasion residue, EN stdin, too short
-#   94-workspace-health.sh workspace root vs sub-repos: clean, climb from a sub-repo, drift
+#   94-workspace-health.sh workspace root vs sub-repos: clean, climb from a sub-repo, drift,
+#                          repos.txt URLs, allowlist globs, empty workspace
 #   95-lint-health.sh      lint-health: blanket eslint-disable vs scoped-reasoned,
 #                          config off-rules, ignored source, --measure, dispatch
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file

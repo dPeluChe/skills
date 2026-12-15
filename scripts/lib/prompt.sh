@@ -71,18 +71,23 @@ run_prompt_hooks() {
   esac
 
   # a workspace: its root and its direct sub-repos, nothing deeper
-  local locked="$RA_LOCKED"
+  local locked="$RA_LOCKED" children="$RA_CHILDREN"
   while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
     ra_kind "$c" "$self" "$key"
     [[ "$RA_KIND" == skills ]] && continue
     [[ "$RA_KIND" == wired ]] && load_hooks_tags
     state="$(ph_state "$c")"
     [[ "$state" == "not wired"* ]] && todo=$((todo + 1))
     rows="${rows}${c##*/}"$'\t'"${state}"$'\n'; total=$((total + 1))
-  done < <(list_child_repos "$root")
+  done <<< "$children"
 
-  echo "-- prompt hooks: workspace $root: $todo of $total sub-repo(s) not wired; root lock-root job: $locked"
-  { printf 'sub-repo\thooks\tlast commit\tnote\n'; printf '%s' "$rows"; } | fk_table "  "
+  if [[ "$total" == 0 ]]; then
+    echo "-- prompt hooks: workspace $root: empty (no sub-repos cloned yet); root lock-root job: $locked"
+  else
+    echo "-- prompt hooks: workspace $root: $todo of $total sub-repo(s) not wired; root lock-root job: $locked"
+    { printf 'sub-repo\thooks\tlast commit\tnote\n'; printf '%s' "$rows"; } | fk_table "  "
+  fi
   if [[ "$todo" == 0 && "$locked" == active ]]; then echo "-- nothing to do here"; return 0; fi
   echo ""
   echo "Next steps for the agent in this workspace (only this workspace and the sub-repos above, one at a time), then report back:"
@@ -97,8 +102,9 @@ run_prompt_hooks() {
     echo "Run \`flowkit hooks --lock-root\` at the root (it installs only that stub), then \`flowkit workspace-health\`."
   elif [[ "$locked" != active ]]; then
     echo ""
-    echo "The root holds sub-repos, so do not run flowkit hooks there: it has no lock-root job."
-    echo "Run \`flowkit workspace-health\` at the root and add the lock-root job it names, through the root's own flow."
+    echo "This is a workspace root, so do not run flowkit hooks there: it has no lock-root job."
+    echo "Run \`flowkit workspace init <name>\` at the root (it keeps files that exist and writes the job only into a"
+    echo "new lefthook.yml), or add the job \`flowkit workspace-health\` names through the root's own flow."
   fi
   ph_close "one row per sub-repo you touched (and the root)" "flowkit prompt hooks $qroot"
 }

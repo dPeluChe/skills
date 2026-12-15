@@ -1,0 +1,10 @@
+# The only paths the root may track (git glob pathspecs: docs/*.md, a plain name matches itself).
+# flowkit workspace-health fails on anything else; the lock-root job rejects it at commit time.
+.gitignore
+.workspace-allowed
+repos.txt
+lefthook.yml
+Makefile
+setup.sh
+README.md
+CLAUDE.md

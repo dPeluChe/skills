@@ -1,0 +1,7 @@
+.PHONY: setup check
+
+setup: ## clone every sub-repo in repos.txt that is not here yet
+	@sh setup.sh
+
+check: ## the root indexes its sub-repos and cannot take their files
+	@flowkit workspace-health
