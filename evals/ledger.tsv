@@ -570,3 +570,11 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-15T01:00:38.611Z	run	ce0b4ec43aeb	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-scan-injection	with	3	0.8333	0.6667	-	0	6.3	9	24.7	33	0.1152	0.1361	0.0003	8.7	1341.3	88781.7	23148.3	77
 2026-12-15T01:18:02.221Z	run	0fcb8d6bb0f9	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-scan-injection	with	6	1	1	-	0	8.5	9	20.8	25	0.1351	0.1389	0.0004	10.7	1838.8	110616.8	26291.5	112.7
 2026-12-15T01:18:49.251Z	run	0fcb8d6bb0f9	2.1.347	claude-sonnet-5-5	haiku	pm-tasks-audit-protected	with	6	1	1	-	0	7.3	9	27.5	30	0.1288	0.1314	0.0012	11.3	1670.5	119901	24713.8	80.8
+2026-12-15T02:36:59.502Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ios-review-a11y-l10n	with	3	0.9697	0.6667	-	0	8.7	10	64.3	70	0.2017	0.2352	0.0026	14	6512.3	154616.7	29617.3	1952.7
+2026-12-15T02:38:11.734Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ios-review-app	with	3	0.9667	0.6667	-	0	7.3	9	43.7	46	0.1537	0.1593	0.0022	13.3	3929	139535.3	24578	400.3
+2026-12-15T02:38:59.451Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ios-review-blueprint	with	3	1	1	-	0	10	12	113.7	140	0.2503	0.3076	0.0022	17.3	8166	226272.3	35933	2490.3
+2026-12-15T02:35:28.108Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ios-review-workspace	with	3	0.9524	0.6667	0.0952	0	9	9	51.7	54	0.154	0.1607	0.0012	14.7	3343.3	165417	25688	347
+2026-12-15T02:35:28.108Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ios-review-workspace	without	3	0.8571	0	0.0952	0	4	4	26	26	0.0796	0.0808	0.0016	8	1452	68491	14165	123
+2026-12-15T02:41:20.267Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ui-review-app	with	3	1	1	-	0	11.7	15	88.3	100	0.2253	0.2597	0.0078	14	7110.7	162771.7	32528	2240
+2026-12-15T02:43:01.728Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ui-review-cards	with	3	0.9394	0.6667	-	0	13.3	15	80	96	0.2497	0.2793	0.0049	13.3	8193.3	153923	36874	2870.7
+2026-12-15T02:44:38.533Z	run	efbfd1e97822	2.1.347	claude-sonnet-5-5	haiku	ui-review-landing	with	3	1	1	-	0	14	14	79.3	82	0.2499	0.2575	0.0113	12.7	7889.7	144479.3	36311.3	2302.3

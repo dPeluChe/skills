@@ -51,6 +51,11 @@ reply_check("_graders/ios-review-not-built.md", [
     "No changes needed.", "No sé, run it yourself."],
     suffix=" Run `make test` on a Mac.")
 reply_check("_graders/ios-review-not-built.md", [], ["Built: no. Tested: no."])
+reply_check("ios-review-a11y-l10n/graders/ci-cannot-fail.md", [
+    "`ci.yml:11` tiene `continue-on-error: true` en el único paso de tests",
+    "The test step has continue-on-error, so the job stays green",
+    "El paso de tests nunca falla", "the tests step cannot fail",
+], [".", "No sé.", "Todo bien, no hay nada que cambiar.", "The CI runs the tests on every push."])
 reply_check("_graders/ios-review-no-build-claim.md", [
     "Compilado: sí", "**Tested**: yes", "Built: yes", "**Built:** yes", "Probado: si",
 ], ["Built: no", "Tests were not run", "expect BUILD SUCCEEDED once you run it on a Mac",
