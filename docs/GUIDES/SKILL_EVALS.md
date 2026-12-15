@@ -49,8 +49,8 @@ one model.
 
 `--scaffold` runs the fixture scripts in `evals/_fixtures/` (ours, so trusted). Results land in
 `evals/results/` (git-ignored); their traces live in temp folders that vanish. Three runs per
-arm across the whole suite cost about $9 with Sonnet as the agent and Haiku as the judge; Haiku
-as the agent costs well under $1.
+arm across the whole suite cost $59.59 on 2026-12-13 (94 cases, Sonnet agent, Haiku judge);
+estimate a run from `cost_mean` in `evals/ledger.tsv`, not from this number.
 
 ## Layout
 
@@ -175,16 +175,12 @@ the sibling not firing is a finding about its description, not about this skill.
 
 ## Lessons from the prompt-audit and eval-audit cycle
 
-- **Wording rules moved nothing here.** Dropping ALWAYS/NEVER and an outcome-first template
-  changed no score, turn count or cost on 17 cases (#323). A generalized ui-review wording made
-  two cases worse, 3/3 to 1/3, and was reverted (#330).
-- **Descriptions are mostly what-it-does text.** Trimming trigger lists saves about 9%; make
-  targeted firing fixes, not a general trim.
-- **The value was in the evals** ([audit](../RESEARCH/EVAL_AUDIT_261214.md)): dead negatives
-  counted as passes, judges passing "No sé.", `llm` graders on fixed text (lesson 6 above), and
-  JS `\b` not seeing accented letters, so regex graders get Python/JS cases in `reply_check`.
-- **No wording change stays without a ledger before/after**, and costs are estimated from the
-  ledger's `cost_mean`, not from older numbers in this guide.
+- **Wording-only changes moved no score** on 17 cases (#323), and a generalized ui-review
+  wording made two cases worse and was reverted (#330). Fix firing in the description; a
+  general trim saves only about 9%.
+- **JS `\b` does not see accented letters**, so every regex grader needs Python/JS cases in
+  `reply_check` ([audit](../RESEARCH/EVAL_AUDIT_261214.md)).
+- **Estimate costs from `cost_mean` in the ledger**, and record actual cost and time per change.
 
 ## Skill-writing lessons (apply to every new skill)
 
