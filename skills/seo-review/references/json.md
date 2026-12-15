@@ -63,7 +63,7 @@ a file that was not there, a host that did not answer).
 `coverage.not_assessed` is the `not_assessed` lines as `{rule_id, reason}`: `rule_id` is the check
 that left the line (a line for two checks gives two entries) or null for one outside any check
 (Search Console, a page skipped whole). A page where part of a check could not run (`SEO-07`
-reciprocity to a page outside the build, a JSON-LD block that does not parse) is left out of
+reciprocity to a page outside the build, an `SEO-10` og:image served from outside it) is left out of
 `assessed` for that rule unless a finding was made there. A rule can still appear in both lists:
 `SEO-14` ran on the icons but not on the brand fit. `assessed` decides; `not_assessed` says what
 was left. seo-live judges `L-07` only when the inner page answers 200 and is compared with its
