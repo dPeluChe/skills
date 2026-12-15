@@ -84,7 +84,7 @@ Usage: flowkit <subcommand>
              lockfiles, install scripts, non-registry sources, floating versions, client-bundle
              secrets, remote fonts, privacy page; questions for SMS/email, billed APIs,
              biometrics, bots; what it cannot measure (advisories, canary) is listed. Exit 0/1/2
-  seo-scan [--json] [path]  search and AI-search hygiene of the BUILT site (dist/, out/, build/...),
+  seo-scan [--json] [--base-url URL] [path]  search and AI-search hygiene of the BUILT site (dist/, out/, build/...),
              for the seo-review skill: titles, descriptions, h1, lang, canonical, hreflang, JSON-LD,
              robots and sitemap, AI search bots, Open Graph, alt, empty JS shells, llms.txt.
              No build, exit 2: it never reads templates. --json: one document on stdout with a

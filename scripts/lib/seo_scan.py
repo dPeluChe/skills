@@ -17,34 +17,26 @@ import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
-from seo_parse import (SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page, can_fetch, has_group,  # noqa: E402
-                       image_urls, ld_nodes, noindex, robots_groups, types)
+from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
+                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types)
 
 BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output/static", "public"]
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
+PAGE_RULES = ("SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-06", "SEO-08", "SEO-10", "SEO-11", "SEO-13")
 PAGE_TEXT = 5  # pages whose title and h1 are printed verbatim, so judgment rows quote, not paraphrase
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 # older sites migrated as-is still publish .htm pages
 PAGE_EXT = (".html", ".htm")
 _EXT = "(?i:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
 ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
-# RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
-BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
-                   r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
-GOOGLE_HREFLANG = re.compile(r"^[a-z]{2,3}(-[a-z]{4})?(-[a-z]{2})?$", re.I)
 NO_RICH = {"FAQPage", "HowTo"}
 NEEDS_RATING = {"Product", "SoftwareApplication"}
 EMPTY_ROOT = re.compile(r'<div[^>]*\bid=["\'](root|__next|app|svelte)["\'][^>]*>\s*</div>', re.I)
 # a content hash in the name or a framework build folder: the URL changes when the file does
 HASHED = re.compile(r"/_astro/|/_next/static/|/static/media/|\.[0-9a-f]{8,}\.\w+$|-(?=[\w-]{0,7}[A-Z])(?=[\w-]{0,7}\d)[\w-]{8}\.\w+$")
 NOT_LANG_HOST = re.compile(r"(^|\.)(github\.com|gitlab\.com|bitbucket\.org|localhost|127\.0\.0\.1|example\.(com|org|net)|vercel\.app|netlify\.app|pages\.dev)(:\d+)?$", re.I)
-# skills/seo-review/references/aeo.md § Bing
-BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice; regular Bing results unchanged)"),
-           ("ai-grounding:disallow", "the page does not inform Bing and Copilot generated answers (the Bing analog of nosnippet for AI;"
-            " regular Bing results unchanged)"),
-           ("ai-grounding:disallowextended", "grounding only in Microsoft's own AI experiences, not third-party grounding services"))
 
 
 
@@ -137,6 +129,7 @@ class Scan(Report):
             if pg.kind in ("stub", "error", "skipped"):
                 continue
             alts = alts or bool(pg.alts)
+            self.ran(rel, "SEO-05")
             if pg.kind == "page" and pg.lang:
                 langs.add(pg.lang.split("-")[0].lower())
             if not pg.lang:
@@ -145,6 +138,7 @@ class Scan(Report):
                 self.x("SEO-05", rel, "lang '%s' is not a BCP 47 code" % pg.lang, pg.lang)
             if pg.kind != "page":
                 continue
+            self.ran(rel, *PAGE_RULES + (("SEO-07",) if pg.alts else ()))
             if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
                 self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
             if noindex(pg.meta.get("bingbot", "")):
@@ -337,6 +331,7 @@ class Scan(Report):
     def robots(self):
         """Each bot of the aeo.md table resolved per RFC 9309; returns (Sitemap: URLs, groups)."""
         p = os.path.join(self.base, "robots.txt")
+        self.ran("robots.txt", "SEO-09")
         if not os.path.exists(p):
             self.notes.append("SEO-09 no robots.txt (everything is crawlable; add one with a Sitemap: line)")
             return [], []
@@ -373,6 +368,7 @@ class Scan(Report):
                 continue
             seen.add(f)
             parsed += 1
+            self.ran(f, "SEO-09")
             try:
                 tree = ET.parse(p).getroot()
             except ET.ParseError as e:
@@ -390,6 +386,7 @@ class Scan(Report):
 
     def robots_sitemap(self):
         sm, g = self.robots()
+        self.ran("sitemap", "SEO-09")
         files = [f for f in ("sitemap-index.xml", "sitemap.xml") if os.path.exists(os.path.join(self.base, f))]
         locs = self.sitemap_locs(files + [url_path(u).lstrip("/") for u in sm])
         if locs is None:
@@ -399,6 +396,8 @@ class Scan(Report):
         for r, rel in sorted(self.by_route.items()):
             pg = self.pages[rel]
             moved = pg.canon and url_route(pg.canon[0]) != r
+            if pg.kind == "page":
+                self.ran(r, "SEO-09")
             if pg.kind == "page" and r not in listed and not moved:
                 self.x("SEO-09", r, "indexable page not in the sitemap: crawlers find it later, or not at all", "unlisted")
 
@@ -433,6 +432,7 @@ class Scan(Report):
 
     def llms(self):
         p = os.path.join(self.base, "llms.txt")
+        self.ran("llms.txt", "SEO-12")
         if not os.path.exists(p):
             self.notes.append("SEO-12 no /llms.txt (optional: no search engine ranks with it; costs minutes on a landing)")
             return
@@ -455,7 +455,11 @@ def main():
     ap = argparse.ArgumentParser(prog="flowkit seo-scan", description="search and AI-search hygiene of the built site")
     ap.add_argument("path", nargs="?", default=".", help="the repo or its build dir")
     ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md)")
+    ap.add_argument("--base-url", help="the public site URL; --json then adds page_url next to each build path")
     opts = ap.parse_args()
+    b = urlsplit(opts.base_url or "")
+    if opts.base_url is not None and (b.scheme not in ("http", "https") or not b.netloc):
+        ap.error("--base-url must be an http(s) URL: %s" % opts.base_url)
     seo_json.JSON, root = opts.json, opts.path
     if not os.path.isdir(root):
         return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)
@@ -468,6 +472,7 @@ def main():
     base = dirs[0][1]
     ignore_path, ignore = ignore_file(root)
     s = Scan(base, dirs[0][2], ignore)
+    s.base_url = opts.base_url and opts.base_url.rstrip("/")
     stamp = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
     if len(dirs) > 1:
         s.notes.append("%d build dirs: scanned %s (newest HTML %s), ignored %s" % (len(dirs), base, stamp(dirs[0][0]),

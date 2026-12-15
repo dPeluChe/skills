@@ -29,6 +29,7 @@ def icons(scan, root):
     if not rel or scan.pages[rel].kind != "page":
         scan.gaps.append("SEO-14 icons: no indexable home page in the build")
         return
+    scan.ran(rel, "SEO-14")
     pg, base = scan.pages[rel], scan.base
     host = (scan.origin() or ("", ""))[1]
     have = lambda name: os.path.isfile(in_build(base, rel, "/" + name))

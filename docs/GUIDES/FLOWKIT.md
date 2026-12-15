@@ -49,8 +49,8 @@ flowkit seo-scan [path]  # the built site (dist/, out/...): titles, h1, canonica
 flowkit seo-live <url>  # the live site, live.md L-01..L-10: redirects, status, content types,
                      # X-Robots-Tag, other hosts, HSTS, trailing slash, og:image, one host, bot
                      # user agents; curl GET only, 10 s per request (exit 0/1/2)
-                     # both take --json: one document on stdout, a fingerprint per finding
-                     # (skills/seo-review/references/json.md)
+                     # both take --json: one document on stdout, a fingerprint per finding and the
+                     # coverage of each check; seo-scan --base-url adds page_url (references/json.md)
 flowkit workspace-health  # a root repo that indexes sub-repos: root ignores them, repos.txt
                      # matches the clones and their remotes, .workspace-allowed, lock-root job,
                      # root docs name each repo, per-repo branch/dirty/unpushed (exit 0/1/2)

@@ -51,9 +51,16 @@ class Report:
     def __init__(self, ignore=""):
         self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, []
         self.fp_keys = Counter()  # repeats after URL normalization, so www and bare host never share a fingerprint
+        self.cov, self.base_url = {}, None
+
+    def ran(self, where, *rules):
+        """Coverage: these checks really ran on this place, so a missing finding there means fixed, not unchecked."""
+        for r in rules:
+            self.cov[(r, where)] = None
 
     def x(self, rule, where, text, basis, variant="*"):
         # same contract as ui-scan: hash of place + whitespace-free basis, ordinal for repeats
+        self.ran(where, rule)
         clean = re.sub(r"\s+", "", basis)
         key = "%s|%s" % (where, clean)
         self.keys[(rule, key)] += 1
@@ -72,7 +79,8 @@ class Report:
         found = sorted(self.found, key=lambda f: (RANK[f[1].split()[0].rstrip(":")], f[0].split("-")[:2], f[2]))
         notes, gaps = list(dict.fromkeys(self.notes)), list(dict.fromkeys(self.gaps + list(not_assessed)))
         if seo_json.JSON:
-            return seo_json.dump(name, target, 1 if found else 0, found, notes, gaps, self.ignored, ignore_path)
+            return seo_json.dump(name, target, 1 if found else 0, found, notes, gaps, self.ignored, ignore_path,
+                                 cov=self.cov, base=self.base_url)
         for fid, sev, where, text in (f[:4] for f in found):
             print("  x %-14s [%s] %s: %s" % (fid, sev, where, text))
         for n in notes:

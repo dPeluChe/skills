@@ -3,11 +3,12 @@
 ## Contents
 
 - Schema, version 1
+- Coverage
 - Fingerprint
 - Example: seo-scan
 - Example: seo-live
 
-`flowkit seo-scan --json [path]` and `flowkit seo-live <url> --json` print one JSON document on
+`flowkit seo-scan --json [--base-url URL] [path]` and `flowkit seo-live <url> --json` print one JSON document on
 stdout and nothing else. The text lines a person reads (the run header, a not-run reason) go to
 stderr. Exit codes do not change: 0 clean, 1 findings, 2 not run. Without `--json` the text
 output is the same as before, line for line.
@@ -35,6 +36,7 @@ raises `schema_version`. A new field does not.
 | `not_assessed` | array of strings | the `-- not assessed` lines; a check listed here was not run, so its absence from `findings` does not mean fixed |
 | `ignored` | array | findings dropped by `.seo-review/ignore.md`: `id`, `rule_id`, `url`, `fingerprint` |
 | `ignore_file` | string or null | the `.seo-review/ignore.md` that was read; null when there is none |
+| `coverage` | object | which checks ran where, and which did not (below) |
 
 Each finding:
 
@@ -48,6 +50,27 @@ Each finding:
 | `message` | string | the finding's text |
 | `evidence` | string | what the finding is keyed on: the observed value (a lang code, a bot, a URL) or the condition (`missing`, `dup`, `csr`) |
 | `fingerprint` | string | 16 hex characters, stable across runs |
+| `page_url` | string or null | only with `seo-scan --base-url`: the public URL of `url` (below) |
+
+## Coverage
+
+`coverage.assessed` lists one `{rule_id, url}` per check and place it really ran on in this run,
+sorted by rule. `url` is spelled as in `findings`, so every finding's `rule_id` and `url` is in it.
+Mark a stored finding fixed only when its `rule_id` and `url` are in `assessed` and its fingerprint
+is gone; a place missing from `assessed` was not checked this time (a page over the size limit,
+a file that was not there, a host that did not answer).
+
+`coverage.not_assessed` is the `not_assessed` lines as `{rule_id, reason}`: `rule_id` is the check
+the line names (a line naming two checks gives two entries) or null for one outside any check
+(Search Console, a page skipped whole). A rule can appear in both lists: `SEO-07` ran on a page
+whose hreflang reciprocity could not be checked, `SEO-14` ran on the icons but not on the brand
+fit. `assessed` decides; `not_assessed` says what was left.
+
+`seo-scan --base-url https://example.com` adds `page_url` to each finding, ignored finding and
+`assessed` row: `index.html` and `about/index.html` become `https://example.com/` and
+`https://example.com/about/`, `about.html` becomes `https://example.com/about`, a route (`/about`)
+or a file (`robots.txt`) is appended to the base, and a place that is no URL (`sitemap`) is null.
+`url` and `fingerprint` do not change. A base that is not http(s) is usage, exit 2.
 
 ## Fingerprint
 
@@ -88,7 +111,11 @@ URL normalization: lowercase scheme and host, `www.` dropped, no trailing slash 
   "notes": ["page index.html: title \"Seed orders for small farms | Sprout\" · h1 \"Seed orders for small farms\""],
   "not_assessed": ["HTTP status, redirects and X-Robots-Tag headers (need the live site: flowkit seo-live <url>)"],
   "ignored": [],
-  "ignore_file": ".seo-review/ignore.md"
+  "ignore_file": ".seo-review/ignore.md",
+  "coverage": {
+    "assessed": [{"rule_id": "SEO-09", "url": "robots.txt"}, {"rule_id": "SEO-09", "url": "sitemap"}],
+    "not_assessed": [{"rule_id": null, "reason": "HTTP status, redirects and X-Robots-Tag headers (need the live site: flowkit seo-live <url>)"}]
+  }
 }
 ```
 
@@ -119,7 +146,11 @@ URL normalization: lowercase scheme and host, `www.` dropped, no trailing slash 
   "notes": [],
   "not_assessed": ["indexing and AI citations (Search Console, Bing Webmaster Tools)"],
   "ignored": [],
-  "ignore_file": null
+  "ignore_file": null,
+  "coverage": {
+    "assessed": [{"rule_id": "L-02", "url": "/seo-live-missing-page-check"}, {"rule_id": "L-10", "url": "OAI-SearchBot"}],
+    "not_assessed": [{"rule_id": null, "reason": "indexing and AI citations (Search Console, Bing Webmaster Tools)"}]
+  }
 }
 ```
 
