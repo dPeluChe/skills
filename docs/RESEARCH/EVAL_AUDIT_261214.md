@@ -145,6 +145,14 @@ Actual numbers from each batch's ledger rows, next to the estimates above.
 | #332 title quote | #345 | $1.29 (est. ~$2.15): two with-only rounds, $0.60 and $0.69 | about 2.5 min of runs | seo-review-live with the skill, twice | no gain, skill text reverted: a "word for word, untranslated" quote rule gave 2/3, adding "a row about what the page does not say quotes the title or h1" gave 0/3. Every fail is a row about something missing (the city only in the JSON-LD), which has no page text to quote, so the model writes a prose row; four wording attempts have now failed, #332 stays open for a structural change. brand-noguide not rerun (no skill change kept) |
 | #344 reuse by contract | #347 | $1.14 (budget ~$2 of the $5 approved for #344 and #332): reuse-dead both arms $0.75, branch with the skill $0.39 | about 2 min of runs | coding-standards-reuse-dead both arms; coding-standards-branch with the skill | reuse-dead with 2/3 -> 3/3, without 0/3 (rule-ids and traps-not-flagged), delta +0.29; the CS-04 check now reads both bodies and calls a duplicate only when they do the same job (near-copies included); one of three replies still puts the two `normalize` in a CS-04 row marked "not a duplicate" (the judge passes it, the skill says checked candidates go below the table); branch 3/3 |
 | #332 Home line | #348 | $2.07 (budget ~$3 of the $5 approved): live round 1 $0.66, live round 2 $0.72, brand-noguide $0.69 | about 3.5 min of runs | seo-review-live with the skill, twice; seo-review-brand-noguide with the skill | live 0/3 -> 3/3. Round 1 added a fixed Home line (title and h1 copied verbatim): the saved report quoted both 3/3, but every reply was a translated prose summary, so 0/3. Round 2 made the reply the saved report pasted as written, then the answer: 3/3. The quotes-page-text grader was right (one quote anywhere, never per absence row) and is unchanged. brand-noguide 2/3 -> 3/3 |
-| Close (optional) | | | | | |
+| Close (optional) | | pending the owner's decision (est. ~$38) | | all cases with the skill on the final main | |
 
 Cycle total: $29.58 for the four groups against ~$27 estimated plus $3.40 approved ($30.40). Follow-ups #341 and #332: $3.14 against ~$4 approved. Second follow-up round, #344 and #332: $5 approved by the user; #344 used $1.14, #332 $2.07: $3.21 of $5.
+
+**Status at close (2026-12-15).** Every issue the audit opened or picked up is closed: #317,
+#318, #322, #324, #325, #326, #332, #337, #341 and #344. Rows above that say an issue stays open
+are history; this paragraph supersedes them. Total spend: $29.58 + $3.14 + $3.21 = $35.93.
+Deferred, each a task in `docs/TASK_TODO.md`: the deploy-doctor stop-rule case (~$0.70),
+screen-map observe and rerun (the eval sandbox cannot run a server), ui-review-cards at 2/3 (one
+report gave no fix), and the CS-04 residual (one reply lists `normalize` in the table as "not a
+duplicate" instead of below it).
