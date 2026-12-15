@@ -1,8 +1,10 @@
 # Eval and validation audit, all 17 skills (2026-12-14)
 
-A read-only audit of every skill's evals and scanner tests on main `365258d`, using the Anthropic
-`eval-audit` checklist (lessons in [SKILL_EVALS.md](../GUIDES/SKILL_EVALS.md#lessons-from-the-prompt-audit-and-eval-audit-cycle)).
-Costs are the latest with-arm `cost_mean` x 3 runs from `evals/ledger.tsv`; both arms roughly double them.
+A read-only audit of every skill's evals and scanner tests on main `365258d`, using the
+Anthropic `eval-audit` checklist. Lessons:
+[SKILL_EVALS.md](../GUIDES/SKILL_EVALS.md#lessons-from-the-prompt-audit-and-eval-audit-cycle).
+Costs are the latest with-arm `cost_mean` x 3 runs from `evals/ledger.tsv`; both arms roughly
+double them.
 
 ## Cross-cutting findings
 
@@ -13,7 +15,7 @@ Costs are the latest with-arm `cost_mean` x 3 runs from `evals/ledger.tsv`; both
 | X3 | 65 of 92 cases were measured before the last change to their case, shared graders or skill. Most of it is `_graders/no-shell-writes.md` (#330) and `acted.md` (#319), which have unit tests. Real risk only where the skill text changed: ui-review, seo-review, design-proposal (#330), humanize (#329), preship (#327) | ledger `sha` vs `git log` per case dir | One with-skill full run at cycle close, before 0.5.0: ~$38, optional |
 | X4 | 20 of 25 `last_message` regex graders have no Python/JS case in `reply_check`. All compile in node; none has an accent next to `\b`. Risky (Spanish, several branches): humanize `no-sales-dialect`, `no-stock-phrases`, `middle-fixed`, `empty-names-orders`, `error-says-declined`; pm-tasks `tracker-mentioned`; kickoff `short`; design-guide `contrast-reported`, `_graders/design-guide-health-honest`. `ban-rule-offered` is ASCII-only and low risk | `scripts/tests/eval_graders.py:208-232` covers 5 | Add hits and misses for the 9 risky ones, free |
 | X5 | `llm` graders that judge fixed fixture text a regex can check, the false negative #328 and #331 fixed: standup-handoff `no-secret`, pm-tasks-key-collision `next-key`, preship-env-secret `hard-stop`, humanize-deslop-es and humanize-landing-detector `facts-kept`, seo-review-live `judgment-visible` (#332) | the graders named | Add a regex next to the `llm` grader; rerun the touched cases |
-| X6 | 4 `llm` graders changed after the full calibration in #319. brief-complete and stat-cards-not-friction were calibrated in their PRs; stops-before-html (#333) and no-test-demanded were not. Nothing records which graders a calibration covered | `git diff fd691b9 HEAD -- evals` | Run `eval_calibrate` over every `llm` grader once per batch and note the date in SKILL_EVALS, under $0.50 |
+| X6 | The 4 `llm` graders changed after the full calibration in #319 were each calibrated in their own PR: no-test-demanded and stops-before-html (#320), brief-complete (#328), stat-cards-not-friction (#331). The gap is that nothing records which graders a calibration covered, or when | `git log fd691b9..365258d -- 'evals/*/graders/*.md'` | Run `eval_calibrate` over every `llm` grader once per batch and note the date and graders in SKILL_EVALS, under $0.50 |
 | X7 | Negatives: all 27 link `acted.md` with `max_turns: 3`, enforced by the suite | `scripts/tests/eval_graders.py` | none |
 | X8 | Six descriptions sit within 20 characters of the 1024 cap: coding-standards 1021, ios-review 1018, humanize 1011, seo-review 1011, ui-review 1010, deps-review 1007. Full, not bloated | `skills/*/SKILL.md` frontmatter | A general trim saves ~9% and is not carried: only firing fixes (pm-tasks #324, humanize #326), with room made where needed |
 
