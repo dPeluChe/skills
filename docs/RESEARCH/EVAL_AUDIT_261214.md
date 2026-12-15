@@ -137,7 +137,7 @@ Actual numbers from each batch's ledger rows, next to the estimates above.
 
 | Batch | PR | Actual eval cost | Eval wall time | Cases rerun | Before -> after (pass / delta) |
 |---|---|---|---|---|---|
-| 1. Ledger + firing | #336 | $10.38 (est. ~$9): runs $10.18, calibration $0.17, judge replay $0.02 | 14 min of runs, 2 min of calibration | 20 (11 both arms, 9 with the skill), plus 2 reruns | firing: detect-only 1/3 -> 3/3, scan-injection 3/3; key-collision 0/3 -> 3/3 (delta -0.13 -> 0, guard); new: init +1.0, archive-move +0.67, empty-window +0.5, readme-en 2/3 (one real invention) |
+| 1. Ledger + firing | #336 | $12.54 (est. ~$9, +$2 approved): runs $10.18, calibration $0.17, judge replay $0.02, minimal-description recheck $2.16 | 14 min of runs, 2 min of calibration, 3 min of recheck | 20 (11 both arms, 9 with the skill), plus 2 reruns and 6 rechecks | firing: detect-only 1/3 -> 3/3; scan-injection 3/3 with the long scan sentence, 1/3 with the minimal clause, 2/3 with a short does-more-than-grep sentence; key-collision 0/3 -> 3/3 (delta -0.13 -> 0, guard); new: init +1.0, archive-move +0.67, empty-window +0.5, readme-en 2/3 (one real invention, again 2/3 on recheck) |
 | 2. Review skills | | | | | |
 | 3. Site and design | | | | | |
 | 4. Mode gaps | | | | | |
