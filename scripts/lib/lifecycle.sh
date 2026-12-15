@@ -136,7 +136,7 @@ EOF
   fi
   # orphan stubs: lefthook hook files present with no config at all --
   # every push errors out; unhook is the way out (same advice as --verify)
-  if [[ ! -f "$root/lefthook.yml" && ! -f "$root/lefthook-local.yml" ]]; then
+  if ! lefthook_any_cfg "$root"; then
     ehp="$(effective_hooks_dir "$root")"
     gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
     for f in "$ehp"/* "$gitdir"/hooks/*; do

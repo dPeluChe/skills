@@ -97,16 +97,40 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "hooks --lock-root failed or left no local pin (see $TMP/out.log)"
   fi
-  # verify on a root whose stubs serve only its own lock-root config: live stubs, not orphans
+  # stubs serving a project's own config (no lock-root, no central remote) are live, not orphans
   WRO="$TMP/wr-own"; make_repo "$WRO"
-  # shellcheck disable=SC2059
-  printf "$WR_LOCK" > "$WRO/lefthook.yml"
+  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRO/lefthook.yml"
   ( cd "$WRO" && GIT_CONFIG_GLOBAL="$TMP/wr-none" lefthook install >/dev/null 2>&1 )
   wr --repo "$WRO" --verify
-  if [[ -x "$WRO/.git/hooks/pre-commit" ]] && ! grep -q "orphan lefthook stubs" "$TMP/out.log"; then
-    ok "verify: stubs serving the root's own lock-root config are not called orphans (no unhook advice)"
+  if [[ -x "$WRO/.git/hooks/pre-commit" ]] && grep -q "verify: effective hook state" "$TMP/out.log" \
+     && ! grep -q "orphan lefthook stubs" "$TMP/out.log"; then
+    ok "verify: stubs serving the repo's own lefthook config are not called orphans (no unhook advice)"
   else
-    nope "verify: lock-root stubs called orphans, advice would disable the lock (see $TMP/out.log)"
+    nope "verify: live stubs called orphans, unhook advice would disable them (see $TMP/out.log)"
+  fi
+  # same for flowkit about with the dot-named config lefthook also reads
+  WRD="$TMP/wr-dot"; make_repo "$WRD"
+  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRD/.lefthook.yml"
+  ( cd "$WRD" && GIT_CONFIG_GLOBAL="$TMP/wr-none" lefthook install >/dev/null 2>&1 )
+  ( cd "$WRD" && wr_fk about ) > "$TMP/wr-about.log" 2>&1
+  if [[ -x "$WRD/.git/hooks/pre-commit" ]] && grep -q "This repo (wr-dot)" "$TMP/wr-about.log" \
+     && ! grep -q "orphan stubs" "$TMP/wr-about.log"; then
+    ok "about: stubs serving a .lefthook.yml get no orphan/unhook hint"
+  else
+    nope "about: .lefthook.yml stubs called orphans (see $TMP/wr-about.log)"
+  fi
+
+  # --team refusing a tracked lefthook.yml without remotes writes nothing at all
+  WRT="$TMP/wr-team-tracked"; make_repo "$WRT"
+  printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$WRT/lefthook.yml"
+  git_t "$WRT" add lefthook.yml; git_t "$WRT" commit -qm own
+  wr_before="$(cd "$WRT" && find . -path ./.git/objects -prune -o -type f -print | sort | xargs cksum)"
+  if ! wr --repo "$WRT" --team \
+     && [[ "$wr_before" == "$(cd "$WRT" && find . -path ./.git/objects -prune -o -type f -print | sort | xargs cksum)" ]] \
+     && grep -q "ignores remotes in lefthook-local.yml" "$TMP/out.log"; then
+    ok "--team refusal: exit 1 and no file written (no stubs, baseline, CLAUDE files, overlay)"
+  else
+    nope "--team refusal left partial files or exited 0 (see $TMP/out.log)"
   fi
 
   # (4) a root that also declares the central hooks: the canary runs past the lock with its escape

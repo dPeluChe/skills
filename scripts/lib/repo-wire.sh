@@ -302,7 +302,9 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
     local REPIN=0 UPGRADE_PENDING=0 f
     for f in $(lefthook_cfg_files "$target"); do report_hooks_pin "$target" "$f"; done
   elif [[ -f "$cfg_file" ]] && { [[ "$tracked" == 1 ]] || grep -Eqv '^[[:space:]]*(#|$)' "$cfg_file"; }; then
+    local refuse=0
     if [[ "$tracked" == 1 && "$team" == 1 ]]; then
+      refuse=1
       bad "the team's tracked lefthook.yml has no remotes block, and lefthook 2.x ignores remotes in lefthook-local.yml: add this block to lefthook.yml through the repo's own flow (a PR), then re-run flowkit hooks --team:"
     else
       bad "lefthook.yml exists and does not reference $REMOTE_URL -- merge this snippet manually:"
@@ -313,6 +315,8 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
     echo "      ref: ${HOOKS_LATEST:-main}"
     echo "      refetch_frequency: 24h"
     echo "      configs: [hooks/lefthook-base.yml]"
+    # nothing else is written: a half-wired team repo would look done
+    [[ "$refuse" == 1 ]] && return 0
   else
     # absent, or only comments (the sample 'lefthook install' writes): nothing to keep
     write_remotes_config "$cfg_file"
