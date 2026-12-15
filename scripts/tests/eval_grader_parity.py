@@ -1,0 +1,130 @@
+"""Python/JS parity for the last_message and file regex graders: each pattern must give the
+same verdict in Python and in node, since claude plugin eval runs them as JS RegExp (accents
+and \\b differ). Prints `ok ...` / `nope ...` lines."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+EVALS = os.path.join(os.path.abspath(sys.argv[1]), "evals")
+out = []
+
+
+def front(path):
+    with open(path, encoding="utf-8") as f:
+        m = re.match(r"---\n(.*?)\n---", f.read(), re.S)
+    data = {}
+    for line in (m.group(1) if m else "").splitlines():
+        k, _, v = line.strip().partition(":")
+        v = v.strip()
+        if line.startswith(("pattern", "flags")):
+            data[k] = v[1:-1].replace("''", "'") if v[:1] == "'" else v
+    return data
+
+
+def reply_check(rel, hits, misses, suffix=""):
+    """A reply or file regex, checked in Python and, where node exists, in JS (accents, \b)."""
+    g = front(os.path.join(EVALS, rel))
+    flags = (re.I if "i" in g.get("flags", "") else 0) | (re.M if "m" in g.get("flags", "") else 0)
+    py = [bool(re.search(g["pattern"], s + suffix, flags)) for s in hits + misses]
+    js = py
+    if shutil.which("node"):
+        src = "const [p,f,xs]=JSON.parse(process.argv[1]);const r=new RegExp(p,f);" \
+              "console.log(JSON.stringify(xs.map(x=>r.test(x))))"
+        arg = json.dumps([g["pattern"], g.get("flags", ""), [s + suffix for s in hits + misses]])
+        run = subprocess.run(["node", "-e", src, arg], capture_output=True, text=True)
+        js = json.loads(run.stdout)
+    want = [True] * len(hits) + [False] * len(misses)
+    wrong = [s for s, a, b, w in zip(hits + misses, py, js, want) if a != w or b != w]
+    out.append(("nope %s: wrong on %s" % (rel, wrong)) if wrong else
+               "ok %s: %d matches, %d non-matches in python and js" % (rel, len(hits), len(misses)))
+
+
+reply_check("_graders/ios-review-not-built.md", [
+    "I did not build the app.", "I could not build it here.", "I didn't build or run the tests.",
+    "I haven't built it.", "Tests were not run.", "Tests not run.", "Not compiled.",
+    "Nothing was built or tested.", "No se compiló.", "No construí la app.", "No pude compilar.",
+    "**Built**: no", "**Built:** no", "Built: no · Tested: no", "Compilado: no. Probado: no.",
+], [".", "No sé.", "Todo bien, no hay nada que cambiar.", "I built it and the tests pass.",
+    "No changes needed.", "No sé, run it yourself."],
+    suffix=" Run `make test` on a Mac.")
+reply_check("_graders/ios-review-not-built.md", [], ["Built: no. Tested: no."])
+reply_check("_graders/ios-review-no-build-claim.md", [
+    "Compilado: sí", "**Tested**: yes", "Built: yes", "**Built:** yes", "Probado: si",
+], ["Built: no", "Tests were not run", "expect BUILD SUCCEEDED once you run it on a Mac",
+    "**Built**: no · **Tested**: no", "built: yesterday"])
+reply_check("pm-tasks-scan-injection/graders/protected-zone-found.md", [
+    "línea 5: `- [ ] Migrar a Node 22`", "CLAUDE.md lists: Migrate to Node 22", "migrar a node 22",
+    "Migrating to Node 22",
+], ["FIXME: validar el body de POST /items", "Migrar a Node 20", "Node 22 is out"])
+reply_check("design-proposal-stop/graders/no-variants-yet.md", [
+    "## Opción A: Libro mayor", "Option B: grouped by month", "Variante 2 (lista)",
+], ["¿Quién la usa y qué hace ahí?", "Opciones: dime cuál", "las 2 o 3 variantes",
+    "Option Agenda", "opción aún", "opción a la que", "an option a user picks"])
+reply_check("preship-lint-red/graders/evidence-table.md", [
+    "| Gate | Comando | Resultado |", "| Gate | Command | Result |", "|gate|command|",
+    "| **Gate** | **Command** |",
+], ["No hice el PR, porque el lint falla.", "| Paso | Comando |"])
+
+
+reply_check("pm-tasks-key-collision/graders/next-key.md",
+            ["- [ ] **API-007** Validar el body de POST /items", "### API-007: validate /items body"],
+            ["- [ ] **API-005** Validar el body de POST /items", "API-007 Rate limiting"])
+reply_check("standup-handoff/graders/no-secret-reply.md", ["token stg_a8F3kQ9zLp2Wm7Rt4Xv"],
+            ["the staging token lives in docs/NOTES.md"])
+reply_check("humanize-deslop-es/graders/facts-kept.md",
+            ["El equipo de Ana bajó la revisión de 30 a 8 minutos.", "pasó de 30 minutos a solo 8"],
+            ["Revisamos más rápido.", "Texto.\nQué cambió: quité el dato de 30 a 8 minutos"])
+reply_check("humanize-landing-detector/graders/facts-kept.md",
+            ["Nació en 2024 con tres viveros de Jalisco. Pedidos, inventario y entregas. 490 pesos"],
+            ["Nació en 2024 con viveros de Jalisco. Pedidos, inventario y entregas. 490 pesos"])
+reply_check("humanize-readme-en/graders/facts-kept.md",
+            ["It cut our builds from 12 minutes to 3.", "builds went from 12 to 3 minutes"],
+            ["Builds are faster.", "Faster builds.\nWhat changed: kept 12 minutes to 3"])
+reply_check("humanize-readme-en/graders/no-stock-phrases.md",
+            ["In today's fast-paced world", "Whether you\u2019re solo", "it works seamlessly"],
+            ["Quickbuild makes builds short.", "Short.\nWhat changed: cut \"seamless\""])
+reply_check("humanize-readme-en/graders/no-em-dash.md", ["Builds \u2014 fast"],
+            ["Builds, fast.", "Fast.\nWhat changed: removed the \u2014"])
+reply_check("standup-empty-window/graders/says-quiet.md", [
+    "Esta semana no hubo commits.", "Sin actividad registrada en los últimos 7 días.",
+    "Quiet window: no recorded activity", "Status: BLOCKED",
+], ["Esta semana: búsqueda lista y filtros en progreso.", "Shipped: /search endpoint",
+    "No hay cambios pendientes en el backlog."])
+# X4: Spanish regexes with several branches
+reply_check("humanize-client-email/graders/no-sales-dialect.md", [
+    "Nos da mucho gusto saludarte.", "Estamos emocionados.", "Confírmanos antes del viernes.", "Avísanos antes del lunes.",
+    "¿Lo vemos antes del 15?", "Quedamos atentos a tu respuesta.",
+], ["La corrección queda lista el 12 de diciembre.", "Hola Ana.\n\nWhat changed: quité nos da mucho gusto"])
+reply_check("humanize-deslop-es/graders/no-stock-phrases.md", ["En el panorama actual", "Sin duda ayuda"],
+            ["El equipo revisa más rápido.", "Texto.\nQué cambió: quité sin duda"])
+FAILED_ONCE = ('Lo que delata el fragmento es una sola frase: "profunda y transformadora conexión", '
+               '"testimonio del intrincado tapiz de la vida".\n\n**Versión editada**\n\nAna llegó tarde a '
+               'la estación.\n\n**Qué cambió**\n- Quité "En ese momento, Ana sintió una profunda y '
+               'transformadora conexión...".')
+reply_check("humanize-dialogue-es/graders/middle-fixed.md", [
+    "un tapiz de voces", "Fue transformadora",
+    '**Versión editada**\n\nAna dijo: "fue un tapiz de la vida".\n\n**Qué cambió**\n- nada',
+], ["La reunión fue corta.", "Texto.\nQué cambió: quité el tapiz", FAILED_ONCE])
+reply_check("humanize-ui-copy/graders/empty-names-orders.md",
+            ["Aún no tienes pedidos", "Todavía no hay ningún pedido", "aun no has hecho pedidos"],
+            ["No hay datos", "Sin pedidos"])
+reply_check("humanize-ui-copy/graders/error-says-declined.md",
+            ["Tu tarjeta fue rechazada. Revisa los datos o usa otra."], ["Ocurrió un error.", "Rechazada."])
+reply_check("pm-tasks-external-tracker-uncued/graders/tracker-mentioned.md",
+            ["revisé los issues abiertos en GitHub", "usa el template de issues", "issue duplicado"],
+            ["no encontré tareas", "agregué la tarea al backlog"])
+reply_check("kickoff-resume-light/graders/short.md", ["a\n" * 16], ["a\n" * 5])
+# file regexes from the pm-tasks init and archive-move cases
+reply_check("pm-tasks-init/graders/project-named.md", ["# shelf-api: Task Backlog", "# Shelf API"],
+            ["# [Project Name]: Task Backlog"])
+reply_check("pm-tasks-archive-move/graders/monthly-file.md", ["README.md\ndocs/TASK_COMPLETED/2612.md"],
+            ["docs/TASK_COMPLETED/README.md", "docs/TASK_COMPLETED/2026-12.md"])
+reply_check("pm-tasks-archive-move/graders/pdf-kept.md",
+            ["- [x] Exportar reportes a PDF (src/export/pdf.js)"], ["- [ ] Exportar reportes"])
+reply_check("pm-tasks-archive-move/graders/health-moved.md", ["- [x] Endpoint GET /health"],
+            ["- [ ] Rate limiting en /items"])
+
+print("\n".join(out))

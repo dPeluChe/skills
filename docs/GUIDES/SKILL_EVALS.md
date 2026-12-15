@@ -179,7 +179,8 @@ the sibling not firing is a finding about its description, not about this skill.
   wording made two cases worse and was reverted (#330). Fix firing in the description; a
   general trim saves only about 9%.
 - **JS `\b` does not see accented letters**, so every regex grader needs Python/JS cases in
-  `reply_check` ([audit](../RESEARCH/EVAL_AUDIT_261214.md)).
+  `reply_check` in `scripts/tests/eval_grader_parity.py`
+  ([audit](../RESEARCH/EVAL_AUDIT_261214.md)). A file regex on a missing file fails.
 - **Estimate costs from `cost_mean` in the ledger**, and record actual cost and time per change.
 
 ## Skill-writing lessons (apply to every new skill)
