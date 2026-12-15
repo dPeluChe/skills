@@ -61,7 +61,7 @@ run_notice() { # silent on any error: a session start must never see a failure
   local gw
   gw="$(global_hookspath_status)"
   [[ "$gw" == broken:* ]] \
-    && echo "flowkit: global git hook wrapper(s) replaced for: ${gw#broken:}, so per-repo hooks do not run: flowkit hooks --restore-wrappers"
+    && echo "flowkit: $(wrappers_broken_msg "${gw#broken:}")"
 
   out="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --show-toplevel --git-common-dir)" || exit 0
   root="${out%%$'\n'*}"

@@ -105,10 +105,18 @@ make_fixture() { # $1 = dir; CLAUDE.md content on stdin
   git -C "$1" init -q
   cat > "$1/CLAUDE.md"
 }
-bash_hook_json() { # $1 = shell command → PreToolUse(Bash) JSON on stdout
-  python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"
+bash_hook_json() { # $1 = shell command, [$2 = cwd] → PreToolUse(Bash) JSON on stdout
+  python3 -c 'import json,sys
+d={"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}
+if sys.argv[2]: d["cwd"]=sys.argv[2]
+print(json.dumps(d))' "$1" "${2:-}"
 }
-run_gg() { bash_hook_json "$1" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
+run_gg() { bash_hook_json "$1" "${2:-}" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
+chain_wrappers() { # $1 = dir; the real global chain wrappers, one per hook flowkit wires
+  mkdir -p "$1"
+  ( . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"
+    for h in $FK_HOOKS; do chain_wrapper_body "$h" > "$1/$h"; chmod +x "$1/$h"; done )
+}
 own_job_yml() { # $1 = file; a project's own lefthook config: one job, no remote, no lock-root
   printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$1"
 }

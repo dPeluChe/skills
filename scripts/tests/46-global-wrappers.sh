@@ -14,9 +14,7 @@ gw_env() { # $@ = command; isolated HOME and global git config
     AGENTS_HOOKS_DIR="$GW/hooks-harness" "$@"
 }
 # field state: pre-push and commit-msg wrappers fine, pre-commit replaced by a lefthook stub
-( . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"; . "$REPO_DIR/scripts/lib/verify.sh"
-  chain_wrapper_body pre-push > "$GW/hooks/pre-push"; chain_wrapper_body commit-msg > "$GW/hooks/commit-msg" )
-chmod +x "$GW/hooks/pre-push" "$GW/hooks/commit-msg"
+chain_wrappers "$GW/hooks"
 printf '#!/bin/sh\ncall_lefthook()\n{\n  lefthook "$@"\n}\ncall_lefthook run "pre-commit" "$@"\n' > "$GW/hooks/pre-commit"
 chmod +x "$GW/hooks/pre-commit"
 cp "$GW/hooks/pre-commit" "$GW/stub-before"
@@ -31,7 +29,7 @@ fi
 make_repo "$GW/nt-clone"
 ( cd "$GW/nt-clone" && gw_env env FLOWKIT_SKILLS_CLONE="$GW/nt-clone" bash "$FLOWKIT" notice ) \
   > "$TMP/gw-notice.log" 2>&1 < /dev/null
-if grep -q "flowkit: global git hook wrapper(s) replaced for: pre-commit, so per-repo hooks do not run: flowkit hooks --restore-wrappers" "$TMP/gw-notice.log"; then
+if grep -q "flowkit: global core.hooksPath: chain wrapper(s) replaced or missing for: pre-commit -- .*flowkit hooks --restore-wrappers" "$TMP/gw-notice.log"; then
   ok "global wrappers: the SessionStart notice says the wrapper was replaced"
 else
   nope "global wrappers: notice silent on a replaced wrapper (see $TMP/gw-notice.log)"
@@ -72,29 +70,24 @@ else
 fi
 
 # git-guard: lefthook install with a global hooksPath and no local pin asks the human
-gg_cwd_json() { # $1 = command, $2 = cwd
-  python3 -c 'import json,sys;print(json.dumps({"tool_name":"Bash","cwd":sys.argv[2],"tool_input":{"command":sys.argv[1]}}))' "$1" "$2"
-}
 make_repo "$GW/unpinned"
 make_repo "$GW/pinned"
 git -C "$GW/pinned" config core.hooksPath "$GW/pinned/.git/hooks"
-gw_gg() { # $1 = command, $2 = cwd, $3 = global gitconfig
-  gg_cwd_json "$1" "$2" | GIT_CONFIG_GLOBAL="$3" bash "$GG" > "$TMP/gw-gg.out" 2> "$TMP/gw-gg.err"
-}
+gw_gg() { GIT_CONFIG_GLOBAL="$3" run_gg "$1" "$2"; } # $1 = command, $2 = cwd, $3 = global gitconfig
 : > "$GW/gitconfig-none"
 if gw_gg "lefthook install" "$GW/unpinned" "$GW_CFG" \
-   && grep -q '"permissionDecision": "ask"' "$TMP/gw-gg.out" && grep -q "flowkit hooks" "$TMP/gw-gg.out" \
+   && grep -q '"permissionDecision": "ask"' "$TMP/out.log" && grep -q "flowkit hooks" "$TMP/out.log" \
    && gw_gg "cd app && npx lefthook install --force" "$GW/unpinned" "$GW_CFG" \
-   && grep -q '"permissionDecision": "ask"' "$TMP/gw-gg.out"; then
+   && grep -q '"permissionDecision": "ask"' "$TMP/out.log"; then
   ok "git-guard: lefthook install under a global hooksPath with no local pin asks first"
 else
-  nope "git-guard: lefthook install did not ask (see $TMP/gw-gg.out)"
+  nope "git-guard: lefthook install did not ask (see $TMP/out.log)"
 fi
 gw_gg_quiet=1
 for c in "$GW/pinned|$GW_CFG|lefthook install" "$GW/unpinned|$GW/gitconfig-none|lefthook install" \
          "$GW/unpinned|$GW_CFG|lefthook run pre-commit" "$GW/unpinned|$GW_CFG|echo lefthook installed"; do
   IFS='|' read -r d g cmd <<<"$c"
-  if ! gw_gg "$cmd" "$d" "$g" || [[ -s "$TMP/gw-gg.out" || -s "$TMP/gw-gg.err" ]]; then
+  if ! gw_gg "$cmd" "$d" "$g" || [[ -s "$TMP/out.log" || -s "$TMP/err.log" ]]; then
     gw_gg_quiet=0; nope "git-guard: should pass silently: '$cmd' in $(basename "$d")"
   fi
 done
