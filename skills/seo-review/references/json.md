@@ -1,5 +1,12 @@
 # JSON output of seo-scan and seo-live
 
+## Contents
+
+- Schema, version 1
+- Fingerprint
+- Example: seo-scan
+- Example: seo-live
+
 `flowkit seo-scan --json [path]` and `flowkit seo-live <url> --json` print one JSON document on
 stdout and nothing else. The text lines a person reads (the run header, a not-run reason) go to
 stderr. Exit codes do not change: 0 clean, 1 findings, 2 not run. Without `--json` the text
