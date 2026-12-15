@@ -21,7 +21,7 @@ if command -v lefthook >/dev/null 2>&1; then
     'ok lock-root canary: WORKSPACE_INDEX=1 commits an allowed path' \
     'ok lock-root canary: a path outside .workspace-allowed is rejected even with WORKSPACE_INDEX=1')"
   if [[ "$rc" -eq 0 && -z "$m" && -x "$WI/setup.sh" ]] && grep -q '^# demo$' "$WI/README.md" \
-     && [[ ! -e "$WI/flowkit-lock-canary.txt" && -z "$(find "$WI/.git" -maxdepth 1 -name 'flowkit-lock-canary*')" ]]; then
+     && [[ ! -e "$WI/flowkit-canary-lock-root.txt" && -z "$(find "$WI/.git" -maxdepth 1 -name 'flowkit-canary-index.*')" ]]; then
     ok "workspace init: git init, every template written, repos.txt from the clone here, lock proved by its canary, no probe left behind"
   else
     nope "workspace init: (rc=$rc, missing:$m, see $TMP/wi1.log): $(tr "\n" "|" < "$TMP/wi1.log")"
@@ -39,11 +39,13 @@ if command -v lefthook >/dev/null 2>&1; then
   fi
   GIT_CONFIG_GLOBAL="$WI_GCFG" git -C "$WI" rm -q --cached stray.txt >/dev/null 2>&1; rm -f "$WI/stray.txt"
 
-  printf 'mine\n' > "$WI/README.md"
+  # a killed earlier run left its probe file and temp index: the re-run sweeps them first
+  printf 'mine\n' > "$WI/README.md"; printf 'x\n' > "$WI/flowkit-canary-lock-root.txt"; : > "$WI/.git/flowkit-canary-index.99999"
   wi_fk workspace init demo "$WI" > "$TMP/wi2.log" 2>&1; rc=$?
   if [[ "$rc" -eq 0 ]] && grep -q -- '-> kept README.md (exists)' "$TMP/wi2.log" && [[ "$(cat "$WI/README.md")" == mine ]] \
-     && grep -q 'lock-root already active' "$TMP/wi2.log"; then
-    ok "workspace init: a re-run keeps every file that exists and finds the lock active"
+     && grep -q 'lock-root already active' "$TMP/wi2.log" && grep -q 'ok lock-root canary: a commit without' "$TMP/wi2.log" \
+     && [[ ! -e "$WI/flowkit-canary-lock-root.txt" && ! -e "$WI/.git/flowkit-canary-index.99999" ]]; then
+    ok "workspace init: a re-run keeps every file that exists, finds the lock active, sweeps a killed run's leftovers"
   else
     nope "workspace init: re-run overwrote a file or rewired (rc=$rc, see $TMP/wi2.log): $(tr "\n" "|" < "$TMP/wi2.log")"
   fi
@@ -65,6 +67,23 @@ if command -v lefthook >/dev/null 2>&1; then
     ok "hooks at an empty workspace root: installs only the lock, never the central hooks"
   else
     nope "hooks at an empty workspace root wired central hooks or failed (rc=$rc, see $TMP/wi4.log)"
+  fi
+
+  # an allowlist with no lock-root job and no clones is a workspace root too: flowkit hooks names the fix
+  WA="$TMP/wi-allow-only"; make_repo "$WA"; printf '.gitignore\n' > "$WA/.workspace-allowed"
+  (cd "$WA" && wi_fk hooks) > "$TMP/wi7.log" 2>&1; rc=$?
+  if [[ "$rc" -ne 0 ]] && grep -q 'run flowkit workspace init <name>' "$TMP/wi7.log" && [[ ! -e "$WA/lefthook.yml" ]]; then
+    ok "hooks at an allowlist-only root: no central hooks, exits naming flowkit workspace init"
+  else
+    nope "hooks at an allowlist-only root wired something (rc=$rc, see $TMP/wi7.log)"
+  fi
+
+  # the .gitignore allowlist and .workspace-allowed name the same index files
+  T="$REPO_DIR/scripts/templates/workspace"
+  if [[ "$(sed -n 's/^!//p' "$T/gitignore.tmpl")" == "$(grep -v '^#' "$T/workspace-allowed.tmpl")" ]]; then
+    ok "workspace templates: .gitignore unignores exactly the paths .workspace-allowed admits"
+  else
+    nope "workspace templates: gitignore.tmpl and workspace-allowed.tmpl name different index files"
   fi
 
   # refusals: a folder inside another repo, a bad name, a lefthook.yml with no lock-root job

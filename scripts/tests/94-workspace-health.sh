@@ -14,8 +14,7 @@ done
 printf '*\n!.gitignore\n!README.md\n!repos.txt\n!lefthook.yml\n!.workspace-allowed\n' > "$WS/.gitignore"
 printf 'alpha Acme/Alpha   # api\r\nbeta  acme/beta' > "$WS/repos.txt"
 printf '.gitignore\r\nREADME.md\nrepos.txt\nlefthook.yml\n.workspace-allowed' > "$WS/.workspace-allowed"
-# shellcheck disable=SC2016  # literal hook text
-printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' > "$WS/lefthook.yml"
+lock_root_yml "$WS/lefthook.yml"
 printf '# ws\n- alpha: api\n- beta: web\n' > "$WS/README.md"
 git_t "$WS" add -A; git_t "$WS" commit -qm index
 fake_lock_stub "$WS"
@@ -55,7 +54,7 @@ make_repo "$TMP/wh-plain"; mkdir -p "$TMP/wh-plain/leftover/.git/hooks"
 if [[ "$rc" -eq 2 ]]; then ok "workspace-health: a repo with no sub-repos exits 2 (not a workspace; a stray .git/hooks is no sub-repo)"; else nope "workspace-health: plain repo exit $rc, want 2"; fi
 
 make_repo "$TMP/wh-projects"; make_repo "$TMP/wh-projects/one"; make_repo "$TMP/wh-projects/two"
-printf 'pre-commit:\n  jobs:\n    - name: lock-root\n' > "$TMP/wh-projects/lefthook.yml"
+lock_root_yml "$TMP/wh-projects/lefthook.yml"
 "$FLOWKIT" workspace-health "$TMP/wh-projects/one" > "$TMP/wh4.log" 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]] && grep -q 'not a workspace' "$TMP/wh4.log"; then
   ok "workspace-health: a project inside a plain repo of projects does not climb (a lock-root job alone does not make it a workspace)"
@@ -101,11 +100,10 @@ WN="$TMP/wh-none"; make_repo "$WN"
 printf '*\n!.gitignore\n!.workspace-allowed\n!repos.txt\n!lefthook.yml\n' > "$WN/.gitignore"
 printf '.gitignore\n.workspace-allowed\nrepos.txt\nlefthook.yml\n' > "$WN/.workspace-allowed"
 printf '# folder repo\napi acme/api\n' > "$WN/repos.txt"
-# shellcheck disable=SC2016  # literal hook text
-printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' > "$WN/lefthook.yml"
+lock_root_yml "$WN/lefthook.yml"
 git_t "$WN" add -A; git_t "$WN" commit -qm index; fake_lock_stub "$WN"
 "$FLOWKIT" workspace-health "$WN" > "$TMP/wh8.log" 2>&1; rc=$?
-m="$(missing_lines "$TMP/wh8.log" 'empty workspace: no sub-repos cloned yet' 'repos.txt lists api (acme/api), not cloned here' \
+m="$(missing_lines "$TMP/wh8.log" 'empty workspace: no sub-repos cloned yet' 'repos.txt lists api, not cloned here' \
   'ok workspace-health: empty workspace, ready to index 1 listed sub-repo(s)')"
 if [[ "$rc" -eq 0 && -z "$m" ]]; then
   ok "workspace-health: a root with the contract and no clones is an empty workspace (exit 0, lists what to clone)"

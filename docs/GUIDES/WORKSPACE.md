@@ -31,7 +31,8 @@ central hooks) and proves it with the hook git runs, each probe in a temp index:
 - `WORKSPACE_INDEX=1` commits `.workspace-allowed` (only while it has a change to stage: once
   the index is committed as is, the output says the probe did not run).
 
-A rejection counts only when the `lock-root` job is what failed.
+A rejection counts only when the `lock-root` job is what failed. The probe file and temp index
+are swept before and after the run and on Ctrl-C, as `flowkit hooks --verify` does.
 
 Exit 1 when any probe fails. Then list the sub-repos, run the workspace Makefile's setup target, and commit the index with
 `git add -A && WORKSPACE_INDEX=1 git commit -m "workspace index"`.
@@ -40,8 +41,9 @@ Exit 1 when any probe fails. Then list the sub-repos, run the workspace Makefile
 
 `WORKSPACE_INDEX=1` is an env var, not `--no-verify`: agents may not bypass hooks, and this
 way the job still runs and decides. The generated job also rejects staged paths outside
-`.workspace-allowed`. `flowkit hooks` at a root with the job and no clones installs only the
-lock; with clones it wires each sub-repo and the lock. `flowkit hooks --verify` at a root
+`.workspace-allowed`. `flowkit hooks` at an empty workspace installs only the lock (with no
+lock-root job it stops and names `flowkit workspace init`); with clones it wires each sub-repo
+and the lock. `flowkit hooks --verify` at a root
 checks the lock and then each sub-repo.
 
 ## Formats
@@ -56,7 +58,8 @@ checks the lock and then each sub-repo.
 
 ## Empty workspace
 
-A root that declares the contract (`.workspace-allowed` or a `lock-root` job) with no clones
-yet is an empty workspace, not a plain repo: workspace-health checks the allowlist and the
+A root that declares the contract (`.workspace-allowed` or a `lock-root` job), has no clones
+yet and is not wired to the central hooks is an empty workspace, not a plain repo (one test,
+`ws_root_empty`, for every command): workspace-health checks the allowlist and the
 lock and lists what `repos.txt` still has to clone (exit 0 or 1), and `flowkit prompt hooks`
 reports it as a workspace instead of asking for `flowkit hooks`.

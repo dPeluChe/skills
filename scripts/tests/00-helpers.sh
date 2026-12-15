@@ -120,6 +120,10 @@ chain_wrappers() { # $1 = dir; the real global chain wrappers, one per hook flow
 own_job_yml() { # $1 = file; a project's own lefthook config: one job, no remote, no lock-root
   printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$1"
 }
+lock_root_yml() { # $1 = file, appended; the lock-root pre-commit job a workspace root carries
+  # shellcheck disable=SC2016  # literal hook text
+  printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n' >> "$1"
+}
 fake_lock_stub() { # $1 = repo; the lock git runs: pinned .git/hooks with an executable lefthook stub
   git -C "$1" config core.hooksPath "$1/.git/hooks"
   printf '#!/bin/sh\nlefthook run pre-commit "$@"\n' > "$1/.git/hooks/pre-commit"; chmod +x "$1/.git/hooks/pre-commit"

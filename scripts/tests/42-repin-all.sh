@@ -101,7 +101,7 @@ EOF
   ra_optin "$RA_TREE/prepush"; ra_github "$RA_TREE/prepush" fake/prepush
 
   # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
-  make_repo "$RA_TREE/ws"; printf 'pre-commit:\n  jobs:\n    - name: lock-root\n      run: exit 1\n' > "$RA_TREE/ws/lefthook.yml"
+  make_repo "$RA_TREE/ws"; lock_root_yml "$RA_TREE/ws/lefthook.yml"
   fake_lock_stub "$RA_TREE/ws"
   make_repo "$RA_TREE/ws/inner"; mkdir -p "$RA_TREE/ws/stray/.git/hooks"
   make_repo "$RA_TREE/ws2"; make_repo "$RA_TREE/ws2/sub"

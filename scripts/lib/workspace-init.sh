@@ -4,33 +4,36 @@
 # prove it with the hook git runs. Writes only missing files; one it finds is kept and named.
 # Guide: docs/GUIDES/WORKSPACE.md
 
-wi_write() { # $1 = root, $2 = template, $3 = dest, $4 = name
-  if [[ -e "$1/$3" ]]; then note "-> kept $3 (exists)"; return 0; fi
+wi_write() { # $1 = root, $2 = template, $3 = dest, $4 = name; 1 when dest exists and is kept
+  if [[ -e "$1/$3" ]]; then note "-> kept $3 (exists)"; return 1; fi
   sed "s/__NAME__/$4/g" "$SCRIPT_DIR/templates/workspace/$2" > "$1/$3"
   [[ "$3" != *.sh ]] || chmod +x "$1/$3"
   note "-> wrote $3"
 }
 
-lock_root_canary() { # $1 = root. Each probe stages one file in a temp index and runs the hook git runs
-  local root="$1" gitdir hookfile tmpidx rc=0 probe_file="flowkit-lock-canary.txt"
-  gitdir="$(git -C "$root" rev-parse --absolute-git-dir)"
+lock_root_canary() { # $1 = root: lock_root_probe under canary_guarded (swept before, after, on a signal)
+  local rc=0
+  canary_guarded "$1" lock_root_probe || rc=$?
+  [[ "$rc" != 2 ]] || bad "lock-root canary: no git dir at $1"
+  return "$rc"
+}
+
+lock_root_probe() { # $1 = root, $2 = git dir. Each probe stages one file and runs the hook git runs
+  local root="$1" hookfile tmpidx="$2/flowkit-canary-index.$$" rc=0 probe_file="flowkit-canary-lock-root.txt"
   hookfile="$(effective_hooks_dir "$root")/pre-commit"
   [[ -x "$hookfile" ]] || { bad "lock-root canary: git runs no pre-commit hook at $root"; return 1; }
-  tmpidx="$gitdir/flowkit-lock-canary-index.$$"
   # staged = disk: lefthook stashes a partly staged file, and with no commit yet it cannot
   probe() { # $1 = file, $2 = WORKSPACE_INDEX value -> pass | lock (lock-root failed) | same (nothing staged) | other
     local blob out
-    rm -f "$tmpidx"
-    blob="$(git -C "$root" hash-object -w -- "$1")" || { echo other; return 0; }
-    ( cd "$root" && { GIT_INDEX_FILE="$tmpidx" git read-tree HEAD 2>/dev/null || GIT_INDEX_FILE="$tmpidx" git read-tree --empty; } \
-      && GIT_INDEX_FILE="$tmpidx" git update-index --add --cacheinfo "100644,$blob,$1" ) >/dev/null 2>&1 || { echo other; return 0; }
+    if ! blob="$(git -C "$root" hash-object -w -- "$1")" || ! canary_stage "$root" "$tmpidx" "$1" "$blob"; then
+      echo other; return 0
+    fi
     # lefthook skips a hook with nothing staged, as git refuses an empty commit: no verdict then
     [[ -n "$(cd "$root" && GIT_INDEX_FILE="$tmpidx" git diff --cached --name-only)" ]] || { echo same; return 0; }
-    if out="$(cd "$root" && env -u WORKSPACE_INDEX ${2:+WORKSPACE_INDEX=$2} GIT_INDEX_FILE="$tmpidx" "$hookfile" 2>&1)"; then echo pass
+    if out="$(cd "$root" && env -u WORKSPACE_INDEX -u LEFTHOOK_EXCLUDE ${2:+WORKSPACE_INDEX=$2} GIT_INDEX_FILE="$tmpidx" "$hookfile" 2>&1)"; then echo pass
     elif grep -q 'lock-root' <<<"$out"; then echo lock
     else echo other; fi
   }
-  [[ ! -e "$root/$probe_file" ]] || { bad "lock-root canary: $probe_file already exists at the root; move it and re-run"; return 1; }
   printf 'flowkit lock canary\n' > "$root/$probe_file"
   case "$(probe "$probe_file" "")" in
     lock) note "ok lock-root canary: a commit without WORKSPACE_INDEX=1 is rejected" ;;
@@ -47,7 +50,6 @@ lock_root_canary() { # $1 = root. Each probe stages one file in a temp index and
     same) note "   lock-root canary: escape probe not run (.workspace-allowed is committed as is)" ;;
     *) bad "lock-root canary: WORKSPACE_INDEX=1 cannot commit .workspace-allowed itself"; rc=1 ;;
   esac
-  rm -f "$tmpidx" "$root/$probe_file"
   return "$rc"
 }
 
@@ -61,21 +63,17 @@ run_workspace_init() { # $1 = name, $2 = dir
   elif [[ -n "$(lefthook_cfg_files "$root")" ]]; then die "workspace init: $root has flowkit's central hooks; a workspace root takes only its lock"
   fi
   echo "-- workspace init: $name ($root)"
-  wi_write "$root" gitignore.tmpl .gitignore "$name"
-  wi_write "$root" workspace-allowed.tmpl .workspace-allowed "$name"
-  if [[ ! -e "$root/repos.txt" ]]; then
-    wi_write "$root" repos.txt.tmpl repos.txt "$name"
+  local pair
+  for pair in gitignore:.gitignore workspace-allowed:.workspace-allowed repos.txt:repos.txt lefthook.yml:lefthook.yml \
+              Makefile:Makefile setup.sh:setup.sh README.md:README.md CLAUDE.md:CLAUDE.md; do
+    wi_write "$root" "${pair%%:*}.tmpl" "${pair#*:}" "$name" || continue
+    [[ "${pair#*:}" == repos.txt ]] || continue
     while IFS= read -r c; do
       slug="$(_wh_slug "$(git -C "$c" remote get-url origin 2>/dev/null || true)")"
       printf '%s %s\n' "${c##*/}" "$slug" >> "$root/repos.txt"
       note "   repos.txt: ${c##*/} ${slug:-(no origin remote: add it)}"
     done < <(list_child_repos "$root")
-  else note "-> kept repos.txt (exists)"; fi
-  wi_write "$root" lefthook.yml.tmpl lefthook.yml "$name"
-  wi_write "$root" Makefile.tmpl Makefile "$name"
-  wi_write "$root" setup.sh.tmpl setup.sh "$name"
-  wi_write "$root" README.md.tmpl README.md "$name"
-  wi_write "$root" CLAUDE.md.tmpl CLAUDE.md "$name"
+  done
 
   if ! lock_root_job "$root"; then
     bad "lefthook.yml exists without a lock-root job: add the job from $SCRIPT_DIR/templates/workspace/lefthook.yml.tmpl, then re-run"

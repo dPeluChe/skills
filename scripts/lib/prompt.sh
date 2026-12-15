@@ -71,15 +71,16 @@ run_prompt_hooks() {
   esac
 
   # a workspace: its root and its direct sub-repos, nothing deeper
-  local locked="$RA_LOCKED"
+  local locked="$RA_LOCKED" children="$RA_CHILDREN"
   while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
     ra_kind "$c" "$self" "$key"
     [[ "$RA_KIND" == skills ]] && continue
     [[ "$RA_KIND" == wired ]] && load_hooks_tags
     state="$(ph_state "$c")"
     [[ "$state" == "not wired"* ]] && todo=$((todo + 1))
     rows="${rows}${c##*/}"$'\t'"${state}"$'\n'; total=$((total + 1))
-  done < <(list_child_repos "$root")
+  done <<< "$children"
 
   if [[ "$total" == 0 ]]; then
     echo "-- prompt hooks: workspace $root: empty (no sub-repos cloned yet); root lock-root job: $locked"

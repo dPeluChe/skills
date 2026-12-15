@@ -20,14 +20,11 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     GIT_CONFIG_GLOBAL="$WR_GCFG" git -C "$1" add -f "$2" \
       && GIT_CONFIG_GLOBAL="$WR_GCFG" git -C "$1" -c user.email=t@t.t -c user.name=t commit -qm "$2" >/dev/null 2>&1
   }
-  # shellcheck disable=SC2016  # literal hook text
-  WR_LOCK='pre-commit:\n  jobs:\n    - name: lock-root\n      run: test "$WORKSPACE_INDEX" = 1\n'
 
   # a root with the lock-root job in lefthook.yml and a sub-repo that tracks its own remotes block
   WR="$TMP/wr-ws"; make_repo "$WR"; make_repo "$WR/app"
   printf '*\n!.gitignore\n!lefthook.yml\n' > "$WR/.gitignore"
-  # shellcheck disable=SC2059  # the format is the fixture text
-  printf "$WR_LOCK" > "$WR/lefthook.yml"
+  lock_root_yml "$WR/lefthook.yml"
   git_t "$WR" add .gitignore lefthook.yml; git_t "$WR" commit -qm index
   remotes_yml "$WR/app/lefthook.yml" "$REMOTE_URL" main 24h
   git_t "$WR/app" add lefthook.yml; git_t "$WR/app" commit -qm hooks
@@ -85,8 +82,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
 
   # (3) --lock-root on a root with no sub-repo yet
   WRE="$TMP/wr-empty"; make_repo "$WRE"
-  # shellcheck disable=SC2059
-  printf "$WR_LOCK" > "$WRE/lefthook.yml"
+  lock_root_yml "$WRE/lefthook.yml"
   if wr --repo "$WRE" --lock-root && [[ "$(git -C "$WRE" config --local core.hooksPath)" == "$(git -C "$WRE" rev-parse --absolute-git-dir)/hooks" ]]; then
     ok "hooks --lock-root: pins this repo's .git/hooks and installs the stub, even with no sub-repo yet"
   else
@@ -132,8 +128,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   # (4) a root that also declares the central hooks: the canary runs past the lock with its escape
   WRV="$TMP/wr-central"; make_repo "$WRV"; make_repo "$WRV/svc"
   remotes_yml "$WRV/lefthook.yml" "$REMOTE_URL" main 24h
-  # shellcheck disable=SC2059
-  printf "$WR_LOCK" >> "$WRV/lefthook.yml"
+  lock_root_yml "$WRV/lefthook.yml"
   if wr --repo "$WRV" --include-parent && grep -q "ok canary" "$TMP/out.log" \
      && ! grep -q "x canary" "$TMP/out.log"; then
     ok "verify at a root that also runs the central hooks: the canary judges the secret jobs past the lock"

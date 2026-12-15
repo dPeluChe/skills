@@ -80,12 +80,22 @@ canary_sweep() { # $1 = target, $2 = git dir, $3 = own pid: drop dead runs' temp
   done
 }
 
+canary_stage() { # $1 = target, $2 = temp index, $3 = path, $4 = blob: HEAD (or empty) plus that one file
+  rm -f "$2"
+  ( cd "$1" && { GIT_INDEX_FILE="$2" git read-tree HEAD 2>/dev/null || GIT_INDEX_FILE="$2" git read-tree --empty; } \
+    && GIT_INDEX_FILE="$2" git update-index --add --cacheinfo "100644,$4,$3" ) >/dev/null 2>&1
+}
+
 canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate, per shape.
   # Returns 0 all blocked, 1 a shape UNSEEN, 2 probe failed, 3 no pre-commit hook,
   # 4 no HEAD yet (deferred, not a failure). Why a panel: docs/ARCHITECTURE/FLOWKIT_INTERNALS.md
-  local target="$1" gitdir rc=0 done_cmd prev_int prev_term
   CANARY_REPORT=""; CANARY_UNSEEN=""
-  git -C "$target" rev-parse HEAD >/dev/null 2>&1 || return 4
+  git -C "$1" rev-parse HEAD >/dev/null 2>&1 || return 4
+  canary_guarded "$1" canary_probe
+}
+
+canary_guarded() { # $1 = target, $2 = probe fn run as "$2 target gitdir"; its code, 2 with no git dir
+  local target="$1" gitdir rc=0 done_cmd prev_int prev_term
   gitdir="$(git -C "$target" rev-parse --absolute-git-dir)" || return 2
   # a killed verify (SIGKILL, or a hook that died on its closed pipe) can leave the temp
   # index and a secret-shaped canary file in the work tree: sweep before, after and on a signal
@@ -96,7 +106,7 @@ canary_secret_scan() { # $1 = target repo. Efficacy probe of the EFFECTIVE gate,
   trap "$done_cmd; exit 130" INT
   # shellcheck disable=SC2064
   trap "$done_cmd; exit 143" TERM
-  canary_probe "$target" "$gitdir" || rc=$?
+  "$2" "$target" "$gitdir" || rc=$?
   eval "$done_cmd"
   trap - INT TERM
   eval "${prev_int:-}"; eval "${prev_term:-}"
@@ -116,13 +126,8 @@ canary_probe() { # $1 = target, $2 = git dir. Each shape is staged in its own te
   export LEFTHOOK_EXCLUDE
 
   stage_one() { # $1 = filename, $2 = line content -> fresh isolated temp index
-    rm -f "$tmpidx"
     blob="$(printf '%s\n' "$2" | git -C "$target" hash-object -w --stdin)" || return 1
-    ( cd "$target" \
-      && GIT_INDEX_FILE="$tmpidx" git read-tree HEAD \
-      && GIT_INDEX_FILE="$tmpidx" git update-index --add \
-           --cacheinfo "100644,$blob,$1" \
-    ) >/dev/null 2>&1
+    canary_stage "$target" "$tmpidx" "$1" "$blob"
   }
 
   # warm-up first: the first run fetches the remotes cache and can block once even
@@ -219,6 +224,10 @@ lock_root_state() { # $1 = dir -> none | inactive | active
 
 ws_root_declared() { # $1 = dir; a workspace root before its first clone: an allowlist or a lock-root job
   [[ -f "$1/.workspace-allowed" ]] || lock_root_job "$1"
+}
+
+ws_root_empty() { # $1 = dir, $2 = its child repos (list_child_repos); the one test for an empty workspace
+  [[ -z "$2" && -z "$(lefthook_cfg_files "$1")" ]] && ws_root_declared "$1"
 }
 
 lefthook_cfg_file() { # $1 = target; the first of lefthook_cfg_files
