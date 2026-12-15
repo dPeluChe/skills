@@ -7,8 +7,6 @@ import re
 import sys
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
-from fsutil import run as run_text
-
 SCHEMA_VERSION = 1
 JSON = False
 TRACKING = re.compile(r"^(utm_\w+|gclid|fbclid|msclkid|mc_cid|mc_eid)$", re.I)
@@ -31,9 +29,13 @@ def norm_url(where):
     return "%s://%s%s%s" % (u.scheme.lower(), host, path if path != "/" else "", "?" + query if query else "")
 
 
+def digest(key, n=1):
+    """key = (rule, normalized url, whitespace-free evidence); n = repeat ordinal after normalization."""
+    return hashlib.sha256("|".join(("v1",) + key + ((str(n),) if n > 1 else ())).encode()).hexdigest()[:16]
+
+
 def fingerprint(rule, where, basis, n=1):
-    key = "|".join(("v1", rule, norm_url(where), re.sub(r"\s+", "", basis)) + ((str(n),) if n > 1 else ()))
-    return hashlib.sha256(key.encode()).hexdigest()[:16]
+    return digest((rule, norm_url(where), re.sub(r"\s+", "", basis)), n)
 
 
 def version():
@@ -45,9 +47,9 @@ def version():
         return "unknown"
 
 
-def finding(fid, sev, where, text, rule, basis, n):
+def finding(fid, sev, where, text, rule, basis, fp):
     return {"id": fid, "rule_id": rule, "severity": sev.split()[0].rstrip(":"), "severity_text": sev,
-            "url": where, "message": text, "evidence": basis, "fingerprint": fingerprint(rule, where, basis, n)}
+            "url": where, "message": text, "evidence": basis, "fingerprint": fp}
 
 
 def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_path=None, reason=None):
@@ -56,7 +58,7 @@ def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_pat
            "target": target, "exit_code": code,
            "status": {0: "clean", 1: "findings"}.get(code, "not_run"), "not_run_reason": reason,
            "findings": [finding(*f) for f in found], "notes": list(notes), "not_assessed": list(gaps),
-           "ignored": [{"id": i, "rule_id": r, "url": w, "fingerprint": fingerprint(r, w, b, n)} for i, r, w, b, n in ignored],
+           "ignored": [{"id": i, "rule_id": r, "url": w, "fingerprint": fp} for i, r, w, fp in ignored],
            "ignore_file": ignore_path}
     json.dump(doc, sys.stdout, indent=2, ensure_ascii=False)
     sys.stdout.write("\n")
@@ -70,9 +72,7 @@ def not_run(tool, target, msg):
 
 
 def run(main, tool):
-    if not JSON:
-        return run_text(main, tool)
     try:
         return main()
-    except Exception as e:  # a crash must still leave one JSON document on stdout
+    except Exception as e:  # exit 1 means findings; a crash is a not-run, a document under --json
         return not_run(tool, None, "-- %s: not run: %s: %s" % (tool, type(e).__name__, e))

@@ -40,7 +40,7 @@ import seo_checks
 r = seo_checks.Report()
 r.x("L-01", "http://example.com/", "settles elsewhere", "elsewhere")
 r.x("L-01", "http://www.example.com/", "settles elsewhere", "elsewhere")
-fps = [fp(f[4], f[2], f[5], f[6]) for f in r.found]
+fps = [f[6] for f in r.found]
 checks["www and bare host get two fingerprints"] = len(set(fps)) == 2 and r.found[0][0] != r.found[1][0]
 bad = [k for k, v in checks.items() if not v]
 print("fingerprint:", ", ".join(bad) or "ok")
@@ -65,7 +65,7 @@ else nope "seo-scan --json: not run / ignored / usage (rc=$rn/$ri/$ru, ignore_fi
 
 # a crash under --json is exit 2 with a not_run document on stdout, the reason on stderr, no traceback
 rc=0; python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; s.Scan.load = lambda self: 1 / 0
-s.seo_json.JSON = True; sys.argv = ['seo_scan', '$SJ']; sys.exit(s.seo_json.run(s.main, 'seo-scan'))" > "$TMP/sj5.json" 2> "$TMP/sj5.err" || rc=$?
+sys.argv = ['seo_scan', '--json', '$SJ']; sys.exit(s.seo_json.run(s.main, 'seo-scan'))" > "$TMP/sj5.json" 2> "$TMP/sj5.err" || rc=$?
 if [[ "$rc" -eq 2 ]] && seo_json_check "$TMP/sj5.json" seo-scan not_run > /dev/null 2>&1 \
    && grep -q 'not run: ZeroDivisionError' "$TMP/sj5.err" && ! grep -q Traceback "$TMP/sj5.err"; then
   ok "seo-scan --json: an unexpected exception is exit 2 with a not_run document, never a traceback"

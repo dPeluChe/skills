@@ -299,5 +299,4 @@ def main():
     return lv.emit("seo-live", ignore_path, ["indexing and AI citations (Search Console, Bing Webmaster Tools)"], lv.base)
 
 if __name__ == "__main__":
-    seo_json.JSON = "--json" in sys.argv[1:]
     sys.exit(seo_json.run(main, "seo-live"))

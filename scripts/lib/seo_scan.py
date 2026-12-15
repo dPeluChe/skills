@@ -3,6 +3,7 @@
 Run by scripts/lib/seo-scan.sh as `python3 -I seo_scan.py [--json] <repo-or-build-dir>`.
 Reads built HTML (dist/, out/, build/...), never source templates. Exit 0 clean, 1 findings, 2 not run.
 """
+import argparse
 import os
 import re
 import sys
@@ -451,11 +452,11 @@ NOT_ASSESSED = ["HTTP status, redirects and X-Robots-Tag headers (need the live 
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "--json"]
-    if [a for a in args if a.startswith("-")] or len(args) > 1:
-        print("usage: flowkit seo-scan [--json] [path]", file=sys.stderr)
-        return 2
-    root = args[0] if args else "."
+    ap = argparse.ArgumentParser(prog="flowkit seo-scan", description="search and AI-search hygiene of the built site")
+    ap.add_argument("path", nargs="?", default=".", help="the repo or its build dir")
+    ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md)")
+    opts = ap.parse_args()
+    seo_json.JSON, root = opts.json, opts.path
     if not os.path.isdir(root):
         return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)
     dirs = build_dirs(root)
@@ -486,5 +487,4 @@ def main():
     return s.emit("seo-scan", ignore_path, NOT_ASSESSED, base)
 
 if __name__ == "__main__":
-    seo_json.JSON = "--json" in sys.argv[1:]
     sys.exit(seo_json.run(main, "seo-scan"))
