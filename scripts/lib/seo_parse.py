@@ -9,6 +9,15 @@ SEARCH_BOTS = ("Googlebot", "Bingbot", "OAI-SearchBot", "Claude-SearchBot", "Per
 TRAINING_BOTS = ("GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "CCBot")
 SITEMAP_LINE = re.compile(r"(?im)^sitemap:\s*(\S+)")
 WORD = re.compile(r"\w+")
+# RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
+BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
+                   r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
+GOOGLE_HREFLANG = re.compile(r"^[a-z]{2,3}(-[a-z]{4})?(-[a-z]{2})?$", re.I)
+# skills/seo-review/references/aeo.md § Bing
+BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice; regular Bing results unchanged)"),
+           ("ai-grounding:disallow", "the page does not inform Bing and Copilot generated answers (the Bing analog of nosnippet for AI;"
+            " regular Bing results unchanged)"),
+           ("ai-grounding:disallowextended", "grounding only in Microsoft's own AI experiences, not third-party grounding services"))
 
 
 class Page(HTMLParser):

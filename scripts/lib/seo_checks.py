@@ -51,9 +51,20 @@ class Report:
     def __init__(self, ignore=""):
         self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, []
         self.fp_keys = Counter()  # repeats after URL normalization, so www and bare host never share a fingerprint
+        self.cov, self.partial, self.base_url = set(), set(), None
+
+    def ran(self, where, *rules):
+        """Coverage: these checks had an answer to judge here, so a missing finding there means fixed, not unchecked."""
+        self.cov.update((r, where) for r in rules)
+
+    def gap(self, text, *rules, where=None):
+        """A `-- not assessed` line; with `where`, those rules stay out of coverage for that place."""
+        self.gaps.append((rules, text))
+        self.partial.update((r, where) for r in rules if where is not None)
 
     def x(self, rule, where, text, basis, variant="*"):
         # same contract as ui-scan: hash of place + whitespace-free basis, ordinal for repeats
+        self.ran(where, rule)
         clean = re.sub(r"\s+", "", basis)
         key = "%s|%s" % (where, clean)
         self.keys[(rule, key)] += 1
@@ -70,14 +81,16 @@ class Report:
     def emit(self, name, ignore_path, not_assessed=(), target=None):
         """Prints findings (worst first), notes and gaps, or the --json document; returns the exit code."""
         found = sorted(self.found, key=lambda f: (RANK[f[1].split()[0].rstrip(":")], f[0].split("-")[:2], f[2]))
-        notes, gaps = list(dict.fromkeys(self.notes)), list(dict.fromkeys(self.gaps + list(not_assessed)))
+        notes, gaps = list(dict.fromkeys(self.notes)), list(dict.fromkeys(self.gaps + [((), g) for g in not_assessed]))
+        judged = {(f[4], f[2]) for f in self.found} | {(r, w) for _, r, w, _ in self.ignored}
         if seo_json.JSON:
-            return seo_json.dump(name, target, 1 if found else 0, found, notes, gaps, self.ignored, ignore_path)
+            return seo_json.dump(name, target, 1 if found else 0, found, notes, gaps, self.ignored, ignore_path,
+                                 cov=self.cov - (self.partial - judged), base=self.base_url)
         for fid, sev, where, text in (f[:4] for f in found):
             print("  x %-14s [%s] %s: %s" % (fid, sev, where, text))
         for n in notes:
             print("   note: %s" % n)
-        for g in gaps:
+        for _, g in gaps:
             print("   -- not assessed: %s" % g)
         if self.ignored:
             print("   ignored: %d finding(s) listed in %s" % (len(self.ignored), ignore_path))
@@ -122,8 +135,8 @@ def vitals(root, rep):
     lh = lighthouse(root)
     field = "INP and field Core Web Vitals (owner-only: references/live.md § Owner-only data)"
     if not lh:
-        rep.gaps.append("Core Web Vitals (no Lighthouse JSON in the repo; thresholds and sources in references/live.md"
-                        " § Owner-only data)")
+        rep.gap("Core Web Vitals (no Lighthouse JSON in the repo; thresholds and sources in references/live.md"
+                " § Owner-only data)")
         return
     rel, r = lh
     a, parts = r["audits"], []
@@ -139,7 +152,7 @@ def vitals(root, rep):
     when = r.get("fetchTime") or time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(os.path.join(root, rel))))
     rep.notes.append("Core Web Vitals, lab numbers from %s (Lighthouse %s, %s, %s): %s"
                      % (rel, r["lighthouseVersion"], r.get("finalDisplayedUrl") or r.get("finalUrl") or "url unknown", when, ", ".join(parts)))
-    rep.gaps.append(field)
+    rep.gap(field)
 
 
 # Share card weight: X drops cards over 5 MB; chats give up on slow images well before that.

@@ -38,6 +38,27 @@ def fingerprint(rule, where, basis, n=1):
     return digest((rule, norm_url(where), re.sub(r"\s+", "", basis)), n)
 
 
+def page_url(base, where):
+    """Public URL of a build path (about/index.html -> base/about/), a route or a file; None for a place like 'sitemap'."""
+    if where.startswith("/"):
+        return base + where
+    stem = re.sub(r"(?i)\.html?$", "", where)
+    if stem != where:
+        return base + "/" + re.sub(r"(?i)(^|/)index$", r"\1", stem)
+    return base + "/" + where if "." in where else None
+
+
+def placed(row, base):
+    """The row with page_url when --base-url was given."""
+    return dict(row, page_url=page_url(base, row["url"])) if base else row
+
+
+def coverage(cov, gaps, base=None):
+    """assessed: every (rule, place) a check judged; not_assessed: one row per rule a gap names, null when it names none."""
+    return {"assessed": [placed({"rule_id": r, "url": w}, base) for r, w in sorted(cov)],
+            "not_assessed": [{"rule_id": r, "reason": text} for rules, text in gaps for r in rules or (None,)]}
+
+
 def version():
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "VERSION")
     try:
@@ -47,19 +68,19 @@ def version():
         return "unknown"
 
 
-def finding(fid, sev, where, text, rule, basis, fp):
-    return {"id": fid, "rule_id": rule, "severity": sev.split()[0].rstrip(":"), "severity_text": sev,
-            "url": where, "message": text, "evidence": basis, "fingerprint": fp}
+def finding(fid, sev, where, text, rule, basis, fp, base=None):
+    return placed({"id": fid, "rule_id": rule, "severity": sev.split()[0].rstrip(":"), "severity_text": sev,
+                   "url": where, "message": text, "evidence": basis, "fingerprint": fp}, base)
 
 
-def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_path=None, reason=None):
+def dump(tool, target, code, found=(), notes=(), gaps=(), ignored=(), ignore_path=None, reason=None, cov=(), base=None):
     doc = {"schema_version": SCHEMA_VERSION, "tool": tool, "version": version(),
            "generated_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
            "target": target, "exit_code": code,
            "status": {0: "clean", 1: "findings"}.get(code, "not_run"), "not_run_reason": reason,
-           "findings": [finding(*f) for f in found], "notes": list(notes), "not_assessed": list(gaps),
-           "ignored": [{"id": i, "rule_id": r, "url": w, "fingerprint": fp} for i, r, w, fp in ignored],
-           "ignore_file": ignore_path}
+           "findings": [finding(*f, base=base) for f in found], "notes": list(notes), "not_assessed": [g for _, g in gaps],
+           "ignored": [placed({"id": i, "rule_id": r, "url": w, "fingerprint": fp}, base) for i, r, w, fp in ignored],
+           "ignore_file": ignore_path, "coverage": coverage(cov, gaps, base)}
     json.dump(doc, sys.stdout, indent=2, ensure_ascii=False)
     sys.stdout.write("\n")
     return code

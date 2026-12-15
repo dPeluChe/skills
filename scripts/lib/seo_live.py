@@ -98,6 +98,7 @@ class Live(Report):
         if err:
             self.notes.append("L-01 %s: no answer (%s)" % (entry, err))
             return
+        self.ran(entry, "L-01")
         final, codes = hops[-1][0], [st for _, st in hops[:-1]]
         fu, bu = urlsplit(final), urlsplit(self.base)
         if len(hops) > MAX_HOPS:
@@ -141,16 +142,26 @@ class Live(Report):
             hops, _, _, err = self.chain(self.base + inner)
             if err or hops[-1][1] != 200:
                 self.x("L-02", inner, "inner page answers %s" % (err or hops[-1][1]), "inner")
+            else:
+                self.ran(inner, "L-02")
             other = inner.rstrip("/") if inner.endswith("/") else inner + "/"
-            if hops[0][1] == 200 and self.get(self.base + other)[0] == 200:
-                self.x("L-07", inner, "%s and %s both answer 200; one should 301/308 to the other" % (inner, other), "both")
+            if hops and hops[0][1] == 200:
+                st, _, _, oerr = self.get(self.base + other)
+                if oerr:
+                    self.gap("L-07 %s and %s (%s)" % (inner, other, oerr), "L-07")
+                elif st == 200:
+                    self.x("L-07", inner, "%s and %s both answer 200; one should 301/308 to the other" % (inner, other), "both")
+                else:
+                    self.ran(inner, "L-07")
         else:
-            self.gaps.append("L-02 and L-07 an inner page (none linked from the home page; pass --page /path)")
+            self.gap("L-02 and L-07 an inner page (none linked from the home page; pass --page /path)", "L-02", "L-07")
         st, _, _, err = self.get(self.base + MISSING_PATH)
         if st == 200:
             self.x("L-02", MISSING_PATH, "a path that does not exist answers 200 (soft 404, often the SPA fallback)", "soft404")
         elif err or st not in (404, 410):
             self.notes.append("L-02 %s answers %s (404 or 410 expected)" % (MISSING_PATH, err or st))
+        if not err and st != 200:
+            self.ran(MISSING_PATH, "L-02")
 
     def files(self):
         sitemaps = []
@@ -162,6 +173,8 @@ class Live(Report):
                 sitemaps = SITEMAP_LINE.findall(body)
             elif path == "/robots.txt":
                 self.notes.append("L-05 /robots.txt answers %s" % (err or st))
+            if not err:
+                self.ran(path, "L-05")
         for sm in sitemaps[:3] or [self.base + "/sitemap.xml"]:
             st, h, _, err = self.get(sm)
             ct = h.get("content-type", "")
@@ -169,33 +182,44 @@ class Live(Report):
                 self.x("L-05", sm, "sitemap answers 200 with %s, not XML" % (ct or "no content type"), "sitemap" + sm)
             elif st != 200:
                 self.notes.append("L-05 sitemap %s answers %s" % (sm, err or st))
+            if not err:
+                self.ran(sm, "L-05")
 
     def robots_tags(self, h, pg):
         xr = h.get("x-robots-tag", "")
         if noindex(xr) or noindex(pg.meta.get("robots", "")):
             self.x("L-03", "/", "the production home carries noindex (%s)" % ("X-Robots-Tag: " + xr if xr else "meta robots"), "home", "noindex")
+        else:
+            self.ran("/", "L-03")
         for path in self.opts.noindex:
             hops, ph, b, err = self.chain(self.base + path)
             if err or hops[-1][1] != 200:
                 self.notes.append("L-03 %s answers %s; nothing to index" % (path, err or hops[-1][1]))
             elif indexable(ph, b)[0]:
                 self.x("L-03", path, "answers 200 with neither X-Robots-Tag nor meta robots noindex", path)
+            if not err:
+                self.ran(path, "L-03")
         if not self.opts.noindex:
-            self.gaps.append("L-03 a path that should carry noindex (pass --noindex /path)")
+            self.gap("L-03 a path that should carry noindex (pass --noindex /path)", "L-03")
         if urlsplit(self.base).scheme != "https":
-            self.gaps.append("L-06 HSTS (the canonical URL is not https)")
+            self.gap("L-06 HSTS (the canonical URL is not https)", "L-06")
         elif not h.get("strict-transport-security"):
             self.x("L-06", "/", "no Strict-Transport-Security header on the canonical https host", "hsts")
+        else:
+            self.ran("/", "L-06")
 
     def other_hosts(self):
         for u in self.opts.also:
             st, h, b, err = self.get(u)
             if err:
                 self.notes.append("L-04 %s: no answer (%s)" % (u, err))
-            elif st == 200 and indexable(h, b)[0]:
+                continue
+            if st == 200 and indexable(h, b)[0]:
                 self.x("L-04", u, "serves the site with 200, no noindex and no redirect to %s" % self.base, u)
+            else:
+                self.ran(u, "L-04")
         if not self.opts.also:
-            self.gaps.append("L-04 other hosts (staging, previews, old domains: pass --also <url>)")
+            self.gap("L-04 other hosts (staging, previews, old domains: pass --also <url>)", "L-04")
 
     def check_image(self, k, u, basis, variant="*", want="image/"):
         """(headers, content type) when u answers 200 with `want` in its type (None: any), else None after a finding."""
@@ -207,6 +231,7 @@ class Live(Report):
         if err or hops[-1][1] != 200 or (want and want not in ct):
             self.x("L-08", k, "%s answers %s%s" % (u, err or hops[-1][1], ", " + ct if ct else ""), basis, variant)
             return None
+        self.ran(k, "L-08")
         return h, ct
 
     def images(self, pg):
@@ -247,6 +272,7 @@ class Live(Report):
             except (ValueError, RecursionError):
                 self.notes.append("L-09 a JSON-LD block does not parse (seo-scan SEO-08)")
         for k, u in found:
+            self.ran(k, "L-09")
             su = urlsplit(urljoin(self.base + "/", u))
             if su.netloc.removeprefix("www.") == bare and (su.netloc, su.scheme) != (bu.netloc, bu.scheme):
                 self.x("L-09", k, "%s uses %s://%s; the site settles on %s://%s" % (u, su.scheme, su.netloc, bu.scheme, bu.netloc), k + u)
@@ -256,10 +282,13 @@ class Live(Report):
             st, _, b, err = self.get(self.base + "/", "Mozilla/5.0 (compatible; %s)" % bot)
             challenge = bool(CHALLENGE.search(b[:20000]))
             if err:
-                self.gaps.append("L-10 %s (%s)" % (bot, err))
-            elif st in (403, 429, 503) or challenge:
+                self.gap("L-10 %s (%s)" % (bot, err), "L-10")
+                continue
+            if st in (403, 429, 503) or challenge:
                 self.x("L-10", bot, "refused to this user-agent (%s%s) where the browser gets 200"
                        % (st, ", challenge page" if challenge else ""), bot)
+            else:
+                self.ran(bot, "L-10")
         self.notes.append(WAF_CAVEAT)
 
 def main():

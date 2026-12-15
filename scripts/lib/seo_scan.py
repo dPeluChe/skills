@@ -17,8 +17,8 @@ import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
-from seo_parse import (SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page, can_fetch, has_group,  # noqa: E402
-                       image_urls, ld_nodes, noindex, robots_groups, types)
+from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
+                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types)
 
 BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output/static", "public"]
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
@@ -30,21 +30,12 @@ ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it th
 PAGE_EXT = (".html", ".htm")
 _EXT = "(?i:%s)" % "|".join(re.escape(e) for e in PAGE_EXT)
 ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
-# RFC 5646 langtag syntax (grandfathered irregular tags aside), case-insensitive
-BCP47 = re.compile(r"^(?:x(?:-[a-z0-9]{1,8})+|(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?"
-                   r"(?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*(?:-x(?:-[a-z0-9]{1,8})+)?)$", re.I)
-GOOGLE_HREFLANG = re.compile(r"^[a-z]{2,3}(-[a-z]{4})?(-[a-z]{2})?$", re.I)
 NO_RICH = {"FAQPage", "HowTo"}
 NEEDS_RATING = {"Product", "SoftwareApplication"}
 EMPTY_ROOT = re.compile(r'<div[^>]*\bid=["\'](root|__next|app|svelte)["\'][^>]*>\s*</div>', re.I)
 # a content hash in the name or a framework build folder: the URL changes when the file does
 HASHED = re.compile(r"/_astro/|/_next/static/|/static/media/|\.[0-9a-f]{8,}\.\w+$|-(?=[\w-]{0,7}[A-Z])(?=[\w-]{0,7}\d)[\w-]{8}\.\w+$")
 NOT_LANG_HOST = re.compile(r"(^|\.)(github\.com|gitlab\.com|bitbucket\.org|localhost|127\.0\.0\.1|example\.(com|org|net)|vercel\.app|netlify\.app|pages\.dev)(:\d+)?$", re.I)
-# skills/seo-review/references/aeo.md § Bing
-BING_AI = (("ai-training:disallow", "no training on the page (the owner's choice; regular Bing results unchanged)"),
-           ("ai-grounding:disallow", "the page does not inform Bing and Copilot generated answers (the Bing analog of nosnippet for AI;"
-            " regular Bing results unchanged)"),
-           ("ai-grounding:disallowextended", "grounding only in Microsoft's own AI experiences, not third-party grounding services"))
 
 
 
@@ -115,8 +106,7 @@ class Scan(Report):
             pg.kind = ("skipped" if size > MAX_HTML else "stub" if pg.refresh else "error" if ERROR_PAGES.search("/" + rel)
                        else "noindex" if noindex(pg.robots) else "page")
             if pg.kind == "skipped":
-                self.gaps.append("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)"
-                                 % (rel, size / 1e6, MAX_HTML / 1e6))
+                self.gap("%s (%.1f MB, over the %.1f MB read limit; every page check skipped)" % (rel, size / 1e6, MAX_HTML / 1e6))
             self.pages[rel] = pg
             self.by_route[pg.route] = rel
 
@@ -137,6 +127,7 @@ class Scan(Report):
             if pg.kind in ("stub", "error", "skipped"):
                 continue
             alts = alts or bool(pg.alts)
+            self.ran(rel, "SEO-05")
             if pg.kind == "page" and pg.lang:
                 langs.add(pg.lang.split("-")[0].lower())
             if not pg.lang:
@@ -145,6 +136,7 @@ class Scan(Report):
                 self.x("SEO-05", rel, "lang '%s' is not a BCP 47 code" % pg.lang, pg.lang)
             if pg.kind != "page":
                 continue
+            self.ran(rel, "SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-11", "SEO-13")
             if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
                 self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
             if noindex(pg.meta.get("bingbot", "")):
@@ -197,6 +189,7 @@ class Scan(Report):
                                   % (tok, len(bing[tok]), ", ".join(bing[tok][:3]), what))
 
     def canonical(self, rel, pg, site):
+        self.ran(rel, "SEO-06")
         if len(pg.canon) > 1:
             self.x("SEO-06", rel, "%d canonical links; one only" % len(pg.canon), "many")
             return
@@ -214,6 +207,7 @@ class Scan(Report):
             self.x("SEO-06", rel, "canonical points to %s, which is not a page in the build" % url_path(c), cr, "missing")
 
     def hreflang(self, rel, pg, site):
+        self.ran(rel, "SEO-07")
         if not pg.alts:
             return
         if pg.route not in pg.alt_routes:
@@ -228,14 +222,14 @@ class Scan(Report):
             elif not BCP47.match(code):
                 self.x("SEO-07", rel, "hreflang '%s' is not a language(-region) code" % code, code)
             elif not GOOGLE_HREFLANG.match(code):
-                self.gaps.append("SEO-07 hreflang '%s' is valid BCP 47 but outside the ISO 639-1 / ISO 3166-1 alpha-2"
-                                 " form Google documents; whether Google uses it" % code)
+                self.gap("SEO-07 hreflang '%s' is valid BCP 47 but outside the ISO 639-1 / ISO 3166-1 alpha-2"
+                         " form Google documents; whether Google uses it" % code, "SEO-07", where=rel)
             r, host = url_route(href), urlsplit(href).netloc
             if site and host and host != site and self.foreign(rel, code, host, site):
                 continue
             target = None if site and host not in ("", site) else self.pages.get(self.by_route.get(r))
             if target is None or target.kind == "skipped":
-                self.gaps.append("SEO-07 reciprocity for %s -> %s (not in this build)" % (rel, r))
+                self.gap("SEO-07 reciprocity for %s -> %s (not in this build)" % (rel, r), "SEO-07", where=rel)
             elif pg.route not in target.alt_routes:
                 self.x("SEO-07", rel, "%s (%s) does not link back with hreflang" % (r, code), r)
 
@@ -254,6 +248,7 @@ class Scan(Report):
         return True
 
     def social(self, rel, pg):
+        self.ran(rel, "SEO-10")
         for k in ("og:title", "og:image"):
             if not pg.meta.get(k):
                 self.x("SEO-10", rel, "no %s: links shared in chats and social show no card" % k, k)
@@ -268,7 +263,7 @@ class Scan(Report):
             self.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
         f = None if "/api/" in img or iu.query else os.path.join(self.base, url_path(img).lstrip("/"))
         if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
-            self.gaps.append("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path)
+            self.gap("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path, "SEO-10", where=rel)
         if not pg.meta.get("og:image:alt"):
             self.notes.append("SEO-10 %s: og:image has no og:image:alt" % rel)
         if not (pg.meta.get("og:image:width") and pg.meta.get("og:image:height")):
@@ -300,11 +295,12 @@ class Scan(Report):
                               % (rel, w, h))
 
     def jsonld(self, rel, pg):
+        self.ran(rel, "SEO-08")
         for i, raw in enumerate(pg.ld, 1):
             try:
                 self.ld_block(rel, raw)
             except Exception as e:  # one odd block must not cost the scan of every other page
-                self.gaps.append("SEO-08 JSON-LD block %d of %s (%s: %s)" % (i, rel, type(e).__name__, e))
+                self.gap("SEO-08 JSON-LD block %d of %s (%s: %s)" % (i, rel, type(e).__name__, e), "SEO-08", where=rel)
 
     def ld_block(self, rel, raw):
         try:
@@ -337,6 +333,7 @@ class Scan(Report):
     def robots(self):
         """Each bot of the aeo.md table resolved per RFC 9309; returns (Sitemap: URLs, groups)."""
         p = os.path.join(self.base, "robots.txt")
+        self.ran("robots.txt", "SEO-09")
         if not os.path.exists(p):
             self.notes.append("SEO-09 no robots.txt (everything is crawlable; add one with a Sitemap: line)")
             return [], []
@@ -373,6 +370,7 @@ class Scan(Report):
                 continue
             seen.add(f)
             parsed += 1
+            self.ran(f, "SEO-09")
             try:
                 tree = ET.parse(p).getroot()
             except ET.ParseError as e:
@@ -390,6 +388,7 @@ class Scan(Report):
 
     def robots_sitemap(self):
         sm, g = self.robots()
+        self.ran("sitemap", "SEO-09")
         files = [f for f in ("sitemap-index.xml", "sitemap.xml") if os.path.exists(os.path.join(self.base, f))]
         locs = self.sitemap_locs(files + [url_path(u).lstrip("/") for u in sm])
         if locs is None:
@@ -399,6 +398,8 @@ class Scan(Report):
         for r, rel in sorted(self.by_route.items()):
             pg = self.pages[rel]
             moved = pg.canon and url_route(pg.canon[0]) != r
+            if pg.kind == "page":
+                self.ran(r, "SEO-09")
             if pg.kind == "page" and r not in listed and not moved:
                 self.x("SEO-09", r, "indexable page not in the sitemap: crawlers find it later, or not at all", "unlisted")
 
@@ -406,7 +407,7 @@ class Scan(Report):
         """Each sitemap URL against robots.txt, the canonical origin and its page; returns the routes listed."""
         listed = set()
         if not origin:
-            self.gaps.append("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)")
+            self.gap("SEO-09 sitemap scheme and host (no absolute canonical to compare them with)", "SEO-09", where="sitemap")
         # bots without a group of their own follow `*`, which speaks for them; closed at / is reported by robots()
         agents = [a for a in SEARCH_BOTS if has_group(g, a)] + ["*"]
         for u in locs:
@@ -433,6 +434,7 @@ class Scan(Report):
 
     def llms(self):
         p = os.path.join(self.base, "llms.txt")
+        self.ran("llms.txt", "SEO-12")
         if not os.path.exists(p):
             self.notes.append("SEO-12 no /llms.txt (optional: no search engine ranks with it; costs minutes on a landing)")
             return
@@ -455,7 +457,11 @@ def main():
     ap = argparse.ArgumentParser(prog="flowkit seo-scan", description="search and AI-search hygiene of the built site")
     ap.add_argument("path", nargs="?", default=".", help="the repo or its build dir")
     ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md)")
+    ap.add_argument("--base-url", help="the public site URL; --json then adds page_url next to each build path")
     opts = ap.parse_args()
+    b = urlsplit(opts.base_url or "")
+    if opts.base_url is not None and (b.scheme not in ("http", "https") or not b.netloc or b.query or b.fragment):
+        ap.error("--base-url must be an http(s) URL with no query or fragment: %s" % opts.base_url)
     seo_json.JSON, root = opts.json, opts.path
     if not os.path.isdir(root):
         return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)
@@ -468,6 +474,7 @@ def main():
     base = dirs[0][1]
     ignore_path, ignore = ignore_file(root)
     s = Scan(base, dirs[0][2], ignore)
+    s.base_url = opts.base_url and opts.base_url.rstrip("/")
     stamp = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
     if len(dirs) > 1:
         s.notes.append("%d build dirs: scanned %s (newest HTML %s), ignored %s" % (len(dirs), base, stamp(dirs[0][0]),
@@ -480,8 +487,8 @@ def main():
     vitals(root, s)
     kinds = Counter(p.kind for p in s.pages.values())
     if kinds["page"] == 1 and any(p.kind == "page" and p.shell for p in s.pages.values()):
-        s.gaps.append("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
-                      " routes and check each one live (SKILL.md Step 2)")
+        s.gap("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
+              " routes and check each one live (SKILL.md Step 2)", "SEO-13")
     seo_json.say("-- seo-scan (%s, %d page(s), %d redirect stub(s) and %d error page(s) skipped)"
                  % (base, len(s.pages), kinds["stub"], kinds["error"]))
     return s.emit("seo-scan", ignore_path, NOT_ASSESSED, base)

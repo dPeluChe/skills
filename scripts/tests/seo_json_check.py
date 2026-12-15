@@ -20,10 +20,27 @@ if d.get("exit_code") != {"clean": 0, "findings": 1}.get(status, 2):
 if not re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$", d.get("generated_at", "")):
     bad.append("generated_at %s" % d.get("generated_at"))
 keys = {"id", "rule_id", "severity", "severity_text", "url", "message", "evidence", "fingerprint"}
+RULE = re.compile(r"^(SEO|L)-\d\d$")
 for f in d["findings"]:
-    if set(f) != keys or f["severity"] not in ("blocks", "weakens", "polish") \
+    if set(f) - {"page_url"} != keys or not isinstance(f.get("page_url"), (str, type(None))) or f["severity"] not in ("blocks", "weakens", "polish") \
        or not re.match(r"^[0-9a-f]{16}$", f["fingerprint"]) or not f["id"].startswith(f["rule_id"] + "-"):
         bad.append("finding " + json.dumps(f)[:120])
-bad += ["ignored " + json.dumps(i) for i in d["ignored"] if set(i) != {"id", "rule_id", "url", "fingerprint"}]
+bad += ["ignored " + json.dumps(i) for i in d["ignored"] if set(i) - {"page_url"} != {"id", "rule_id", "url", "fingerprint"}
+        or not isinstance(i.get("page_url"), (str, type(None)))]
+cov = d.get("coverage")
+if not isinstance(cov, dict) or set(cov) != {"assessed", "not_assessed"}:
+    bad.append("coverage %s" % json.dumps(cov)[:80])
+else:
+    seen = set()
+    for r in cov["assessed"]:
+        if set(r) - {"page_url"} != {"rule_id", "url"} or not RULE.match(r["rule_id"]) \
+           or not isinstance(r.get("page_url"), (str, type(None))):
+            bad.append("assessed " + json.dumps(r))
+        seen.add((r.get("rule_id"), r.get("url")))
+    bad += ["not_assessed " + json.dumps(r) for r in cov["not_assessed"]
+            if set(r) != {"rule_id", "reason"} or not (r["rule_id"] is None or RULE.match(r["rule_id"]))]
+    # a finding means its check ran there: consumers resolve a finding only where coverage says so
+    bad += ["finding outside coverage %s %s" % (f["rule_id"], f["url"]) for f in d["findings"] + d["ignored"]
+            if (f["rule_id"], f["url"]) not in seen]
 print("schema:", ", ".join(bad) or "ok")
 sys.exit(1 if bad else 0)

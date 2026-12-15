@@ -59,6 +59,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, body="<h1>About</h1>")
         if path == "/about/":
             return self.send(200, body="<h1>About</h1>") if BROKEN else self.send(308, headers=[("Location", "/about")])
+        if path == "/down":
+            return self.send(500, body="<h1>Error</h1>")
         if path == "/admin":
             return self.send(200, body="<h1>Admin</h1>", headers=[] if BROKEN else [("X-Robots-Tag", "noindex")])
         if path == "/robots.txt":
