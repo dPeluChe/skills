@@ -165,18 +165,32 @@ Check: dev scripts, framework configs, compose `ports:`, `.env.example`.
 Not a finding: any non-default port already in use; container-internal ports (`6543:5432`);
 libraries and CLIs with no dev server.
 
-**CS-17 Docker compose names the project.** Every compose file sets `name: <project>`, labels
-its services with the project, and never publishes a default port on the host.
-Check: compose files for `name:` and `labels:`; container names without the project prefix.
-Not a finding: a repo without compose; ports already moved off the defaults (see CS-16).
+**CS-17 Every Docker resource names the project.** Every compose file sets `name: <project>`,
+labels its services with the project, declares its volumes by name, and never publishes a
+default port on the host. Outside compose, every container, image, volume and network the
+project creates carries the project in its name or tag (`orders-db`, `orders/api:dev`) and
+`--label project=<project>`. An unnamed resource outlives its project and nobody can tell
+whose it is, so cleaning it up becomes guessing. Other resources a project leaves on a shared
+machine (temp dirs, tmux or zellij sessions, test databases, cloud test resources) carry the
+project name too.
+Check: compose files for `name:`, `labels:` and anonymous volumes (`- /data` with no name);
+scripts, Makefiles and CI for `docker run` without `--name` and `--label`, `docker build`
+without a project tag, `docker volume create` or `docker network create` without the prefix.
+Not a finding: a repo without Docker; `docker run --rm` for a one-shot command; build cache;
+ports already moved off the defaults (see CS-16).
 
-**CS-18 Stop by recorded PID.** Scripts that start a process record its PID and stop exactly
-that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by pattern (`pkill -f`,
-`killall`), because other sessions and other people's work run on the same machine. Containers
-stop with `docker compose stop` for this project only, never `down -v`.
-Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
+**CS-18 Stop and clean only what the project created.** Scripts that start a process record
+its PID and stop exactly that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by
+pattern (`pkill -f`, `killall`), because other sessions and other people's work run on the
+same machine. Containers stop with `docker compose stop` for this project only, never
+`down -v`. Cleanup removes only what the project created, selected by its name or label;
+global prunes reach every project's images and volumes, and a resource with no known owner is
+listed and left to its owner, never removed.
+Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`;
+`docker system prune`, or any `docker ... prune` without `--filter label=project=<project>`;
+`docker rm` or `docker rmi` over `$(docker ps -aq)` or `$(docker images -q)` with no filter.
 Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
-this project.
+this project; a prune filtered by the project's label.
 
 ## Agent work
 

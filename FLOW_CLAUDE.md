@@ -11,5 +11,6 @@
   `loc_limit`, reuse before writing, never lower the bar to get green.
   Catalog: `/coding-standards`.
 - UI: build to the `/ui-review` catalog (signs.md, surfaces.md, a11y.md); landings also get `/seo-review`; how screens link (orphans, dead ends, 404s) is `/screen-map`.
-- Ports, compose and processes: no tool default ports, compose sets `name:`, stop by recorded
-  PID (`/coding-standards`).
+- Ports, Docker and processes: no tool default ports; every container, image, volume and
+  network you create carries the project name and label; stop by recorded PID; stop or delete
+  only what this project created, never global prunes (`/coding-standards`).

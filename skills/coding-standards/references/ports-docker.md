@@ -1,4 +1,12 @@
-# Ports, containers and processes (CS-16 to CS-18)
+# Ports, Docker resources and processes (CS-16 to CS-18)
+
+## Contents
+
+- Port blocks
+- Compose
+- Outside compose
+- Cleanup
+- Processes
 
 ## Port blocks
 
@@ -45,13 +53,49 @@ services:
     ports: ["7310:5432"]
     labels:
       project: orders
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:
+    labels:
+      project: orders
 ```
 
 - `name:` fixes the compose project name; without it the folder name is used and two clones
-  called `app` collide.
-- Labels let a person or a cleanup script select exactly one project's containers.
+  called `app` collide. Compose prefixes named volumes and networks with it (`orders_pgdata`).
+- An anonymous volume (`- /var/lib/postgresql/data` with no name) gets a hash for a name and
+  is left behind with no owner on every `up` that recreates the container.
+- Labels let a person or a cleanup script select exactly one project's resources.
 - Stopping: `docker compose stop` keeps volumes and restarts fast; `down -v` deletes data and is
   never part of a routine script.
+
+## Outside compose
+
+```sh
+docker build -t orders/api:dev --label project=orders .
+docker run -d --name orders-api --label project=orders -p 7301:8000 orders/api:dev
+docker volume create --label project=orders orders-cache
+docker network create --label project=orders orders-net
+```
+
+A one-shot `docker run --rm` needs no name: the container is gone when the command ends.
+
+## Cleanup
+
+Remove only what the project created, selected by its label or name:
+
+```sh
+docker compose down                                    # this project's containers and network
+docker image prune -a --filter label=project=orders    # its images, nothing else
+docker volume prune -a --filter label=project=orders   # its volumes, when the data can go
+```
+
+Compose also labels what it creates with `com.docker.compose.project=<name>`, which works as a
+filter for a project that set `name:`. `volume prune` skips named volumes unless `-a`.
+
+Findings: `docker system prune`, `docker volume prune` or `docker image prune -a` without the
+project filter, `docker rm -f $(docker ps -aq)`, `docker rmi $(docker images -q)`. Each one
+reaches resources other projects and people created on the same machine. A resource with no
+name or label whose owner is unknown is listed for its owner to decide, never removed.
 
 ## Processes
 
