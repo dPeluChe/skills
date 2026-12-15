@@ -69,6 +69,15 @@ missing_lines() { # $1 = file, rest = required literals -> prints the absent one
   for p in "$@"; do grep -qF -- "$p" "$f" 2>/dev/null || out="$out '$p'"; done
   printf '%s' "$out"
 }
+missing_ids() { # $1 = scan log, rest = "RULE|where" -> prints the pairs with no finding of that rule there
+  # A label match passes even when a rule is renumbered; the id is what reports and ignore files keep.
+  local f="$1"; shift; local p out=""
+  for p in "$@"; do
+    awk -v id="${p%%|*}" -v at="${p#*|}" '$1 ~ "^" id "-[0-9a-f]+$" && $2 == at { hit = 1 } END { exit !hit }' "$f" 2>/dev/null \
+      || out="$out '$p'"
+  done
+  printf '%s' "$out"
+}
 
 ok()   { echo "✓ $*"; PASS=$((PASS + 1)); }
 nope() { echo "✗ $*"; FAIL=$((FAIL + 1)); }

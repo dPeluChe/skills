@@ -61,8 +61,10 @@ for p in 'beta:lefthook.yml' 'afterclone' 'NOTES.md' 'Shared.swift' 'Tiny.swift'
   'IOS-10 open here and in alpha, beta'; do
   grep -qF -- "$p" "$TMP/ix1.log" && bad="$bad '$p'"
 done
+m="$m$(missing_ids "$TMP/ix1.log" 'IOS-22|base:AGENTS.md:2' 'IOS-27|alpha:lefthook.yml' 'IOS-23|base:scripts/janitor.sh' \
+  'IOS-23|base:Makefile' 'IOS-24|base:Makefile' 'IOS-26|alpha:Sources/AlphaStore.swift' 'IOS-25|alpha:Sources/Util')"
 if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
-  ok "ios-compare: IOS-22..27 found on planted cases; enforced conventions, template-only files, one-app files, template copies, short files and the fixed app skipped"
+  ok "ios-compare: IOS-22..27 found on planted cases, each under its own rule id; enforced conventions, template-only files, one-app files, template copies, short files and the fixed app skipped"
 else
   nope "ios-compare: wrong candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/ix1.log)"
 fi

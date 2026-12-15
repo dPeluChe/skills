@@ -97,8 +97,11 @@ for p in 'Views.swift:10 ' 'Views.swift:11 ' 'Views.swift:12 ' 'Views.swift:14 '
   'Shim/Package.swift' 'items' 'Old' 'Xcode 26.3; the project' 'Xcode 15.0' 'ci.yml:19 ' 'ci.yml:18 '; do
   grep -qF -- "$p" "$TMP/ia1.log" && bad="$bad '$p'"
 done
+m="$m$(missing_ids "$TMP/ia1.log" 'IOS-16|App/Resources/Localizable.xcstrings' 'IOS-18|.github/workflows/ci.yml:6' \
+  'IOS-18|.github/workflows/ci.yml:9' 'IOS-19|.github/workflows/ci.yml:9' 'IOS-20|.github/workflows/ci.yml:16' \
+  'IOS-20|.github/workflows/ci.yml:11' 'IOS-21|Kit/Package.swift')"
 if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
-  ok "ios-scan: IOS-14..21 found on planted cases; scaled, icon and DEBUG fonts, translated plurals, stale and untranslatable keys, a hard Xcode switch, commented lines, lint steps (continue-on-error first or not) and a re-export shim skipped"
+  ok "ios-scan: IOS-14..21 found on planted cases (16, 18, 19, 20, 21 under their own rule id); scaled, icon and DEBUG fonts, translated plurals, stale and untranslatable keys, a hard Xcode switch, commented lines, lint steps (continue-on-error first or not) and a re-export shim skipped"
 else
   nope "ios-scan: wrong a11y/l10n/CI candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/ia1.log)"
 fi

@@ -78,13 +78,15 @@ fi
 cat > "$TMP/sm-obs.json" <<'JSON'
 {"ran": true, "routes": [
   {"path": "/thanks", "status": 404, "h1": "Thanks", "links": [], "buttons": [], "forms": []},
+  {"path": "/settings", "status": 503, "h1": "", "links": [], "buttons": [], "forms": []},
   {"path": "/", "status": 200, "h1": "Home", "links": [{"href": "/invoices", "label": "Invoices"}], "buttons": [{"label": "Open", "type": "button"}], "forms": []}
 ]}
 JSON
 "$FLOWKIT" screen-map --observed "$TMP/sm-obs.json" --write "$SM" > "$TMP/smo.log" 2>&1; rc=$?
-if [[ "$rc" -eq 1 ]] && grep -q 'observation: ran' "$TMP/smo.log" && grep -q 'SM-404-' "$TMP/smo.log" \
+if [[ "$rc" -eq 1 ]] && grep -q 'observation: ran' "$TMP/smo.log" && grep -qE '^x SM-404-[0-9a-f]{6} broken /thanks ' "$TMP/smo.log" \
+   && grep -qE '^x SM-ERROR-[0-9a-f]{6} broken /settings HTTP 503' "$TMP/smo.log" && ! grep -qE 'SM-ERROR-[0-9a-f]{6} broken /thanks' "$TMP/smo.log" && ! grep -qE 'SM-404-[0-9a-f]{6} broken /settings' "$TMP/smo.log" \
    && grep -q 'verdict: findings' "$TMP/smo.log" && grep -q '"provenance": "both"' "$SM/docs/ux/screen-map/edges.json"; then
-  ok "screen-map --observed: a 404 is a finding, a link seen in both layers is both, verdict is not incomplete"
+  ok "screen-map --observed: a 404 is SM-404, a 503 is SM-ERROR, a link seen in both layers is both, verdict is not incomplete"
 else
   nope "screen-map --observed (rc=$rc, see $TMP/smo.log)"
 fi

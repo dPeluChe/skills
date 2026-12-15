@@ -32,7 +32,11 @@
 #   95-lint-health.sh      lint-health: blanket eslint-disable vs scoped-reasoned,
 #                          config off-rules, ignored source, --measure, dispatch
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file
+#   95-ui-scan-ids.sh      ui-scan: each rule id on its planted line, near misses clean
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
+#   96-ios-scan.sh         ios-scan: IOS-01..13 planted vs safe twins, rule ids, --since, ignore
+#   96-ios-scan-checks.sh  ios-scan: IOS-14..21 a11y, l10n, CI and shims, rule ids, safe twins
+#   96-ios-compare.sh      ios-compare: IOS-22..27 across apps, rule ids, blueprint, ignore
 #   96-screen-map.sh       screen-map: routes, edges, orphans, dead ends, cycles, 404s
 #   96-lint-health-hook.sh pre-commit lint-health-staged + default-branch nudge
 #   97-changelog.sh        changelog status: PR from git, flags, next version, drift;
