@@ -22,17 +22,19 @@ if not re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$", d.get("generate
 keys = {"id", "rule_id", "severity", "severity_text", "url", "message", "evidence", "fingerprint"}
 RULE = re.compile(r"^(SEO|L)-\d\d$")
 for f in d["findings"]:
-    if set(f) - {"page_url"} != keys or f["severity"] not in ("blocks", "weakens", "polish") \
+    if set(f) - {"page_url"} != keys or not isinstance(f.get("page_url"), (str, type(None))) or f["severity"] not in ("blocks", "weakens", "polish") \
        or not re.match(r"^[0-9a-f]{16}$", f["fingerprint"]) or not f["id"].startswith(f["rule_id"] + "-"):
         bad.append("finding " + json.dumps(f)[:120])
-bad += ["ignored " + json.dumps(i) for i in d["ignored"] if set(i) - {"page_url"} != {"id", "rule_id", "url", "fingerprint"}]
+bad += ["ignored " + json.dumps(i) for i in d["ignored"] if set(i) - {"page_url"} != {"id", "rule_id", "url", "fingerprint"}
+        or not isinstance(i.get("page_url"), (str, type(None)))]
 cov = d.get("coverage")
 if not isinstance(cov, dict) or set(cov) != {"assessed", "not_assessed"}:
     bad.append("coverage %s" % json.dumps(cov)[:80])
 else:
     seen = set()
     for r in cov["assessed"]:
-        if set(r) - {"page_url"} != {"rule_id", "url"} or not RULE.match(r["rule_id"]):
+        if set(r) - {"page_url"} != {"rule_id", "url"} or not RULE.match(r["rule_id"]) \
+           or not isinstance(r.get("page_url"), (str, type(None))):
             bad.append("assessed " + json.dumps(r))
         seen.add((r.get("rule_id"), r.get("url")))
     bad += ["not_assessed " + json.dumps(r) for r in cov["not_assessed"]

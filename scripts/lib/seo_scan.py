@@ -24,7 +24,7 @@ BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
-PAGE_RULES = ("SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-06", "SEO-08", "SEO-10", "SEO-11", "SEO-13")
+PAGE_RULES = ("SEO-01", "SEO-02", "SEO-03", "SEO-04", "SEO-06", "SEO-07", "SEO-08", "SEO-10", "SEO-11", "SEO-13")
 PAGE_TEXT = 5  # pages whose title and h1 are printed verbatim, so judgment rows quote, not paraphrase
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 # older sites migrated as-is still publish .htm pages
@@ -138,7 +138,7 @@ class Scan(Report):
                 self.x("SEO-05", rel, "lang '%s' is not a BCP 47 code" % pg.lang, pg.lang)
             if pg.kind != "page":
                 continue
-            self.ran(rel, *PAGE_RULES + (("SEO-07",) if pg.alts else ()))
+            self.ran(rel, *PAGE_RULES)
             if re.search(r"nosnippet|max-snippet:\s*0\b", pg.robots):
                 self.x("SEO-01", rel, "robots '%s' removes the snippet and the AI Overviews input" % pg.robots, "snippet")
             if noindex(pg.meta.get("bingbot", "")):
@@ -458,8 +458,8 @@ def main():
     ap.add_argument("--base-url", help="the public site URL; --json then adds page_url next to each build path")
     opts = ap.parse_args()
     b = urlsplit(opts.base_url or "")
-    if opts.base_url is not None and (b.scheme not in ("http", "https") or not b.netloc):
-        ap.error("--base-url must be an http(s) URL: %s" % opts.base_url)
+    if opts.base_url is not None and (b.scheme not in ("http", "https") or not b.netloc or b.query or b.fragment):
+        ap.error("--base-url must be an http(s) URL with no query or fragment: %s" % opts.base_url)
     seo_json.JSON, root = opts.json, opts.path
     if not os.path.isdir(root):
         return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)

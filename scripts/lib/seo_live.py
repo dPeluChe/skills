@@ -140,12 +140,19 @@ class Live(Report):
         inner = self.opts.page or (own[0] if own else None)
         if inner:
             hops, _, _, err = self.chain(self.base + inner)
-            self.ran(inner, "L-02", "L-07")
+            self.ran(inner, "L-02")
             if err or hops[-1][1] != 200:
                 self.x("L-02", inner, "inner page answers %s" % (err or hops[-1][1]), "inner")
             other = inner.rstrip("/") if inner.endswith("/") else inner + "/"
-            if hops[0][1] == 200 and self.get(self.base + other)[0] == 200:
-                self.x("L-07", inner, "%s and %s both answer 200; one should 301/308 to the other" % (inner, other), "both")
+            first = hops[0][1] if hops else None
+            st, _, _, oerr = self.get(self.base + other) if first == 200 else (None, {}, "", None)
+            # L-07 is judged only on a 200 compared with its slash twin, or on a redirect; else nothing was compared
+            if first in (301, 302, 303, 307, 308) or (first == 200 and not oerr):
+                self.ran(inner, "L-07")
+                if st == 200:
+                    self.x("L-07", inner, "%s and %s both answer 200; one should 301/308 to the other" % (inner, other), "both")
+            else:
+                self.gaps.append("L-07 %s and %s (%s)" % (inner, other, oerr or err or "the inner page answers %s" % first))
         else:
             self.gaps.append("L-02 and L-07 an inner page (none linked from the home page; pass --page /path)")
         st, _, _, err = self.get(self.base + MISSING_PATH)
