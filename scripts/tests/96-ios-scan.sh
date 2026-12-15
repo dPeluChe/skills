@@ -135,17 +135,12 @@ for p in 'Store.swift:9 ' 'Store.swift:16 ' 'Store.swift:38 ' 'Store.swift:30 ' 
   'RowView.swift:7 ' 'StoreTests' 'scripts/tool.swift' 'ci.yml' 'Makefile:1 ' 'Makefile:5 ' '(UserDefaults)'; do
   grep -qF -- "$p" "$TMP/is1.log" && bad="$bad '$p'"
 done
+m="$m$(missing_ids "$TMP/is1.log" 'IOS-02|App/Sources/Store.swift:14' 'IOS-03|App/Sources/Store.swift:36' \
+  'IOS-05|App/Sources/Store.swift:49' 'IOS-09|Core/Package.swift:5' 'IOS-21|Core/Package.swift')"
 if [[ "$rc" -eq 1 && -z "$m" && -z "$bad" ]]; then
-  ok "ios-scan: IOS-01..13 found on planted cases; guarded types, DEBUG prints, cleanup try?, static formatters, tests, scripts, pinned simulators and declared reasons skipped"
+  ok "ios-scan: IOS-01..13 found on planted cases (02, 03, 05, 09, 21 under their own rule id); guarded types, DEBUG prints, cleanup try?, static formatters, tests, scripts, pinned simulators and declared reasons skipped"
 else
   nope "ios-scan: wrong candidates (rc=$rc, missing:$m, unexpected:$bad, see $TMP/is1.log)"
-fi
-m="$(missing_ids "$TMP/is1.log" 'IOS-02|App/Sources/Store.swift:14' 'IOS-03|App/Sources/Store.swift:36' \
-  'IOS-05|App/Sources/Store.swift:49' 'IOS-09|Core/Package.swift:5' 'IOS-21|Core/Package.swift')"
-if [[ -z "$m" ]]; then
-  ok "ios-scan: IOS-02, 03, 05, 09 and 21 carry their own rule id on the planted lines"
-else
-  nope "ios-scan: rule ids drifted (missing:$m, see $TMP/is1.log)"
 fi
 
 id="$(grep -oE 'IOS-13-[0-9a-f]{6}' "$TMP/is1.log" | head -1)"

@@ -84,7 +84,7 @@ cat > "$TMP/sm-obs.json" <<'JSON'
 JSON
 "$FLOWKIT" screen-map --observed "$TMP/sm-obs.json" --write "$SM" > "$TMP/smo.log" 2>&1; rc=$?
 if [[ "$rc" -eq 1 ]] && grep -q 'observation: ran' "$TMP/smo.log" && grep -qE '^x SM-404-[0-9a-f]{6} broken /thanks ' "$TMP/smo.log" \
-   && grep -qE '^x SM-ERROR-[0-9a-f]{6} broken /settings HTTP 503' "$TMP/smo.log" && ! grep -qE 'SM-ERROR-[0-9a-f]{6} broken /thanks' "$TMP/smo.log" \
+   && grep -qE '^x SM-ERROR-[0-9a-f]{6} broken /settings HTTP 503' "$TMP/smo.log" && ! grep -qE 'SM-ERROR-[0-9a-f]{6} broken /thanks' "$TMP/smo.log" && ! grep -qE 'SM-404-[0-9a-f]{6} broken /settings' "$TMP/smo.log" \
    && grep -q 'verdict: findings' "$TMP/smo.log" && grep -q '"provenance": "both"' "$SM/docs/ux/screen-map/edges.json"; then
   ok "screen-map --observed: a 404 is SM-404, a 503 is SM-ERROR, a link seen in both layers is both, verdict is not incomplete"
 else

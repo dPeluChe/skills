@@ -47,9 +47,8 @@ git_t "$UN" add -A; git_t "$UN" commit -qm init
 "$FLOWKIT" ui-scan "$UN" > "$TMP/un.log" 2>&1; rcn=$?
 m="$(missing_ids "$TMP/uh.log" 'UI-04|src/Ids.tsx:4' 'UI-06|src/Ids.tsx:5' 'UI-08|src/Ids.tsx:6' 'UI-09|src/Ids.tsx:7' \
   'UI-13|src/Ids.tsx:8' 'UI-17|src/Ids.tsx:9' 'UI-19|(project)')"
-bad="$(grep -oE 'UI-(04|06|08|09|13|17|19)-' "$TMP/un.log" | sort -u | tr '\n' ' ')"
-if [[ "$rch" -eq 1 && -z "$m" && -z "$bad" ]]; then
+if [[ "$rch" -eq 1 && -z "$m" && "$rcn" -eq 0 ]]; then
   ok "ui-scan: UI-04 06 08 09 13 17 19 found on planted lines; a gray shadow, emoji in a paragraph, a search placeholder, a local image, an opacity transition, a confirm mutation, modal.confirm and 4 radii skipped (rc=$rcn)"
 else
-  nope "ui-scan: rule ids (rc=$rch, missing:$m, near misses flagged: $bad, see $TMP/uh.log $TMP/un.log)"
+  nope "ui-scan: rule ids (rc=$rch, missing:$m, near-miss rc=$rcn, see $TMP/uh.log $TMP/un.log)"
 fi
