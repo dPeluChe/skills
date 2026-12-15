@@ -452,6 +452,9 @@ NOT_ASSESSED = ["HTTP status, redirects and X-Robots-Tag headers (need the live 
 
 def main():
     args = [a for a in sys.argv[1:] if a != "--json"]
+    if [a for a in args if a.startswith("-")] or len(args) > 1:
+        print("usage: flowkit seo-scan [--json] [path]", file=sys.stderr)
+        return 2
     root = args[0] if args else "."
     if not os.path.isdir(root):
         return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)

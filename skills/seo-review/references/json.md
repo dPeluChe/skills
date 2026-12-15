@@ -34,7 +34,7 @@ raises `schema_version`. A new field does not.
 | `notes` | array of strings | the `note:` lines: worth a look, not defects |
 | `not_assessed` | array of strings | the `-- not assessed` lines; a check listed here was not run, so its absence from `findings` does not mean fixed |
 | `ignored` | array | findings dropped by `.seo-review/ignore.md`: `id`, `rule_id`, `url`, `fingerprint` |
-| `ignore_file` | string or null | the ignore file path that was read |
+| `ignore_file` | string or null | the `.seo-review/ignore.md` that was read; null when there is none |
 
 Each finding:
 
@@ -52,13 +52,14 @@ Each finding:
 ## Fingerprint
 
 `sha256("v1|<rule_id>|<normalized url>|<evidence without whitespace>")`, first 16 hex characters.
-When the same rule, place and evidence repeat in one run, the second and later ones append
-`|<n>`. The message is not part of it, so rewording a message keeps the fingerprint.
+When the same rule, normalized place and evidence repeat in one run (`http://www.x/` and
+`http://x/` both failing one check), the second and later ones append `|<n>`. The message is not part of it, so rewording a message keeps the fingerprint.
 A path carries no host, so key a stored finding by `target` and `fingerprint` together.
 
 URL normalization: lowercase scheme and host, `www.` dropped, no trailing slash (except a bare
 `/` path), no fragment, and no tracking parameters (`utm_*`, `gclid`, `fbclid`, `msclkid`,
-`mc_cid`, `mc_eid`). A build path such as `about/index.html` only loses a trailing slash.
+`mc_cid`, `mc_eid`). Only http(s) URLs are normalized; anything else (a build path such as
+`about/index.html`, `og:image`, a bot name) only loses a trailing slash.
 
 ## Example: seo-scan
 
@@ -105,7 +106,7 @@ URL normalization: lowercase scheme and host, `www.` dropped, no trailing slash 
   "not_run_reason": null,
   "findings": [
     {
-      "id": "L-02-3f9c01",
+      "id": "L-02-8323c9",
       "rule_id": "L-02",
       "severity": "weakens",
       "severity_text": "weakens",
@@ -118,7 +119,7 @@ URL normalization: lowercase scheme and host, `www.` dropped, no trailing slash 
   "notes": [],
   "not_assessed": ["indexing and AI citations (Search Console, Bing Webmaster Tools)"],
   "ignored": [],
-  "ignore_file": ".seo-review/ignore.md"
+  "ignore_file": null
 }
 ```
 

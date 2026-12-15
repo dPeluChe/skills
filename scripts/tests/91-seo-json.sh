@@ -33,8 +33,15 @@ checks = {
     "whitespace in evidence does not": fp("SEO-05", "about.html", " x x ") == base,
     "url normalized": nu("HTTPS://WWW.Example.com/a/?utm_source=x&id=2#top") == "https://example.com/a?id=2",
     "bare host keeps no slash": nu("https://example.com/") == "https://example.com",
-    "path loses its slash": nu("/about/") == "/about" and nu("/") == "/",
+    "path loses its slash": nu("/about/") == "/about" and nu("/") == "/" and nu("") == "",
+    "only http(s) is a URL": nu("og:image") == "og:image" and nu("PerplexityBot") == "PerplexityBot",
 }
+import seo_checks
+r = seo_checks.Report()
+r.x("L-01", "http://example.com/", "settles elsewhere", "elsewhere")
+r.x("L-01", "http://www.example.com/", "settles elsewhere", "elsewhere")
+fps = [fp(f[4], f[2], f[5], f[6]) for f in r.found]
+checks["www and bare host get two fingerprints"] = len(set(fps)) == 2 and r.found[0][0] != r.found[1][0]
 bad = [k for k, v in checks.items() if not v]
 print("fingerprint:", ", ".join(bad) or "ok")
 sys.exit(1 if bad else 0)
@@ -46,12 +53,15 @@ else nope "seo-scan --json: fingerprints ($(cat "$TMP/sj-fp.log"))"; fi
 rn=0; "$FLOWKIT" seo-scan --json "$TMP/seo-json-none" > "$TMP/sj3.json" 2> "$TMP/sj3.err" || rn=$?
 mkdir -p "$SJ/.seo-review"
 python3 -I -c 'import json,sys; f=json.load(open(sys.argv[1]))["findings"][0]; print("- %s: accepted" % f["id"])' "$TMP/sj1.json" > "$SJ/.seo-review/ignore.md"
-"$FLOWKIT" seo-scan --json "$SJ" > "$TMP/sj4.json" 2> /dev/null
+ri=0; "$FLOWKIT" seo-scan --json "$SJ" > "$TMP/sj4.json" 2> /dev/null || ri=$?
+ru=0; "$FLOWKIT" seo-scan --jsn "$SJ" > "$TMP/sj6.out" 2> "$TMP/sj6.err" || ru=$?
+nul="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["ignore_file"])' "$TMP/sj1.json" 2>/dev/null)"
 ign="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["ignored"]), len(d["findings"]))' "$TMP/sj4.json" 2>/dev/null)"
-if [[ "$rn" -eq 2 ]] && seo_json_check "$TMP/sj3.json" seo-scan not_run > /dev/null 2>&1 && grep -q 'no such directory' "$TMP/sj3.err" \
+if [[ "$rn" -eq 2 && "$ri" -eq 1 && "$ru" -eq 2 && "$nul" == None ]] && [[ ! -s "$TMP/sj6.out" ]] && grep -q '^usage: flowkit seo-scan' "$TMP/sj6.err" \
+   && seo_json_check "$TMP/sj3.json" seo-scan not_run > /dev/null 2>&1 && grep -q 'no such directory' "$TMP/sj3.err" \
    && [[ "$ign" == "1 $((n_json - 1))" ]] && seo_json_check "$TMP/sj4.json" seo-scan findings > /dev/null 2>&1; then
-  ok "seo-scan --json: not run is exit 2 with a not_run document; an ignored id moves to ignored"
-else nope "seo-scan --json: not run / ignored (rc=$rn, ignored+found='$ign' of $n_json, see $TMP/sj3.json $TMP/sj4.json)"; fi
+  ok "seo-scan --json: not run is exit 2 with a document; an ignored id moves to ignored (exit 1); no ignore file is null; a bad flag is usage, exit 2"
+else nope "seo-scan --json: not run / ignored / usage (rc=$rn/$ri/$ru, ignore_file=$nul, ignored+found='$ign' of $n_json, see $TMP/sj3.json $TMP/sj4.json $TMP/sj6.err)"; fi
 
 # a crash under --json is exit 2 with a not_run document on stdout, the reason on stderr, no traceback
 rc=0; python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; s.Scan.load = lambda self: 1 / 0

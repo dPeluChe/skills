@@ -271,6 +271,7 @@ def main():
     ap.add_argument("--from", dest="redirect_from", action="append", default=[], help="an extra URL that should redirect to the canonical one (L-01)")
     ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md); text lines go to stderr")
     opts = ap.parse_args()
+    seo_json.JSON = opts.json
     opts.page = opts.page and "/" + opts.page.lstrip("/")
     opts.noindex = ["/" + p.lstrip("/") for p in opts.noindex]
     u = urlsplit(opts.url)

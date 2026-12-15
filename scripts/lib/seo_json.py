@@ -20,11 +20,11 @@ def say(msg):
 
 
 def norm_url(where):
-    """Lowercase host, no www., no trailing slash, no tracking params, no fragment; paths only lose the slash."""
+    """Lowercase host, no www., no trailing slash, no tracking params, no fragment; anything else only loses the slash."""
     u = urlsplit(where)
+    if u.scheme.lower() not in ("http", "https") or not u.netloc:
+        return where.rstrip("/") if where not in ("", "/") else where
     path = u.path.rstrip("/") if u.path not in ("", "/") else u.path
-    if not (u.scheme and u.netloc):
-        return path if not u.query else "%s?%s" % (path, u.query)
     host = u.netloc.lower()
     host = host[4:] if host.startswith("www.") else host
     query = urlencode([(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True) if not TRACKING.match(k)])

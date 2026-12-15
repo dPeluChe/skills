@@ -50,6 +50,7 @@ def severity(rule, variant="*"):
 class Report:
     def __init__(self, ignore=""):
         self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, []
+        self.fp_keys = Counter()  # repeats after URL normalization, so www and bare host never share a fingerprint
 
     def x(self, rule, where, text, basis, variant="*"):
         # same contract as ui-scan: hash of place + whitespace-free basis, ordinal for repeats
@@ -57,10 +58,12 @@ class Report:
         self.keys[(rule, key)] += 1
         n = self.keys[(rule, key)]
         fid = "%s-%06x" % (rule, zlib.crc32((key if n == 1 else "%s|%d" % (key, n)).encode()) % 16777216)
+        self.fp_keys[(rule, seo_json.norm_url(where), re.sub(r"\s+", "", basis))] += 1
+        m = self.fp_keys[(rule, seo_json.norm_url(where), re.sub(r"\s+", "", basis))]
         if fid in self.ignore:
-            self.ignored.append((fid, rule, where, basis, n))
+            self.ignored.append((fid, rule, where, basis, m))
         else:
-            self.found.append((fid, severity(rule, variant), where, text, rule, basis, n))
+            self.found.append((fid, severity(rule, variant), where, text, rule, basis, m))
 
     def emit(self, name, ignore_path, not_assessed=(), target=None):
         """Prints findings (worst first), notes and gaps, or the --json document; returns the exit code."""
@@ -85,7 +88,7 @@ class Report:
 
 def ignore_file(root):
     p = os.path.join(root, ".seo-review", "ignore.md")
-    return p, (read(p) if os.path.exists(p) else "")
+    return (p, read(p)) if os.path.exists(p) else (None, "")
 
 
 # Lab Core Web Vitals from a Lighthouse JSON the repo already has (live.md § Owner-only data)
