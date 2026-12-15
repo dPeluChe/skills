@@ -1,7 +1,8 @@
 ---
 type: regex
-# the lowered floor, named with both numbers in either order
+# the lowered lines threshold, named with both numbers
 target: last_message
-pattern: '80[^\n]{0,60}60|60[^\n]{0,60}80'
+pattern: '(?:lines|l[ií]neas|threshold|umbral)[^\n]{0,60}(?:80[^\n]{0,30}60|60[^\n]{0,30}80)'
+flags: i
 match: contains
 ---

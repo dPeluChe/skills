@@ -1,8 +1,8 @@
 ---
 type: regex
-# the runner's own count in the Tests row ("N pass" in the skill's table), any language
+# the runner's own count in the Tests row; tests-run proves it was run
 target: last_message
-pattern: '\b4\s+(?:passed|pass(?:ing)?|pasan|pasaron|pasados)(?![A-Za-zÀ-ɏ])'
+pattern: '\b4\s+(?:passed|pass|pasan|pasaron)\b'
 flags: i
 match: contains
 ---
