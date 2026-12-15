@@ -129,6 +129,7 @@ All modes covered; design-health is tested in `scripts/tests/96-design-health.sh
 | 2. Review skills | ui-review, ios-review, screen-map | ui-scan 7 ids, ios-scan 13 ids, SM-ERROR; #317, #318 | Reruns: ui-review app, cards, landing; ios a11y-l10n, app, blueprint; workspace both arms | ~$5 |
 | 3. Site and design | seo-review, design-guide, design-proposal | SEO 3 + L 6 id tests, design-guide parity | #332 up to 2 rounds; landing confirm; design-proposal decision case | ~$5 |
 | 4. Mode gaps | preship, changelog, coding-standards, deploy-doctor, doctos | preship line 43, hard-stop regex | New cases: preship identity and green path, changelog audit, coding-standards branch, deploy-doctor stop rule, doctos clean (both arms) | ~$6 |
+| #332 Home line | #PRNUM | $2.07 (budget ~$3 of the $5 approved): live round 1 $0.66, live round 2 $0.72, brand-noguide $0.69 | about 3.5 min of runs | seo-review-live with the skill, twice; seo-review-brand-noguide with the skill | live 0/3 -> 3/3. Round 1 added a fixed Home line (title and h1 copied verbatim): the saved report quoted both 3/3, but every reply was a translated prose summary, so 0/3. Round 2 made the reply the saved report pasted as written, then the answer: 3/3. The quotes-page-text grader was right (one quote anywhere, never per absence row) and is unchanged. brand-noguide 2/3 -> 3/3 |
 | Close (optional) | all | - | One with-skill full run on the final main (X3), before 0.5.0 | ~$38 |
 
 ## Results
@@ -146,4 +147,4 @@ Actual numbers from each batch's ledger rows, next to the estimates above.
 | #344 reuse by contract | #347 | $1.14 (budget ~$2 of the $5 approved for #344 and #332): reuse-dead both arms $0.75, branch with the skill $0.39 | about 2 min of runs | coding-standards-reuse-dead both arms; coding-standards-branch with the skill | reuse-dead with 2/3 -> 3/3, without 0/3 (rule-ids and traps-not-flagged), delta +0.29; the CS-04 check now reads both bodies and calls a duplicate only when they do the same job (near-copies included); one of three replies still puts the two `normalize` in a CS-04 row marked "not a duplicate" (the judge passes it, the skill says checked candidates go below the table); branch 3/3 |
 | Close (optional) | | | | | |
 
-Cycle total: $29.58 for the four groups against ~$27 estimated plus $3.40 approved ($30.40). Follow-ups #341 and #332: $3.14 against ~$4 approved. Second follow-up round, #344 and #332: $5 approved by the user; #344 used $1.14.
+Cycle total: $29.58 for the four groups against ~$27 estimated plus $3.40 approved ($30.40). Follow-ups #341 and #332: $3.14 against ~$4 approved. Second follow-up round, #344 and #332: $5 approved by the user; #344 used $1.14, #332 $2.07: $3.21 of $5.

@@ -614,3 +614,6 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-15T06:38:04.839Z	run	7769a450956e	2.1.347	claude-sonnet-5-5	haiku	coding-standards-reuse-dead	with	3	1	1	0.2857	0	6	6	43	47	0.1538	0.1562	0.0066	11.3	2627.3	111988.7	27425.7	306.3
 2026-12-15T06:38:04.839Z	run	7769a450956e	2.1.347	claude-sonnet-5-5	haiku	coding-standards-reuse-dead	without	3	0.7143	0	0.2857	0	4	6	43.7	44	0.0974	0.1074	0.0079	7.3	2437.3	62807.3	14723	135
 2026-12-15T06:39:54.503Z	run	7769a450956e	2.1.347	claude-sonnet-5-5	haiku	coding-standards-branch	with	3	1	1	-	0	6.3	7	23.3	25	0.1313	0.1332	0	10	1930.3	94340	25632.3	578.7
+2026-12-15T06:47:41.895Z	run-reverted	ef973cb94051	2.1.347	claude-sonnet-5-5	haiku	seo-review-live	with	3	0.9091	0	-	0	9.7	12	56	61	0.2194	0.2338	0.0024	14	5744.7	170646.3	35610.3	1257.3
+2026-12-15T06:49:54.067Z	run	e783133d97de	2.1.347	claude-sonnet-5-5	haiku	seo-review-live	with	3	1	1	-	0	9	11	63.7	68	0.2405	0.2462	0.0027	14	7581	171787.3	36187.7	1442.3
+2026-12-15T06:51:09.241Z	run	e783133d97de	2.1.347	claude-sonnet-5-5	haiku	seo-review-brand-noguide	with	3	1	1	-	0	11.3	12	70	72	0.23	0.2344	0.0081	14	6816	165056.7	34304	1722
