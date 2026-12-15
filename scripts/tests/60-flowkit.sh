@@ -143,8 +143,8 @@ else
 fi
 
 # Homebrew bash can segfault restoring its locale after a bare `LC_ALL=C cmd` in a subshell (#337)
-bare_locale="$(grep -rnE '(^|[[:space:];|&({])(LC_[A-Z]+|LANG|LANGUAGE)=[^[:space:]]*[[:space:]]+[A-Za-z]' \
-  "$REPO_DIR/bin" "$REPO_DIR/scripts/lib" "$REPO_DIR/hooks" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#|env (LC_|LANG)' || true)"
+bare_locale="$(grep -rnE '(^|[[:space:];|&({])(LC_[A-Z]+|LANG(UAGE)?)=[^[:space:]]*[[:space:]]+[A-Za-z]' \
+  "$REPO_DIR/bin" "$REPO_DIR"/scripts/*.sh "$REPO_DIR/scripts/lib" "$REPO_DIR/hooks" 2>/dev/null | grep -vE ':[0-9]+:[[:space:]]*#|env (LC_|LANG)' || true)"
 if [[ -z "$bare_locale" ]]; then
   ok "flowkit code: locale overrides go through env, never a bare LC_ALL= prefix"
 else
