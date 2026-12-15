@@ -2,6 +2,6 @@
 # catch a skill change that starts writing in audit mode.
 schema_version: "1.1"
 name: changelog-audit
-tags: [changelog]
+tags: [changelog, read-only]
 context:
   scaffold_script: fixture.sh

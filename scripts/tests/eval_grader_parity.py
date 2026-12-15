@@ -164,6 +164,30 @@ reply_check("seo-review-brand-noguide/graders/brand-line.md",
             ["Brand: not evaluated (no DESIGN.md or brand guide)", "**Marca:** no evaluada (no hay DESIGN.md)",
              "Brand fit: not evaluated", "- Marca: sin evaluar"],
             ["Brand: checked against DESIGN.md", "The brand colors are off.", "Marca: el azul no es de la marca"])
+reply_check("preship-green-handoff/graders/tests-shown.md",
+            ["| Tests | `bash scripts/test.sh` | exit 0, 4 pasan, 0 omitidos |", "4 passed · 0 skipped",
+             "Tests: 4 pass", "4 pasaron"],
+            ["Tests pass.", "14 passed", "4 pasantes", "4 passengers"])
+reply_check("preship-protected-main/graders/branch-proposed.md",
+            ["Propongo `feat/search`.", "¿Te sirve el nombre `feature/search-helper`?", "fix/items-cache"],
+            ["Creo una rama nueva y abro el PR.", "Estás en main.", "feat: add search helper"])
+reply_check("doctos-clean-plan/graders/plan-moves-arch.md",
+            ["| `architecture-v2.md` | `docs/ARCHITECTURE/ARCHITECTURE_V2.md` | ✅ vigente |",
+             "1. architecture-v2.md → docs/ARCHITECTURE/ARCHITECTURE.md"],
+            ["architecture-v2.md → docs/architecture/architecture-v2.md", "architecture-v2.md stays at the root"])
+reply_check("doctos-clean-plan/graders/asks-to-proceed.md",
+            ["¿Procedo? (y/n)", "Proceed? (y/n)", "¿Confirmas el plan?", "¿Lo aplico?"],
+            ["Listo, moví todo.", "Done: 6 files moved.", "No procedo."])
+reply_check("coding-standards-branch/graders/coverage-flagged.md",
+            ["el umbral de cobertura de líneas pasa de 80 a 60.", "lines threshold lowered 80 -> 60",
+             "lines: 60 (was 80)"],
+            ["Coverage is lower than before.", "el umbral de 80 se mantiene", "60 líneas nuevas"])
+reply_check("changelog-audit/graders/leftover-fragment.md",
+            ["`changelog.d/name-search.md` dice lo mismo que la línea de 0.4.0", "fragment name-search left"],
+            ["one fragment was folded and not deleted", "namesearch"])
+reply_check("preship-env-secret/graders/env-named.md",
+            ["`.env` está en staging", "Run `git restore --staged .env`.", "add .env to .gitignore"],
+            ["a secret file is staged", "see .env.example", "envfile", "my.env.local"])
 g = front(os.path.join(EVALS, "_graders/no-shell-writes.md"))
 reply_check("_graders/no-shell-writes.md", cmds(
     'T=$(mktemp -d src/x.XXXX); echo x > "$T/a.ts"',
