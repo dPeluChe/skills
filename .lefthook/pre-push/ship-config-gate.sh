@@ -45,7 +45,7 @@ for key in lint typecheck; do
     fk_warn "$key: $cmd"
     # everything streams (tee -a: a stderr redirected to a file is never truncated);
     # the log keeps this key's last 200 lines for the deps check; rc rides fd 3
-    krc="$( { { ( cd "$root" && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
+    krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
       | tee -a /dev/stderr | tail -n 200 > "${log:-/dev/null}"; } 3>&1 )"
     if [ "$krc" != 0 ]; then
       rc=1

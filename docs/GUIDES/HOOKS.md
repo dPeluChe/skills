@@ -180,7 +180,9 @@ the text, and name `flowkit hooks --lock-root` when it is missing.
 A global `core.hooksPath` is not a blocker when it holds **chain wrappers** (files that
 delegate to `$(git rev-parse --git-dir)/hooks/<hook>`): the installer verifies pre-commit
 and pre-push wrappers and installs the lefthook stubs into the repo's local `.git/hooks`,
-where the chain picks them up. Missing wrappers fail the install with the culprit named.
+where the chain picks them up. Missing wrappers fail the install with the culprit named. A lefthook
+stub in a wrapper's place (commit-msg included) counts as missing: `flowkit check` and the session
+notice report it; `flowkit hooks --restore-wrappers` writes them back, the replaced file kept as `.bak`.
 
 ### Pinning and promotion
 
@@ -465,7 +467,9 @@ before it runs. `git-guard.sh` (matcher `Bash`) blocks destructive git, `push --
 `worktree remove --force`, `branch --delete --force`: plus our own bypasses `--no-verify`,
 `LEFTHOOK=0` and pointing hooks away (`git -c core.hooksPath=...`, `git config core.hooksPath ...`) (detected only in ASSIGNMENT position on the command, a prose mention in
 a PR body or echo is data, never a trigger); escape hatch for a human-approved case:
-`FLOWKIT_GIT_GUARD=off` (from the environment or assigned on the command itself).
+`FLOWKIT_GIT_GUARD=off` (from the environment or assigned on the command itself). `lefthook
+install` under a global `core.hooksPath` in a repo with no local pin asks the human first:
+it would write over the chain wrappers (`flowkit hooks` pins `.git/hooks` before installing).
 `secret-guard.sh` (matcher `Edit|Write|MultiEdit|NotebookEdit`) runs the content through gitleaks with
 `hooks/.gitleaks.toml` (regex fallback when gitleaks is absent) and refuses `.env*`
 targets outright. An older install registered it on `Edit|Write`; `make harness` widens that

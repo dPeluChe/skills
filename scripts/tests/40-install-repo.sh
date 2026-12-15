@@ -141,12 +141,7 @@ EOF
 
   # global hooksPath WITH chain wrappers: proceed, stubs land in .git/hooks
   GHOOKS="$TMP/ghooks"
-  mkdir -p "$GHOOKS"
-  for h in pre-commit pre-push; do
-    # shellcheck disable=SC2016  # the wrapper body must expand at hook time
-    printf '#!/bin/sh\nl="$(git rev-parse --git-dir)/hooks/%s"\n[ -x "$l" ] && exec "$l" "$@"\nexit 0\n' "$h" > "$GHOOKS/$h"
-    chmod +x "$GHOOKS/$h"
-  done
+  chain_wrappers "$GHOOKS"
   GCFG_CHAIN="$TMP/gitconfig-chain"
   git config --file "$GCFG_CHAIN" core.hooksPath "$GHOOKS"
   CHAINED="$TMP/chained-repo"
@@ -237,7 +232,7 @@ EOF
   if run_install "$GCFG_BROKEN" --repo "$BROKEN"; then
     nope "hooksPath broken: missing pre-push wrapper did NOT block (expected exit 1)"
   else
-    if grep -q "chain wrapper(s) missing for: pre-push" "$TMP/out.log"; then
+    if grep -q "chain wrapper(s) replaced or missing for: pre-push" "$TMP/out.log"; then
       ok "hooksPath broken: exit 1 and the missing wrapper is named"
     else
       nope "hooksPath broken: exit 1 but the missing wrapper is not named"

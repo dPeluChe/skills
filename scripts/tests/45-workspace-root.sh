@@ -4,12 +4,7 @@
 
 if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; then
   # field state: a global core.hooksPath of chain wrappers that delegate to .git/hooks
-  WR_HOOKS="$TMP/wr-global-hooks"; mkdir -p "$WR_HOOKS"
-  for h in pre-commit pre-push commit-msg; do
-    # shellcheck disable=SC2016  # literal hook text
-    printf '#!/bin/sh\nl="$(git rev-parse --git-dir)/hooks/%s"\n[ -x "$l" ] && exec "$l" "$@"\nexit 0\n' "$h" > "$WR_HOOKS/$h"
-    chmod +x "$WR_HOOKS/$h"
-  done
+  WR_HOOKS="$TMP/wr-global-hooks"; chain_wrappers "$WR_HOOKS"
   WR_GCFG="$TMP/wr-gitconfig"; : > "$WR_GCFG"
   git config --file "$WR_GCFG" core.hooksPath "$WR_HOOKS"
   git config --file "$WR_GCFG" core.excludesFile "$TMP/wr-global-ignore"
