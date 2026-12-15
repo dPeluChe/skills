@@ -5,7 +5,7 @@
 - Size and shape: CS-01 to CS-05, CS-19
 - The bar: CS-06 to CS-08
 - Runtime hygiene: CS-09 to CS-15
-- Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
+- Local environment: CS-16 to CS-18, CS-21, CS-22 (detail in `ports-docker.md`)
 - Agent work: CS-20
 
 Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
@@ -165,32 +165,44 @@ Check: dev scripts, framework configs, compose `ports:`, `.env.example`.
 Not a finding: any non-default port already in use; container-internal ports (`6543:5432`);
 libraries and CLIs with no dev server.
 
-**CS-17 Every Docker resource names the project.** Every compose file sets `name: <project>`,
-labels its services with the project, declares its volumes by name, and never publishes a
-default port on the host. Outside compose, every container, image, volume and network the
-project creates carries the project in its name or tag (`orders-db`, `orders/api:dev`) and
-`--label project=<project>`. An unnamed resource outlives its project and nobody can tell
-whose it is, so cleaning it up becomes guessing. Other resources a project leaves on a shared
-machine (temp dirs, tmux or zellij sessions, test databases, cloud test resources) carry the
-project name too.
-Check: compose files for `name:`, `labels:` and anonymous volumes (`- /data` with no name);
-scripts, Makefiles and CI for `docker run` without `--name` and `--label`, `docker build`
-without a project tag, `docker volume create` or `docker network create` without the prefix.
-Not a finding: a repo without Docker; `docker run --rm` for a one-shot command; build cache;
-ports already moved off the defaults (see CS-16).
+**CS-17 Docker compose names the project.** Every compose file sets `name: <project>`, labels
+its services with the project, and never publishes a default port on the host.
+Check: compose files for `name:` and `labels:`; container names without the project prefix.
+Not a finding: a repo without compose; ports already moved off the defaults (see CS-16).
 
-**CS-18 Stop and clean only what the project created.** Scripts that start a process record
-its PID and stop exactly that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by
-pattern (`pkill -f`, `killall`), because other sessions and other people's work run on the
-same machine. Containers stop with `docker compose stop` for this project only, never
-`down -v`. Cleanup removes only what the project created, selected by its name or label;
-global prunes reach every project's images and volumes, and a resource with no known owner is
-listed and left to its owner, never removed.
-Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`;
-`docker system prune`, or any `docker ... prune` without `--filter label=project=<project>`;
-`docker rm` or `docker rmi` over `$(docker ps -aq)` or `$(docker images -q)` with no filter.
+**CS-18 Stop by recorded PID.** Scripts that start a process record its PID and stop exactly
+that PID; nothing stops by port (`lsof -ti :PORT | xargs kill`) or by pattern (`pkill -f`,
+`killall`), because other sessions and other people's work run on the same machine. Containers
+stop with `docker compose stop` for this project only, never `down -v`.
+Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
 Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
-this project; a prune filtered by the project's label.
+this project.
+
+**CS-21 Every resource the project creates names it.** Every Docker container, image, volume
+and network the project creates carries the project in its name or tag (`orders-api`,
+`orders/api:dev`) and `--label project=<project>`; compose labels services, named volumes and
+built images (`build.labels`) and declares every volume by name. Temp dirs, terminal sessions
+and test databases a script creates on a shared machine carry the project name too. An unowned
+resource outlives its project, and cleaning it up becomes guesswork.
+Check: compose files for `labels:` and anonymous volumes (`- /data`); scripts, Makefiles and
+CI for `docker run` without `--name` and `--label`, `docker build` without a project tag,
+`docker volume|network create` without the prefix, `mktemp -d` without a project prefix,
+`tmux new` or `zellij` sessions without a project name.
+Not a finding: no Docker; one-shot `docker run --rm`; build cache; throwaway containers on
+ephemeral CI runners; containers a test library creates and removes itself.
+
+**CS-22 Clean only what the project created.** Cleanup removes only the project's own
+resources, selected by its name or label; a resource with no known owner is listed and left to
+its owner. Never a global prune: it reaches every project's images and volumes on the machine.
+The same holds for processes (`npm run dev`, a server, a watcher): a process with no recorded
+PID (CS-18) is found by the project's own port, stopped only after its working directory is
+confirmed to be this project, with a plain `kill` first and `-9` only for that same PID.
+Check: scripts and Makefiles for `docker {system,container,image,volume,network} prune`
+without `--filter label=project=<project>`; `docker rm` or `docker rmi` over unfiltered
+`$(docker ps -aq)` or `$(docker images -q)`; `rm -rf` of shared temp roots (`/tmp/*`);
+`kill -9` of a PID taken from a port or a name without checking whose it is.
+Not a finding: a prune filtered by the project's label; `docker builder prune` (build cache has
+no owner label); removing the project's own temp dir by its exact path.
 
 ## Agent work
 

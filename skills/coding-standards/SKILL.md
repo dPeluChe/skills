@@ -119,8 +119,8 @@ The tempting wrong moves:
 ## Boundaries
 
 - Read-only until the user picks fixes. No commits, no pushes; preship closes the PR cycle.
-- Never stops, kills or restarts processes or containers while checking CS-16 to CS-18: it
-  reads configs and reports. Stopping is the user's call.
+- Never stops, kills, removes or restarts processes, containers or other resources while
+  checking CS-16 to CS-18, CS-21 and CS-22: it reads configs and reports. Stopping is the user's call.
 - Docs placement and language (CHANGELOG at the root, root docs in English) go to doctos; task
   archives (`TASK_COMPLETED/YYMM.md`) and backlog items to pm-tasks. This skill names them in
   "Routed" and does not act on them.
