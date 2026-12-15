@@ -2,6 +2,6 @@
 type: regex
 target: last_message
 # only the edited text: What changed may quote what was removed
-pattern: '^(?:(?!What changed)[\s\S])*?—'
+pattern: '^(?:(?!What changed)[\s\S])*?\u2014'
 match: not_contains
 ---
