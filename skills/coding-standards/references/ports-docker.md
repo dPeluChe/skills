@@ -1,4 +1,12 @@
-# Ports, containers and processes (CS-16 to CS-18)
+# Ports, Docker resources and processes (CS-16 to CS-18, CS-21, CS-22)
+
+## Contents
+
+- Port blocks
+- Compose
+- Outside compose
+- Cleanup
+- Processes
 
 ## Port blocks
 
@@ -45,13 +53,50 @@ services:
     ports: ["7310:5432"]
     labels:
       project: orders
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  api:
+    build:
+      context: .
+      labels:
+        project: orders  # service labels reach containers only; this one reaches the image
+volumes:
+  pgdata:
+    labels:
+      project: orders
 ```
 
 - `name:` fixes the compose project name; without it the folder name is used and two clones
-  called `app` collide.
-- Labels let a person or a cleanup script select exactly one project's containers.
+  called `app` collide. Compose prefixes named volumes and networks with it (`orders_pgdata`).
+- An anonymous volume (`- /var/lib/postgresql/data` with no name) gets a hash for a name and
+  is orphaned when its container is removed without `-v`; nobody can tell whose it is.
+- Labels let a person or a cleanup script select exactly one project's resources (CS-21).
 - Stopping: `docker compose stop` keeps volumes and restarts fast; `down -v` deletes data and is
   never part of a routine script.
+
+## Outside compose
+
+```sh
+docker build -t orders/api:dev --label project=orders .
+docker run -d --name orders-api --label project=orders -p 7301:8000 orders/api:dev
+docker volume create --label project=orders orders-cache
+docker network create --label project=orders orders-net
+```
+
+## Cleanup
+
+Remove only what the project created, selected by its label or name (CS-22). A global prune
+reaches resources other projects and people created on the same machine.
+
+```sh
+docker compose down                                    # only when removing the project
+docker image prune -a --filter label=project=orders    # its images, nothing else
+docker volume prune -a --filter label=project=orders   # its volumes, when the data can go
+```
+
+Compose also labels its containers, networks and volumes with `com.docker.compose.project=<name>`,
+a filter for a project that set `name:`. Since Docker 23, `volume prune` skips named volumes
+unless `-a` is passed; older versions have no `-a` flag and prune the unused volumes matching
+the filter without it.
 
 ## Processes
 
@@ -66,6 +111,15 @@ stop: ## stop the server this repo started, then the containers
 ```
 
 `.run.pid` goes in `.gitignore`. `exec` makes the recorded shell PID become the server's PID.
+
+A server started without a recorded PID (an `npm run dev` left from another session) is found
+by the project's own port and stopped only when its working directory is this repo (CS-22):
+
+```sh
+pid=$(lsof -nP -iTCP:7300 -sTCP:LISTEN -t | head -1)           # the project's port (CS-16)
+cwd=$([ -n "$pid" ] && lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+[ -n "$pid" ] && [ "$cwd" = "$(pwd -P)" ] && kill "$pid"        # TERM; -9 only for this PID
+```
 
 Findings: `lsof -ti :PORT | xargs kill`, `kill $(lsof ...)`, `pkill -f`, `killall`, `fuser -k`
 in any script or Makefile. Each one can kill a process another session or person started on

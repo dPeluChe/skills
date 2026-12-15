@@ -1,0 +1,1 @@
+- `/coding-standards` gains CS-21 (every Docker container, image, volume and network a project creates, plus its temp dirs and sessions, carries the project name and label) and CS-22 (cleanup removes only the project's own resources, never a global prune); `FLOW_CLAUDE.md` tells agents the same.

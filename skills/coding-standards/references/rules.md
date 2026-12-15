@@ -5,7 +5,7 @@
 - Size and shape: CS-01 to CS-05, CS-19
 - The bar: CS-06 to CS-08
 - Runtime hygiene: CS-09 to CS-15
-- Local environment: CS-16 to CS-18 (detail in `ports-docker.md`)
+- Local environment: CS-16 to CS-18, CS-21, CS-22 (detail in `ports-docker.md`)
 - Agent work: CS-20
 
 Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
@@ -177,6 +177,32 @@ stop with `docker compose stop` for this project only, never `down -v`.
 Check: Makefile and scripts for `lsof ... kill`, `pkill`, `killall`, `fuser -k`.
 Not a finding: a library or CLI with no long-running process; `docker compose stop` scoped to
 this project.
+
+**CS-21 Every resource the project creates names it.** Every Docker container, image, volume
+and network the project creates carries the project in its name or tag (`orders-api`,
+`orders/api:dev`) and `--label project=<project>`; compose labels services, named volumes and
+built images (`build.labels`) and declares every volume by name. Temp dirs, terminal sessions
+and test databases a script creates on a shared machine carry the project name too. An unowned
+resource outlives its project, and cleaning it up becomes guesswork.
+Check: compose files for `labels:` and anonymous volumes (`- /data`); scripts, Makefiles and
+CI for `docker run` without `--name` and `--label`, `docker build` without a project tag and
+`--label`, `docker volume|network create` without the prefix and `--label`, `mktemp -d`
+without a project prefix, `tmux new` or `zellij` sessions without a project name.
+Not a finding: no Docker; one-shot `docker run --rm`; build cache; throwaway containers on
+ephemeral CI runners; containers a test library creates and removes itself.
+
+**CS-22 Clean only what the project created.** Cleanup removes only the project's own
+resources, selected by its name or label; a resource with no known owner is listed and left to
+its owner. Never a global prune: it reaches every project's images and volumes on the machine.
+The same holds for processes (`npm run dev`, a server, a watcher): a process with no recorded
+PID (CS-18) is found by the project's own port, stopped only after its working directory is
+confirmed to be this project, with a plain `kill` first and `-9` only for that same PID.
+Check: scripts and Makefiles for `docker {system,container,image,volume,network} prune`
+without `--filter label=project=<project>`; `docker rm` or `docker rmi` over unfiltered
+`$(docker ps -aq)` or `$(docker images -q)`; `rm -rf` of shared temp roots (`/tmp/*`);
+`kill -9` of a PID taken from a port or a name without checking whose it is.
+Not a finding: a prune filtered by the project's label; `docker builder prune` (build cache has
+no owner label); removing the project's own temp dir by its exact path.
 
 ## Agent work
 

@@ -3,7 +3,7 @@ name: coding-standards
 description: >
   Checks a repo or the current branch against code and structure rules, with evidence and a
   rule id per finding: code lines per file, comments, English code, reuse before writing
-  (components, hooks, functions), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, compose names,
+  (components, hooks, functions), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, Docker names,
   stopping by PID, reused agent scripts. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
   "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
@@ -35,7 +35,7 @@ to say it was skipped (audit mode covers it).
 
 The routing table for references: load `references/rules.md` in every mode (the catalog with
 ids, how to check each one, what counts as a finding). Load `references/ports-docker.md` when
-the repo has a compose file, a dev server or a Makefile that starts processes. Load
+the repo has a compose file, a Dockerfile, a dev server or a Makefile that starts processes. Load
 `references/lift.md` in lift mode.
 
 ## Step 1: read the repo's own rules first
@@ -119,8 +119,8 @@ The tempting wrong moves:
 ## Boundaries
 
 - Read-only until the user picks fixes. No commits, no pushes; preship closes the PR cycle.
-- Never stops, kills or restarts processes or containers while checking CS-16 to CS-18: it
-  reads configs and reports. Stopping is the user's call.
+- Never stops, kills, removes or restarts processes, containers or other resources while
+  checking CS-16 to CS-18, CS-21 and CS-22: it reads configs and reports. Stopping is the user's call.
 - Docs placement and language (CHANGELOG at the root, root docs in English) go to doctos; task
   archives (`TASK_COMPLETED/YYMM.md`) and backlog items to pm-tasks. This skill names them in
   "Routed" and does not act on them.
