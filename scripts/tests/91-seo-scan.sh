@@ -86,7 +86,7 @@ else nope "seo-scan: SPA shell (missing:$m, see $TMP/ss6.log)"; fi
 
 # field round 2 (#179 #180 #182 #183 #184 #200)
 seo_py() { # $1 dir, $2 python patch applied before run(); for cases no fixture can reach
-  python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; $2; sys.argv = ['seo_scan', '$1']; sys.exit(s.run(s.main, 'seo-scan'))"
+  python3 -I -c "import sys; sys.path.insert(0, '$REPO_DIR/scripts/lib'); import seo_scan as s; $2; sys.argv = ['seo_scan', '$1']; sys.exit(s.seo_json.run(s.main, 'seo-scan'))"
 }
 
 SJ="$TMP/seo-ld"; mkdir -p "$SJ/dist"

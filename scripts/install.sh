@@ -61,7 +61,7 @@ case "${1:-}" in
   --harness) MODE="harness"; shift ;;
   --notice)  MODE="notice"; shift ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan|--seo-scan)
+  --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
@@ -74,7 +74,7 @@ case "${1:-}" in
       esac
     done
     ;;
-  --ui-scan|--ios-scan|--ios-compare|--seo-live|--text-scan|--screen-map)
+  --ui-scan|--ios-scan|--ios-compare|--seo-scan|--seo-live|--text-scan|--screen-map)
     MODE="${1#--}"; shift
     PASS_ARGS=("$@"); set --
     ;;
@@ -168,7 +168,7 @@ case "$MODE" in
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;
   deps-scan) run_deps_scan "${TARGET_REPO:-.}" ;;
-  seo-scan) run_seo_scan "${TARGET_REPO:-.}" ;;
+  seo-scan) run_seo_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   seo-live) run_seo_live ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   janitor) run_janitor "${TARGET_REPO:-.}" ;;
   text-scan) run_text_scan ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;

@@ -7,6 +7,7 @@ import time
 import zlib
 from collections import Counter
 
+import seo_json
 from fsutil import read
 
 # One table for both commands. It mirrors skills/seo-review/references/checks.md § Severity by
@@ -48,29 +49,38 @@ def severity(rule, variant="*"):
 
 class Report:
     def __init__(self, ignore=""):
-        self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, 0
+        self.found, self.notes, self.gaps, self.keys, self.ignore, self.ignored = [], [], [], Counter(), ignore, []
+        self.fp_keys = Counter()  # repeats after URL normalization, so www and bare host never share a fingerprint
 
     def x(self, rule, where, text, basis, variant="*"):
         # same contract as ui-scan: hash of place + whitespace-free basis, ordinal for repeats
-        key = "%s|%s" % (where, re.sub(r"\s+", "", basis))
+        clean = re.sub(r"\s+", "", basis)
+        key = "%s|%s" % (where, clean)
         self.keys[(rule, key)] += 1
         n = self.keys[(rule, key)]
         fid = "%s-%06x" % (rule, zlib.crc32((key if n == 1 else "%s|%d" % (key, n)).encode()) % 16777216)
+        fkey = (rule, seo_json.norm_url(where), clean)
+        self.fp_keys[fkey] += 1
+        fp = seo_json.digest(fkey, self.fp_keys[fkey])
         if fid in self.ignore:
-            self.ignored += 1
+            self.ignored.append((fid, rule, where, fp))
         else:
-            self.found.append((fid, severity(rule, variant), where, text))
+            self.found.append((fid, severity(rule, variant), where, text, rule, basis, fp))
 
-    def emit(self, name, ignore_path, not_assessed=()):
-        """Prints findings (worst first), notes and gaps; returns the exit code."""
-        for fid, sev, where, text in sorted(self.found, key=lambda f: (RANK[f[1].split()[0].rstrip(":")], f[0].split("-")[:2], f[2])):
+    def emit(self, name, ignore_path, not_assessed=(), target=None):
+        """Prints findings (worst first), notes and gaps, or the --json document; returns the exit code."""
+        found = sorted(self.found, key=lambda f: (RANK[f[1].split()[0].rstrip(":")], f[0].split("-")[:2], f[2]))
+        notes, gaps = list(dict.fromkeys(self.notes)), list(dict.fromkeys(self.gaps + list(not_assessed)))
+        if seo_json.JSON:
+            return seo_json.dump(name, target, 1 if found else 0, found, notes, gaps, self.ignored, ignore_path)
+        for fid, sev, where, text in (f[:4] for f in found):
             print("  x %-14s [%s] %s: %s" % (fid, sev, where, text))
-        for n in dict.fromkeys(self.notes):
+        for n in notes:
             print("   note: %s" % n)
-        for g in dict.fromkeys(self.gaps + list(not_assessed)):
+        for g in gaps:
             print("   -- not assessed: %s" % g)
         if self.ignored:
-            print("   ignored: %d finding(s) listed in %s" % (self.ignored, ignore_path))
+            print("   ignored: %d finding(s) listed in %s" % (len(self.ignored), ignore_path))
         if self.found:
             print("x %s: %d finding(s)" % (name, len(self.found)))
             return 1
@@ -80,7 +90,7 @@ class Report:
 
 def ignore_file(root):
     p = os.path.join(root, ".seo-review", "ignore.md")
-    return p, (read(p) if os.path.exists(p) else "")
+    return (p, read(p)) if os.path.exists(p) else (None, "")
 
 
 # Lab Core Web Vitals from a Lighthouse JSON the repo already has (live.md § Owner-only data)

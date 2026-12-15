@@ -1,8 +1,9 @@
 """seo-scan: search and AI-search hygiene of a built static site, offline, stdlib only.
 
-Run by scripts/lib/seo-scan.sh as `python3 -I seo_scan.py <repo-or-build-dir>`.
+Run by scripts/lib/seo-scan.sh as `python3 -I seo_scan.py [--json] <repo-or-build-dir>`.
 Reads built HTML (dist/, out/, build/...), never source templates. Exit 0 clean, 1 findings, 2 not run.
 """
+import argparse
 import os
 import re
 import sys
@@ -12,7 +13,8 @@ from collections import Counter
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fsutil import read, run, walk as walk_dirs  # noqa: E402
+import seo_json  # noqa: E402
+from fsutil import read, walk as walk_dirs  # noqa: E402
 from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
 from seo_parse import (SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page, can_fetch, has_group,  # noqa: E402
@@ -450,17 +452,19 @@ NOT_ASSESSED = ["HTTP status, redirects and X-Robots-Tag headers (need the live 
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else "."
+    ap = argparse.ArgumentParser(prog="flowkit seo-scan", description="search and AI-search hygiene of the built site")
+    ap.add_argument("path", nargs="?", default=".", help="the repo or its build dir")
+    ap.add_argument("--json", action="store_true", help="one JSON document on stdout (references/json.md)")
+    opts = ap.parse_args()
+    seo_json.JSON, root = opts.json, opts.path
     if not os.path.isdir(root):
-        print("x seo-scan: no such directory: %s" % root)
-        return 2
+        return seo_json.not_run("seo-scan", root, "x seo-scan: no such directory: %s" % root)
     dirs = build_dirs(root)
     if not dirs:
         why = (" (public/ holds static assets here: package.json and no Hugo or Gatsby config)"
                if os.path.isdir(os.path.join(root, "public")) else "")
-        print("-- seo-scan: not run: no built HTML in %s (%s)%s; build the site first, the scan never reads templates"
-              % (root, ", ".join(BUILD_DIRS), why))
-        return 2
+        return seo_json.not_run("seo-scan", root, "-- seo-scan: not run: no built HTML in %s (%s)%s; build the site first,"
+                                " the scan never reads templates" % (root, ", ".join(BUILD_DIRS), why))
     base = dirs[0][1]
     ignore_path, ignore = ignore_file(root)
     s = Scan(base, dirs[0][2], ignore)
@@ -478,9 +482,9 @@ def main():
     if kinds["page"] == 1 and any(p.kind == "page" and p.shell for p in s.pages.values()):
         s.gaps.append("SEO-13 routes of this single-page app: one HTML answers every path; list the router's"
                       " routes and check each one live (SKILL.md Step 2)")
-    print("-- seo-scan (%s, %d page(s), %d redirect stub(s) and %d error page(s) skipped)"
-          % (base, len(s.pages), kinds["stub"], kinds["error"]))
-    return s.emit("seo-scan", ignore_path, NOT_ASSESSED)
+    seo_json.say("-- seo-scan (%s, %d page(s), %d redirect stub(s) and %d error page(s) skipped)"
+                 % (base, len(s.pages), kinds["stub"], kinds["error"]))
+    return s.emit("seo-scan", ignore_path, NOT_ASSESSED, base)
 
 if __name__ == "__main__":
-    sys.exit(run(main, "seo-scan"))
+    sys.exit(seo_json.run(main, "seo-scan"))

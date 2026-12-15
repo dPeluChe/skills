@@ -58,6 +58,21 @@ m="$(missing_lines "$TMP/sl5.log" "note: L-01 http://127.0.0.1:$PC/evil: no answ
 if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -qE 'root:|Traceback' "$TMP/sl5.log"; then
   ok "seo-live: a redirect to file:// and a value starting with - are refused before curl, nothing read"
 else nope "seo-live: untrusted URLs (rc=$rc, port '$PC', missing:$m, see $TMP/sl5.log; server: $(cat "$TMP/sl-clean.err"))"; fi
+# --json on the live fixture: same findings and exit as the text run, stable fingerprints, not run still a document
+jl() { rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" --noindex /admin --also "http://localhost:$PB/" \
+  --from "http://127.0.0.1:$PB/old" --json > "$1" 2> /dev/null || rc=$?; }
+jl "$TMP/slj1.json"; r1=$rc; jl "$TMP/slj2.json"; r2=$rc
+fp() { python3 -I -c 'import json,sys; print(" ".join(f["fingerprint"] for f in json.load(open(sys.argv[1]))["findings"]))' "$1" 2>/dev/null; }
+rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PC" --json > "$TMP/slj4.json" 2> /dev/null || rc=$?; rcl=$rc
+rn=0; "$FLOWKIT" seo-live notaurl --json > "$TMP/slj3.json" 2> /dev/null || rn=$?
+chk="$REPO_DIR/scripts/tests/seo_json_check.py"
+if [[ "$r1" -eq 1 && "$r2" -eq 1 && "$rn" -eq 2 ]] && python3 -I "$chk" "$TMP/slj1.json" seo-live findings > "$TMP/slj.log" 2>&1 \
+   && [[ -n "$(fp "$TMP/slj1.json")" && "$(fp "$TMP/slj1.json")" == "$(fp "$TMP/slj2.json")" ]] \
+   && [[ "$(python3 -I "$chk" --text "$TMP/slj1.json")" == "$(grep '^  x ' "$TMP/sl1.log")" ]] \
+   && python3 -I "$chk" "$TMP/slj3.json" seo-live not_run >> "$TMP/slj.log" 2>&1 \
+   && [[ "$rcl" -eq 0 ]] && python3 -I "$chk" "$TMP/slj4.json" seo-live clean >> "$TMP/slj.log" 2>&1; then
+  ok "seo-live --json: schema-valid, the text run's x lines rebuilt from it, fingerprints equal across runs, clean exit 0, not run exit 2"
+else nope "seo-live --json (rc=$r1/$r2/$rcl/$rn, $(cat "$TMP/slj.log" 2>/dev/null), see $TMP/slj1.json)"; fi
 kill "$(cut -d' ' -f2 "$TMP/sl-broken.port")" "$(cut -d' ' -f2 "$TMP/sl-clean.port")" 2>/dev/null
 rc=0; NO_PROXY='*' no_proxy='*' "$FLOWKIT" seo-live "http://127.0.0.1:$PB" > "$TMP/sl3.log" 2>&1 || rc=$?
 rc2=0; "$FLOWKIT" seo-live notaurl > "$TMP/sl4.log" 2>&1 || rc2=$?
