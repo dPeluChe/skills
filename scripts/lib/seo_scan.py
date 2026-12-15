@@ -22,6 +22,7 @@ BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
 PUBLIC_GENERATORS = ("hugo.toml", "hugo.yaml", "hugo.json", "gatsby-config.js", "gatsby-config.ts", "gatsby-config.mjs")
 MAX_HTML = 20_000_000
+PAGE_TEXT = 5  # pages whose title and h1 are printed verbatim, so judgment rows quote, not paraphrase
 ROBOTS_MAX = 500 * 1024  # RFC 9309: crawlers parse at least 500 KiB; past it the head is what they read
 # older sites migrated as-is still publish .htm pages
 PAGE_EXT = (".html", ".htm")
@@ -124,7 +125,7 @@ class Scan(Report):
         return o[0] if o else None
 
     def per_page(self):
-        titles, descs, bing, langs, alts = {}, {}, {}, set(), False
+        titles, descs, bing, langs, alts, shown = {}, {}, {}, set(), False, 0
         site = (self.origin() or ("", ""))[1]
         shells = [rel for rel, pg in sorted(self.pages.items()) if pg.kind == "noindex" and pg.shell]
         if shells:
@@ -168,6 +169,10 @@ class Scan(Report):
                 self.x("SEO-04", rel, "0 <h1> (one per page, saying what the page is about)", "none")
             for tok in {re.sub(r"\s+", "", t) for t in pg.meta.get("bingbot", "").lower().split(",")} & {t for t, _ in BING_AI}:
                 bing.setdefault(tok, []).append(rel)
+            shown += 1
+            if shown <= PAGE_TEXT:
+                h1 = '"%s"' % pg.h1_text[:120] if pg.h1_text else "none"
+                self.notes.append('page %s: title "%s" · h1 %s' % (rel, t[:120], h1))
             self.canonical(rel, pg, site)
             self.hreflang(rel, pg, site)
             self.social(rel, pg)
@@ -175,6 +180,8 @@ class Scan(Report):
             if pg.img_no_alt:
                 self.x("SEO-11", rel, "%d <img> without alt (alt=\"\" is fine for decoration): %s"
                        % (len(pg.img_no_alt), ", ".join(pg.img_no_alt[:3])), "img-alt")
+        if shown > PAGE_TEXT:
+            self.notes.append("page: %d more page(s); read their title and h1 in the HTML" % (shown - PAGE_TEXT))
         for kind, seen, rule in (("title", titles, "SEO-02"), ("description", descs, "SEO-03")):
             for val, rels in seen.items():
                 if len(rels) > 1:

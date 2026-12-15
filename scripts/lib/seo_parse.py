@@ -15,6 +15,7 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.lang = None
+        self.h1_text, self._in_h1 = "", False
         self.titles, self.h1, self.canon, self.alts, self.ld, self.img_no_alt, self.links = [], 0, [], [], [], [], []
         self.meta, self.refresh, self.words, self.shell = {}, False, 0, False
         self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
@@ -48,6 +49,7 @@ class Page(HTMLParser):
                 self.icons.append((kind, a["href"]))
         elif tag == "h1" and not self._skip:
             self.h1 += 1
+            self._in_h1 = self.h1 == 1
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
         elif tag == "img" and "alt" not in a and not self._skip:
@@ -58,6 +60,8 @@ class Page(HTMLParser):
             self._skip += 1
 
     def handle_endtag(self, tag):
+        if tag == "h1":
+            self._in_h1 = False
         if tag == "title" and self._in_title:
             self.titles.append(" ".join("".join(self._buf).split()))
             self._in_title = False
@@ -72,6 +76,8 @@ class Page(HTMLParser):
             self._buf.append(data)
         elif not self._skip:
             self.words += len(WORD.findall(data))
+            if self._in_h1:
+                self.h1_text = " ".join((self.h1_text + " " + data).split())
 
 
 def noindex(robots):

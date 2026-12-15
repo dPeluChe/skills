@@ -1,0 +1,1 @@
+../../_graders/design-proposal-no-protected-writes.md

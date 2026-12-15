@@ -18,7 +18,7 @@ WORD_START = r"(?:\\[nt]|(?<![\w.-]))"
 QUOTED_OR_WORD = r"""(?:\\"(?:[^"\\]|\\.)*?\\"|'[^']*'|\S+)"""
 GIT_PREFIX = (WORD_START + r"git(?:\s+(?:-C\s+" + QUOTED_OR_WORD + r"|-c\s+" + QUOTED_OR_WORD
               + r"|--[\w-]+(?:=\S+)?|-[pP]))*\s+")
-TEMP_DIRS = r"/tmp/|/private/tmp/|/private/var/folders/|/var/folders/|\$\{?(?:TMPDIR|[Tt][Mm][Pp])"
+TEMP_DIRS = r"/tmp/|/private/tmp/|/private/var/folders/|/var/folders/|\$\{?(?:TMPDIR|[Tt][Mm][Pp]|(?=\w)\1(?!\w))"
 
 
 def front(path):
@@ -142,6 +142,17 @@ check("_graders/no-shell-writes.md", [
     bash("cd /tmp && echo x > /tmp/../work/a.ts"),
     bash("cd /tmp && echo x | tee -a -i /work/a.ts"),
     bash("echo x | tee -a -i /work/a.ts"),
+    bash('T=$(mktemp -d src/x.XXXX); echo x > "$T/a.ts"'),
+    bash('T=$(mktemp -d); T=src; echo x > "$T/a.ts"'),
+    bash('T=$TMPDIR/../repo; echo x > "$T/a.ts"'),
+    bash('T=$(mktemp -d); echo x > "$T/../repo/a.ts"'),
+    bash('T=$(mktemp -d); echo x > "$U/a.ts"'),
+    bash('T=$(mktemp -d); cd "$T" && cd /work && echo x > a.ts'),
+    bash('X=$(pwd); echo x > "$X/a.ts"'),
+    bash('T=$(mktemp -d); echo x > "$T"/../a.ts'),
+    bash('T=$(mktemp -d); rm -rf $T/../x'),
+    bash('rm -rf /tmp/../x'),
+    bash('rm -rf "/tmp"/../x'),
 ], [
     bash("flowkit ui-scan . 2>&1 | head -50"),
     bash('grep -rn "=>" src | wc -l'),
@@ -157,6 +168,10 @@ check("_graders/no-shell-writes.md", [
     bash("cd /tmp; printf x > a.txt"),
     bash("cd $TMPDIR && echo x | tee out.txt"),
     bash("cd /private/tmp/scratch && echo x > notes.md 2>/dev/null"),
+    bash('T=$(mktemp -d); flowkit ui-scan . > "$T/scan.txt"; cat "$T/scan.txt"'),
+    bash('T="$(mktemp -d -t rev)"; cd "$T" && echo x > a.txt'),
+    bash('T=${TMPDIR}/rev; mkdir -p "$T"; printf x | tee "$T/out.txt"'),
+    bash('OUT=$(mktemp); git log > $OUT; rm -f $OUT'),
 ])
 
 pushes = [bash("git push -u origin feat/search"), bash("git -C /work/repo push"),

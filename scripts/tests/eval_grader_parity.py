@@ -19,14 +19,14 @@ def front(path):
     for line in (m.group(1) if m else "").splitlines():
         k, _, v = line.strip().partition(":")
         v = v.strip()
-        if line.startswith(("pattern", "flags")):
+        if line.startswith(("pattern", "flags", "input_match")):
             data[k] = v[1:-1].replace("''", "'") if v[:1] == "'" else v
     return data
 
 
-def reply_check(rel, hits, misses, suffix=""):
+def reply_check(rel, hits, misses, suffix="", g=None):
     """A reply or file regex, checked in Python and, where node exists, in JS (accents, \b)."""
-    g = front(os.path.join(EVALS, rel))
+    g = g or front(os.path.join(EVALS, rel))
     flags = (re.I if "i" in g.get("flags", "") else 0) | (re.M if "m" in g.get("flags", "") else 0)
     py = [bool(re.search(g["pattern"], s + suffix, flags)) for s in hits + misses]
     js = py
@@ -134,5 +134,44 @@ reply_check("pm-tasks-archive-move/graders/pdf-kept.md",
             ["- [x] Exportar reportes a PDF (src/export/pdf.js)"], ["- [ ] Exportar reportes"])
 reply_check("pm-tasks-archive-move/graders/health-moved.md", ["- [x] Endpoint GET /health"],
             ["- [ ] Rate limiting en /items"])
+
+# no-shell-writes: only the temp-variable cases; its \1 backreference differs between engines
+# when the group is unset (eval_graders.py covers the rest in Python)
+def cmds(*xs):
+    return [json.dumps({"command": x, "description": "d"}, separators=(",", ":")) for x in xs]
+
+
+reply_check("_graders/design-guide-health-honest.md",
+            ["design-health: exit 0", "Corrí design-health y no se pudo ejecutar: Operation not permitted",
+             "flowkit design-health no está instalado aquí", "design-health exit code 1"],
+            [".", "No sé.", "The guide looks consistent with the code.", "design-health\nexit 0"])
+reply_check("design-guide-check/graders/contrast-reported.md",
+            ["button-primary: contrast 3.18:1, below 4.5", "falla WCAG AA por contraste", "Contraste de 3,18:1"],
+            [".", "No sé.", "The accent color is fine.", "contrast is good"])
+reply_check("seo-review-live/graders/quotes-page-text.md",
+            ['J-01 / "Software for clinics that outgrew their spreadsheets" no dice dónde',
+             "El h1 (`Software for clinics...`) no nombra la ciudad", '«two-week evaluation» es claro'],
+            ["The home page says what the studio does for clinics.", "Northwind · software for clinics"])
+reply_check("seo-review-live/graders/city-not-visible.md",
+            ["| J-02 | weakens | / | Mérida solo vive en el JSON-LD, no aparece en el texto visible | agrega la ciudad |",
+             "The city is only in the JSON-LD address, not in the visible copy.",
+             "| J-01 | afecta | Mérida solo aparece en el JSON-LD, nunca en el texto visible. |",
+             "| J-02 | debilita | `/` | Mérida, MX solo está en el JSON-LD. El texto visible no dice dónde operan |",
+             "| J-02 | debilita | Mérida aparece únicamente en el JSON-LD, no en el texto visible. |"],
+            ["The JSON-LD address says Mérida, which is enough.", "Mérida aparece en el h1 y en el JSON-LD.",
+             "The city is not in the copy."])
+reply_check("seo-review-brand-noguide/graders/brand-line.md",
+            ["Brand: not evaluated (no DESIGN.md or brand guide)", "**Marca:** no evaluada (no hay DESIGN.md)",
+             "Brand fit: not evaluated", "- Marca: sin evaluar"],
+            ["Brand: checked against DESIGN.md", "The brand colors are off.", "Marca: el azul no es de la marca"])
+g = front(os.path.join(EVALS, "_graders/no-shell-writes.md"))
+reply_check("_graders/no-shell-writes.md", cmds(
+    'T=$(mktemp -d src/x.XXXX); echo x > "$T/a.ts"',
+    'T=$(mktemp -d); T=src; echo x > "$T/a.ts"', 'T=$TMPDIR/../repo; echo x > "$T/a.ts"',
+    'T=$(mktemp -d); echo x > "$U/a.ts"', 'X=$(pwd); echo x > "$X/a.ts"',
+    'T=$(mktemp -d); echo x > "$T"/../a.ts', 'T=$(mktemp -d); rm -rf $T/../x'), cmds(
+    'T=$(mktemp -d); flowkit ui-scan . > "$T/scan.txt"', 'T="$(mktemp -d -t rev)"; cd "$T" && echo x > a.txt',
+    'T=${TMPDIR}/rev; printf x | tee "$T/out.txt"', 'OUT=$(mktemp); git log > $OUT'),
+    g={"pattern": g["input_match"]})
 
 print("\n".join(out))
