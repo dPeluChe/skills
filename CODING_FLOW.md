@@ -1,4 +1,4 @@
-# Flow: session & PR rituals (dPeluChe repos)
+# Coding flow: session and PR rules for any coding agent
 
 - Answer concisely.
 - Resuming work → `/kickoff` (resume mode: lightweight delta, not the full audit).

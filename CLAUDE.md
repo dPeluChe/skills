@@ -2,7 +2,7 @@
 
 @AGENTS.md
 
-@~/.agents/skills/FLOW_CLAUDE.md
+@~/.agents/skills/CODING_FLOW.md
 
 ## preship config
 

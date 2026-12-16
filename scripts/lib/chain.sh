@@ -98,18 +98,29 @@ scan_orphans() {
   done
 }
 
-# ── FLOW_CLAUDE.md: served through the same ~/.agents hub as the skills ────
+# ── CODING_FLOW.md: served through the same ~/.agents hub as the skills ────
+# FLOW_CLAUDE.md is its old name: kept as a second link for one release so
+# repos wired with the old import line keep loading the rules.
+FLOW_FILE="CODING_FLOW.md"; FLOW_LEGACY="FLOW_CLAUDE.md"
+# shellcheck disable=SC2034  # read by stamp.sh and lifecycle.sh
+{
+  FLOW_IMPORT="@~/.agents/skills/$FLOW_FILE"; FLOW_IMPORT_OLD="@~/.agents/skills/$FLOW_LEGACY"
+  FLOW_POINTER="Session and PR rules for every coding agent: read ~/.agents/skills/$FLOW_FILE and follow it."
+}
 ensure_flow_link() {
-  local src="$REPO_DIR/FLOW_CLAUDE.md" link="$AGENTS_DIR/FLOW_CLAUDE.md"
-  [[ -f "$src" ]] || { bad "FLOW_CLAUDE.md missing from repo root"; return 0; }
-  if [[ -L "$link" && "$(readlink "$link")" == "$src" ]]; then
-    :
-  elif [[ -e "$link" && ! -L "$link" ]]; then
-    bad "$link exists and is not a symlink -- remove it to adopt"
-  else
-    [[ "$MODE" == "check" ]] && { bad "FLOW_CLAUDE.md link missing ($link)"; return 0; }
-    mkdir -p "$AGENTS_DIR"; rm -f "$link"; ln -s "$src" "$link"; note "-> FLOW linked  FLOW_CLAUDE.md"
-  fi
+  local src="$REPO_DIR/$FLOW_FILE" name link
+  [[ -f "$src" ]] || { bad "$FLOW_FILE missing from repo root"; return 0; }
+  for name in "$FLOW_FILE" "$FLOW_LEGACY"; do
+    link="$AGENTS_DIR/$name"
+    if [[ -L "$link" && "$(readlink "$link")" == "$src" ]]; then
+      :
+    elif [[ -e "$link" && ! -L "$link" ]]; then
+      bad "$link exists and is not a symlink -- remove it to adopt"
+    else
+      [[ "$MODE" == "check" ]] && { bad "$name link missing or stale ($link)"; continue; }
+      mkdir -p "$AGENTS_DIR"; rm -f "$link"; ln -s "$src" "$link"; note "-> FLOW linked  $name"
+    fi
+  done
 }
 
 # ── flowkit CLI: global entry point served from ~/bin ──────────────────────

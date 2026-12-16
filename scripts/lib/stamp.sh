@@ -215,31 +215,47 @@ ensure_flow_import() { # $1 = target repo, $2 = team (0/1): @import FLOW.
   # The import references a machine-local path (~/.agents/...), so on team
   # repos it goes to CLAUDE.local.md (personal, git-excluded) -- the committed
   # CLAUDE.md must stay portable for teammates without flowkit.
-  local target="$1" team="${2:-0}" line='@~/.agents/skills/FLOW_CLAUDE.md' cmd
+  local target="$1" team="${2:-0}" cmd
   ensure_flow_link
   if [[ "$team" == 1 ]]; then
-    if grep -qF "$line" "$target/CLAUDE.md" 2>/dev/null; then
-      note "-> committed CLAUDE.md already imports FLOW_CLAUDE.md -- consider moving that line to CLAUDE.local.md (machine-local path, not portable)"
+    if grep -qxF -e "$FLOW_IMPORT" -e "$FLOW_IMPORT_OLD" "$target/CLAUDE.md" 2>/dev/null; then
+      note "-> committed CLAUDE.md already imports the FLOW rules -- consider moving that line to CLAUDE.local.md (machine-local path, not portable)"
+      grep -qxF "$FLOW_IMPORT_OLD" "$target/CLAUDE.md" \
+        && note "-> it uses the old name $FLOW_LEGACY: change it to $FLOW_IMPORT through the repo's own flow"
       return 0
     fi
     cmd="$target/CLAUDE.local.md"
     [[ -f "$cmd" ]] || { printf '# CLAUDE.local.md -- personal, never committed\n' > "$cmd"; note "-> created CLAUDE.local.md"; }
     exclude_add "$target" "CLAUDE.local.md"
-    if grep -qF "$line" "$cmd"; then
-      note "-> CLAUDE.local.md already imports FLOW_CLAUDE.md"
-    else
-      printf '\n%s\n' "$line" >> "$cmd"
-      note "-> added FLOW_CLAUDE.md import to CLAUDE.local.md (excluded via .git/info/exclude)"
+    flow_line_in "$cmd" "$FLOW_IMPORT" "$FLOW_IMPORT_OLD" "import"
+    if grep -qxF "$FLOW_POINTER" "$target/AGENTS.md" 2>/dev/null; then note "-> AGENTS.md already has the FLOW pointer"
+    elif [[ -f "$target/AGENTS.md" ]]; then
+      note "-> --team: AGENTS.md is the team's file and has no personal variant, so other agents get no FLOW pointer here"
     fi
     return 0
   fi
   cmd="$target/CLAUDE.md"
   [[ -f "$cmd" ]] || { printf '# CLAUDE.md\n' > "$cmd"; note "-> created CLAUDE.md"; }
-  if grep -qF "$line" "$cmd"; then
-    note "-> CLAUDE.md already imports FLOW_CLAUDE.md"
+  flow_line_in "$cmd" "$FLOW_IMPORT" "$FLOW_IMPORT_OLD" "import"
+  # Never created: where AGENTS.md is missing, opencode falls back to CLAUDE.md,
+  # and an AGENTS.md holding only the pointer would hide the repo's own rules.
+  if [[ -f "$target/AGENTS.md" ]]; then
+    flow_line_in "$target/AGENTS.md" "$FLOW_POINTER" "" "pointer"
   else
-    printf '\n%s\n' "$line" >> "$cmd"
-    note "-> added FLOW_CLAUDE.md import to CLAUDE.md"
+    note "-> no AGENTS.md: agents that read only AGENTS.md (Codex, opencode...) get no FLOW rules; add one and re-run flowkit hooks"
+  fi
+}
+
+flow_line_in() { # $1 file, $2 line, $3 old line to rename ("" none), $4 label
+  local f="$1" line="$2" old="$3" label="$4" tmp
+  if grep -qxF "$line" "$f"; then
+    note "-> $(basename "$f") already has the FLOW $label"
+  elif [[ -n "$old" ]] && grep -qxF "$old" "$f"; then
+    tmp="$(mktemp "${TMPDIR:-/tmp}/flowkit-flow.XXXXXX")"
+    awk -v o="$old" -v n="$line" '$0 == o { print n; next } { print }' "$f" > "$tmp" && cat "$tmp" > "$f"
+    rm -f "$tmp"; note "-> renamed the FLOW $label in $(basename "$f") to $FLOW_FILE"
+  else
+    printf '\n%s\n' "$line" >> "$f"; note "-> added the FLOW $label to $(basename "$f")"
   fi
 }
 

@@ -6,7 +6,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 else
   LINT="$REPO_DIR/scripts/lib/md_lint.py"
   mdfiles=()
-  while IFS= read -r f; do mdfiles+=("$REPO_DIR/$f"); done < <(git -C "$REPO_DIR" ls-files 'skills/*.md' 'skills/**/*.md' 'template/*.md' 'template/**/*.md' README.md README.es.md AGENTS.md CONTRIBUTING.md FLOW_CLAUDE.md)
+  while IFS= read -r f; do mdfiles+=("$REPO_DIR/$f"); done < <(git -C "$REPO_DIR" ls-files 'skills/*.md' 'skills/**/*.md' 'template/*.md' 'template/**/*.md' README.md README.es.md AGENTS.md CONTRIBUTING.md CODING_FLOW.md)
   if out="$(python3 -I "$LINT" "${mdfiles[@]}")"; then
     ok "skill markdown: ${#mdfiles[@]} files, tables render, no Spanish prose outside quotes, long references have Contents, no paragraph shared between SKILL.md files"
     [[ -n "$out" ]] && echo "· skill markdown warnings (non-fatal): $(tr '\n' ';' <<<"${out//$REPO_DIR\//}")"
@@ -77,13 +77,13 @@ MD
   fi
 fi
 
-# FLOW_CLAUDE.md loads in every session of every wired repo: one line per rule, detail in the skills
+# CODING_FLOW.md loads in every session of every wired repo: one line per rule, detail in the skills
 cap=1500
-flow_bytes="$(wc -c < "$REPO_DIR/FLOW_CLAUDE.md" | tr -d ' ')"
+flow_bytes="$(wc -c < "$REPO_DIR/CODING_FLOW.md" | tr -d ' ')"
 if [[ "$flow_bytes" -le "$cap" ]]; then
-  ok "FLOW_CLAUDE.md: $flow_bytes bytes, within the $cap-byte cap"
+  ok "CODING_FLOW.md: $flow_bytes bytes, within the $cap-byte cap"
 else
-  nope "FLOW_CLAUDE.md: $flow_bytes bytes, over the $cap-byte cap (move detail to the skill it points to)"
+  nope "CODING_FLOW.md: $flow_bytes bytes, over the $cap-byte cap (move detail to the skill it points to)"
 fi
 
 # skills, evals and templates name no vetted person, client or private project, and no personal home path (#249)

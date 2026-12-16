@@ -104,7 +104,7 @@ Each repo's commands live in the '## preship config' block of its CLAUDE.md.
 EOF
   git rev-parse --show-toplevel >/dev/null 2>&1 || exit 0
 
-  local root name hooks_mode="none" baseline="none" ship="absent" flow="no"
+  local root name hooks_mode="none" baseline="none" ship="absent" flow="no" pointer="no AGENTS.md"
   local guards="not installed" n ehp gitdir f orphan=0
   root="$(git rev-parse --show-toplevel)"
   name="$(basename "$root")"
@@ -129,7 +129,12 @@ EOF
       ship="present"
     fi
   fi
-  grep -qF '@~/.agents/skills/FLOW_CLAUDE.md' "$root/CLAUDE.md" 2>/dev/null && flow="yes"
+  if grep -qxF "$FLOW_IMPORT" "$root/CLAUDE.md" "$root/CLAUDE.local.md" 2>/dev/null; then flow="yes"
+  elif grep -qxF "$FLOW_IMPORT_OLD" "$root/CLAUDE.md" "$root/CLAUDE.local.md" 2>/dev/null; then flow="old name"
+  fi
+  if [[ -f "$root/AGENTS.md" ]]; then
+    pointer="no"; grep -qxF "$FLOW_POINTER" "$root/AGENTS.md" && pointer="yes"
+  fi
   if grep -qF 'hooks-harness/git-guard.sh' "$CLAUDE_SETTINGS" 2>/dev/null \
      && grep -qF 'hooks-harness/secret-guard.sh' "$CLAUDE_SETTINGS" 2>/dev/null; then
     guards="installed"
@@ -149,6 +154,7 @@ EOF
   echo "  baseline:        $baseline"
   echo "  preship config:  $ship"
   echo "  FLOW import:     $flow"
+  echo "  FLOW in AGENTS:  $pointer"
   echo "  harness guards:  $guards"
   if [[ "$orphan" == 1 ]]; then
     echo "  orphan stubs:    lefthook stubs with NO config -- pushes will fail; run: flowkit unhook"
@@ -160,7 +166,10 @@ EOF
   [[ "$hooks_mode" == "none" && "$orphan" != 1 ]] && nxt+=("hooks not wired -- run: flowkit hooks")
   [[ "$ship" == "absent" ]] && nxt+=("no '## preship config' in CLAUDE.md -- flowkit hooks stamps a lint/typecheck/build/test template to fill")
   [[ "$ship" == "present (TODOs pending)" ]] && nxt+=("fill the '## preship config' TODOs in CLAUDE.md (lint/typecheck/build/test)")
-  [[ "$flow" == "no" ]] && nxt+=("FLOW import missing -- flowkit hooks adds '@~/.agents/skills/FLOW_CLAUDE.md'")
+  [[ "$flow" == "no" ]] && nxt+=("FLOW import missing -- flowkit hooks adds '$FLOW_IMPORT'")
+  [[ "$flow" == "old name" ]] && nxt+=("FLOW import uses the old name $FLOW_LEGACY -- flowkit hooks renames it to $FLOW_FILE")
+  [[ "$flow" != "no" && "$pointer" == "no" ]] && nxt+=("only Claude gets the FLOW rules -- flowkit hooks adds this line to AGENTS.md (solo; with --team add it by PR): $FLOW_POINTER")
+  [[ "$flow" != "no" && "$pointer" == "no AGENTS.md" ]] && nxt+=("only Claude gets the FLOW rules -- add an AGENTS.md, then flowkit hooks adds the pointer")
   [[ "$guards" == "not installed" ]] && nxt+=("harness guards off -- run: flowkit harness")
   if [[ "${#nxt[@]}" -gt 0 ]]; then
     echo ""
