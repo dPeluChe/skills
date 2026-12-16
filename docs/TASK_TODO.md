@@ -56,3 +56,4 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 ## Deuda técnica (no bloqueante)
 
 - [ ] **Seguimiento de rendimiento (#264)**: quedan el canario en paralelo (riesgo de choque en `index.lock`), ajustes al flujo de evals y las paradas largas intermitentes de la suite, que no se reprodujeron. `added: 2026-12-10`
+- [ ] **Test intermitente `hooksPath chained` en el gate de macOS**: falló una vez en CI del PR de tool-harvest (no apareció `gitleaks-staged` aunque el hook corrió) y pasó al repetir el job; local y Linux en verde. Ver el log de ese job, buscar la carrera y dejarlo determinista `added: 2026-12-16`

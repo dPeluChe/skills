@@ -181,3 +181,67 @@ assert not covered("run backfill_orders_v2.py", "backfill_orders.py")
 PY
 then ok "prompt tools: a url path inside a documented curl URL is covered; /api/healthcare does not cover /api/health"
 else nope "prompt tools: url path coverage wrong"; fi
+
+# tool-harvest: a narrowed test run typed again is a row; a whole suite, a test looped in one session
+# or "pytest" inside another command is not. A failing test in 2+ sessions (claude or codex, wrapped
+# output included) is listed with its last date; one retried inside a single session is not
+TS_HOME="$TMP/ts-home"; TS_REPO="$TMP/ts/app"; make_repo "$TS_REPO"
+python3 -I - "$TS_HOME" "$(cd "$TS_REPO" && pwd -P)" <<'PY'
+import json, os, re, sys
+home, repo = sys.argv[1:3]
+d = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", repo)); os.makedirs(d)
+def use(cmd): return {"type": "tool_use", "name": "Bash", "input": {"command": cmd}}
+def res(text): return {"type": "tool_result", "is_error": True, "content": text}
+fails = ("FAILED tests/test_api.py::test_login[a b] - AssertionError\n FAIL  src/cart.test.ts > Cart > totals\n"
+         "test db::migrate ... FAILED\nFAIL __tests__/menu.js\n")
+for i, ts in ((0, "2026-12-01T10:00:00Z"), (1, "2026-12-09T10:00:00Z")):
+    rows = [use("FOO=1 uv run pytest tests/test_api.py -k 'login and x'"), use("go test ./... && npm test"),
+            use("grep -rn pytest src/app.py"), use("vitest -t '(adds|removes) items' src/cart.test.ts | tail -3"),
+            use("cargo test --test integration db::migrate -- --nocapture"), use("pytest tests/test_cart.py::test_totals"),
+            res(fails)]
+    if i == 0:
+        rows += [res("--- FAIL: TestOnce (0.01s)")] * 5 + [use("npx vitest run src/loop.test.ts")] * 6
+    else:
+        rows.append(res("--- FAIL: TestSync (0.01s)"))
+    with open(os.path.join(d, "s%d.jsonl" % i), "w") as f:
+        for c in rows:
+            f.write(json.dumps({"cwd": repo, "timestamp": ts, "message": {"content": [c]}}) + "\n")
+cx = os.path.join(home, ".codex", "sessions", "2026", "12", "02"); os.makedirs(cx)
+with open(os.path.join(cx, "rollout-t1.jsonl"), "w") as f:
+    for r in ({"type": "session_meta", "payload": {"cwd": repo}},
+              {"type": "response_item", "payload": {"type": "function_call_output",
+               "output": json.dumps({"output": "ok\n--- FAIL: TestSync (0.02s)\n", "metadata": {"exit_code": 1}})}}):
+        f.write(json.dumps(r) + "\n")
+PY
+printf 'unit:\n\tpytest tests/test_cart.py\n' > "$TS_REPO/Makefile"
+(cd "$TS_REPO" && FLOWKIT_AGENT_HOME="$TS_HOME" "$FLOWKIT" prompt tools) > "$TMP/ts.log" 2>&1
+if grep -qE "^  2 +2 +claude +test run +todo +pytest -k 'login and x' tests/test_api.py" "$TMP/ts.log" \
+   && grep -q 'test failures that came back' "$TMP/ts.log" && grep -q 'next: git log --since' "$TMP/ts.log" \
+   && grep -qE '^  2 +2026-12-09 +tests/test_api.py::test_login\[a b\]' "$TMP/ts.log" \
+   && grep -qE 'src/cart.test.ts > Cart > totals' "$TMP/ts.log" && grep -qE '^  2 .* TestSync ' "$TMP/ts.log" \
+   && grep -qE '^  2 .* db::migrate ' "$TMP/ts.log" && grep -qE '^  2 .* __tests__/menu.js ' "$TMP/ts.log" \
+   && grep -qE "test run +todo +vitest -t '\(adds[|]removes\) items' src/cart.test.ts" "$TMP/ts.log" \
+   && grep -qE 'test run +todo +cargo test --test integration db::migrate' "$TMP/ts.log" \
+   && grep -qE 'test run +covered +pytest tests/test_cart.py::test_totals' "$TMP/ts.log" \
+   && ! grep -qE 'TestOnce|loop.test| go test|npm test|src/app.py' "$TMP/ts.log"; then
+  ok "prompt tools: narrowed test runs and test failures across sessions (pytest, vitest, jest, go, cargo; claude and codex; quoted filters; a node id covered by its file) are listed; whole suites, loops in one session and one-session retries are not"
+else nope "prompt tools: test signals wrong (see $TMP/ts.log)"; fi
+
+# test-run keys: commands outside a heredoc still count, escaped pipes are no operators, cargo flag
+# values are no test names, and a long filter is cut so the target stays whole for coverage
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1])
+from session_signals import test_keys; from tools_scan import covered
+k = lambda c: [x[1] for x in test_keys(c, lambda s: s)]
+assert k("printf a\npytest tests/test_a.py\ncat <<'EOF'\npytest tests/test_b.py\nEOF") == ["pytest tests/test_a.py"]
+assert k("vitest -t foo\\|bar src/cart.test.ts") == ["vitest -t 'foo|bar' src/cart.test.ts"]
+assert k("cargo test --message-format json --color always db::migrate") == ["cargo test db::migrate"]
+assert k("cargo test --target-dir target/t") == [] and k("cargo test --test=it x") == ["cargo test --test it x"]
+from session_signals import fail_keys
+assert [x[1] for x in fail_keys(" FAIL |chromium| src/a.test.ts > A > b\n", lambda s: s)] == ["src/a.test.ts > A > b"]
+long = k("pytest tests/integration/test_checkout_payment_flow.py -k 'user cancels subscription'")[0]
+assert long.endswith(" tests/integration/test_checkout_payment_flow.py")
+assert covered("t:\n\tpytest tests/integration/test_checkout_payment_flow.py\n", long)
+PY
+then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters; vitest project labels are read"
+else nope "prompt tools: test-run key edge cases wrong"; fi

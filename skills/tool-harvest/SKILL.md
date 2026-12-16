@@ -1,16 +1,17 @@
 ---
 name: tool-harvest
 description: >
-  Learns from the work agents already did in a repo and turns what they keep rewriting into
-  tools the repo keeps: reads every agent's local sessions through flowkit prompt tools, finds the temp scripts, inline programs,
-  database queries and local calls that came back across sessions, and proposes for each one a
-  new tool, an extension of a tool the repo already has, or a one-off with its reason. Builds
-  the picked ones only after confirmation, and says how to install flowkit when it is missing.
-  Trigger from informal prose and typos: "que codigo repetimos", "que scripts regeneramos",
-  "aprende de las sesiones", "convierte esto en tool", "hazlo una tool reusable", "deja de
-  regenerar ese script", "que hemos hecho varias veces", "otra vez el mismo script", "lo
-  volvimos a escribir", "make target para esto", "repeated scripts", "turn this into a tool". Not coding-standards (code rules; its CS-20 only flags the
-  rows), not preship (PR gates), not standup (session report).
+  Learns from the work agents already did in a repo and turns what they keep rewriting into tools
+  the repo keeps: reads every agent's local sessions through flowkit prompt tools, finds the temp
+  scripts, inline programs, database queries, local calls and test runs that came back across
+  sessions, and proposes for each one a new tool, an extension of a tool the repo already has, or
+  a one-off with its reason; checks test failures that came back against git. Builds the picked
+  ones only after confirmation, and says how to install flowkit when it is missing. Trigger from
+  informal prose and typos: "que codigo repetimos", "que scripts regeneramos", "aprende de las
+  sesiones", "convierte esto en tool", "hazlo una tool reusable", "deja de regenerar ese script",
+  "que hemos hecho varias veces", "otra vez el mismo script", "lo volvimos a escribir", "make
+  target para esto", "repeated scripts", "turn this into a tool". Not coding-standards (code
+  rules), not preship (PR gates), not standup (session report).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write
 ---
 
@@ -69,10 +70,20 @@ A `covered` row already has a tool the repo lists; work on the `todo` rows.
 | **tool** | the job comes back and takes an input (a file, an id, a date, a case name) | name, place, one-line interface |
 | **one-off** | finished work that will not recur (a migration, a one-time data fix) | a line under "Not tools" in the tools README, with the reason, so the scan stops listing it |
 
+A `test run` row is one test typed by hand again and again: a **tool** is a named target or
+script for it (a make target or a `package.json` script named after the test). Whole-suite runs never show up.
+
 Group rows that are the same job written differently: five inline programs that all read the
 same results file are one tool with flags, not five. When a key is too short to tell the job, ask
-the user what it did, or rerun the scan with a narrower DIR or `--days`. A row inside the window keeps showing after its tool lands,
-until those sessions age out; mark it built in the report instead of building it again.
+the user what it did, or rerun the scan with a narrower DIR or `--days`. A row inside the window
+keeps showing after its tool lands, until those sessions age out; mark it built in the report.
+
+## Step 2b: test failures that came back
+
+For each row under "test failures that came back", run `git log --since <last seen> --oneline`
+and look for a commit that touches that test or its code. A fix there: **fixed** (the commit).
+None: **open**, proposed as a task, or as a fix plus the test that keeps it fixed. Never mark one
+fixed on a guess.
 
 ## Step 3: report
 
@@ -84,6 +95,7 @@ Ran: flowkit prompt tools (exit N) | Not run: <why>
 | 1 | <job in plain words> (<shortened key>) | 20 / 5 | tool | `tools/<name>` run as `npm run <name>` / `make <name>` / by path: <what it prints> |
 | 2 | <job> | 6 / 2 | extend | `<existing tool>` + `--<flag>` |
 | 3 | <job> | 3 / 2 | one-off | Not tools: <reason> |
+Failures that came back: <test> (N sessions, last <date>): fixed in <sha> | open -> <task/fix>
 Next: pick rows to build (build mode), or leave them.
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
