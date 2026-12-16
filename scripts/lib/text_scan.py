@@ -32,9 +32,11 @@ AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
 # pasted from a chatbot: citation markers, tracking params, unfilled template slots; each one alone is a finding
 RESIDUE = re.compile(
     r"(?::?contentReference\[)?oaicite(?::\d+)?\]?(?:\{index=\d+\})?|citeturn\d\w*|\bturn\d+(?:search|view|news)\d+|\u3010\d+(?::\d+)?\u2020"
-    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?![\w-])"
-    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?!\()"
-    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?!\()", re.I)
+    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?=[&#\s)\x22\x27>\]]|$)"
+    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?![(\[:])"
+    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?![(\[:])", re.I)
+REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s", re.M)
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
 
 
@@ -117,17 +119,22 @@ def alternation(rxs):
     return re.compile(r"(?<!\w)(?:" + "|".join(sorted(rxs, key=len, reverse=True)) + r")(?!\w)", re.I)
 
 
-def prose_of(raw, links=False):
-    """Prose with code, tables, link targets (unless links) and tags blanked; line count kept 1:1 with raw."""
+def prose_of(raw, residue=False):
+    """Prose with code, tables, link targets and tags blanked; line count kept 1:1 with raw.
+    residue: keep link targets and tags (a tracking param lives there) and blank indented code too."""
     text = re.sub(r"\A---\n.*?\n---\n", lambda m: "\n" * m.group().count("\n"), raw, flags=re.S)
-    keep, fences = [], Fences()
+    keep, fences, prev, in_list, code = [], Fences(), "", False, False
     for ln in text.split("\n"):
-        if fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
+        if ln.strip() and not re.match(r"( {4}|\t)", ln):
+            in_list = bool(LIST_ITEM.match(ln)) or (in_list and bool(prev.strip()))
+        code = residue and bool(re.match(r"( {4}|\t)", ln)) and not in_list and (code or not prev.strip())
+        prev = ln
+        if code or fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
             keep.append(""); continue
         ln = re.sub(r"`[^`]*`", " ", ln)
-        if not links:
+        if not residue:
             ln = re.sub(r"\]\([^)]*\)", "]", ln)
-        ln = re.sub(r"<[^>]+>", " ", ln)
+            ln = re.sub(r"<[^>]+>", " ", ln)
         keep.append(ln)
     return "\n".join(keep)
 
@@ -149,8 +156,9 @@ def main():
     raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8", errors="replace").read()
     raw = raw.replace("\r\n", "\n")
     prose = prose_of(raw)
-    residue = [(i, m.group()) for i, ln in enumerate(prose_of(raw, links=True).split("\n"), 1)
-               for m in RESIDUE.finditer(ln)]
+    refs = {r.lower() for r in REF_DEF.findall(raw)}  # [label]: url makes a bare [label] link text
+    residue = [(i, m.group()) for i, ln in enumerate(prose_of(raw, residue=True).split("\n"), 1)
+               for m in RESIDUE.finditer(ln) if m.group()[1:-1].lower() not in refs]
     words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", prose)
     if len(words) < 40 and residue:
         return print_residue(residue)
