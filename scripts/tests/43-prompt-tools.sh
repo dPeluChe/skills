@@ -220,9 +220,9 @@ if grep -qE "^  2 +2 +claude +test run +todo +pytest -k 'login and x' tests/test
    && grep -qE '^  2 +2026-12-09 +tests/test_api.py::test_login\[a b\]' "$TMP/ts.log" \
    && grep -qE 'src/cart.test.ts > Cart > totals' "$TMP/ts.log" && grep -qE '^  2 .* TestSync ' "$TMP/ts.log" \
    && grep -qE '^  2 .* db::migrate ' "$TMP/ts.log" && grep -qE '^  2 .* __tests__/menu.js ' "$TMP/ts.log" \
-   && grep -qE "test run +todo +vitest -t '\(adds\|removes\) items' src/cart.test.ts" "$TMP/ts.log" \
+   && grep -qE "test run +todo +vitest -t '\(adds[|]removes\) items' src/cart.test.ts" "$TMP/ts.log" \
    && grep -qE 'test run +todo +cargo test --test integration db::migrate' "$TMP/ts.log" \
    && grep -qE 'test run +covered +pytest tests/test_cart.py::test_totals' "$TMP/ts.log" \
-   && ! grep -qE 'TestOnce|loop.test|go test|npm test|src/app.py' "$TMP/ts.log"; then
+   && ! grep -qE 'TestOnce|loop.test| go test|npm test|src/app.py' "$TMP/ts.log"; then
   ok "prompt tools: narrowed test runs and test failures across sessions (pytest, vitest, jest, go, cargo; claude and codex; quoted filters; a node id covered by its file) are listed; whole suites, loops in one session and one-session retries are not"
 else nope "prompt tools: test signals wrong (see $TMP/ts.log)"; fi
