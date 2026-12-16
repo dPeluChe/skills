@@ -25,7 +25,18 @@ NOTE_SCALE = {
     "uniform sentence length": (SPREAD_MIN, SPREAD_MIN / 2),  # sentence spread
     "rule of three": (1.0, 4.0),                              # triads per 400 words
     "repeated opener": (0.2, 0.6),                            # share of sentences
+    "exclamations": (0.12, 0.35),                             # share of sentences (es / ES_BANG_SCALE)
 }
+# fake bold/italic from "font generators": Latin letters and bold digits, minus serif italic (the
+# style of math variables); words of 2+ letters, so 𝐱 𝐲 or a lone variable is no tell
+MATH_LATIN = "[\U0001D400-\U0001D433\U0001D468-\U0001D6A3\U0001D7CE-\U0001D7FF]"
+MATH_ALNUM = re.compile("%s{2,}(?:[ \t]+%s{2,})+|%s{3,}" % (MATH_LATIN, MATH_LATIN, MATH_LATIN))
+HASHTAG = re.compile(r"(?<![\w&/#])#(?=\w*[^\W\d_])\w+")
+HEX_COLOR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", re.I)
+# status checkmarks (README feature lists) are excluded; arrows, stars and pictographs are post bullets
+BULLET_GLYPH = re.compile("^[ \t]*(?:[-*+][ \t]+)?(?:[\u2022\u25aa\u25b8\u25ba\u2192\u2b50\u2600-\u260f\u2613-\u26ff"
+                          "\u2700-\u2704\u2706-\u2712\u2715-\u274b\u274d-\u27bf]|[\U0001F300-\U0001FAFF])\ufe0f?[ \t]+\S", re.M)
+ES_BANG_SCALE = 2.0  # Spanish frames exclamations with ¡...!, so the same share reads calmer
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}
 AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
@@ -67,6 +78,7 @@ def note(kind, txt, value):
 # humanize's precision rule: a finding exits 1 once its distinct tells, plus notes, weigh 2;
 # kinds listed here count double (they flag alone), every other kind weighs 1
 TELL_WEIGHT = {"em dash": 2, "tier-2 cluster": 2}
+SCORE_ONLY = {"exclamations"}  # an excited paragraph lowers the score but never tips the exit on its own
 ASCII_LOOKALIKES = "аеорсхуіјԁһӏАВЕКМНОРСТХІЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧονκ"
 
 STOPWORDS = {
@@ -215,6 +227,17 @@ def main():
     for kind, rx in frames:
         for m in rx.finditer(prose):
             findings.append((kind, lineno(m.start()), m.group()))
+    # formatting that only generated or growth-hack posts use
+    bold = list(MATH_ALNUM.finditer(prose))
+    if bold:
+        findings.append(("math-letter bold", lineno(bold[0].start()), "%d run(s), first: %s" % (len(bold), bold[0].group())))
+    tags = [m for m in HASHTAG.finditer(prose) if not HEX_COLOR.match(m.group())
+            and not REF_DEF.match(prose[prose.rfind("\n", 0, m.start()) + 1:])]
+    if len(tags) >= 10:
+        findings.append(("hashtag pile", lineno(tags[0].start()), "%d hashtags" % len(tags)))
+    glyphs = list(BULLET_GLYPH.finditer(prose))
+    if len(glyphs) >= 3:
+        findings.append(("emoji or glyph bullets", lineno(glyphs[0].start()), "%d lines open with a symbol" % len(glyphs)))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
     if len(triads) >= 3:
         notes.append(note("rule of three", "%d triads in %d words" % (len(triads), len(words)), len(triads) * 400 / len(words)))
@@ -222,6 +245,10 @@ def main():
     for w, c in openers.items():
         if c >= 4:
             notes.append(note("repeated opener", "%d of %d sentences open with '%s'" % (c, len(sents), w), c / len(sents)))
+    bangs = sum(1 for s in sents if s.rstrip().endswith("!"))
+    if len(sents) >= 8 and bangs >= (4 if lang == "es" else 3):
+        share = bangs / len(sents) / (ES_BANG_SCALE if lang == "es" else 1)
+        notes.append(note("exclamations", "%d of %d sentences end in '!'" % (bangs, len(sents)), share))
     notes = [n for n in notes if n]
 
     # words: Tier 1 alone; empty phrases when they open a sentence; Tier 2 by paragraph
@@ -261,7 +288,7 @@ def main():
         print("x text-scan: residue: remove it; pasted chatbot markers and evasion tricks are never human text")
         return 1
     tells = {(f[0], f[2].strip().lower()) for f in findings}
-    weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + len(notes)
+    weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + sum(1 for n in notes if n[0] not in SCORE_ONLY)
     if findings and weight >= 2:
         print("x text-scan: findings above; fix by rewriting, never with invisible characters or misspellings")
         return 1
