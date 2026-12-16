@@ -31,8 +31,9 @@ flowkit upgrade --repin --all [DIR]  # plan the pin move for every wired repo un
                    # --apply commits, pushes or opens a PR per repo (GUIDES/HOOKS.md)
 flowkit prompt hooks [DIR]  # this repo's (or workspace's) hooks state + the agent's next steps
 flowkit prompt tools [DIR] [--days N]  # work this repo's agent sessions keep rewriting (temp
-                   # scripts, inline programs, db queries, local calls), from claude, codex,
-                   # opencode, agy and devin; the repo's tools to extend first + next steps
+                   # scripts, inline programs, db queries, local calls, narrowed test runs),
+                   # from claude, codex, opencode, agy and devin; test failures that came back
+                   # (claude, codex); the repo's tools to extend first + next steps
 flowkit gate       # the repo's gates as one command: secret scan over the branch's commits +
                    # lint/typecheck + the checks: list from the preship config; --full adds
                    # build/test and the required_proofs whose `when` glob matches a changed
