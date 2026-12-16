@@ -33,7 +33,7 @@ repeated work (in 2+ sessions, or 5+ times in one):
   6     2        claude             inline python todo       for c in d['cases']: print(c['name'], c['arms']['with']) (.)
   4     2        claude,devin       inline python todo       rows=list(csv.DictReader(open('data/ledger.tsv'),delimiter= (.)
   3     2        claude             temp script  todo       backfill_orders_2026_11.py (.)
-  2     2        codex              local call   covered    curl localhost:8000/api/health (.)
+  2     2        codex              local http   covered    localhost:8000 /api/health (.)
 
 tools this repo already has (extend one before adding):
   scripts/results_summary.py · make health

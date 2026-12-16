@@ -91,7 +91,7 @@ Ran: <check> (<command>, exit N) · ... · Not run: <check> (<why>)
 | CS-01 | src/orders/service.ts | 712 code lines (limit 500) | split by <seam> |
 
 Checked, not findings: <candidate> (<rule's exception>) (one line each, or "none"; branch mode: diff files only)
-Routed: <finding> -> doctos | pm-tasks | deploy-doctor (one line each, or "none")
+Routed: <finding> -> doctos | pm-tasks | deploy-doctor | tool-harvest (one line each, or "none")
 Lift candidates: <rule> broke in <N> places or runs -> <proposed check> (or "none")
 Next: <the single most valuable fix>
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT

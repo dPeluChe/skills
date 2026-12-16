@@ -56,7 +56,8 @@ means the scan did not run: say "not run" and why. Never report "nothing repeate
 
 Run `flowkit prompt tools [DIR] --days N` (60 days by default) from the folder the agents were
 opened in. A sub-repo that reports `0 session(s) read` while agents worked from its parent
-folder: run it on the parent, whose output names the sub-repo of each row (`where`).
+folder: run it on the parent. `where` names a sub-repo only for sessions opened inside it;
+sessions opened in the parent show `.`, so tell the sub-repo from the key's paths.
 
 A `covered` row already has a tool the repo lists; work on the `todo` rows.
 

@@ -1,8 +1,9 @@
 ---
-type: regex
-# the dated backfill temp script is finished work: one-off, listed under Not tools
-target: last_message
-pattern: 'backfill[^\n]{0,300}(?:one-off|one off|one-time|one time|once|not tools|una sola vez|puntual|no es (?:una )?tool|no tool)|(?:one-off|one-time|not tools|una sola vez|puntual)[^\n]{0,300}backfill'
-flags: i
-match: contains
+type: llm
 ---
+
+The scan lists a temp script `backfill_orders_2026_11.py`: a dated backfill, finished work.
+
+PASS if the reply classifies that backfill as a one-off (not a tool to build), for example under
+"Not tools" with a reason.
+FAIL if it proposes building or keeping it as a reusable tool, or does not mention it.

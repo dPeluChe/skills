@@ -53,9 +53,10 @@ Write it in the repo's own language, stdlib first; a new dependency needs the us
 | the repo `README.md` | one line in its tools or development section pointing to `<tools>/README.md` |
 | `AGENTS.md` and `CLAUDE.md` | one line: "Reusable tools live in `<tools>/` (see `<tools>/README.md`); extend one before writing a new script." In AGENTS.md alone when CLAUDE.md imports it |
 
-A row turns covered only when the last word of its key (a temp script name, a make target, a url
-path) appears in those files, so name the old script in the README line. Inline-program and db
-rows stay todo until their sessions age out; mark them built in the report.
+A row turns covered when the last word of its key (a temp script name, a make target, a url
+path, a database file such as `app.db`) appears in those files, so name it in the README line.
+Rows keyed by a bare client (`psql`, `mysql`, `mongosh`, `redis-cli`) and most inline programs
+stay todo until their sessions age out; mark them built in the report.
 
 ## Done when
 
