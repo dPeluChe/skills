@@ -59,6 +59,36 @@ if [[ "$rc" -eq 1 ]] && grep -q 'invisible character U+200B' "$TMP/ts3.log" && g
   ok "text-scan: zero-width characters and look-alike letters are findings, not fixes"
 else nope "text-scan: evasion residue missed (rc=$rc, see $TMP/ts3.log)"; fi
 
+# chatbot copy-paste residue flags alone, even in a link target or a text too short to score;
+# the same tokens written as code (docs about them) are not prose and stay silent
+sed 's/no cuenta\./no cuenta. citeturn0search1 :contentReference[oaicite:2]{index=2}/' "$TS/human.md" > "$TS/residue.md"
+printf '\nMás en [la guía](https://example.com/precios?utm_source=chatgpt.com).\n' >> "$TS/residue.md"
+printf 'Hi [Your Name]: thanks for writing. [Insert your company] is ready. See <https://e.com/?utm_source=chatgpt.com>.\nMore at https://e.com/b?utm_source=openai.\n' > "$TS/slot.md"
+cp "$TS/human.md" "$TS/docs.md"
+cat >> "$TS/docs.md" <<'MD'
+
+Los marcadores `oaicite` y `[Your Name]` salen al pegar desde un chat. Pon [Tu nombre](https://example.com/perfil)
+en el formulario, [add a screenshot] luego, y revisa [Add to cart], [add-ons] e [insertar] en la tabla.
+Los enlaces de referencia [Tu nombre][perfil] y [Su empresa] tampoco cuentan, ni la fuente openai.commercial
+en ?utm_source=openai.commercial ni ?utm_source=chatgpt.com.evil, que son otros valores.
+
+    print("utm_source=chatgpt.com")
+    x = "oaicite"
+
+[perfil]: https://example.com/perfil
+[Su empresa]: https://example.com/empresa
+MD
+"$FLOWKIT" text-scan "$TS/residue.md" > "$TMP/ts3r.log" 2>&1; rc=$?
+"$FLOWKIT" text-scan "$TS/slot.md" > "$TMP/ts3s.log" 2>&1; rs=$?
+"$FLOWKIT" text-scan "$TS/docs.md" > "$TMP/ts3d.log" 2>&1; rd=$?
+if [[ "$rc" -eq 1 && "$rs" -eq 1 && "$rd" -eq 0 ]] && grep -q 'chatbot residue .*citeturn0search1' "$TMP/ts3r.log" \
+   && grep -q 'chatbot residue .*oaicite' "$TMP/ts3r.log" && grep -q 'chatbot residue .*utm_source=chatgpt' "$TMP/ts3r.log" \
+   && grep -q 'chatbot residue .*\[Your Name\]' "$TMP/ts3s.log" && grep -q 'chatbot residue .*\[Insert your company\]' "$TMP/ts3s.log" \
+   && grep -q 'chatbot residue .*utm_source=chatgpt.com' "$TMP/ts3s.log" && grep -q 'chatbot residue .*line 2 .*utm_source=openai' "$TMP/ts3s.log" \
+   && ! grep -q 'chatbot residue' "$TMP/ts3d.log"; then
+  ok "text-scan: chatbot residue (citation markers, utm_source in a link, unfilled slots) flags alone, also in <autolinks>; as code (indented too), link text (reference style too), [add ...] or another utm value it does not"
+else nope "text-scan: chatbot residue wrong (rc=$rc/$rs/$rd, see $TMP/ts3r.log $TMP/ts3s.log $TMP/ts3d.log)"; fi
+
 printf 'It is not just a tool. It is a partner. We leverage AI to delve into your data and empower teams with seamless, robust workflows across the board for every single customer we serve today. Our team built it over two years with partners in three countries, and it now runs in production for teams of every size.\n' \
   | "$FLOWKIT" text-scan - > "$TMP/ts4.log" 2>&1; rc=$?
 if [[ "$rc" -eq 1 ]] && grep -q 'lang en' "$TMP/ts4.log" && grep -q 'binary contrast' "$TMP/ts4.log" && grep -q 'x tier-1 word.*leverage' "$TMP/ts4.log"; then

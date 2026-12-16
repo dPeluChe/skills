@@ -104,7 +104,8 @@ Usage: flowkit <subcommand>
              user agent. curl, GET only, 10 s per request. Exit 0/1/2
   text-scan <file|-> [--lang en|es]  tells of generated prose, for the humanize skill: sentence
              spread, em dashes, contrast/escalation frames, triads, repeated openers, tiered
-             words (from skills/humanize/references), invisible characters and homoglyphs.
+             words (from skills/humanize/references), invisible characters, homoglyphs and
+             pasted chatbot residue (citation markers, utm_source=chatgpt, [Your Name] slots).
              Score weighs notes by strength and the file's readers (--visibility high|medium|low).
              Prints a 0-100 score to compare a draft before and after. Exit 0/1/2
   janitor [--base <ref>] [path]  read-only audit of extra worktrees and local branches:

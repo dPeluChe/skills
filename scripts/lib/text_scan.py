@@ -29,6 +29,14 @@ NOTE_SCALE = {
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}
 AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
+# pasted from a chatbot: citation markers, tracking params, unfilled template slots; each one alone is a finding
+RESIDUE = re.compile(
+    r"(?::?contentReference\[)?oaicite(?::\d+)?\]?(?:\{index=\d+\})?|citeturn\d\w*|\bturn\d+(?:search|view|news)\d+|\u3010\d+(?::\d+)?\u2020"
+    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?=[&#\s)\x22\x27>\]]|[.,;:!?](?:\s|$)|$)"
+    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?![(\[])"
+    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?![(\[])", re.I)
+REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s", re.M)
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
 
 
@@ -111,18 +119,35 @@ def alternation(rxs):
     return re.compile(r"(?<!\w)(?:" + "|".join(sorted(rxs, key=len, reverse=True)) + r")(?!\w)", re.I)
 
 
-def prose_of(raw):
-    """Prose with code, tables, link targets and tags blanked; line count kept 1:1 with raw."""
+def prose_of(raw, residue=False):
+    """Prose with code, tables, link targets and tags blanked; line count kept 1:1 with raw.
+    residue: keep link targets and tags (a tracking param lives there) and blank indented code too."""
     text = re.sub(r"\A---\n.*?\n---\n", lambda m: "\n" * m.group().count("\n"), raw, flags=re.S)
-    keep, fences = [], Fences()
+    keep, fences, prev, in_list, code = [], Fences(), "", False, False
     for ln in text.split("\n"):
-        if fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
+        if ln.strip() and not re.match(r"( {4}|\t)", ln):
+            in_list = bool(LIST_ITEM.match(ln)) or (in_list and bool(prev.strip()))
+        code = residue and bool(re.match(r"( {4}|\t)", ln)) and not in_list and (code or not prev.strip())
+        prev = ln
+        if code or fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
             keep.append(""); continue
         ln = re.sub(r"`[^`]*`", " ", ln)
-        ln = re.sub(r"\]\([^)]*\)", "]", ln)
-        ln = re.sub(r"<[^>]+>", " ", ln)
+        if not residue:
+            ln = re.sub(r"\]\([^)]*\)", "]", ln)
+            ln = re.sub(r"<[^>]+>", " ", ln)
         keep.append(ln)
     return "\n".join(keep)
+
+
+def print_finding(kind, ln, txt):
+    print("  x %-28s line %-4d %s" % (kind, ln, txt.strip().replace("\n", " ")[:70]))
+
+
+def print_residue(residue):
+    for ln, txt in residue:
+        print_finding("chatbot residue", ln, txt)
+    print("x text-scan: residue: remove it; pasted chatbot markers are never human text (too short to score)")
+    return 1
 
 
 def main():
@@ -131,7 +156,12 @@ def main():
     raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8", errors="replace").read()
     raw = raw.replace("\r\n", "\n")
     prose = prose_of(raw)
+    refs = {r.lower() for r in REF_DEF.findall(raw)}  # [label]: url makes a bare [label] link text
+    residue = [(i, m.group()) for i, ln in enumerate(prose_of(raw, residue=True).split("\n"), 1)
+               for m in RESIDUE.finditer(ln) if m.group()[1:-1].lower() not in refs]
     words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", prose)
+    if len(words) < 40 and residue:
+        return print_residue(residue)
     if len(words) < 40:
         print("-- text-scan: %d words of prose; too short to measure (needs 40+)" % len(words))
         return 2
@@ -157,6 +187,7 @@ def main():
     evasion, findings, notes = [], [], []
 
     # evasion residue: outside the score, always a finding
+    evasion += [("chatbot residue", i, txt) for i, txt in residue]
     for i, ln in enumerate(raw.split("\n"), 1):
         for m in re.finditer("[​‌‍⁠﻿­]", ln):
             evasion.append(("invisible character U+%04X" % ord(m.group()), i, repr(ln[max(0, m.start() - 15):m.start() + 15])))
@@ -220,14 +251,14 @@ def main():
     name = path if path != "-" else "stdin"
     print("-- text-scan (%s, %d words, %d sentences, lang %s)" % (name, len(words), len(lens), lang))
     for kind, ln, txt in evasion + sorted(findings, key=lambda f: f[1]):
-        print("  x %-28s line %-4d %s" % (kind, ln, txt.strip().replace("\n", " ")[:70]))
+        print_finding(kind, ln, txt)
     for kind, txt, pts, label in notes:
         print("   note: %-24s %s (%s, -%d)" % (kind, txt, label, pts))
     print("   visibility: %s (%s; deductions x%s)" % (vis, why, VISIBILITY[vis]))
     print("   score: %d/100 (sentence spread %s, %d finding(s), %d note(s))"
           % (max(0, score), "%.2f" % spread if spread is not None else "n/a", len(findings), len(notes)))
     if evasion:
-        print("x text-scan: evasion residue: remove it; it is never a way to read as human")
+        print("x text-scan: residue: remove it; pasted chatbot markers and evasion tricks are never human text")
         return 1
     tells = {(f[0], f[2].strip().lower()) for f in findings}
     weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + len(notes)

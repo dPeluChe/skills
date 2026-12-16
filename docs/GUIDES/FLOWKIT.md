@@ -60,7 +60,8 @@ flowkit workspace init <name> [dir]  # start a workspace root: index files from 
                      # proves the lock with the hook git runs (GUIDES/WORKSPACE.md)
 flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-100 score to
                      # compare a draft before and after; exit 0/1/2; 1 follows humanize's
-                     # precision rule.
+                     # precision rule. Pasted chatbot residue (oaicite, citeturn,
+                     # utm_source=chatgpt, [Your Name]) exits 1 alone, even under 40 words.
                      # Notes weigh by strength, deductions by who reads the file; the scan prints
                      # both (--visibility high|medium|low overrides)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
