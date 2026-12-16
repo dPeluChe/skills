@@ -27,14 +27,15 @@ NOTE_SCALE = {
     "repeated opener": (0.2, 0.6),                            # share of sentences
     "exclamations": (0.12, 0.35),                             # share of sentences (es / ES_BANG_SCALE)
 }
-# fake bold/italic from "font generators": Latin letters and bold digits; a lone math variable is no tell
-MATH_LATIN = "[\U0001D400-\U0001D6A3\U0001D7CE-\U0001D7FF]"
-MATH_ALNUM = re.compile("%s+(?:[ \t]+%s+)+|%s{3,}" % (MATH_LATIN, MATH_LATIN, MATH_LATIN))
-HASHTAG = re.compile(r"(?<![\w&/#])#[^\W\d_]\w*")
+# fake bold/italic from "font generators": Latin letters and bold digits, minus serif italic (the
+# style of math variables); words of 2+ letters, so 𝐱 𝐲 or a lone variable is no tell
+MATH_LATIN = "[\U0001D400-\U0001D433\U0001D468-\U0001D6A3\U0001D7CE-\U0001D7FF]"
+MATH_ALNUM = re.compile("%s{2,}(?:[ \t]+%s{2,})+|%s{3,}" % (MATH_LATIN, MATH_LATIN, MATH_LATIN))
+HASHTAG = re.compile(r"(?<![\w&/#])#(?=\w*[^\W\d_])\w+")
 HEX_COLOR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$", re.I)
 # status checkmarks (README feature lists) are excluded; arrows, stars and pictographs are post bullets
-BULLET_GLYPH = re.compile("^[ \t]*(?:[-*+][ \t]+)?(?:[\u2022\u25aa\u25b8\u25ba\u2192\u27a4\u2794\u2728\u2b50]"
-                          "|[\U0001F300-\U0001FAFF])\ufe0f?[ \t]+\S", re.M)
+BULLET_GLYPH = re.compile("^[ \t]*(?:[-*+][ \t]+)?(?:[\u2022\u25aa\u25b8\u25ba\u2192\u2b50\u2600-\u260f\u2613-\u26ff"
+                          "\u2700-\u2704\u2706-\u2712\u2715-\u274b\u274d-\u27bf]|[\U0001F300-\U0001FAFF])\ufe0f?[ \t]+\S", re.M)
 ES_BANG_SCALE = 2.0  # Spanish frames exclamations with ¡...!, so the same share reads calmer
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}

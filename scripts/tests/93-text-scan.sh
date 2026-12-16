@@ -223,14 +223,14 @@ cat > "$TS/post.md" <<'MD'
 𝗕𝗶𝗴 𝗻𝗲𝘄𝘀 for our team today! We shipped the new billing flow after three months of work!
 
 🚀 Faster invoices for every customer in the queue
-- 🔥 Fewer support tickets about refunds this quarter
+- ⚡ Fewer support tickets about refunds this quarter
 💡 A cleaner dashboard for the finance people
 
 We could not have done it without the whole crew! Thanks to everyone who tested it late at night!
 The next step is the mobile app, and we start on Monday with a small pilot group!
 Stay tuned for more updates and follow the page to see what comes next!
 
-#billing #saas #startup #fintech #product #growth #team #launch #mobile #engineering #leadership
+#billing #saas #startup #fintech #product #growth #team #launch #mobile #engineering #3dprinting
 MD
 cat > "$TS/fiesta.md" <<'MD'
 # La posada
@@ -240,7 +240,7 @@ Cada quien trae un platillo y algo de tomar; la piñata la ponemos nosotros. Si 
 temprano no pasa nada, la cena empieza como a las nueve. Los niños pueden ir disfrazados si quieren.
 Para el intercambio el tope es de trescientos pesos, y el sorteo de nombres lo hacemos el martes por
 el grupo. ¡Avisen si llevan a alguien más! Hay lugar para estacionar en la calle de atrás. #posada #2026
-Sea 𝑥 el número de invitados y 𝑛 los platillos: con 𝑥 = 20 alcanza. Los colores del cartel son #fff, #c0392b,
+Sea 𝑥 el número de invitados y 𝑛 los platillos: con 𝑥 𝑦 = 20 y 𝑥𝑦𝑧 alcanza. Los colores del cartel son #fff, #c0392b,
 #27ae60, #f1c40f, #2980b9, #8e44ad, #2c3e50, #d35400, #16a085, #7f8c8d y #bdc3c7.
 
 ✅ Lugar confirmado
