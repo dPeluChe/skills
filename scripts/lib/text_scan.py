@@ -32,9 +32,9 @@ AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
 # pasted from a chatbot: citation markers, tracking params, unfilled template slots; each one alone is a finding
 RESIDUE = re.compile(
     r"(?::?contentReference\[)?oaicite(?::\d+)?\]?(?:\{index=\d+\})?|citeturn\d\w*|\bturn\d+(?:search|view|news)\d+|\u3010\d+(?::\d+)?\u2020"
-    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)"
-    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\]"
-    r"|\[(?:insert|inserta|insertar|add|agrega)\b[^\]\n]{0,40}\]", re.I)
+    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?![\w-])"
+    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?!\()"
+    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?!\()", re.I)
 HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
 
 
@@ -132,9 +132,13 @@ def prose_of(raw, links=False):
     return "\n".join(keep)
 
 
+def print_finding(kind, ln, txt):
+    print("  x %-28s line %-4d %s" % (kind, ln, txt.strip().replace("\n", " ")[:70]))
+
+
 def print_residue(residue):
     for ln, txt in residue:
-        print("  x %-28s line %-4d %s" % ("chatbot residue", ln, txt))
+        print_finding("chatbot residue", ln, txt)
     print("x text-scan: residue: remove it; pasted chatbot markers are never human text (too short to score)")
     return 1
 
@@ -239,7 +243,7 @@ def main():
     name = path if path != "-" else "stdin"
     print("-- text-scan (%s, %d words, %d sentences, lang %s)" % (name, len(words), len(lens), lang))
     for kind, ln, txt in evasion + sorted(findings, key=lambda f: f[1]):
-        print("  x %-28s line %-4d %s" % (kind, ln, txt.strip().replace("\n", " ")[:70]))
+        print_finding(kind, ln, txt)
     for kind, txt, pts, label in notes:
         print("   note: %-24s %s (%s, -%d)" % (kind, txt, label, pts))
     print("   visibility: %s (%s; deductions x%s)" % (vis, why, VISIBILITY[vis]))
