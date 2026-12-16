@@ -1,15 +1,15 @@
 ---
 name: coding-standards
 description: >
-  Checks a repo or the current branch against code and structure rules, with evidence and a
+  Checks a repo or a branch against code and structure rules, with evidence and a
   rule id per finding: code lines per file, comments, English code, reuse before writing
   (components, hooks, functions), dead and deprecated code, barrels, no lowered bar, swallowed errors, env/logs/auth hygiene, generated code, default ports, Docker names,
-  stopping by PID, reused agent scripts. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
+  stopping by PID. Lifts a rule broken twice, or a bug fixed twice, into a lint, test or hook. Trigger from informal
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
   "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
   ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
-  siempre", "este bug ya lo arreglamos". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
-  conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks).
+  siempre", "este bug ya lo arreglamos". Not preship (PR gates), not deploy-doctor (a server that will not start, port
+  conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks), not tool-harvest (agent tools).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
 

@@ -8,7 +8,7 @@ Llevo unos 80 repos como builder solo, más un estudio chico ([Iteris](https://i
 Estos skills existen porque los uso a diario para que eso no se me salga de las manos. Si un
 skill está aquí, antes se ganó su lugar en mi trabajo de todos los días.
 
-El repo trae tres cosas: diecisiete **skills**, **flowkit** (el CLI que los instala y los conecta) y
+El repo trae tres cosas: dieciocho **skills**, **flowkit** (el CLI que los instala y los conecta) y
 los **git hooks** que flowkit sirve a cada repo donde lo corras.
 
 ## Skills
@@ -20,6 +20,7 @@ En el orden en que los usas: al empezar, al construir, al entregar y para manten
 | [`kickoff`](./skills/kickoff/) | Retomar un proyecto propio: dónde te quedaste, el stack real contra lo que dicen los docs, estado de git y PRs, y hallazgos enviados al skill que los resuelve. Los skills de onboarding orientan a quien llega de fuera; este orienta al dueño que regresa |
 | [`grill`](./skills/grill/) | Aterriza una idea vaga antes de empezar: pregunta las decisiones por rondas conforme se resuelve lo que va antes, cada una con una respuesta recomendada, busca los datos en el repo en vez de preguntarlos y cierra con un registro de decisiones que tú confirmas. Inspirado en el skill `grilling` de mattpocock/skills |
 | [`coding-standards`](./skills/coding-standards/) | Reglas de código y estructura con evidencia y un id de regla por hallazgo: líneas por archivo, comentarios que explican el porqué, código en inglés, reusar antes de escribir, nada de código muerto o deprecated, tests que sí corren, no bajar la vara (`flowkit floor-guard`), errores tragados, higiene de env, logs y auth, puertos default. Una regla que se rompe dos veces se vuelve lint, test o hook |
+| [`tool-harvest`](./skills/tool-harvest/) | Aprende de lo que los agentes ya hicieron: lee las sesiones locales de cada agente (Claude Code, Codex, opencode, Antigravity, Devin) con `flowkit prompt tools`, encuentra los scripts, consultas y llamadas que se reescriben entre sesiones y propone para cada uno una tool, extender una que el repo ya tiene, o dejarlo como algo de una sola vez. Construye las que elijas tras tu OK y dice cómo instalar flowkit si falta. |
 | [`design-guide`](./skills/design-guide/) | La guía de diseño del proyecto como `DESIGN.md` en el formato abierto design.md: tokens sacados del código (o sembrados antes de que exista), la dirección visual y las listas de qué dejar de usar y qué preferir, contrastadas con el código mediante `flowkit design-health` |
 | [`design-proposal`](./skills/design-proposal/) | Propone una pantalla en HTML bajo `docs/designs/` antes del código del producto: un brief corto, una estructura aprobada por id, y 2 o 3 variantes distintas en la estructura, en low-def (bloques simples con contenido real) o real-def (los componentes y tokens del proyecto), con vacío, carga, error, éxito y desborde en teléfono y escritorio |
 | [`ui-review`](./skills/ui-review/) | Revisa una interfaz web buscando estados rotos y la cara de pantalla generada con defaults, en tres capas: `flowkit ui-scan` con ids de hallazgo estables, la página renderizada en ancho de teléfono y de escritorio, y criterio contra `DESIGN.md`. Primero lo roto, después el pulido |
@@ -82,13 +83,14 @@ flowchart TB
     su["<b>standup</b><br/>avance + impacto"] -- agrega --> JOURNAL[("docs/JOURNAL/")]
     su -- hallazgos enviados --> doc["<b>doctos</b><br/>higiene de docs"]
     su -- hallazgos enviados --> pm["<b>pm-tasks</b><br/>ciclo de tareas"]
+    th["<b>tool-harvest</b><br/>prompt tools"]
   end
 
   S1 -- decisiones, estado --> S2
   S2 -- PR listo --> S3
   S3 -- mergeado --> S4
 
-  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm,th skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -104,6 +106,8 @@ Los cilindros son archivos que los skills dejan para después: `changelog.d/` pa
   carreras, y `seo-review` revisa que una landing se pueda encontrar y citar.
 - `preship` corre las compuertas y le pide a `changelog` el fragmento del PR. `deploy-doctor`
   entra cuando el deploy se rompe de todos modos.
+- `tool-harvest` relee las sesiones y convierte los scripts que los agentes reescriben en tools
+  del repo, para que la siguiente sesión corra o extienda una en vez de escribirla otra vez.
 - Lo que `kickoff` y `standup` le mandan a `doctos` y `pm-tasks` son órdenes acotadas: esos
   skills verifican la lista que recibieron y actúan solo sobre ella. Su auditoría completa queda
   para revisiones periódicas.
@@ -138,7 +142,7 @@ Referencia completa del CLI: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 O como plugin de Claude Code:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # los diecisiete skills en un plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # los dieciocho skills en un plugin
 ```
 
 ## Git hooks
