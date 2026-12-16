@@ -216,3 +216,35 @@ if [[ "$r1" -eq 0 ]] && ! grep -q 'em dash' "$TMP/ts-dlg.log" && grep -q 'x mixe
    && ! grep -q 'mixed quotes' "$TMP/ts-curly.log"; then
   ok "text-scan: dialogue, > quotes and «» keep their em dashes; mixed straight and curly quotes flagged, consistent curly clean"
 else nope "text-scan: em dash carve-outs or quote mixing (see $TMP/ts-dlg.log, $TMP/ts-mix.log, $TMP/ts-curly.log)"; fi
+
+# post formatting: math-letter bold, a pile of hashtags, symbol bullets and wall-to-wall '!' are
+# tells; a few '!' in Spanish (¡...!) and two hashtags are not
+cat > "$TS/post.md" <<'MD'
+𝗕𝗶𝗴 𝗻𝗲𝘄𝘀 for our team today! We shipped the new billing flow after three months of work!
+
+🚀 Faster invoices for every customer in the queue
+✅ Fewer support tickets about refunds this quarter
+💡 A cleaner dashboard for the finance people
+
+We could not have done it without the whole crew! Thanks to everyone who tested it late at night!
+The next step is the mobile app, and we start on Monday with a small pilot group!
+Stay tuned for more updates and follow the page to see what comes next!
+
+#billing #saas #startup #fintech #product #growth #team #launch #mobile #engineering #leadership
+MD
+cat > "$TS/fiesta.md" <<'MD'
+# La posada
+
+¡Ya tenemos fecha! Nos vemos el sábado 20 en la casa de Lupe, a partir de las siete de la noche.
+Cada quien trae un platillo y algo de tomar; la piñata la ponemos nosotros. Si no puedes llegar
+temprano no pasa nada, la cena empieza como a las nueve. Los niños pueden ir disfrazados si quieren.
+Para el intercambio el tope es de trescientos pesos, y el sorteo de nombres lo hacemos el martes por
+el grupo. ¡Avisen si llevan a alguien más! Hay lugar para estacionar en la calle de atrás. #posada #2026
+MD
+"$FLOWKIT" text-scan "$TS/post.md" > "$TMP/ts-post.log" 2>&1; rp=$?
+"$FLOWKIT" text-scan "$TS/fiesta.md" > "$TMP/ts-fiesta.log" 2>&1; rf=$?
+if [[ "$rp" -eq 1 ]] && grep -q 'math-letter bold' "$TMP/ts-post.log" && grep -q 'hashtag pile .*11 hashtags' "$TMP/ts-post.log" \
+   && grep -q 'emoji or glyph bullets .*3 lines' "$TMP/ts-post.log" && grep -q 'note: exclamations' "$TMP/ts-post.log" \
+   && [[ "$rf" -eq 0 ]] && ! grep -qE 'exclamations|hashtag|glyph bullets' "$TMP/ts-fiesta.log"; then
+  ok "text-scan: math-letter bold, 10+ hashtags, symbol bullets and '!' density are tells; a Spanish note with two '¡!' and two tags is not"
+else nope "text-scan: post formatting wrong (rc=$rp/$rf, see $TMP/ts-post.log $TMP/ts-fiesta.log)"; fi

@@ -25,7 +25,12 @@ NOTE_SCALE = {
     "uniform sentence length": (SPREAD_MIN, SPREAD_MIN / 2),  # sentence spread
     "rule of three": (1.0, 4.0),                              # triads per 400 words
     "repeated opener": (0.2, 0.6),                            # share of sentences
+    "exclamations": (0.12, 0.35),                             # share of sentences (es scaled by 1.5)
 }
+MATH_ALNUM = re.compile("[\U0001D400-\U0001D7FF]+(?:[ \t]+[\U0001D400-\U0001D7FF]+)*")  # fake bold/italic from "font generators"
+HASHTAG = re.compile(r"(?<![\w&/#])#[^\W\d_]\w*")
+BULLET_GLYPH = re.compile("^[ \t]*(?:[\u2022\u25aa\u25b8\u25ba\u2192\u27a4\u2794\u2713\u2714\u2705\u274c\u2728\u2b50]"
+                          "|[\U0001F300-\U0001FAFF])\ufe0f?\s+\S", re.M)
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}
 AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
@@ -215,6 +220,15 @@ def main():
     for kind, rx in frames:
         for m in rx.finditer(prose):
             findings.append((kind, lineno(m.start()), m.group()))
+    # formatting that only generated or growth-hack posts use
+    for m in MATH_ALNUM.finditer(prose):
+        findings.append(("math-letter bold", lineno(m.start()), m.group()))
+    tags = list(HASHTAG.finditer(prose))
+    if len(tags) >= 10:
+        findings.append(("hashtag pile", lineno(tags[0].start()), "%d hashtags" % len(tags)))
+    glyphs = list(BULLET_GLYPH.finditer(prose))
+    if len(glyphs) >= 3:
+        findings.append(("emoji or glyph bullets", lineno(glyphs[0].start()), "%d lines open with a symbol" % len(glyphs)))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
     if len(triads) >= 3:
         notes.append(note("rule of three", "%d triads in %d words" % (len(triads), len(words)), len(triads) * 400 / len(words)))
@@ -222,6 +236,10 @@ def main():
     for w, c in openers.items():
         if c >= 4:
             notes.append(note("repeated opener", "%d of %d sentences open with '%s'" % (c, len(sents), w), c / len(sents)))
+    bangs = sum(1 for s in sents if s.rstrip().endswith("!"))
+    if len(sents) >= 8 and bangs >= 3:  # Spanish frames many with ¡...!, so its share is scaled down
+        share = bangs / len(sents)
+        notes.append(note("exclamations", "%d of %d sentences end in '!'" % (bangs, len(sents)), share / (1.5 if lang == "es" else 1)))
     notes = [n for n in notes if n]
 
     # words: Tier 1 alone; empty phrases when they open a sentence; Tier 2 by paragraph
