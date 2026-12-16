@@ -93,6 +93,7 @@ designer notices). Broken outranks everything, including the most obvious slop.
 
 ```
 ## UI review: <target> (<date>)
+Verdict: <one sentence: ready, or the broken thing that blocks it; style clean | template | slop>
 Surface: landing | app | both (<which routes are which>)
 Ran: ui-scan (exit N) · rendered at 390/1280 light/dark, a11y 320/768/200%/keyboard | not run: <why> · judgment
 Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
@@ -108,6 +109,7 @@ Dropped as false positives: <id: why> | none
 Not verified: <checks that could not run>
 Accessibility: automated checks cover part of WCAG 2.2 AA; this is not a conformance audit
 Since last run: <id: fixed | still open | not verifiable> | first run
+Next: <the single most valuable fix, by id> | nothing
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 

@@ -91,6 +91,7 @@ of it, even when the owner asked about one thing (the share card, the icon).
 
 ```
 ## SEO review: <site> (<date>)
+Verdict: <one sentence: whether a search engine and an answer engine can find and describe the site, and the main gap>
 Ran: seo-scan (exit N) · live checks on <url> | not run: <why> · judgment
 Site: <name> · <descriptor> · <city/region> · <languages>
 Home: title "<title, copied verbatim>" · h1 "<h1, copied verbatim>"
@@ -104,6 +105,7 @@ Owner tasks (off-site): <Search Console, Bing Webmaster Tools, DNS/CDN, profiles
 Dropped as false positives: <id: why> | none
 Not assessed: <what and why>
 Since last run: <id: fixed | still open | accepted | not verifiable> | first run
+Next: <the single most valuable fix, by id, or the owner task that unblocks the rest> | nothing
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
