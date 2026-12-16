@@ -218,7 +218,7 @@ ensure_flow_import() { # $1 = target repo, $2 = team (0/1): @import FLOW.
   local target="$1" team="${2:-0}" cmd
   ensure_flow_link
   if [[ "$team" == 1 ]]; then
-    if grep -qF -e "$FLOW_IMPORT" -e "$FLOW_IMPORT_OLD" "$target/CLAUDE.md" 2>/dev/null; then
+    if grep -qxF -e "$FLOW_IMPORT" -e "$FLOW_IMPORT_OLD" "$target/CLAUDE.md" 2>/dev/null; then
       note "-> committed CLAUDE.md already imports the FLOW rules -- consider moving that line to CLAUDE.local.md (machine-local path, not portable)"
       grep -qxF "$FLOW_IMPORT_OLD" "$target/CLAUDE.md" \
         && note "-> it uses the old name $FLOW_LEGACY: change it to $FLOW_IMPORT through the repo's own flow"
@@ -228,7 +228,7 @@ ensure_flow_import() { # $1 = target repo, $2 = team (0/1): @import FLOW.
     [[ -f "$cmd" ]] || { printf '# CLAUDE.local.md -- personal, never committed\n' > "$cmd"; note "-> created CLAUDE.local.md"; }
     exclude_add "$target" "CLAUDE.local.md"
     flow_line_in "$cmd" "$FLOW_IMPORT" "$FLOW_IMPORT_OLD" "import"
-    note "-> --team: AGENTS.md is the team's file and has no personal variant, so other agents get no FLOW pointer here"
+    [[ -f "$target/AGENTS.md" ]] && note "-> --team: AGENTS.md is the team's file and has no personal variant, so other agents get no FLOW pointer here"
     return 0
   fi
   cmd="$target/CLAUDE.md"
