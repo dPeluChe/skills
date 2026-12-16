@@ -182,8 +182,9 @@ PY
 then ok "prompt tools: a url path inside a documented curl URL is covered; /api/healthcare does not cover /api/health"
 else nope "prompt tools: url path coverage wrong"; fi
 
-# tool-harvest: a narrowed test run typed again is a row, a whole-suite run is not; a failing test
-# in 2+ sessions is listed with its last date, one retried inside a single session is not
+# tool-harvest: a narrowed test run typed again is a row; a whole suite, a test looped in one session
+# or "pytest" inside another command is not. A failing test in 2+ sessions (claude or codex, wrapped
+# output included) is listed with its last date; one retried inside a single session is not
 TS_HOME="$TMP/ts-home"; TS_REPO="$TMP/ts/app"; make_repo "$TS_REPO"
 python3 -I - "$TS_HOME" "$(cd "$TS_REPO" && pwd -P)" <<'PY'
 import json, os, re, sys
@@ -191,21 +192,30 @@ home, repo = sys.argv[1:3]
 d = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", repo)); os.makedirs(d)
 def use(cmd): return {"type": "tool_use", "name": "Bash", "input": {"command": cmd}}
 def res(text): return {"type": "tool_result", "is_error": True, "content": text}
-fails = "FAILED tests/test_api.py::test_login - AssertionError\n FAIL  src/cart.test.ts > Cart > totals\n--- FAIL: TestSync (0.01s)\ntest db::migrate ... FAILED\n"
+fails = "FAILED tests/test_api.py::test_login[a b] - AssertionError\n FAIL  src/cart.test.ts > Cart > totals\ntest db::migrate ... FAILED\n"
 for i, ts in ((0, "2026-12-01T10:00:00Z"), (1, "2026-12-09T10:00:00Z")):
-    rows = [use("pytest tests/test_api.py -k login"), use("go test ./... && npm test"), res(fails)]
+    rows = [use("FOO=1 uv run pytest tests/test_api.py -k 'login and x'"), use("go test ./... && npm test"),
+            use("grep -rn pytest src/app.py"), res(fails)]
     if i == 0:
-        rows += [res("--- FAIL: TestOnce (0.01s)")] * 5
+        rows += [res("--- FAIL: TestOnce (0.01s)")] * 5 + [use("npx vitest run src/loop.test.ts")] * 6
+    else:
+        rows.append(res("--- FAIL: TestSync (0.01s)"))
     with open(os.path.join(d, "s%d.jsonl" % i), "w") as f:
         for c in rows:
             f.write(json.dumps({"cwd": repo, "timestamp": ts, "message": {"content": [c]}}) + "\n")
+cx = os.path.join(home, ".codex", "sessions", "2026", "12", "02"); os.makedirs(cx)
+with open(os.path.join(cx, "rollout-t1.jsonl"), "w") as f:
+    for r in ({"type": "session_meta", "payload": {"cwd": repo}},
+              {"type": "response_item", "payload": {"type": "function_call_output",
+               "output": json.dumps({"output": "ok\n--- FAIL: TestSync (0.02s)\n", "metadata": {"exit_code": 1}})}}):
+        f.write(json.dumps(r) + "\n")
 PY
 (cd "$TS_REPO" && FLOWKIT_AGENT_HOME="$TS_HOME" "$FLOWKIT" prompt tools) > "$TMP/ts.log" 2>&1
-if grep -qE '^  2 +2 +claude +test run +todo +pytest tests/test_api.py -k login' "$TMP/ts.log" \
-   && grep -q 'test failures that came back' "$TMP/ts.log" \
-   && grep -qE '^  2 +2026-12-09 +tests/test_api.py::test_login' "$TMP/ts.log" \
+if grep -qE "^  2 +2 +claude +test run +todo +pytest -k 'login and x' tests/test_api.py" "$TMP/ts.log" \
+   && grep -q 'test failures that came back' "$TMP/ts.log" && grep -q 'next: git log --since' "$TMP/ts.log" \
+   && grep -qE '^  2 +2026-12-09 +tests/test_api.py::test_login\[a b\]' "$TMP/ts.log" \
    && grep -qE 'src/cart.test.ts > Cart > totals' "$TMP/ts.log" && grep -qE '^  2 .* TestSync ' "$TMP/ts.log" \
    && grep -qE '^  2 .* db::migrate ' "$TMP/ts.log" \
-   && ! grep -qE 'TestOnce|go test|npm test' "$TMP/ts.log"; then
-  ok "prompt tools: narrowed test runs and test failures across sessions (pytest, vitest, go, cargo) are listed; whole-suite runs and one-session retries are not"
+   && ! grep -qE 'TestOnce|loop.test|go test|npm test|src/app.py' "$TMP/ts.log"; then
+  ok "prompt tools: narrowed test runs and test failures across sessions (pytest, vitest, go, cargo; claude and codex) are listed; whole suites, loops in one session and one-session retries are not"
 else nope "prompt tools: test signals wrong (see $TMP/ts.log)"; fi
