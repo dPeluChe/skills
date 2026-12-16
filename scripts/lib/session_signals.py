@@ -13,8 +13,13 @@ RUNNER = re.compile(
 SAME = {"python -m pytest": "pytest", "python3 -m pytest": "pytest", "npx vitest": "vitest", "vitest run": "vitest",
         "npx jest": "jest", "npx playwright test": "playwright test"}
 FILTER = re.compile(r"^(?:(-k)(?!=)(.+)|(-k|-t|-run|-g|--grep|--testNamePattern|--test-name-pattern)(?:=(.+))?)$")
-CARGO_VAL = ("--test", "-p", "--package", "--features", "-F", "-j", "--jobs", "--target", "--bin", "--example",
-             "--bench", "--manifest-path", "--profile")
+# cargo test flags that take no value; any other flag's next word is its value, not a test name
+CARGO_BOOL = {"--release", "--no-run", "--no-fail-fast", "--all", "--workspace", "--lib", "--bins", "--tests", "--benches",
+              "--examples", "--all-targets", "--doc", "--all-features", "--no-default-features", "--frozen", "--locked",
+              "--offline", "-q", "--quiet", "-v", "-vv", "--verbose", "--ignore-rust-version", "--keep-going", "--timings",
+              "--future-incompat-report", "--unit-graph", "-r"}
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+KEY_MAX = 70
 CONTROL = re.compile(r"&&|\|\||[;|(\n]")
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|spec|__tests__|e2e)/[^./]|[._-](?:test|spec)\.\w+$|(?:^|/)test_\w+\.py$"
                        r"|_test\.(?:go|py)$")
@@ -28,11 +33,27 @@ FAILS = (
 )
 
 
+def without_heredocs(cmd):
+    """The command lines with each heredoc body dropped: a body is data, not commands."""
+    keep, end = [], None
+    for ln in cmd.split("\n"):
+        if end is not None:
+            end = None if ln.strip() == end else end
+            continue
+        keep.append(ln)
+        m = HEREDOC.search(ln)
+        end = m.group(1) if m else None
+    return "\n".join(keep)
+
+
 def segments(cmd):
-    """Command segments split on shell control operators outside quotes."""
+    """Command segments split on shell control operators outside quotes and backslash escapes."""
     out, cur, q, i = [], [], "", 0
     while i < len(cmd):
         c = cmd[i]
+        if c == "\\" and q != "'" and i + 1 < len(cmd):
+            cur.append(cmd[i:i + 2]); i += 2
+            continue
         if q:
             q = "" if c == q else q
         elif c in "'\"":
@@ -58,6 +79,34 @@ def _filter(args):
     return ""
 
 
+def _cargo(args):
+    """cargo's name filter is positional; --test NAME or --test=NAME picks the target."""
+    pos = args[:args.index("--")] if "--" in args else args
+    tgt, names, skip = [], [], False
+    for a in pos:
+        if skip:
+            skip = False
+        elif a.startswith("--test="):
+            tgt.append(a[7:])
+        elif a == "--test":
+            tgt.append(None)
+        elif a.startswith("-"):
+            skip = "=" not in a and a not in CARGO_BOOL
+        elif tgt and tgt[-1] is None:
+            tgt[-1] = a
+        else:
+            names.append(a)
+    return " ".join(["--test " + t for t in tgt if t] + names[:1])
+
+
+def _key(runner, flt, target):
+    """Target last and whole: coverage reads it; a long filter is cut instead."""
+    room = KEY_MAX - len(runner) - len(target) - 2
+    if flt and len(flt) > room:
+        flt = flt[:max(room, 12)].rstrip() + "..."
+    return " ".join(x for x in (runner, flt, target) if x)
+
+
 def _args(text):
     try:
         return shlex.split(text)
@@ -68,8 +117,7 @@ def _args(text):
 def test_keys(cmd, redact):
     """(kind, key) per narrowed test run, target last so coverage reads the file; whole suites are not tools."""
     out = []
-    head = cmd.split("\n", 1)[0] if "<<" in cmd else cmd  # a heredoc body is data, not commands
-    for seg in segments(head):
+    for seg in segments(without_heredocs(cmd)):
         seg = PREFIX.sub("", seg.strip())
         m = RUNNER.match(seg)
         if not m:
@@ -79,14 +127,10 @@ def test_keys(cmd, redact):
         target = next((a for a in args if not a.startswith("-") and (TEST_PATH.search(a.split("::")[0])
                        or (go_pkg and a.startswith("./") and not a.endswith("...")))), "")
         flt = _filter(args)
-        if m.group(1) == "cargo test" and not flt:  # cargo takes the name filter positionally
-            pos = args[:args.index("--")] if "--" in args else args
-            names = [a for j, a in enumerate(pos) if not a.startswith("-") and (j == 0 or pos[j - 1] not in CARGO_VAL)]
-            tgt = [pos[j + 1] for j, a in enumerate(pos[:-1]) if a == "--test"]
-            flt = " ".join(["--test " + t for t in tgt] + names[:1])
+        if m.group(1) == "cargo test" and not flt:
+            flt = _cargo(args)
         if target or flt:
-            key = " ".join(x for x in (SAME.get(m.group(1), m.group(1)), flt, target) if x)
-            out.append(("test run", redact(key)[:70]))
+            out.append(("test run", redact(_key(SAME.get(m.group(1), m.group(1)), flt, target))))
     return out
 
 

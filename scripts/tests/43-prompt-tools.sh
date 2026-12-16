@@ -226,3 +226,20 @@ if grep -qE "^  2 +2 +claude +test run +todo +pytest -k 'login and x' tests/test
    && ! grep -qE 'TestOnce|loop.test| go test|npm test|src/app.py' "$TMP/ts.log"; then
   ok "prompt tools: narrowed test runs and test failures across sessions (pytest, vitest, jest, go, cargo; claude and codex; quoted filters; a node id covered by its file) are listed; whole suites, loops in one session and one-session retries are not"
 else nope "prompt tools: test signals wrong (see $TMP/ts.log)"; fi
+
+# test-run keys: commands outside a heredoc still count, escaped pipes are no operators, cargo flag
+# values are no test names, and a long filter is cut so the target stays whole for coverage
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1])
+from session_signals import test_keys; from tools_scan import covered
+k = lambda c: [x[1] for x in test_keys(c, lambda s: s)]
+assert k("printf a\npytest tests/test_a.py\ncat <<'EOF'\npytest tests/test_b.py\nEOF") == ["pytest tests/test_a.py"]
+assert k("vitest -t foo\\|bar src/cart.test.ts") == ["vitest -t 'foo|bar' src/cart.test.ts"]
+assert k("cargo test --message-format json --color always db::migrate") == ["cargo test db::migrate"]
+assert k("cargo test --target-dir target/t") == [] and k("cargo test --test=it x") == ["cargo test --test it x"]
+long = k("pytest tests/integration/test_checkout_payment_flow.py -k 'user cancels subscription'")[0]
+assert long.endswith(" tests/integration/test_checkout_payment_flow.py")
+assert covered("t:\n\tpytest tests/integration/test_checkout_payment_flow.py\n", long)
+PY
+then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters"
+else nope "prompt tools: test-run key edge cases wrong"; fi
