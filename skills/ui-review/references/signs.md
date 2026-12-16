@@ -67,6 +67,13 @@ severity it set.
 | UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | signal | polish | design-guide tokens.md Motion |
 | UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | signal | polish | design-guide tokens.md Motion |
 | UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it | defect: cut off on phones | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
+| UI-41 | `will-change` set for good (`will-change-transform`, `will-change: transform` with no hover, focus or animation scope) | defect: holds a compositor layer and its memory for the page's life | polish | set it only while the change runs (`hover:will-change-transform`), or drop it |
+| UI-42 | Animating `blur()` or `backdrop-filter` (transition, motion props) | defect: repaints the blurred area on every frame | friction on a large surface | animate opacity over a fixed blur; small radius, one shot |
+| UI-43 | A frame loop (`requestAnimationFrame(tick)`) in a file with no `cancelAnimationFrame` | defect: keeps painting after the component unmounts | friction | keep the id and cancel it on unmount or when the work is done |
+| UI-44 | `tabindex` above 0 | defect: WCAG 2.4.3 focus order | friction | `0` or the element's place in the DOM |
+| UI-45 | Paste blocked on an input (`onPaste` with `preventDefault`) | defect: WCAG 3.3.8 for passwords and codes; blocks password managers | friction | let paste through; validate the value |
+| UI-46 | `<video autoplay>` without `muted`, or `<audio autoplay>` | defect: WCAG 1.4.2 audio control | friction | `muted` plus `playsInline`, or play on a click |
+| UI-47 | A trigger with `aria-controls` and no `aria-expanded` (tabs excepted) | defect: WCAG 4.1.2 state not exposed | friction | `aria-expanded` bound to the open state |
 | UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | owner | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
@@ -185,3 +192,5 @@ weights 400 to 500 for headings. Flag them only inside a cluster or against a DE
 
 - Card rules (UI-33, UI-34, UI-25 reserved space, nested controls, compare in rows, the doubt
   next to the button): https://iamsajid.com/ui-cards/
+- Motion cost and source-level accessibility (UI-41 to UI-47), ported as checks after reading
+  the MIT-licensed github.com/ibelick/skills (fixing-motion-performance, fixing-accessibility)

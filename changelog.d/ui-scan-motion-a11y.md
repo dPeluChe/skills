@@ -1,0 +1,1 @@
+- `flowkit ui-scan` adds UI-41 to UI-47: permanent `will-change`, animated blur or backdrop-filter, frame loops with no `cancelAnimationFrame`, positive `tabindex`, blocked paste, autoplay with sound and disclosure triggers with no `aria-expanded`.

@@ -40,6 +40,10 @@ UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top
 UI-35	ease-in on UI motion	(^|[^-a-z])ease-in([^-a-z]|$)|ease:[[:space:]]*["']easeIn["']
 UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:space:]]*0([,}[:space:]]|$)
 UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
+UI-41	will-change left on	will-change:[[:space:]]*[a-z]|(^|[^-a-z:])will-change-(transform|opacity|scroll|contents|\[)	(hover|focus|focus-visible|active|group-hover|data-\[[^]]*\]):will-change|will-change:[[:space:]]*auto|animate-
+UI-42	animating blur or backdrop-filter	transition(-property)?:[^;]*backdrop-filter|transition-\[[^]]*backdrop|transition-\[[^]]*filter[^]]*\][^"'`]*blur-|blur-[a-z0-9]+[^"'`]*transition-\[[^]]*filter|(animate|initial|exit|whileHover|whileInView|whileTap)=\{\{[^}]*(filter|backdropFilter):[[:space:]]*["'`][^"'`]*blur
+UI-44	positive tabindex	tab-?index=["'{[:space:]]*[1-9]
+UI-45	paste blocked on an input	onpaste=\{[^}]*preventDefault|onpaste=["'][^"']*(return false|preventDefault)|addEventListener\(["']paste["'].*preventDefault
 RULES
 
 _ui_files() { # [untracked prefix] tracked UI sources, minus generated, vendored and test files
@@ -69,6 +73,27 @@ _ui_tables() { # files with a table not hidden from assistive tech
   perl -0777 -ne 'next unless /<(table|tbody)[\s>]|<Table[\s>]/;
       my @t = /<[Tt]able\b([^>]*)>/g;
       print "$ARGV\n" unless @t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t' "$@"
+}
+
+_ui_media() { # files -> "file<TAB>line<TAB>id<TAB>basis<TAB>tag" for media and disclosure tags, which Prettier splits over lines
+  perl -0777 -ne 'while (/<([A-Za-z][\w.]*)\b((?:[^>"\x27{]|"[^"]*"|\x27[^\x27]*\x27|\{[^{}]*\})*)>/g) {
+      my ($n, $a, $at) = ($1, $2, $-[0]); my $l = 1 + (substr($_, 0, $at) =~ tr/\n//);
+      (my $one = "<$n$a>") =~ s/\s+/ /g;
+      if ($n =~ /^(video|audio)$/i && $a =~ /\bautoplay\b/i && ($n =~ /^audio$/i || $a !~ /\bmuted\b/i)) { print "$ARGV\t$l\tUI-46\t$n autoplay\t$one\n" }
+      if ($a =~ /\baria-controls\s*=/i && $a !~ /\baria-expanded\b/i && $a !~ /\brole\s*=\s*["\x27{]*\s*["\x27]?(tab|tabpanel|scrollbar)\b/i) {
+        my ($c) = $a =~ /aria-controls\s*=\s*["\x27{]*([^"\x27}\s]*)/i; print "$ARGV\t$l\tUI-47\t$n $c\t$one\n" } }' "$@"
+}
+
+_ui_raf_loops() { # files -> "file<TAB>line<TAB>name<TAB>text" where a function schedules itself with no guard
+  perl -0777 -ne 'next if /cancelAnimationFrame/; my $t = $_;
+    while ($t =~ /requestAnimationFrame\(\s*([A-Za-z_\$][\w\$]*)\s*\)/g) { my ($n, $at) = ($1, $-[0]);
+      my $ls = rindex($t, "\n", $at) + 1; my $line = substr($t, $ls, index($t . "\n", "\n", $at) - $ls);
+      next if $line =~ /\bif\s*\(|&&|\?|\breturn\b/;
+      my ($def, $u) = (0, $t); while ($u =~ /(?:function\s+\Q$n\E\b[^{]*|\b\Q$n\E\s*=\s*(?:async\s*)?(?:function\b[^{]*|\([^)]*\)\s*=>\s*|\w+\s*=>\s*))\{/g) {
+        my ($s, $d, $i) = ($+[0], 1, $+[0]); for (; $i < length $u && $d; $i++) { my $c = substr($u, $i, 1); $d++ if $c eq "{"; $d-- if $c eq "}" }
+        $def = 1 if $at > $s && $at < $i }
+      next unless $def; (my $one = $line) =~ s/^\s+//; my $l = 1 + (substr($t, 0, $at) =~ tr/\n//);
+      print "$ARGV\t$l\t$n\t$one\n" }' "$@"
 }
 
 _ui_bans() { # $1 DESIGN.md -> rows shaped like _UI_RULES (UI-40), one per `ban:` / `ban-text:` under ### Stop using
@@ -290,6 +315,28 @@ run_ui_scan() { # [--since <report.md>] [path]
       [[ -z "$f" ]] && continue
       _scan_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
     done < <(_ui_batch perl -ne "$pad_pl" :: "${rfiles[@]}" 2>/dev/null || true)
+  fi
+
+  # UI-43: a function that schedules itself with requestAnimationFrame, unguarded, in a file with
+  # no cancelAnimationFrame keeps painting after the component is gone; a one-shot call is fine.
+  local -a rafs=()
+  while IFS= read -r f; do rafs+=("$f"); done < <(_ui_batch grep -lE 'requestAnimationFrame\([A-Za-z_$]' :: "${files[@]}" 2>/dev/null || true)
+  if (( ${#rafs[@]} > 0 )); then
+    while IFS=$'\t' read -r f ln basis text; do
+      [[ -z "$f" ]] && continue
+      _scan_emit UI-43 "$f" "$ln" "frame loop with no cancelAnimationFrame" "$text" "requestAnimationFrame($basis)"
+    done < <(_ui_batch _ui_raf_loops :: "${rafs[@]}" 2>/dev/null || true)
+  fi
+  # UI-46 autoplay without muted, UI-47 a disclosure trigger without aria-expanded: whole tags, any line split
+  local -a mfs=()
+  while IFS= read -r f; do mfs+=("$f"); done < <(_ui_batch grep -liE 'autoplay|aria-controls' :: "${files[@]}" 2>/dev/null || true)
+  if (( ${#mfs[@]} > 0 )); then
+    local mid mlab
+    while IFS=$'\t' read -r f ln mid basis text; do
+      [[ -z "$f" ]] && continue
+      if [[ "$mid" == UI-46 ]]; then mlab="media that autoplays with sound"; else mlab="disclosure trigger without aria-expanded"; fi
+      _scan_emit "$mid" "$f" "$ln" "$mlab" "$text" "$basis"
+    done < <(_ui_batch _ui_media :: "${mfs[@]}" 2>/dev/null || true)
   fi
 
   local radii
