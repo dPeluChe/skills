@@ -378,7 +378,8 @@ def covered(hay, key):
     token = re.sub(r"\.(%s)$|/<id>" % EXT_RE, "", key.split()[-1])
     if len(token) < 3 or token in ("psql", "mongosh", "redis-cli", "mysql"):
         return False
-    return re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(token), hay) is not None
+    lead = "" if token.startswith("/") else r"(?<![\w-])"  # a url path sits after host:port
+    return re.search(r"%s%s(?![\w-])" % (lead, re.escape(token)), hay) is not None
 
 
 def repo_basenames(root):

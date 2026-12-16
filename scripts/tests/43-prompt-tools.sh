@@ -170,3 +170,14 @@ sys.exit(1 if bad else 0)
 PY
 then ok "prompt tools: redact hides mysql -p passwords and AWS/GitHub/Slack keys at any length; ls -p and docker -p stay"
 else nope "prompt tools: redact (see $TMP/pr-redact.log)"; fi
+
+# a url path counts as covered inside a full URL (a make target's curl), never as a prefix
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); from tools_scan import covered
+hay = "health:\n\tcurl -s http://localhost:8000/api/health\n"
+assert covered(hay, "localhost:8000 /api/health")
+assert not covered(hay.replace("/api/health", "/api/healthcare"), "localhost:8000 /api/health")
+assert not covered("run backfill_orders_v2.py", "backfill_orders.py")
+PY
+then ok "prompt tools: a url path inside a documented curl URL is covered; /api/healthcare does not cover /api/health"
+else nope "prompt tools: url path coverage wrong"; fi

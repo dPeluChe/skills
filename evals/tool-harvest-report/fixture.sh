@@ -36,7 +36,8 @@ repeated work (in 2+ sessions, or 5+ times in one):
   2     2        codex              local http   covered    localhost:8000 /api/health (.)
 
 tools this repo already has (extend one before adding):
-  scripts/results_summary.py · make health
+  make/just: health
+  scripts/: README.md, results_summary.py
 TXT
 g add -A
 g commit -qm "results summary script"
