@@ -22,6 +22,20 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 - [ ] **Migrar repos ya conectados a `## preship config`, de paso**: el encabezado viejo se sigue leyendo, así que no urge ni amerita una ronda por los ~55 repos. Que `flowkit hooks` / `flowkit upgrade` lo renombre cuando ya estén en ese repo por otra razón. `added: 2026-11-24`
 
+## Aprendizajes de repos externos (2026-12-16)
+
+Análisis de tres repos MIT clonados en `_repos_2_learn/`: FeedHive/ai-slop-detector, ayghri/i-have-adhd y coreyhaines31/marketingskills. Se toman ideas y checks, nunca texto copiado; atribución en el PR.
+
+- [ ] **text-scan: rastros de chatbot como señal suficiente**: humanize ya dice que `oaicite`, `citeturn`, `utm_source=chatgpt`, `[Your Name]` y `[insert` delatan solos, pero `text-scan` no los busca. Agregarlos junto al bloque de evasión, con test. `added: 2026-12-16`
+- [ ] **humanize: frases y estructuras que faltan**: residuo de chatbot ("Would you like me to", "Certainly!", "As an AI", despedidas), "whether you're X or Y", "look no further", "imagine a world", "to recap", "and honestly"; adverbios de transición e intensificadores solo como señal débil. En español, "además", "realmente", "clave" y los "¡!" son normales: nivel débil o umbral propio, nunca un hallazgo solo. `added: 2026-12-16`
+- [ ] **text-scan: formato**: negritas Unicode matemáticas (U+1D400 a U+1D7FF), 10 o más hashtags, viñetas que empiezan con emoji, densidad de exclamaciones con umbral distinto para español. `added: 2026-12-16`
+- [ ] **humanize: registro de redes sociales**: los patrones de posts de LinkedIn y similares que no cubrimos, como sección de `registers.md` o referencia propia. `added: 2026-12-16`
+- [ ] **CODING_FLOW: respuestas con la acción primero**: hoy solo dice "Answer concisely". Agregar: primero el resultado o el siguiente paso (comandos y rutas antes de la prosa), sin relleno al abrir ni resumen al cerrar, un tema aparte al final y una vez, errores como causa y arreglo, y la prueba de primera y última línea. Sin modo persistente, sin tope de 5 elementos y sin estimados de tiempo. `added: 2026-12-16`
+- [ ] **Plantillas: `Next:` y veredicto arriba**: una línea `Next:` en ui-review, seo-review y deps-review (como coding-standards), y el veredicto al inicio del reporte de ui-review y seo-review. `added: 2026-12-16`
+- [ ] **seo-scan: checks nuevos**: links internos rotos y páginas huérfanas, contenido mixto (`http://` en páginas https), falta de `meta viewport`, `<img>` sin width y height, niveles de encabezado saltados (solo nota). `added: 2026-12-16`
+- [ ] **seo-review judgment: títulos por tipo de página**: tabla de formato de título según tipo de página, "un año o 'gratis' en el título solo si la página lo cumple", precio como texto y no en imagen, rutas importantes como `<a href>` plano. `added: 2026-12-16`
+- [ ] **tool-harvest: eval a `--runs 3`**: 2 casos con y sin skill, unos $1.5 a $2; diferido para cuidar límites. Correr antes del release. `added: 2026-12-16`
+
 ## Evals: pendientes para otro día
 
 Los diferidos de la auditoría de evals están en el estado de cierre de `docs/RESEARCH/EVAL_AUDIT_261214.md`.
@@ -37,6 +51,8 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 
 - [ ] **Decidir la propuesta de `docs/RESEARCH/SKILLS_ECOSYSTEM_2611.md`** (evals, loop estilo `/correct`, anti-slop de UI, auditoría de seguridad, guard freeze). `added: 2026-11-24`
 - [ ] **Skill `devbox-steward` (vigilancia y limpieza de la Mac de desarrollo)**: material de campo y propuesta en `docs/RESEARCH/MAC_DEVBOX_STEWARD_2612.md`. Decidir dónde vive el script determinista (en la skill, `flowkit devbox` o un CLI de operaciones) y qué config del dueño lee. `added: 2026-12-01`
+
+- [ ] **Skills de marketing (después de SEO)**: de coreyhaines31/marketingskills, candidatas para publicar proyectos y relaciones: launch, directory-submissions, social, public-relations, link-building, cold-email y prospecting, copywriting, product-marketing (documento de contexto compartido) y marketing-loops. Decidir cuáles son skill propia y cuáles caben en las existentes. `added: 2026-12-16`
 
 ## Deuda técnica (no bloqueante)
 
