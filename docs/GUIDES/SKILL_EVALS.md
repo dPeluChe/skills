@@ -32,10 +32,11 @@ ledger measures better: no case or arm regresses, and turns, seconds, cost and o
 run go down or stay. Claim a score gain only when it repeats across two verdict runs.
 
 `--judge-model haiku` pins the judge, so a run never depends on the default; the ledger takes
-its judge from its own `--judge`, so pass both the same value. `--max-cost-usd` stops starting
-runs once the list-price estimate passes it (runs in flight finish; it is not plan usage). The
-costliest skill tag (ios-review) cost about $9 at 3 runs, so 12 fits any one skill; raise it
-for cross-skill tags (`read-only`, `negative`: $15 to $30) and the whole suite.
+its judge from its own `--judge`, so pass both the same value. `--max-cost-usd` caps the
+list-price estimate, not plan usage. Once it is hit, no new run starts, a run that passes it
+skips its paid (`llm`, `baseline`) graders, and the command exits 2 with partial results.
+Set it to the ledger estimate (`cost_mean` x runs x cases) plus about 30%: 12 fits any one
+skill tag (ios-review costs about $9), `negative` needs about 17 and `read-only` about 40.
 
 `-j` defaults to 1, so a verdict run without it takes about three times as long: pass `-j 3`
 (each run is a full Claude child on your credential, so higher values mostly hit the rate
