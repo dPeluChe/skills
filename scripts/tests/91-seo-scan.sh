@@ -296,8 +296,11 @@ hd='<meta property="og:title" content="t"><meta property="og:image" content="%s/
 printf '<!doctype html><html lang="en"><head><title>A</title><title>A2</title><meta name="description" content="a"><meta name="description" content="a2"><link rel="canonical" href="%s/a"><meta property="og:url" content="%s/b">'"$hd"'</head><body><h1>A</h1></body></html>\n' "$S" "$S" "$S" > "$SH11/dist/a.html"
 printf '<!doctype html><html lang="en"><head><title>B</title><meta name="description" content="b"><link rel="canonical" href="%s/b"><meta property="og:url" content="%s/b/">'"$hd"'<svg><title>icon</title></svg></head><body><h1>B</h1></body></html>\n' "$S" "https://E.EXAMPLE" "$S" > "$SH11/dist/b.html"
 printf '<!doctype html><html lang="en"><head><title>C</title><meta name="description" content="c"><link rel="canonical" href="/c"><meta property="og:url" content="%s/x">'"$hd"'</head><body><h1>C</h1></body></html>\n' "$S" "$S" > "$SH11/dist/c.html"
+printf '<!doctype html><html lang="en"><head><title>D</title><meta name="description" content="d"><link rel="canonical" href="%s/d"><meta property="og:url" content="/d">'"$hd"'</head><body><h1>D</h1></body></html>\n' "$S" "$S" > "$SH11/dist/d.html"
+printf '<!doctype html><html lang="en"><head><title>E</title><meta name="description" content="e"><link rel="canonical" href="%s/e"><meta property="og:url" content="%s/e#top">'"$hd"'</head><body><h1>E</h1></body></html>\n' "$S" "$S" "$S" > "$SH11/dist/e.html"
 "$FLOWKIT" seo-scan "$SH11" > "$TMP/ss-metadup.log" 2>&1
-m="$(missing_lines "$TMP/ss-metadup.log" 'a.html: 2 <title> elements' 'a.html: 2 meta descriptions' "a.html: og:url $S/b is not the canonical $S/a")"
+m="$(missing_lines "$TMP/ss-metadup.log" 'a.html: 2 <title> elements' 'a.html: 2 meta descriptions' "a.html: og:url $S/b is not the canonical $S/a" \
+  "d.html: og:url /d is not the canonical $S/d" "e.html: og:url $S/e#top is not the canonical $S/e")"
 if [[ -z "$m" ]] && ! grep -qE '(b|c)\.html: (og:url|[0-9]+ <title>|[0-9]+ meta desc)' "$TMP/ss-metadup.log"; then
-  ok "seo-scan: two titles or descriptions on a page and an og:url off the canonical are findings; folded hosts, svg titles and relative canonicals are not"
+  ok "seo-scan: two titles or descriptions on a page and an og:url off the canonical (relative, or with a fragment) are findings; folded hosts, svg titles and relative canonicals are not"
 else nope "seo-scan: duplicate metas and og:url (missing:$m, see $TMP/ss-metadup.log)"; fi

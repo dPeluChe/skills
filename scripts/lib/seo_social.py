@@ -60,13 +60,13 @@ def same_url(a, b):
     """Scheme, host and path compared as crawlers fold them: host case and one trailing slash do not count."""
     # stricter than seo_json.norm_url on purpose: www vs apex, tracking params and fragments are real mismatches
     ua, ub = urlsplit(a), urlsplit(b)
-    return ((ua.scheme, ua.netloc.lower(), ua.path.rstrip("/") or "/", ua.query)
-            == (ub.scheme, ub.netloc.lower(), ub.path.rstrip("/") or "/", ub.query))
+    return ((ua.scheme, ua.netloc.lower(), ua.path.rstrip("/") or "/", ua.query, ua.fragment)
+            == (ub.scheme, ub.netloc.lower(), ub.path.rstrip("/") or "/", ub.query, ub.fragment))
 
 
 def og_url(scan, rel, pg):
     u = pg.meta.get("og:url", "").strip()
     c = pg.canon[0].strip() if len(pg.canon) == 1 else ""
-    # a relative canonical is already SEO-06; comparing it would report the same defect twice
-    if u and urlsplit(u).scheme and urlsplit(c).scheme and not same_url(u, c):
+    # a relative canonical is already SEO-06; a relative og:url is a mismatch (Open Graph needs it absolute)
+    if u and urlsplit(c).scheme and not same_url(u, c):
         scan.x("SEO-10", rel, "og:url %s is not the canonical %s: shares and their counts land on another URL" % (u, c), "og-url")
