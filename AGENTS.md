@@ -16,7 +16,8 @@ other repos. The README has the list of skills and what each one does.
 | `scripts/tests/` | The suite, run by `scripts/test-hooks.sh`, one file per area |
 | `hooks/` | `lefthook-base.yml` served to wired repos as a remote, plus the harness guards |
 | `evals/` | `claude plugin eval` cases: one folder per case, shared graders in `evals/_graders/` |
-| `FLOW_CLAUDE.md` | Session and PR rules that the installer links into every wired repo; they apply here too |
+| `CODING_FLOW.md` | Session and PR rules that the installer links into every wired repo; they apply here too |
+| `opencode.json` | Lets opencode load the skills straight from a clone (`skills: ["./skills"]`) |
 | `template/` | Starting point for a new skill: `SKILL.md`, a reference, a behavior and a negative eval |
 | `docs/` | Guides, design notes, journal and tasks; structure declared in `.doctos.yml` |
 
@@ -52,3 +53,5 @@ other repos. The README has the list of skills and what each one does.
 - A new skill is registered everywhere the suite checks: see "Adding a skill" in
   `CONTRIBUTING.md`.
 - `README.md` and `README.es.md` change together.
+
+Session and PR rules for every coding agent: read ~/.agents/skills/CODING_FLOW.md and follow it.

@@ -34,7 +34,7 @@
 ## Root-level files
 
 `README.md` and its Spanish twin `README.es.md`, `CONTRIBUTING.md`, `AGENTS.md`, `CLAUDE.md`
-(which imports `AGENTS.md`), `CHANGELOG.md`, `LICENSE`, and `FLOW_CLAUDE.md`. The last one is not documentation
+(which imports `AGENTS.md`), `CHANGELOG.md`, `LICENSE`, and `CODING_FLOW.md`. The last one is not documentation
 about the repo: it is a payload the installer links into every wired repo's `CLAUDE.md`, which
 is why `.doctos.yml` declares it in `root_allowed` instead of moving it here.
 

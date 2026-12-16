@@ -59,7 +59,7 @@ if [[ -x "$FLOWKIT" ]]; then
   cat > "$FK_ABOUT/CLAUDE.md" <<'EOF'
 # Fixture
 
-@~/.agents/skills/FLOW_CLAUDE.md
+@~/.agents/skills/CODING_FLOW.md
 
 ## ship config
 

@@ -27,10 +27,11 @@ for d in "$REPO_DIR"/skills/*/; do
 done
 [[ "$chain_bad" -eq 0 ]] && ok "chain: all $chain_n skills resolve through hop1+hop2 to SKILL.md"
 
-if [[ "$(readlink "$CH/.agents/skills/FLOW_CLAUDE.md" 2>/dev/null)" == "$REPO_DIR/FLOW_CLAUDE.md" ]]; then
-  ok "chain: FLOW_CLAUDE.md linked into the agents hub"
+if [[ "$(readlink "$CH/.agents/skills/CODING_FLOW.md" 2>/dev/null)" == "$REPO_DIR/CODING_FLOW.md" ]] \
+   && [[ "$(readlink "$CH/.agents/skills/FLOW_CLAUDE.md" 2>/dev/null)" == "$REPO_DIR/CODING_FLOW.md" ]]; then
+  ok "chain: CODING_FLOW.md linked into the agents hub, old name FLOW_CLAUDE.md served for the transition"
 else
-  nope "chain: FLOW_CLAUDE.md link missing or wrong in $CH/.agents/skills"
+  nope "chain: CODING_FLOW.md or its transition link FLOW_CLAUDE.md missing or wrong in $CH/.agents/skills"
 fi
 
 if [[ "$(readlink "$CH/bin/flowkit" 2>/dev/null)" == "$REPO_DIR/bin/flowkit" ]] \
@@ -76,7 +77,7 @@ chain_bad=0
 for d in "$REPO_DIR"/skills/*/; do
   [[ -f "$CH/.claude/skills/$(basename "$d")/SKILL.md" ]] || chain_bad=1
 done
-if [[ "$chain_bad" -eq 0 && ! -L "$CH/.agents/skills/gone-again" ]] && [[ -L "$CH/.agents/skills/FLOW_CLAUDE.md" ]] \
+if [[ "$chain_bad" -eq 0 && ! -L "$CH/.agents/skills/gone-again" ]] && [[ -L "$CH/.agents/skills/CODING_FLOW.md" ]] \
    && [[ "$(grep -c 'pruned orphan' "$TMP/out.log")" -eq 1 ]]; then
   ok "chain prune: with a readlink lacking -f, only the dead link is pruned; every live skill link stays"
 else

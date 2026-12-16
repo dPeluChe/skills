@@ -87,8 +87,8 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   make_repo "$FFTEAM"
   if run_ff --repo "$FFTEAM" --team; then
     ff_excl="$FFTEAM/.git/info/exclude"
-    if ! grep -qF '@~/.agents/skills/FLOW_CLAUDE.md' "$FFTEAM/CLAUDE.md" 2>/dev/null \
-       && grep -qF '@~/.agents/skills/FLOW_CLAUDE.md' "$FFTEAM/CLAUDE.local.md" \
+    if ! grep -qF '@~/.agents/skills/CODING_FLOW.md' "$FFTEAM/CLAUDE.md" 2>/dev/null \
+       && grep -qF '@~/.agents/skills/CODING_FLOW.md' "$FFTEAM/CLAUDE.local.md" \
        && grep -qxF "CLAUDE.local.md" "$ff_excl"; then
       ok "--team: FLOW import lives in CLAUDE.local.md + .git/info/exclude, CLAUDE.md stays portable"
     else
@@ -112,6 +112,42 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     fi
   else
     nope "--team portability: install exited non-zero"
+  fi
+
+  # ── (3b) rename + every agent: an old FLOW import is renamed in place, AGENTS.md
+  # gets one pointer line, a re-run adds nothing; --team leaves AGENTS.md alone
+  FFREN="$TMP/ff-rename"
+  make_repo "$FFREN"
+  printf '# Fixture\n\n@~/.agents/skills/FLOW_CLAUDE.md\n' > "$FFREN/CLAUDE.md"
+  printf '# AGENTS.md\n' > "$FFREN/AGENTS.md"
+  ff_ptr="Session and PR rules for every coding agent: read ~/.agents/skills/CODING_FLOW.md and follow it."
+  if run_ff --repo "$FFREN" && run_ff --repo "$FFREN" \
+     && [[ "$(grep -cxF '@~/.agents/skills/CODING_FLOW.md' "$FFREN/CLAUDE.md")" -eq 1 ]] \
+     && ! grep -qF 'FLOW_CLAUDE' "$FFREN/CLAUDE.md" \
+     && [[ "$(grep -cxF "$ff_ptr" "$FFREN/AGENTS.md")" -eq 1 ]] \
+     && [[ "$(readlink "$TMP/ff-agents/FLOW_CLAUDE.md")" == "$REPO_DIR/CODING_FLOW.md" ]]; then
+    ok "FLOW rename: old import renamed in place, one AGENTS.md pointer, old hub name still served"
+  else
+    nope "FLOW rename: import not renamed, pointer missing or duplicated, or old hub link gone (see $TMP/out.log)"
+  fi
+  FFTAG="$TMP/ff-team-agents"
+  make_repo "$FFTAG"
+  printf '# AGENTS.md\n' > "$FFTAG/AGENTS.md"
+  if run_ff --repo "$FFTAG" --team && [[ "$(cat "$FFTAG/AGENTS.md")" == "# AGENTS.md" ]] \
+     && grep -q "other agents get no FLOW pointer here" "$TMP/out.log"; then
+    ok "--team: the team's AGENTS.md is left untouched and the install says why"
+  else
+    nope "--team: AGENTS.md was edited or the note is missing (see $TMP/out.log)"
+  fi
+  FFNOAG="$TMP/ff-no-agents"
+  make_repo "$FFNOAG"
+  if run_ff --repo "$FFNOAG" && [[ ! -f "$FFNOAG/AGENTS.md" ]] \
+     && grep -q "no AGENTS.md: agents that read only AGENTS.md" "$TMP/out.log" \
+     && ( cd "$FFNOAG" && CLAUDE_SETTINGS_FILE="$TMP/ff-nosettings.json" "$FLOWKIT" about ) 2>&1 \
+        | grep -q "only Claude gets the FLOW rules -- add an AGENTS.md"; then
+    ok "FLOW pointer: no AGENTS.md is created; install and about say only Claude gets the rules"
+  else
+    nope "FLOW pointer: AGENTS.md created, or the only-Claude note missing (see $TMP/out.log)"
   fi
 
   # ── (4) stack detection: Cargo.toml -> cargo-flavored TODO template + suggestion

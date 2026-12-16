@@ -25,18 +25,18 @@ its file list. Fix: `brew upgrade lefthook`.
 
 The installer checks minimum versions (lefthook ≥ 2.0.5, gitleaks ≥ 8.19), chains after an
 existing husky setup instead of replacing it, builds a one-time gitleaks baseline
-(`.gitleaks-baseline.json`) with a findings summary, links `FLOW_CLAUDE.md` into the target
-repo's CLAUDE.md, and stamps a `## preship config` template (the block where each repo declares
-its own `lint:` / `typecheck:` commands) if missing. The template is **stack-aware**: if the
-repo has `.github/workflows/*.yml`, real lint/typecheck/build/test commands are extracted and
-pre-filled (each marked `# from <workflow> -- verify`); otherwise the TODO examples match the
-detected stack (Cargo.toml → cargo, package.json → npm, pyproject.toml → ruff/pytest,
-go.mod → go). It also counts embedded code fences in
-CLAUDE.md/AGENTS.md (agent instruction files reference paths, they don't embed code, the
-preship config yaml fence is the one canonical exception) and recommends `/doctos` to clean up;
-detection only, never blocks. If `docs/` looks like a **published site** (CNAME, index.html,
-_config.yml, or a Pages workflow), that recommendation degrades to *findings only, do NOT
-reorganize; fix in place*, and the same guard is a rule inside the doctos skill itself.
+(`.gitleaks-baseline.json`) with a findings summary, links `CODING_FLOW.md` into the target
+repo's CLAUDE.md (and points AGENTS.md at it), and stamps a `## preship config` template (the
+block where each repo declares its own `lint:` / `typecheck:` commands) if missing. The template
+is **stack-aware**: if the repo has `.github/workflows/*.yml`, real lint/typecheck/build/test
+commands are extracted and pre-filled (each marked `# from <workflow> -- verify`); otherwise the
+TODO examples match the detected stack (Cargo.toml → cargo, package.json → npm, pyproject.toml →
+ruff/pytest, go.mod → go). It also counts embedded code fences in CLAUDE.md/AGENTS.md (agent
+instruction files reference paths, they don't embed code, the preship config yaml fence is the
+one canonical exception) and recommends `/doctos` to clean up; detection only, never blocks. If
+`docs/` looks like a **published site** (CNAME, index.html, _config.yml, or a Pages workflow),
+that recommendation degrades to *findings only, do NOT reorganize; fix in place*, and the same
+guard is a rule inside the doctos skill itself.
 
 Baseline findings get **context labels**: a finding inside a `test`/`fixture`/`spec` file, or
 whose line reads like a regex literal (`\b`, `[0-9A-Z]{`…), is tagged `[likely
@@ -160,13 +160,14 @@ commit). A `lefthook.yml` that already names this repo is left as is, with no ov
 *tracked* `lefthook.yml` without the remotes is the team's file: the install fails and prints
 the block to add through the repo's own flow (a PR), and writes no inert overlay.
 
-**Team repos also stay portable**: the `FLOW_CLAUDE.md` import references a
+**Team repos also stay portable**: the `CODING_FLOW.md` import references a
 machine-local path, so it goes to `CLAUDE.local.md` (supported by Claude Code, added to
 `.git/info/exclude`), the committed CLAUDE.md only receives the portable `## preship config`
 block. The baseline asks *"share baseline with team (commit) or keep personal (git
 exclude)? [s/P]"*, default personal (`.git/info/exclude`); answer `s` to commit
-`.gitleaks-baseline.json` so the whole team grandfathers the same findings. Solo mode keeps
-today's behavior (import in CLAUDE.md, baseline committable).
+`.gitleaks-baseline.json` so the whole team grandfathers the same findings. AGENTS.md is the
+team's file with no personal variant, so `--team` adds no pointer to it. Solo mode commits the
+import, the AGENTS.md pointer and the baseline.
 
 Pointing `--repo` at a **workspace** (a git repo whose 1st-level children are git repos
 themselves) wires every child instead, same solo/team logic per child, closing with a
