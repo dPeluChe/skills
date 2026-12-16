@@ -1,6 +1,6 @@
 # Coding flow: session and PR rules for any coding agent
 
-- Answer concisely.
+- Replies: the result or next step first (commands, paths), no opener or recap; errors as cause + fix; a side note goes last, once.
 - Resuming work → `/kickoff` (resume mode: lightweight delta, not the full audit).
 - Closing a session → `/standup` micro (journal entry in `docs/JOURNAL/`).
 - Closing a PR cycle → `/preship` (gates + evidence table), then the built-in `/ship` drives the PR.
