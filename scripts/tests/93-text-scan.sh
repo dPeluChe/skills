@@ -63,7 +63,7 @@ else nope "text-scan: evasion residue missed (rc=$rc, see $TMP/ts3.log)"; fi
 # the same tokens written as code (docs about them) are not prose and stay silent
 sed 's/no cuenta\./no cuenta. citeturn0search1 :contentReference[oaicite:2]{index=2}/' "$TS/human.md" > "$TS/residue.md"
 printf '\nMás en [la guía](https://example.com/precios?utm_source=chatgpt.com).\n' >> "$TS/residue.md"
-printf 'Hi [Your Name], thanks for writing. [Insert your company] is ready. See <https://e.com/?utm_source=chatgpt.com>.\n' > "$TS/slot.md"
+printf 'Hi [Your Name]: thanks for writing. [Insert your company] is ready. See <https://e.com/?utm_source=chatgpt.com>.\nMore at https://e.com/b?utm_source=openai.\n' > "$TS/slot.md"
 cp "$TS/human.md" "$TS/docs.md"
 cat >> "$TS/docs.md" <<'MD'
 
@@ -84,7 +84,7 @@ MD
 if [[ "$rc" -eq 1 && "$rs" -eq 1 && "$rd" -eq 0 ]] && grep -q 'chatbot residue .*citeturn0search1' "$TMP/ts3r.log" \
    && grep -q 'chatbot residue .*oaicite' "$TMP/ts3r.log" && grep -q 'chatbot residue .*utm_source=chatgpt' "$TMP/ts3r.log" \
    && grep -q 'chatbot residue .*\[Your Name\]' "$TMP/ts3s.log" && grep -q 'chatbot residue .*\[Insert your company\]' "$TMP/ts3s.log" \
-   && grep -q 'chatbot residue .*utm_source=chatgpt.com' "$TMP/ts3s.log" \
+   && grep -q 'chatbot residue .*utm_source=chatgpt.com' "$TMP/ts3s.log" && grep -q 'chatbot residue .*line 2 .*utm_source=openai' "$TMP/ts3s.log" \
    && ! grep -q 'chatbot residue' "$TMP/ts3d.log"; then
   ok "text-scan: chatbot residue (citation markers, utm_source in a link, unfilled slots) flags alone, also in <autolinks>; as code (indented too), link text (reference style too), [add ...] or another utm value it does not"
 else nope "text-scan: chatbot residue wrong (rc=$rc/$rs/$rd, see $TMP/ts3r.log $TMP/ts3s.log $TMP/ts3d.log)"; fi

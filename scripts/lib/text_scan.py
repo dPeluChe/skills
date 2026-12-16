@@ -32,9 +32,9 @@ AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
 # pasted from a chatbot: citation markers, tracking params, unfilled template slots; each one alone is a finding
 RESIDUE = re.compile(
     r"(?::?contentReference\[)?oaicite(?::\d+)?\]?(?:\{index=\d+\})?|citeturn\d\w*|\bturn\d+(?:search|view|news)\d+|\u3010\d+(?::\d+)?\u2020"
-    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?=[&#\s)\x22\x27>\]]|$)"
-    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?![(\[:])"
-    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?![(\[:])", re.I)
+    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)(?:\.(?:com|ai))?(?=[&#\s)\x22\x27>\]]|[.,;:!?](?:\s|$)|$)"
+    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\](?![(\[])"
+    r"|\[(?:insert|inserta|insertar) (?:your|tu|su|the|el|la|a|an|un|una|here|aqu[ií])\b[^\]\n]{0,40}\](?![(\[])", re.I)
 REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s", re.M)
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
