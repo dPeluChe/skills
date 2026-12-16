@@ -26,7 +26,7 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 Análisis de tres repos MIT clonados en `_repos_2_learn/`: FeedHive/ai-slop-detector, ayghri/i-have-adhd y coreyhaines31/marketingskills. Se toman ideas y checks, nunca texto copiado; atribución en el PR.
 
-- [ ] **text-scan: rastros de chatbot como señal suficiente**: humanize ya dice que `oaicite`, `citeturn`, `utm_source=chatgpt`, `[Your Name]` y `[insert` delatan solos, pero `text-scan` no los busca. Agregarlos junto al bloque de evasión, con test. `added: 2026-12-16`
+- [x] **text-scan: rastros de chatbot como señal suficiente**: humanize ya dice que `oaicite`, `citeturn`, `utm_source=chatgpt`, `[Your Name]` y `[insert` delatan solos, pero `text-scan` no los busca. Agregarlos junto al bloque de evasión, con test. `added: 2026-12-16` `completed: 2026-12-16`
 - [ ] **humanize: frases y estructuras que faltan**: residuo de chatbot ("Would you like me to", "Certainly!", "As an AI", despedidas), "whether you're X or Y", "look no further", "imagine a world", "to recap", "and honestly"; adverbios de transición e intensificadores solo como señal débil. En español, "además", "realmente", "clave" y los "¡!" son normales: nivel débil o umbral propio, nunca un hallazgo solo. `added: 2026-12-16`
 - [ ] **text-scan: formato**: negritas Unicode matemáticas (U+1D400 a U+1D7FF), 10 o más hashtags, viñetas que empiezan con emoji, densidad de exclamaciones con umbral distinto para español. `added: 2026-12-16`
 - [ ] **humanize: registro de redes sociales**: los patrones de posts de LinkedIn y similares que no cubrimos, como sección de `registers.md` o referencia propia. `added: 2026-12-16`

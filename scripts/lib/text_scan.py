@@ -29,6 +29,12 @@ NOTE_SCALE = {
 # Who reads the file scales the deductions: slop on a landing costs more than in llms.txt.
 VISIBILITY = {"high": 1.0, "medium": 0.75, "low": 0.5}
 AGENT_NAMES = {"llms.txt", "llms-full.txt", "agents.md", "claude.md"}
+# pasted from a chatbot: citation markers, tracking params, unfilled template slots; each one alone is a finding
+RESIDUE = re.compile(
+    r"(?::?contentReference\[)?oaicite(?::\d+)?\]?(?:\{index=\d+\})?|citeturn\d\w*|\bturn\d+(?:search|view|news)\d+|\u3010\d+(?::\d+)?\u2020"
+    r"|utm_source=(?:chatgpt|openai|copilot|perplexity|claude)"
+    r"|\[(?:your|tu|su) (?:name|nombre|company|empresa|title|cargo|role)[^\]\n]{0,30}\]"
+    r"|\[(?:insert|inserta|insertar|add|agrega)\b[^\]\n]{0,40}\]", re.I)
 HISTORY = re.compile(r"(^|/)docs/(archived|journal|task_completed)/|(^|/)changelog[^/]*$")  # as docs-health.sh
 
 
@@ -111,18 +117,26 @@ def alternation(rxs):
     return re.compile(r"(?<!\w)(?:" + "|".join(sorted(rxs, key=len, reverse=True)) + r")(?!\w)", re.I)
 
 
-def prose_of(raw):
-    """Prose with code, tables, link targets and tags blanked; line count kept 1:1 with raw."""
+def prose_of(raw, links=False):
+    """Prose with code, tables, link targets (unless links) and tags blanked; line count kept 1:1 with raw."""
     text = re.sub(r"\A---\n.*?\n---\n", lambda m: "\n" * m.group().count("\n"), raw, flags=re.S)
     keep, fences = [], Fences()
     for ln in text.split("\n"):
         if fences.step(ln) or fences.open or ln.lstrip().startswith("|"):
             keep.append(""); continue
         ln = re.sub(r"`[^`]*`", " ", ln)
-        ln = re.sub(r"\]\([^)]*\)", "]", ln)
+        if not links:
+            ln = re.sub(r"\]\([^)]*\)", "]", ln)
         ln = re.sub(r"<[^>]+>", " ", ln)
         keep.append(ln)
     return "\n".join(keep)
+
+
+def print_residue(residue):
+    for ln, txt in residue:
+        print("  x %-28s line %-4d %s" % ("chatbot residue", ln, txt))
+    print("x text-scan: residue: remove it; pasted chatbot markers are never human text (too short to score)")
+    return 1
 
 
 def main():
@@ -131,7 +145,11 @@ def main():
     raw = sys.stdin.read() if path == "-" else open(path, encoding="utf-8", errors="replace").read()
     raw = raw.replace("\r\n", "\n")
     prose = prose_of(raw)
+    residue = [(i, m.group()) for i, ln in enumerate(prose_of(raw, links=True).split("\n"), 1)
+               for m in RESIDUE.finditer(ln)]
     words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", prose)
+    if len(words) < 40 and residue:
+        return print_residue(residue)
     if len(words) < 40:
         print("-- text-scan: %d words of prose; too short to measure (needs 40+)" % len(words))
         return 2
@@ -157,6 +175,7 @@ def main():
     evasion, findings, notes = [], [], []
 
     # evasion residue: outside the score, always a finding
+    evasion += [("chatbot residue", i, txt) for i, txt in residue]
     for i, ln in enumerate(raw.split("\n"), 1):
         for m in re.finditer("[​‌‍⁠﻿­]", ln):
             evasion.append(("invisible character U+%04X" % ord(m.group()), i, repr(ln[max(0, m.start() - 15):m.start() + 15])))
@@ -227,7 +246,7 @@ def main():
     print("   score: %d/100 (sentence spread %s, %d finding(s), %d note(s))"
           % (max(0, score), "%.2f" % spread if spread is not None else "n/a", len(findings), len(notes)))
     if evasion:
-        print("x text-scan: evasion residue: remove it; it is never a way to read as human")
+        print("x text-scan: residue: remove it; pasted chatbot markers and evasion tricks are never human text")
         return 1
     tells = {(f[0], f[2].strip().lower()) for f in findings}
     weight = sum(TELL_WEIGHT.get(kind, 1) for kind, _ in tells) + len(notes)
