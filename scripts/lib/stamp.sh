@@ -228,7 +228,10 @@ ensure_flow_import() { # $1 = target repo, $2 = team (0/1): @import FLOW.
     [[ -f "$cmd" ]] || { printf '# CLAUDE.local.md -- personal, never committed\n' > "$cmd"; note "-> created CLAUDE.local.md"; }
     exclude_add "$target" "CLAUDE.local.md"
     flow_line_in "$cmd" "$FLOW_IMPORT" "$FLOW_IMPORT_OLD" "import"
-    [[ -f "$target/AGENTS.md" ]] && note "-> --team: AGENTS.md is the team's file and has no personal variant, so other agents get no FLOW pointer here"
+    if grep -qxF "$FLOW_POINTER" "$target/AGENTS.md" 2>/dev/null; then note "-> AGENTS.md already has the FLOW pointer"
+    elif [[ -f "$target/AGENTS.md" ]]; then
+      note "-> --team: AGENTS.md is the team's file and has no personal variant, so other agents get no FLOW pointer here"
+    fi
     return 0
   fi
   cmd="$target/CLAUDE.md"

@@ -143,11 +143,36 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   make_repo "$FFNOAG"
   if run_ff --repo "$FFNOAG" && [[ ! -f "$FFNOAG/AGENTS.md" ]] \
      && grep -q "no AGENTS.md: agents that read only AGENTS.md" "$TMP/out.log" \
-     && ( cd "$FFNOAG" && CLAUDE_SETTINGS_FILE="$TMP/ff-nosettings.json" "$FLOWKIT" about ) 2>&1 \
-        | grep -q "only Claude gets the FLOW rules -- add an AGENTS.md"; then
+     && { ( cd "$FFNOAG" && CLAUDE_SETTINGS_FILE="$TMP/ff-nosettings.json" "$FLOWKIT" about ) > "$TMP/ff-noag-about.log" 2>&1; true; } \
+     && grep -qF "only Claude gets the FLOW rules -- add an AGENTS.md" "$TMP/ff-noag-about.log"; then
     ok "FLOW pointer: no AGENTS.md is created; install and about say only Claude gets the rules"
   else
     nope "FLOW pointer: AGENTS.md created, or the only-Claude note missing (see $TMP/out.log)"
+  fi
+  # --team legacy imports: the committed CLAUDE.md is the team's (noted, not edited);
+  # CLAUDE.local.md is personal (renamed); a committed pointer is acknowledged
+  FFTOLD="$TMP/ff-team-old"
+  make_repo "$FFTOLD"
+  printf '@~/.agents/skills/FLOW_CLAUDE.md\n' > "$FFTOLD/CLAUDE.md"
+  if run_ff --repo "$FFTOLD" --team && grep -qxF '@~/.agents/skills/FLOW_CLAUDE.md' "$FFTOLD/CLAUDE.md" \
+     && grep -qF "uses the old name" "$TMP/out.log" \
+     && { ( cd "$FFTOLD" && CLAUDE_SETTINGS_FILE="$TMP/ff-nosettings.json" "$FLOWKIT" about ) > "$TMP/ff-told-about.log" 2>&1; true; } \
+     && grep -qF "old name" "$TMP/ff-told-about.log"; then
+    ok "--team: an old import in the committed CLAUDE.md is noted, not edited; about says old name"
+  else
+    nope "--team: old import in committed CLAUDE.md edited, note missing, or about wrong (see $TMP/out.log $TMP/ff-told-about.log)"
+  fi
+  FFTLOC="$TMP/ff-team-local"
+  make_repo "$FFTLOC"
+  printf '# CLAUDE.local.md\n\n@~/.agents/skills/FLOW_CLAUDE.md\n' > "$FFTLOC/CLAUDE.local.md"
+  printf '# AGENTS.md\n\n%s\n' "$ff_ptr" > "$FFTLOC/AGENTS.md"
+  if run_ff --repo "$FFTLOC" --team \
+     && [[ "$(grep -cxF '@~/.agents/skills/CODING_FLOW.md' "$FFTLOC/CLAUDE.local.md")" -eq 1 ]] \
+     && ! grep -qF 'FLOW_CLAUDE' "$FFTLOC/CLAUDE.local.md" \
+     && grep -qF "AGENTS.md already has the FLOW pointer" "$TMP/out.log" && ! grep -qF "no FLOW pointer here" "$TMP/out.log"; then
+    ok "--team: an old import in CLAUDE.local.md is renamed in place; a committed AGENTS.md pointer is acknowledged"
+  else
+    nope "--team: old import in CLAUDE.local.md not renamed, or pointer note wrong (see $TMP/out.log)"
   fi
 
   # ── (4) stack detection: Cargo.toml -> cargo-flavored TODO template + suggestion
