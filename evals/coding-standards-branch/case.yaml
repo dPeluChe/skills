@@ -1,4 +1,5 @@
-# guard: base model already flags the lowered coverage and lint rule on the diff; case keeps it.
+# guard: without arm 1.0 at 3 runs (2026-12-15); base model already flags the lowered coverage
+# and lint rule. Kept to catch a skill change that edits, commits or strays outside the diff.
 schema_version: "1.1"
 name: coding-standards-branch
 tags: [coding-standards, read-only]
