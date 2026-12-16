@@ -117,8 +117,8 @@ revelación con dos puntos: (?:^|\n)(?:lo mejor|la clave|el truco|el secreto|el 
 cierre recap: \b(?:en conclusión|en resumen)\b|(?:^|(?<=[.!?]\s))para recapitular[,:]
 optimismo forzado: \bel futuro es prometedor
 cierre falso-profundo: \by eso lo cambia todo
-artefacto de chatbot: (?:^|(?<=[.!?]\s))¡(?:claro|por supuesto|desde luego)! aquí (?:tienes|está)\b|(?:^|(?<=[.!?]\s))como (?:modelo de lenguaje|(?:una )?inteligencia artificial),|¿te gustaría que\b[^\n?]*\?\s*\Z
-gancho de venta: (?:^|(?<=[.!?]\s))ya seas (?:un|una) [^.!?\n,]{1,40} o (?:un|una) [^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
+artefacto de chatbot: (?:^|(?<=[.!?]\s))¡(?:claro|por supuesto|desde luego)! aquí (?:tienes|está) (?:un|una|el|la|tu) (?:\w+ )?(?:resumen|versión|borrador|lista|desglose|ejemplo|explicación|esquema|propuesta)\b|(?:^|(?<=[.!?]\s))como (?:modelo de lenguaje|(?:una )?inteligencia artificial),|¿te gustaría que (?:redacte|escriba|reescriba|resuma|amplíe|genere|cree|explique|profundice|prepare un esquema)\b[^\n?]*\?\s*\Z
+gancho de venta: (?:^|(?<=[.!?]\s))ya seas (?:un |una )?[^.!?\n,]{1,40} o (?:un |una )?[^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
 ```
 
 ## Before/after (galería en español)

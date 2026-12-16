@@ -268,11 +268,12 @@ Whether you are right or wrong matters less than whether the test passes. I aske
 Of course the build failed again on Tuesday, so we reran it. Honestly, the old script was fine until the vendor changed
 the format. Moreover, the cache was cold. Would you like me to send the file? The team wanted a recap of the incident,
 so Ana wrote one on Friday with the timeline and the fix. She works as an AI engineer now. Whether you're on Linux or
-macOS, run make install. I'll send a note to recap the meeting. Of course! I hope this helps, and feel free to reach out.
+macOS, run make install. I'll send a note to recap the meeting. Llama is described as an AI language model in the paper.
+Of course! Here's the file. I hope this helps, and feel free to reach out. Would you like me to send the file?
 MD
 cat > "$TS/gancho.md" <<'MD'
 ¡Claro! Aquí tienes el resumen de la migración de facturación de este trimestre.
-Ya seas un emprendedor solo o un equipo grande, la nueva exportación te ahorra horas. No busques más.
+Ya seas principiante o experto, la nueva exportación te ahorra horas. No busques más.
 Imagina un mundo donde las facturas se concilian solas. Como modelo de lenguaje, no puedo ver tu cuenta. Y sinceramente, funciona.
 Para recapitular, la exportación corre cada noche. Espero que te sea útil.
 ¿Te gustaría que redacte el correo para el equipo?
@@ -281,7 +282,8 @@ cat > "$TS/casa.md" <<'MD'
 Además, la posada es el sábado y realmente queremos que vengan todos. La clave del portón la tiene Lupe.
 Claro que llevamos piñata, ya la compramos el martes. ¿Te gustaría que pasemos por ti? Si alguien no puede
 llegar temprano no pasa nada: la cena empieza a las nueve y hay lugar para estacionar en la calle de atrás.
-En la oficina usamos Ollama como modelo de lenguaje local. ¡Claro! No dudes en escribirme. Espero que te sea útil.
+En la oficina usamos Ollama como modelo de lenguaje local. ¡Claro! Aquí tienes el archivo. No dudes en escribirme.
+Espero que te sea útil. ¿Te gustaría que pasemos por ti?
 MD
 for f in pitch plain gancho casa; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
 pk="$(grep -cE 'chatbot / reasoning artifact|pitch hook|throat-clearing|summary-recap' "$TMP/ts-pitch.log")"

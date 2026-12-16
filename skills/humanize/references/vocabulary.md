@@ -72,7 +72,7 @@ colon reveal: (?:^|\n)(?:the (?:catch|result|secret|takeaway|kicker|twist|best p
 summary-recap ending: \bin conclusion\b|(?:^|(?<=[.!?]\s))to recap[,:]
 forced-optimism ending: \bthe future (?:looks|is) bright
 fake-profound kicker: \band that's the (?:point|magic)
-chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course|sure)! here(?:['’]s| is| are)\b|\bas an ai(?: language model)?,|\bas an ai language model\b|\bwould you like me to\b[^\n?]*\?\s*\Z
+chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course|sure)! here(?:['’]s| is| are) (?:a|an|the|some|your) (?:\w+ )?(?:summary|version|draft|list|breakdown|overview|rewrite|example|explanation|outline)s?\b|\bas an ai(?: language model)?,|\bwould you like me to (?:draft|write|rewrite|summarize|expand|generate|create|explain|elaborate|outline|provide|make (?:it|this))\b[^\n?]*\?\s*\Z
 pitch hook: (?:^|(?<=[.!?]\s))whether you(?:['’]re| are) an? [^.!?\n,]{1,40} or an? [^.!?\n,]{1,40},|\blook no further\b|\bimagine a world (?:where|in which)\b
 ```
 
