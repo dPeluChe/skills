@@ -107,7 +107,7 @@ Verdict: <N> findings, <M> questions, <K> not assessed
 ### Dropped
 - <candidate>: <why it is not a finding>
 
-Next: <the single most valuable fix, by number, or the owner question that decides it>
+Next: <the single most valuable fix, by number, or the owner question that decides it> | nothing
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 

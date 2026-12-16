@@ -105,7 +105,7 @@ Owner tasks (off-site): <Search Console, Bing Webmaster Tools, DNS/CDN, profiles
 Dropped as false positives: <id: why> | none
 Not assessed: <what and why>
 Since last run: <id: fixed | still open | accepted | not verifiable> | first run
-Next: <the single most valuable fix, by id, or the owner task that unblocks the rest>
+Next: <the single most valuable fix, by id, or the owner task that unblocks the rest> | nothing
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
 ```
 
