@@ -40,6 +40,10 @@ UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top
 UI-35	ease-in on UI motion	(^|[^-a-z])ease-in([^-a-z]|$)|ease:[[:space:]]*["']easeIn["']
 UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:space:]]*0([,}[:space:]]|$)
 UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
+UI-41	will-change left on	will-change:[[:space:]]*[a-z]|(^|[^-a-z:])will-change-(transform|opacity|scroll|contents|\[)	(hover|focus|focus-visible|active|group-hover|data-\[[^]]*\]):will-change|will-change:[[:space:]]*auto|animate-
+UI-42	animating blur or backdrop-filter	transition(-property)?:[^;]*backdrop-filter|transition-\[[^]]*backdrop|transition-\[[^]]*filter[^]]*\][^"'`]*blur-|blur-[a-z0-9]+[^"'`]*transition-\[[^]]*filter|(animate|initial|exit|whileHover|whileInView|whileTap)=\{\{[^}]*(filter|backdropFilter):[[:space:]]*["'`][^"'`]*blur
+UI-44	positive tabindex	tab-?index=["'{[:space:]]*[1-9]
+UI-45	paste blocked on an input	onpaste=\{[^}]*preventDefault|onpaste=["'][^"']*(return false|preventDefault)|addEventListener\(["']paste["'].*preventDefault
 RULES
 
 _ui_files() { # [untracked prefix] tracked UI sources, minus generated, vendored and test files
@@ -71,6 +75,41 @@ _ui_tables() { # files with a table not hidden from assistive tech
       print "$ARGV\n" unless @t && !grep { !/aria-hidden(\s*=\s*["\x27{]*true|\s|$)|role\s*=\s*["\x27](presentation|none)/ } @t' "$@"
 }
 
+# each_tag(text, cb): cb(start, tag) per tag; quote- and brace-aware, so style={{...}} and
+# multi-line JSX tags come whole. Shared by _ui_tags and _ui_media.
+# shellcheck disable=SC2016  # perl code, not shell
+_UI_PL_TAGS='sub each_tag { my ($t, $cb) = @_; while ($t =~ /<[A-Za-z]/g) { my $s = pos($t) - 2; my ($d, $q, $i) = (0, "", $s + 1);
+    for (; $i < length $t; $i++) { my $c = substr($t, $i, 1);
+      if ($q) { if ($c eq "\\") { $i++ } elsif ($c eq $q) { $q = "" } } elsif ($c =~ /["\x27`]/) { $q = $c }
+      elsif ($c eq "{") { $d++ } elsif ($c eq "}") { $d-- } elsif ($c eq ">" && !$d) { last } }
+    $cb->($s, substr($t, $s, $i - $s + 1)) } }'
+
+# Rows for both passes below: "file<TAB>line<TAB>id<TAB>label<TAB>basis<TAB>text"
+_ui_media() { # UI-46 autoplay with sound, UI-47 disclosure trigger without aria-expanded
+  perl -0777 -ne "$_UI_PL_TAGS"'
+    next unless /autoplay|aria-controls/i; my $f = $_;
+    each_tag($f, sub { my ($s, $tag) = @_; my ($n, $a) = $tag =~ /^<([A-Za-z][\w.]*)\b(.*)>$/s or return;
+      my @hit;
+      push @hit, "UI-46\tmedia that autoplays with sound\t$n autoplay"
+        if $n =~ /^(video|audio)$/i && $a =~ /\bautoplay\b/i && ($n =~ /^audio$/i || $a !~ /\bmuted\b/i);
+      if ($a =~ /\baria-controls\s*=/i && $a !~ /\baria-expanded\b/i && $a !~ /\brole\s*=\s*["\x27{]*\s*["\x27]?(tab|tabpanel|scrollbar)\b/i) {
+        my ($c) = $a =~ /aria-controls\s*=\s*["\x27{]*([^"\x27}\s]*)/i; push @hit, "UI-47\tdisclosure trigger without aria-expanded\t$n $c" }
+      return unless @hit; my $l = 1 + (substr($f, 0, $s) =~ tr/\n//); (my $one = $tag) =~ s/\s+/ /g;
+      print "$ARGV\t$l\t$_\t$one\n" for @hit })' "$@"
+}
+
+_ui_raf_loops() { # UI-43 a function that schedules itself with no guard
+  perl -0777 -ne 'next if /cancelAnimationFrame/ || !/requestAnimationFrame\(\s*[A-Za-z_\$]/; my $t = $_;
+    while ($t =~ /requestAnimationFrame\(\s*([A-Za-z_\$][\w\$]*)\s*\)/g) { my ($n, $at) = ($1, $-[0]);
+      my $ls = rindex($t, "\n", $at) + 1; my $line = substr($t, $ls, index($t . "\n", "\n", $at) - $ls);
+      next if $line =~ /\bif\s*\(|&&|\?|\breturn\b/;
+      my $def = 0; while (/(?:function\s+\Q$n\E\b[^{]*|\b\Q$n\E\s*=\s*(?:async\s*)?(?:function\b[^{]*|\([^)]*\)\s*=>\s*|\w+\s*=>\s*))\{/g) {
+        my ($s, $d, $i) = ($+[0], 1, $+[0]); for (; $i < length $_ && $d; $i++) { my $c = substr($_, $i, 1); $d++ if $c eq "{"; $d-- if $c eq "}" }
+        $def = 1 if $at > $s && $at < $i }
+      next unless $def; (my $one = $line) =~ s/^\s+//; my $l = 1 + (substr($t, 0, $at) =~ tr/\n//);
+      print "$ARGV\t$l\tUI-43\tframe loop with no cancelAnimationFrame\trequestAnimationFrame($n)\t$one\n" }' "$@"
+}
+
 _ui_bans() { # $1 DESIGN.md -> rows shaped like _UI_RULES (UI-40), one per `ban:` / `ban-text:` under ### Stop using
   awk '/^#+[[:space:]]/ { on = ($0 ~ /^###[[:space:]]+Stop using/); next }
     on { s = $0
@@ -96,13 +135,10 @@ _ui_fonts() { # $1 DESIGN.md or "" -> _UI_FONTS minus the faces its frontmatter 
 }
 
 _ui_tags() { # files -> "file:line<TAB>tag" for each overflow line of a tag Prettier split over lines
-  perl -0777 -ne 'my $t = $_; while ($t =~ /<[A-Za-z]/g) { my $s = pos($t) - 2; my ($d, $q, $i) = (0, "", $s + 1);
-      for (; $i < length $t; $i++) { my $c = substr($t, $i, 1);
-        if ($q) { if ($c eq "\\") { $i++ } elsif ($c eq $q) { $q = "" } } elsif ($c =~ /["\x27`]/) { $q = $c }
-        elsif ($c eq "{") { $d++ } elsif ($c eq "}") { $d-- } elsif ($c eq ">" && !$d) { last } }
-      my $tag = substr($t, $s, $i - $s + 1); next unless $tag =~ /\n/ && $tag =~ /overflow/i;
-      my $l = 1 + (substr($t, 0, $s) =~ tr/\n//); (my $one = $tag) =~ s/\s+/ /g;
-      for (split /\n/, $tag) { print "$ARGV:$l\t$one\n" if /overflow/i; $l++ } }' "$@"
+  perl -0777 -ne "$_UI_PL_TAGS"' my $f = $_;
+    each_tag($f, sub { my ($s, $tag) = @_; return unless $tag =~ /\n/ && $tag =~ /overflow/i;
+      my $l = 1 + (substr($f, 0, $s) =~ tr/\n//); (my $one = $tag) =~ s/\s+/ /g;
+      for (split /\n/, $tag) { print "$ARGV:$l\t$one\n" if /overflow/i; $l++ } })' "$@"
 }
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
@@ -291,6 +327,15 @@ run_ui_scan() { # [--since <report.md>] [path]
       _scan_emit UI-33 "$f" "$ln" "padding smaller than the corner radius" "$text" "$basis"
     done < <(_ui_batch perl -ne "$pad_pl" :: "${rfiles[@]}" 2>/dev/null || true)
   fi
+
+  # UI-43: a function that schedules itself with requestAnimationFrame, unguarded, in a file with
+  # no cancelAnimationFrame keeps painting after the component is gone; a one-shot call is fine.
+  # UI-46 and UI-47 read whole tags, so a tag split over lines still counts
+  local pid plab
+  while IFS=$'\t' read -r f ln pid plab basis text; do
+    [[ -z "$f" ]] && continue
+    _scan_emit "$pid" "$f" "$ln" "$plab" "$text" "$basis"
+  done < <({ _ui_batch _ui_raf_loops :: "${files[@]}"; _ui_batch _ui_media :: "${files[@]}"; } 2>/dev/null || true)
 
   local radii
   radii="$( { _ui_batch grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' :: "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"

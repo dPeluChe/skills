@@ -39,6 +39,7 @@
 #                          config off-rules, ignored source, --measure, dispatch
 #   95-ui-scan.sh          ui-scan: planted signs, traps, stable ids, ignore file
 #   95-ui-scan-ids.sh      ui-scan: each rule id on its planted line, near misses clean
+#   95-ui-scan-motion-a11y.sh  ui-scan: UI-41..47 motion cost and source a11y, near misses
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
 #   96-ios-scan.sh         ios-scan: IOS-01..13 planted vs safe twins, rule ids, --since, ignore
 #   96-ios-scan-checks.sh  ios-scan: IOS-14..21 a11y, l10n, CI and shims, rule ids, safe twins
