@@ -257,7 +257,7 @@ else nope "text-scan: post formatting wrong (rc=$rp/$rf, see $TMP/ts-post.log $T
 
 # chatbot residue and pitch hooks flag in both languages; the same words in ordinary use, and sign-offs, do not
 cat > "$TS/pitch.md" <<'MD'
-Certainly! Here is the summary of the billing migration this quarter.
+Certainly! Here are the results of the billing migration this quarter.
 Whether you're a solo founder or a large finance team, the new export saves hours. Look no further than the ledger view.
 Imagine a world where invoices reconcile themselves overnight. As an AI, I cannot see your account. And honestly? It works.
 To recap, the export runs nightly and the totals match the ledger.
@@ -268,15 +268,15 @@ Whether you are right or wrong matters less than whether the test passes. I aske
 Of course the build failed again on Tuesday, so we reran it. Honestly, the old script was fine until the vendor changed
 the format. Moreover, the cache was cold. Would you like me to send the file? The team wanted a recap of the incident,
 so Ana wrote one on Friday with the timeline and the fix. She works as an AI engineer now. Whether you're on Linux or
-macOS, run make install. I'll send a note to recap the meeting. Llama is described as an AI language model in the paper.
+macOS, run make install. I'll send a note to recap the meeting. Llama, as an AI language model, is trained on text.
 Of course! Here's the file. I hope this helps, and feel free to reach out. Would you like me to send the file?
 MD
 cat > "$TS/gancho.md" <<'MD'
-¡Claro! Aquí tienes el resumen de la migración de facturación de este trimestre.
+¡Claro! Aquí tienes algunos ejemplos de la migración de facturación de este trimestre.
 Ya seas principiante o experto, la nueva exportación te ahorra horas. No busques más.
 Imagina un mundo donde las facturas se concilian solas. Como modelo de lenguaje, no puedo ver tu cuenta. Y sinceramente, funciona.
 Para recapitular, la exportación corre cada noche. Espero que te sea útil.
-¿Te gustaría que redacte el correo para el equipo?
+¿Te gustaría que te lo redacte para el equipo?
 MD
 cat > "$TS/casa.md" <<'MD'
 Además, la posada es el sábado y realmente queremos que vengan todos. La clave del portón la tiene Lupe.
