@@ -397,7 +397,7 @@ def tool_docs(root):
 
 
 def covered(hay, key):
-    token = re.sub(r"\.(%s)$|/<id>" % EXT_RE, "", key.split()[-1])
+    token = re.sub(r"\.(%s)$|/<id>" % EXT_RE, "", key.split()[-1].split("::")[0])
     if len(token) < 3 or token in ("psql", "mongosh", "redis-cli", "mysql"):
         return False
     lead = "" if token.startswith("/") else r"(?<![\w-])"  # a url path sits after host:port
