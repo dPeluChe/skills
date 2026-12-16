@@ -13,8 +13,8 @@ claude plugin eval . --case kickoff-resume-light --runs 1 --ablation none \
 
 # a verdict: both arms, 3 runs each
 claude plugin eval . --tag doctos --runs 3 -j 3 \
-  --model sonnet --trust-plugin --scaffold --allow-tools Bash Write Edit Skill --no-publish \
-  --json evals/results/doctos.json
+  --model sonnet --judge-model haiku --max-cost-usd 12 --trust-plugin --scaffold \
+  --allow-tools Bash Write Edit Skill --no-publish --json evals/results/doctos.json
 ```
 
 `Skill` must be in `--allow-tools`: the sandbox runs in dontAsk mode and denies a Skill call
@@ -30,6 +30,13 @@ about that much. A wording change (a softened rule, a dropped `ALWAYS`) moves le
 so a score gain after one cannot be told from noise. Judge it on what the
 ledger measures better: no case or arm regresses, and turns, seconds, cost and output tokens per
 run go down or stay. Claim a score gain only when it repeats across two verdict runs.
+
+`--judge-model haiku` pins the judge, so a run never depends on the default; the ledger takes
+its judge from its own `--judge`, so pass both the same value. `--max-cost-usd` caps the
+list-price estimate, not plan usage. Once it is hit, no new run starts, a run that passes it
+skips its paid (`llm`, `baseline`) graders, and the command exits 2 with partial results.
+Set it to the ledger estimate (`cost_mean` x runs x cases) plus about 30%: 12 fits any one
+skill tag (ios-review costs about $9), `negative` needs about 17 and `read-only` about 40.
 
 `-j` defaults to 1, so a verdict run without it takes about three times as long: pass `-j 3`
 (each run is a full Claude child on your credential, so higher values mostly hit the rate
@@ -126,8 +133,9 @@ and output and thinking stay `-`.
 
 `evals/ledger.tsv` is tracked: one row per case and arm with the run's start time, the skills
 commit, the Claude version, the agent model (read from the trace), the judge model (`--judge`,
-default haiku), score, pass rate, delta, errors, mean and max of turns, seconds and cost, mean
-judge cost, and mean tokens (input, output, cache read, cache write, thinking) from the trace.
+default haiku; the same value as the run's `--judge-model`), score, pass rate, delta, errors,
+mean and max of turns, seconds and cost, mean judge cost, and mean tokens (input, output, cache
+read, cache write, thinking) from the trace.
 TSV because rows are appended and diffed line by line, and `column -t` or a spreadsheet reads it
 as is. No paths are written. Adding the same run twice adds nothing. Rows marked `backfill`
 came from results saved before the ledger existed: no commit and no tokens, because their
@@ -181,6 +189,10 @@ the sibling not firing is a finding about its description, not about this skill.
 - **JS `\b` does not see accented letters**, so every regex grader needs Python/JS cases in
   `reply_check` in `scripts/tests/eval_grader_parity.py`
   ([audit](../RESEARCH/EVAL_AUDIT_261214.md)). A file regex on a missing file fails.
+- **Never copy a failing case's text into the skill.** The rule passes that case and nothing
+  else; write the general rule and check it on a sibling case.
+- **When the score stalls for two rounds, stop editing.** Sort the remaining failures by cause
+  (skill, grader, fixture, noise); a failure no edit moves is usually the grader or the fixture.
 - **Estimate costs from `cost_mean` in the ledger**, and record actual cost and time per change.
 - **Name the scope a reply may use, not what it must leave out.** "Leave the untouched file out"
   sent coding-standards-branch to 0/3 (the reply named the file to say it was skipped); naming the
