@@ -218,12 +218,12 @@ if [[ "$r1" -eq 0 ]] && ! grep -q 'em dash' "$TMP/ts-dlg.log" && grep -q 'x mixe
 else nope "text-scan: em dash carve-outs or quote mixing (see $TMP/ts-dlg.log, $TMP/ts-mix.log, $TMP/ts-curly.log)"; fi
 
 # post formatting: math-letter bold, a pile of hashtags, symbol bullets and wall-to-wall '!' are
-# tells; a few '!' in Spanish (¡...!) and two hashtags are not
+# tells; a few '!' in Spanish (¡...!), two hashtags, math variables, hex colours and ✅ status lines are not
 cat > "$TS/post.md" <<'MD'
 𝗕𝗶𝗴 𝗻𝗲𝘄𝘀 for our team today! We shipped the new billing flow after three months of work!
 
 🚀 Faster invoices for every customer in the queue
-✅ Fewer support tickets about refunds this quarter
+- 🔥 Fewer support tickets about refunds this quarter
 💡 A cleaner dashboard for the finance people
 
 We could not have done it without the whole crew! Thanks to everyone who tested it late at night!
@@ -240,6 +240,12 @@ Cada quien trae un platillo y algo de tomar; la piñata la ponemos nosotros. Si 
 temprano no pasa nada, la cena empieza como a las nueve. Los niños pueden ir disfrazados si quieren.
 Para el intercambio el tope es de trescientos pesos, y el sorteo de nombres lo hacemos el martes por
 el grupo. ¡Avisen si llevan a alguien más! Hay lugar para estacionar en la calle de atrás. #posada #2026
+Sea 𝑥 el número de invitados y 𝑛 los platillos: con 𝑥 = 20 alcanza. Los colores del cartel son #fff, #c0392b,
+#27ae60, #f1c40f, #2980b9, #8e44ad, #2c3e50, #d35400, #16a085, #7f8c8d y #bdc3c7.
+
+✅ Lugar confirmado
+✅ Piñata comprada
+✅ Lista de invitados
 MD
 "$FLOWKIT" text-scan "$TS/post.md" > "$TMP/ts-post.log" 2>&1; rp=$?
 "$FLOWKIT" text-scan "$TS/fiesta.md" > "$TMP/ts-fiesta.log" 2>&1; rf=$?

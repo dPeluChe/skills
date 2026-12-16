@@ -62,8 +62,9 @@ flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-10
                      # compare a draft before and after; exit 0/1/2; 1 follows humanize's
                      # precision rule. Pasted chatbot residue (oaicite, citeturn,
                      # utm_source=chatgpt, [Your Name]) exits 1 alone, even under 40 words.
-                     # Post formatting: math-letter bold, 10+ hashtags, 3+ lines opening with
-                     # an emoji or glyph, and a note when '!' ends many sentences (es scaled).
+                     # Post formatting: math-letter bold, 10+ hashtags (not hex colours), 3+
+                     # lines opening with an emoji or glyph (not status checkmarks), and a
+                     # score-only note when '!' ends many sentences (es scaled).
                      # Notes weigh by strength, deductions by who reads the file; the scan prints
                      # both (--visibility high|medium|low overrides)
 flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
