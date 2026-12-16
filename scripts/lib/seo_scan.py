@@ -15,10 +15,11 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
-from seo_checks import Report, card_weight, ignore_file, image_size, vitals  # noqa: E402
+from seo_checks import HASHED, Report, ignore_file, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
+from seo_social import social  # noqa: E402
 from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
-                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types)
+                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types, url_path)
 
 BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output/static", "public"]
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
@@ -33,8 +34,6 @@ ERROR_PAGES = re.compile(r"(^|/)(404|500)(%s|/index%s)$" % (_EXT, _EXT))
 NO_RICH = {"FAQPage", "HowTo"}
 NEEDS_RATING = {"Product", "SoftwareApplication"}
 EMPTY_ROOT = re.compile(r'<div[^>]*\bid=["\'](root|__next|app|svelte)["\'][^>]*>\s*</div>', re.I)
-# a content hash in the name or a framework build folder: the URL changes when the file does
-HASHED = re.compile(r"/_astro/|/_next/static/|/static/media/|\.[0-9a-f]{8,}\.\w+$|-(?=[\w-]{0,7}[A-Z])(?=[\w-]{0,7}\d)[\w-]{8}\.\w+$")
 NOT_LANG_HOST = re.compile(r"(^|\.)(github\.com|gitlab\.com|bitbucket\.org|localhost|127\.0\.0\.1|example\.(com|org|net)|vercel\.app|netlify\.app|pages\.dev)(:\d+)?$", re.I)
 
 
@@ -77,10 +76,6 @@ def route(rel):
     r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r)
     r = re.sub(_EXT + "$", "", r)
     return r.rstrip("/") or "/"
-
-
-def url_path(u):
-    return urlsplit(u).path or "/"
 
 
 def url_route(u):
@@ -148,11 +143,15 @@ class Scan(Report):
                 self.x("SEO-02", rel, "no <title>", "missing")
             else:
                 titles.setdefault(t, []).append(rel)
+            if len(pg.titles) > 1:
+                self.x("SEO-02", rel, "%d <title> elements; one only (crawlers read the first)" % len(pg.titles), "many")
             d = pg.meta.get("description", "").strip()
             if not d:
                 self.x("SEO-03", rel, "no meta description", "missing")
             else:
                 descs.setdefault(d, []).append(rel)
+            if pg.meta_n["description"] > 1:
+                self.x("SEO-03", rel, "%d meta descriptions; one only" % pg.meta_n["description"], "many")
             if pg.shell:
                 self.x("SEO-13", rel, "%d words in the HTML and an empty app root: crawlers that do not run JS see nothing" % pg.words, "csr")
             if pg.h1 != 1 and pg.shell:
@@ -169,7 +168,7 @@ class Scan(Report):
                 self.notes.append('page %s: title "%s" · h1 %s' % (rel, t[:120], h1))
             self.canonical(rel, pg, site)
             self.hreflang(rel, pg, site)
-            self.social(rel, pg)
+            social(self, rel, pg)
             self.jsonld(rel, pg)
             if pg.img_no_alt:
                 self.x("SEO-11", rel, "%d <img> without alt (alt=\"\" is fine for decoration): %s"
@@ -246,53 +245,6 @@ class Scan(Report):
             return False
         self.x("SEO-07", rel, "hreflang '%s' points at %s, %s" % (code, host, why), "host" + host)
         return True
-
-    def social(self, rel, pg):
-        self.ran(rel, "SEO-10")
-        for k in ("og:title", "og:image"):
-            if not pg.meta.get(k):
-                self.x("SEO-10", rel, "no %s: links shared in chats and social show no card" % k, k)
-        img = pg.meta.get("og:image", "")
-        if not img:
-            return
-        iu = urlsplit(img)
-        if HASHED.search(iu.path):
-            self.x("SEO-10", rel, "og:image %s is a hashed build asset: the next build that touches it breaks the card;"
-                   " use a stable path such as /og.png" % iu.path, "hashed")
-        if not iu.scheme:
-            self.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
-        f = None if "/api/" in img or iu.query else os.path.join(self.base, url_path(img).lstrip("/"))
-        if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
-            self.gap("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path, "SEO-10", where=rel)
-        if not pg.meta.get("og:image:alt"):
-            self.notes.append("SEO-10 %s: og:image has no og:image:alt" % rel)
-        if not (pg.meta.get("og:image:width") and pg.meta.get("og:image:height")):
-            self.notes.append("SEO-10 %s: no og:image:width and og:image:height; scrapers download the image to size the card" % rel)
-        if not pg.meta.get("twitter:card"):
-            self.notes.append("SEO-10 %s: no twitter:card; X shows a small card or none (summary_large_image)" % rel)
-        if f:
-            self.card(rel, img, f)
-
-    def card(self, rel, img, f):
-        """The card a chat or social app draws: size, shape, format and weight of the image in the build."""
-        if f.lower().endswith(".svg"):
-            self.notes.append("SEO-10 %s: og:image %s is SVG; Facebook, X and LinkedIn do not draw SVG cards (use PNG or JPEG)"
-                              % (rel, img))
-            return
-        if not os.path.isfile(f):
-            return
-        kind, why = card_weight(os.path.getsize(f))
-        if kind == "finding":
-            self.x("SEO-10", rel, "og:image %s %s" % (img, why), "weight")
-        elif kind:
-            self.notes.append("SEO-10 %s: og:image %s %s" % (rel, img, why))
-        wh = image_size(f)
-        if not wh:
-            return
-        w, h = wh
-        if min(w, h) < 600 or not 1.6 <= w / float(h) <= 2.1:
-            self.notes.append("SEO-10 %s: og:image is %dx%d; cards are drawn at 1.91:1, 1200x630 is the documented size"
-                              % (rel, w, h))
 
     def jsonld(self, rel, pg):
         self.ran(rel, "SEO-08")
