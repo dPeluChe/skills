@@ -254,3 +254,36 @@ if [[ "$rp" -eq 1 ]] && grep -q 'math-letter bold' "$TMP/ts-post.log" && grep -q
    && [[ "$rf" -eq 0 ]] && ! grep -qE 'exclamations|hashtag|glyph bullets' "$TMP/ts-fiesta.log"; then
   ok "text-scan: math-letter bold, 10+ hashtags, symbol bullets and '!' density are tells; a Spanish note with two '¡!' and two tags is not"
 else nope "text-scan: post formatting wrong (rc=$rp/$rf, see $TMP/ts-post.log $TMP/ts-fiesta.log)"; fi
+
+# chatbot residue and pitch hooks flag in both languages; the same words in ordinary use do not
+cat > "$TS/pitch.md" <<'MD'
+Certainly! Here is the summary of the billing migration this quarter.
+Whether you're a solo founder or a large finance team, the new export saves hours. Look no further than the ledger view.
+Imagine a world where invoices reconcile themselves overnight. As an AI, I cannot see your account. And honestly? It works.
+To recap, the export runs nightly and the totals match the ledger.
+Would you like me to draft the email for the team?
+MD
+cat > "$TS/plain.md" <<'MD'
+Whether you are right or wrong matters less than whether the test passes. I asked Sam if he would like me to drive.
+Of course the build failed again on Tuesday, so we reran it. Honestly, the old script was fine until the vendor changed
+the format. Moreover, the cache was cold. Would you like me to send the file? The team wanted a recap of the incident,
+so Ana wrote one on Friday with the timeline and the fix.
+MD
+cat > "$TS/gancho.md" <<'MD'
+¡Claro! Aquí tienes el resumen de la migración de facturación de este trimestre.
+Ya seas un emprendedor solo o un equipo grande, la nueva exportación te ahorra horas. No busques más.
+Imagina un mundo donde las facturas se concilian solas. Como modelo de lenguaje, no puedo ver tu cuenta. Y sinceramente, funciona.
+Para recapitular, la exportación corre cada noche. Espero que te sea útil.
+¿Te gustaría que redacte el correo para el equipo?
+MD
+cat > "$TS/casa.md" <<'MD'
+Además, la posada es el sábado y realmente queremos que vengan todos. La clave del portón la tiene Lupe.
+Claro que llevamos piñata, ya la compramos el martes. ¿Te gustaría que pasemos por ti? Si alguien no puede
+llegar temprano no pasa nada: la cena empieza a las nueve y hay lugar para estacionar en la calle de atrás.
+MD
+for f in pitch plain gancho casa; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
+pk="$(grep -cE 'chatbot / reasoning artifact|pitch hook|throat-clearing|summary-recap' "$TMP/ts-pitch.log")"
+gk="$(grep -cE 'artefacto de chatbot|gancho de venta|carraspeo|cierre recap' "$TMP/ts-gancho.log")"
+if [[ "$pk" -eq 8 && "$gk" -eq 9 ]] && grep -q '^ok' "$TMP/ts-plain.log" && grep -q '^ok' "$TMP/ts-casa.log"; then
+  ok "text-scan: chatbot residue, pitch hooks, 'and honestly' and 'to recap' flag in en and es; ordinary uses do not"
+else nope "text-scan: phrases wrong (en $pk/8, es $gk/9, see $TMP/ts-pitch.log $TMP/ts-plain.log $TMP/ts-gancho.log $TMP/ts-casa.log)"; fi

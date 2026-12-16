@@ -1,0 +1,1 @@
+humanize and text-scan catch chatbot residue ("Certainly!", "As an AI", a closing "Would you like me to...?"), pitch hooks ("Whether you're X or Y,", "Look no further", "Imagine a world where"), "and honestly?" and "to recap", with Spanish equivalents; transition adverbs and intensifiers ("furthermore", "además", "realmente") count only inside a cluster.

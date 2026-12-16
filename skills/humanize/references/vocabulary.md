@@ -48,7 +48,7 @@ tier2: robust, seamless, streamline, crucial, pivotal, transformative, elevate, 
 **Tier 3, never flag alone, count only inside a cluster:**
 ```tiers
 tier3: key, important, comprehensive, various, ensure, enhance, significantly, essential,
-  powerful
+  powerful, additionally, furthermore, moreover, truly, incredibly, genuinely
 ```
 
 **Often-empty phrases** (structural, treat as Tier 1 when they open or pad a sentence):
@@ -66,13 +66,18 @@ Rows without a regex are judgment only.
 binary contrast: \b(it|this|that)(?:'s| is) not (?:just |only |merely |simply )?[^.!?\n]{1,50}[.;,]\s*(?:it|this|that)(?:'s| is)\b
 binary contrast: \bnot (?:just|only|merely|simply) (?:a |an )?\w+[^.!?\n]{0,30}\.\s+(?:a|an|it's) \w+
 additive escalation: \bnot only\b[^.!?]{1,80}\bbut (?:also)?\b
-throat-clearing: (?:^|(?<=[.!?]\s))(?:here's the thing|let me be clear)
+throat-clearing: (?:^|(?<=[.!?]\s))(?:here's the thing|let me be clear|and honestly[?,])
 faux-insight setup: (?:^|(?<=[.!?]\s))what nobody tells you
 colon reveal: (?:^|\n)(?:the (?:catch|result|secret|takeaway|kicker|twist|best part)|best part|here's why):\s
-summary-recap ending: \bin conclusion\b
+summary-recap ending: \b(?:in conclusion|to recap)\b
 forced-optimism ending: \bthe future (?:looks|is) bright
 fake-profound kicker: \band that's the (?:point|magic)
+chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course)!|\bas an ai(?: language model)?\b|\bwould you like me to\b[^\n?]*\?\s*\Z|\bi hope this helps\b|\bfeel free to reach out\b
+pitch hook: (?:^|(?<=[.!?]\s))whether you(?:'re| are) [^.!?\n,]{1,40} or [^.!?\n,]{1,40},|\blook no further\b|\bimagine a world (?:where|in which)\b
 ```
+
+Tier 3 also holds the transition adverbs and intensifiers: a draft that opens every other
+sentence with "Additionally" or "Furthermore" is a tell, one "moreover" is not.
 
 **Era note, 2025 and later tells.** The current wave leans on: emphasizing, enhance, highlighting,
 showcasing, ensuring. These are participles that fake analysis. Weight them higher today than a
