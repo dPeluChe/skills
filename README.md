@@ -8,7 +8,7 @@ I run ~80 repos as a solo builder plus a small studio ([Iteris](https://iteris.t
 skills exist because I use them every day to keep that manageable. If a skill is here, it
 earned its place in my actual workflow first.
 
-The repo ships three things: seventeen **skills**, **flowkit** (the CLI that installs and wires
+The repo ships three things: eighteen **skills**, **flowkit** (the CLI that installs and wires
 them), and the **git hooks** flowkit serves to every repo you point it at.
 
 ## Skills
@@ -20,6 +20,7 @@ Ordered by when you reach for them: starting, building, shipping, and keeping th
 | [`kickoff`](./skills/kickoff/) | Resume your own project: where you left off, the real stack against what the docs claim, git and PR state, findings routed to the skill that fixes them. Onboarding skills brief strangers; this one briefs the owner coming back |
 | [`grill`](./skills/grill/) | Settles a vague idea before work starts: decisions asked in rounds as their prerequisites settle, each with a recommended answer, facts looked up in the repo instead of asked, and a decision record you confirm. After the `grilling` skill in mattpocock/skills |
 | [`coding-standards`](./skills/coding-standards/) | Code and structure rules with evidence and a rule id per finding: lines per file, comments that say why, English code, reuse before writing, no dead or deprecated code, tests that still run, no lowered bar (`flowkit floor-guard`), swallowed errors, env, logs and auth hygiene, default ports. A rule broken twice becomes a lint, test or hook |
+| [`tool-harvest`](./skills/tool-harvest/) | Learns from what agents already did: reads every agent's local sessions (Claude Code, Codex, opencode, Antigravity, Devin) with `flowkit prompt tools`, finds the scripts, queries and calls rewritten across sessions, and proposes a tool, an extension of one the repo has, or a one-off for each. Builds the picked ones after your OK, and says how to install flowkit when it is missing. |
 | [`design-guide`](./skills/design-guide/) | The project's design guide as `DESIGN.md` in the open design.md format: tokens taken from the code (or seeded before any code), the direction, and the Stop using and Preferences lists, checked against the code with `flowkit design-health` |
 | [`design-proposal`](./skills/design-proposal/) | Proposes a screen as HTML under `docs/designs/` before product code: a short brief, a structure approved by id, then 2 or 3 structurally different variants at low-def (plain blocks, real content) or real-def (the project's components and tokens), with empty, loading, error, success and overflow at phone and desktop widths |
 | [`ui-review`](./skills/ui-review/) | Reviews a web UI for broken states and the look of default-generated screens, in three layers: `flowkit ui-scan` with stable finding ids, the rendered page at phone and desktop widths, and judgment against `DESIGN.md`. Broken before polish |
@@ -82,13 +83,14 @@ flowchart TB
     su["<b>standup</b><br/>delta + impact"] -- appends --> JOURNAL[("docs/JOURNAL/")]
     su -- routed findings --> doc["<b>doctos</b><br/>docs hygiene"]
     su -- routed findings --> pm["<b>pm-tasks</b><br/>task lifecycle"]
+    th["<b>tool-harvest</b><br/>prompt tools"]
   end
 
   S1 -- decision record, state --> S2
   S2 -- PR ready --> S3
   S3 -- merged --> S4
 
-  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm skill
+  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm,th skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -104,6 +106,8 @@ Cylinders are files the skills leave for later: `changelog.d/` for the release, 
   checks that a landing can be found and quoted.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
+- `tool-harvest` reads the sessions back and turns the scripts agents keep rewriting into tools
+  the repo keeps, so the next session runs or extends one instead of writing it again.
 - Findings that `kickoff` and `standup` route to `doctos` and `pm-tasks` are scoped work orders:
   those skills verify the routed list and act on that only. Their full audit stays for periodic
   passes.
@@ -138,7 +142,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all seventeen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all eighteen skills, one plugin
 ```
 
 ## Git hooks

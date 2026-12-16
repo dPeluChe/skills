@@ -213,6 +213,7 @@ Before adding one, the existing tools are read first: a flag, an argument or an 
 that does almost the same beats a second tool. Each tools folder has a README.md listing every
 tool (what, how to call it); CLAUDE.md and AGENTS.md only point to that README, with no code.
 Check: `flowkit prompt tools` (rows marked "todo"); `flowkit docs-health` (code in agent files,
-tools folders their README does not list).
+tools folders their README does not list). Building the tools is the tool-harvest skill's job:
+the finding routes there.
 Not a finding: edits to files (a patch script is how an agent edits, not a tool); a one-off
 listed under "Not tools" in the README with its reason; a repeat inside one session only.
