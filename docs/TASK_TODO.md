@@ -34,12 +34,12 @@ Análisis de tres repos MIT clonados en `_repos_2_learn/`: FeedHive/ai-slop-dete
 - [ ] **Plantillas: `Next:` y veredicto arriba**: una línea `Next:` en ui-review, seo-review y deps-review (como coding-standards), y el veredicto al inicio del reporte de ui-review y seo-review. `added: 2026-12-16`
 - [ ] **seo-scan: checks nuevos**: links internos rotos y páginas huérfanas, contenido mixto (`http://` en páginas https), falta de `meta viewport`, `<img>` sin width y height, niveles de encabezado saltados (solo nota). `added: 2026-12-16`
 - [ ] **seo-review judgment: títulos por tipo de página**: tabla de formato de título según tipo de página, "un año o 'gratis' en el título solo si la página lo cumple", precio como texto y no en imagen, rutas importantes como `<a href>` plano. `added: 2026-12-16`
-- [ ] **tool-harvest: eval a `--runs 3`**: 2 casos con y sin skill, unos $1.5 a $2; diferido para cuidar límites. Correr antes del release. `added: 2026-12-16`
 
 ## Evals: pendientes para otro día
 
 Los diferidos de la auditoría de evals están en el estado de cierre de `docs/RESEARCH/EVAL_AUDIT_261214.md`.
 
+- [ ] **tool-harvest: eval a `--runs 3`**: 2 casos con y sin skill, unos $1.5 a $2; diferido para cuidar límites. Correr antes del release. `added: 2026-12-16`
 - [ ] **Benchmark firme por modelo**: la suite completa a `--runs 3` por brazo en Haiku, Sonnet y Opus (unos $15 a $20), publicado en el journal como la referencia. Hoy Haiku tiene 2 corridas y Opus 1 sobre 8 casos (`docs/JOURNAL/STANDUP_261125.md`). La corrida completa con skill sobre el main final (~$38, opcional) está en la fila Close de `docs/RESEARCH/EVAL_AUDIT_261214.md`. `added: 2026-11-25`
 - [ ] **Caso de deploy-doctor para la regla de parar**: la fase 3 (parar tras hipótesis fallidas) y la fase 4 (la causa raíz se vuelve regla) no tienen caso. El prompt debe decir de quién son los arreglos fallidos que cuentan para el tope de 3. ~$0.70 con ambos brazos. `added: 2026-12-15`
 - [ ] **screen-map: modos observe y rerun sin caso**: el sandbox de evals no levanta un servidor, así que la capa 2 (app corriendo) y el `--write` rerun no se miden. Necesita un fixture que sirva páginas estáticas sin servidor o un sandbox que lo permita. `added: 2026-12-15`
@@ -51,7 +51,6 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 
 - [ ] **Decidir la propuesta de `docs/RESEARCH/SKILLS_ECOSYSTEM_2611.md`** (evals, loop estilo `/correct`, anti-slop de UI, auditoría de seguridad, guard freeze). `added: 2026-11-24`
 - [ ] **Skill `devbox-steward` (vigilancia y limpieza de la Mac de desarrollo)**: material de campo y propuesta en `docs/RESEARCH/MAC_DEVBOX_STEWARD_2612.md`. Decidir dónde vive el script determinista (en la skill, `flowkit devbox` o un CLI de operaciones) y qué config del dueño lee. `added: 2026-12-01`
-
 - [ ] **Skills de marketing (después de SEO)**: de coreyhaines31/marketingskills, candidatas para publicar proyectos y relaciones: launch, directory-submissions, social, public-relations, link-building, cold-email y prospecting, copywriting, product-marketing (documento de contexto compartido) y marketing-loops. Decidir cuáles son skill propia y cuáles caben en las existentes. `added: 2026-12-16`
 
 ## Deuda técnica (no bloqueante)

@@ -8,7 +8,7 @@ description: >
   prose and typos: "revisa las reglas de codigo", "cumple los estandares?", "coding standards",
   "archivos muy largos", "codigo duplicado", "reutiliza componentes", "codigo muerto", "quita lo deprecated", "demasiados comentarios", "el codigo esta en
   ingles?", "config de puertos", "limpia tests viejos", "bajamos la vara?", "esta regla se rompe
-  siempre", "este bug ya lo arreglamos". Not preship (PR gates), not deploy-doctor (a server that will not start, port
+  siempre", "este bug ya lo arreglamos". Not preship (PR gates), not deploy-doctor (a server that will not start, live port
   conflicts), not kickoff (resuming), not doctos or pm-tasks (docs, tasks), not tool-harvest (agent tools).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
 ---
@@ -56,7 +56,7 @@ clean.
 | Size and comments | `flowkit loc-health` | CS-01, CS-02 (code lines vs `loc_limit`, comment-heavy files) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
-| Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 |
+| Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 (flags only; tool-harvest builds) |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust) | CS-19 |
 
