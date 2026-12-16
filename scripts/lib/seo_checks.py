@@ -40,6 +40,8 @@ SEVERITY = {
     "L-10": "blocks for that engine",
 }
 RANK = {"blocks": 0, "weakens": 1, "polish": 2}
+# a content hash in the name or a framework build folder: the URL changes when the file does
+HASHED = re.compile(r"/_astro/|/_next/static/|/static/media/|\.[0-9a-f]{8,}\.\w+$|-(?=[\w-]{0,7}[A-Z])(?=[\w-]{0,7}\d)[\w-]{8}\.\w+$")
 
 
 def severity(rule, variant="*"):

@@ -3,6 +3,7 @@ import json
 import re
 from collections import Counter
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 SKIP_TEXT = {"script", "style", "template", "noscript", "svg"}
 # the crawler table in skills/seo-review/references/aeo.md
@@ -28,7 +29,7 @@ class Page(HTMLParser):
         self.h1_text, self._in_h1 = "", False
         self.titles, self.h1, self.canon, self.alts, self.ld, self.img_no_alt, self.links = [], 0, [], [], [], [], []
         self.meta, self.refresh, self.words, self.shell = {}, False, 0, False
-        self.meta_n = Counter()  # tags per name: meta keeps the first, as crawlers read it
+        self.meta_n = Counter()  # tags per name: meta keeps the first (robots metas are joined), as crawlers read them
         self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
         self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
         self.icons = []  # (kind, href): kind is icon, apple-touch-icon or manifest
@@ -90,6 +91,10 @@ class Page(HTMLParser):
             self.words += len(WORD.findall(data))
             if self._in_h1:
                 self.h1_text = " ".join((self.h1_text + " " + data).split())
+
+
+def url_path(u):
+    return urlsplit(u).path or "/"
 
 
 def noindex(robots):

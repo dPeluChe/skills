@@ -15,11 +15,11 @@ from urllib.parse import urlsplit
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
-from seo_checks import Report, ignore_file, vitals  # noqa: E402
+from seo_checks import HASHED, Report, ignore_file, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
-from seo_social import HASHED, social  # noqa: E402
+from seo_social import social  # noqa: E402
 from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
-                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types)
+                       can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types, url_path)
 
 BUILD_DIRS = ["dist", "out", "build", "_site", ".output/public", ".vercel/output/static", "public"]
 # public/ is static assets in Vite, Next and CRA; only these generators build into it
@@ -76,10 +76,6 @@ def route(rel):
     r = re.sub(r"(^|/)index%s$" % _EXT, r"\1", r)
     r = re.sub(_EXT + "$", "", r)
     return r.rstrip("/") or "/"
-
-
-def url_path(u):
-    return urlsplit(u).path or "/"
 
 
 def url_route(u):

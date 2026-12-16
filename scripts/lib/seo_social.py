@@ -1,12 +1,9 @@
 """seo_social: SEO-10, the Open Graph tags and the share card a chat or social app draws from the build."""
 import os
-import re
 from urllib.parse import urlsplit
 
-from seo_checks import card_weight, image_size
-
-# a content hash in the name or a framework build folder: the URL changes when the file does
-HASHED = re.compile(r"/_astro/|/_next/static/|/static/media/|\.[0-9a-f]{8,}\.\w+$|-(?=[\w-]{0,7}[A-Z])(?=[\w-]{0,7}\d)[\w-]{8}\.\w+$")
+from seo_checks import HASHED, card_weight, image_size
+from seo_parse import url_path
 
 
 def social(scan, rel, pg):
@@ -24,7 +21,7 @@ def social(scan, rel, pg):
                " use a stable path such as /og.png" % iu.path, "hashed")
     if not iu.scheme:
         scan.x("SEO-10", rel, "og:image '%s' is relative; scrapers need the absolute https URL" % img, "rel")
-    f = None if "/api/" in img or iu.query else os.path.join(scan.base, (iu.path or "/").lstrip("/"))
+    f = None if "/api/" in img or iu.query else os.path.join(scan.base, url_path(img).lstrip("/"))
     if iu.scheme and f and iu.path.endswith((".png", ".jpg", ".jpeg", ".webp")) and not os.path.exists(f):
         scan.gap("SEO-10 og:image %s is not in the build (served elsewhere?)" % iu.path, "SEO-10", where=rel)
     if not pg.meta.get("og:image:alt"):
@@ -61,6 +58,7 @@ def card(scan, rel, img, f):
 
 def same_url(a, b):
     """Scheme, host and path compared as crawlers fold them: host case and one trailing slash do not count."""
+    # stricter than seo_json.norm_url on purpose: www vs apex, tracking params and fragments are real mismatches
     ua, ub = urlsplit(a), urlsplit(b)
     return ((ua.scheme, ua.netloc.lower(), ua.path.rstrip("/") or "/", ua.query)
             == (ub.scheme, ub.netloc.lower(), ub.path.rstrip("/") or "/", ub.query))
