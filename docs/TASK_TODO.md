@@ -34,6 +34,7 @@ Análisis de tres repos MIT clonados en `_repos_2_learn/`: FeedHive/ai-slop-dete
 - [x] **Plantillas: `Next:` y veredicto arriba**: una línea `Next:` en ui-review, seo-review y deps-review (como coding-standards), y el veredicto al inicio del reporte de ui-review y seo-review. `added: 2026-12-16` `completed: 2026-12-16`
 - [ ] **seo-scan: checks nuevos**: links internos rotos y páginas huérfanas, contenido mixto (`http://` en páginas https), falta de `meta viewport`, `<img>` sin width y height, niveles de encabezado saltados (solo nota). `added: 2026-12-16`
 - [ ] **seo-review judgment: títulos por tipo de página**: tabla de formato de título según tipo de página, "un año o 'gratis' en el título solo si la página lo cumple", precio como texto y no en imagen, rutas importantes como `<a href>` plano. `added: 2026-12-16`
+- [ ] **ui-review y design-proposal: páginas enormes**: cuando una página o render junta demasiado contenido en un solo scroll (por ejemplo 40 bloques seguidos), proponer dividirlo en tabs, sub menús o páginas hijas en vez de una página larga. Definir el umbral (bloques o alturas de pantalla), en qué superficie aplica (app sí; landing con su propio criterio) y si `ui-scan` puede contarlo o queda como juicio. `added: 2026-12-16`
 
 ## Evals: pendientes para otro día
 

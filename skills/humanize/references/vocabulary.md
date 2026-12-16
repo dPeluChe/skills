@@ -45,7 +45,7 @@ tier2: robust, seamless, streamline, crucial, pivotal, transformative, elevate, 
   ~landscape (figurative), cutting-edge
 ```
 
-**Tier 3, never flag alone, count only inside a cluster:**
+**Tier 3, judgment only** (text-scan never flags them; they weigh only inside a cluster you already see):
 ```tiers
 tier3: key, important, comprehensive, various, ensure, enhance, significantly, essential,
   powerful, additionally, furthermore, moreover, truly, incredibly, genuinely
@@ -66,14 +66,14 @@ Rows without a regex are judgment only.
 binary contrast: \b(it|this|that)(?:'s| is) not (?:just |only |merely |simply )?[^.!?\n]{1,50}[.;,]\s*(?:it|this|that)(?:'s| is)\b
 binary contrast: \bnot (?:just|only|merely|simply) (?:a |an )?\w+[^.!?\n]{0,30}\.\s+(?:a|an|it's) \w+
 additive escalation: \bnot only\b[^.!?]{1,80}\bbut (?:also)?\b
-throat-clearing: (?:^|(?<=[.!?]\s))(?:here's the thing|let me be clear|and honestly[?,])
+throat-clearing: (?:^|(?<=[.!?]\s))(?:here['’]s the thing|let me be clear|and honestly[?,])
 faux-insight setup: (?:^|(?<=[.!?]\s))what nobody tells you
 colon reveal: (?:^|\n)(?:the (?:catch|result|secret|takeaway|kicker|twist|best part)|best part|here's why):\s
-summary-recap ending: \b(?:in conclusion|to recap)\b
+summary-recap ending: \bin conclusion\b|(?:^|(?<=[.!?]\s))to recap[,:]
 forced-optimism ending: \bthe future (?:looks|is) bright
 fake-profound kicker: \band that's the (?:point|magic)
-chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course)!|\bas an ai(?: language model)?\b|\bwould you like me to\b[^\n?]*\?\s*\Z|\bi hope this helps\b|\bfeel free to reach out\b
-pitch hook: (?:^|(?<=[.!?]\s))whether you(?:'re| are) [^.!?\n,]{1,40} or [^.!?\n,]{1,40},|\blook no further\b|\bimagine a world (?:where|in which)\b
+chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course|sure)! here(?:['’]s| is| are)\b|\bas an ai(?: language model)?,|\bas an ai language model\b|\bwould you like me to\b[^\n?]*\?\s*\Z
+pitch hook: (?:^|(?<=[.!?]\s))whether you(?:['’]re| are) an? [^.!?\n,]{1,40} or an? [^.!?\n,]{1,40},|\blook no further\b|\bimagine a world (?:where|in which)\b
 ```
 
 Tier 3 also holds the transition adverbs and intensifiers: a draft that opens every other
@@ -87,4 +87,6 @@ showcasing, ensuring. These are participles that fake analysis. Weight them high
 
 Which word a model tends to open with. A lone opener is not evidence, but in a cluster it
 corroborates. ChatGPT: "Certainly", "Sure", "Here's". Claude: "Based on", "According to",
-"Here's". Gemini: "Absolutely", "Of course". Treat as a Tier-3-strength signal.
+"Here's". Gemini: "Absolutely", "Of course". Treat as a Tier-3-strength signal. The bare opener
+stays corroboration; text-scan flags only the full chatbot form ("Certainly! Here's..."). Sign-offs
+such as "I hope this helps" or "feel free to reach out" are judgment only: people write them too.

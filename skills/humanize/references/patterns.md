@@ -27,6 +27,6 @@ the ten. The Spanish examples for every row are in `references/spanish.md`.
 | Sycophancy / acknowledgment loop | "Great question!", "You're absolutely right" | Cut; answer directly |
 | Engagement-bait closer | "What do you think? Drop a comment!" | Delete unless the author truly wants the CTA |
 | Hedge stack | "could potentially perhaps" | One hedge max, or commit |
-| Chatbot / reasoning artifact | "As an AI...", "Let me think...", "In this article we will...", "Certainly!", "Would you like me to...", "I hope this helps!" | Delete |
+| Chatbot / reasoning artifact | "As an AI...", "Let me think...", "In this article we will...", "Certainly! Here's...", a closing "Would you like me to...?" | Delete |
 | Pitch hook | "Whether you're a beginner or a pro, ...", "Look no further", "Imagine a world where..." | Name the reader and the thing; start there |
 | Aphorism / pull-quote formula | "X is the Y of Z", "the architecture of trust" | Say the literal claim |

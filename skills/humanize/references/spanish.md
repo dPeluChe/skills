@@ -48,13 +48,13 @@ tier2: robusto, ~sólido (figurative), vanguardista, de vanguardia, vibrante,
   ~fluido (=seamless), holístico, dinámico, ~innovador (as filler), sinergia
 ```
 
-**Tier 3, nunca solo, cuenta solo dentro de un cluster:**
+**Tier 3, solo juicio** (text-scan nunca los marca; pesan solo dentro de un cluster):
 ```tiers
 tier3: ~clave (as universal adjective), esencial, poderoso, garantizar, mejorar, fundamental,
   significativamente, eficiente, potenciar, impulsar, abordar, integral, además, realmente,
   asimismo, verdaderamente
 ```
-The last four are
+"Potenciar", "impulsar", "abordar" and "integral" are
 **ordinary Spanish** ("impulsar un proceso", "abordar un tema", "una parte integral"): they are
 a tell only inside a real cluster, never on their own. `integral` in particular is usage-bound,
 figurative filler versus literal, which a by-word list cannot tell apart, so it never flags alone.
@@ -104,7 +104,7 @@ Each maps to a row of the English table. Same fix applies.
 | Sicofancia | "¡Excelente pregunta!" | Cortar, responder directo |
 | Cierre engagement-bait | "¿Tú qué opinas? Cuéntame en comentarios" | Borrar salvo que el autor sí quiera el CTA |
 | Pila de hedges | "podría llegar a considerarse" | Un hedge máximo, o comprometerse |
-| Artefacto de chatbot | "En este artículo veremos...", "¡Claro!", "¿Te gustaría que...?", "Espero que te sea útil" | Borrar |
+| Artefacto de chatbot | "En este artículo veremos...", "¡Claro! Aquí tienes...", un "¿Te gustaría que...?" al cerrar | Borrar |
 | Gancho de venta | "Ya seas principiante o experto, ...", "No busques más", "Imagina un mundo donde..." | Nombrar al lector y la cosa; empezar ahí |
 
 The patterns text-scan counts in Spanish (block format in `vocabulary.md`):
@@ -114,11 +114,11 @@ contraste binario: \bno es [^.!?\n,]{1,40}, es (?:un|una|el|la)\b
 escalada aditiva: \bno (?:solo|sólo|solamente)\b[^.!?]{1,80}\bsino (?:también|que)?\b
 carraspeo: (?:^|(?<=[.!?]\s))(?:la verdad es que|lo cierto es que|vamos a sumergirnos|te cuento algo|aquí está la clave|y sinceramente[?,])
 revelación con dos puntos: (?:^|\n)(?:lo mejor|la clave|el truco|el secreto|el resultado|la trampa|la buena noticia):\s
-cierre recap: \b(?:en conclusión|en resumen|para recapitular)\b
+cierre recap: \b(?:en conclusión|en resumen)\b|(?:^|(?<=[.!?]\s))para recapitular[,:]
 optimismo forzado: \bel futuro es prometedor
 cierre falso-profundo: \by eso lo cambia todo
-artefacto de chatbot: (?:^|(?<=[.!?¡]\s))¡(?:claro|por supuesto|desde luego)!|\bcomo (?:modelo de lenguaje|(?:una )?inteligencia artificial)\b|¿te gustaría que\b[^\n?]*\?\s*\Z|\bespero que (?:esto )?te (?:sea|haya sido) (?:útil|de ayuda)\b|\bno dudes en (?:contactarme|contactarnos|escribirme|escribirnos)\b
-gancho de venta: (?:^|(?<=[.!?]\s))ya seas [^.!?\n,]{1,40} o [^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
+artefacto de chatbot: (?:^|(?<=[.!?]\s))¡(?:claro|por supuesto|desde luego)! aquí (?:tienes|está)\b|(?:^|(?<=[.!?]\s))como (?:modelo de lenguaje|(?:una )?inteligencia artificial),|¿te gustaría que\b[^\n?]*\?\s*\Z
+gancho de venta: (?:^|(?<=[.!?]\s))ya seas (?:un|una) [^.!?\n,]{1,40} o (?:un|una) [^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
 ```
 
 ## Before/after (galería en español)

@@ -255,7 +255,7 @@ if [[ "$rp" -eq 1 ]] && grep -q 'math-letter bold' "$TMP/ts-post.log" && grep -q
   ok "text-scan: math-letter bold, 10+ hashtags, symbol bullets and '!' density are tells; a Spanish note with two '¡!' and two tags is not"
 else nope "text-scan: post formatting wrong (rc=$rp/$rf, see $TMP/ts-post.log $TMP/ts-fiesta.log)"; fi
 
-# chatbot residue and pitch hooks flag in both languages; the same words in ordinary use do not
+# chatbot residue and pitch hooks flag in both languages; the same words in ordinary use, and sign-offs, do not
 cat > "$TS/pitch.md" <<'MD'
 Certainly! Here is the summary of the billing migration this quarter.
 Whether you're a solo founder or a large finance team, the new export saves hours. Look no further than the ledger view.
@@ -267,7 +267,8 @@ cat > "$TS/plain.md" <<'MD'
 Whether you are right or wrong matters less than whether the test passes. I asked Sam if he would like me to drive.
 Of course the build failed again on Tuesday, so we reran it. Honestly, the old script was fine until the vendor changed
 the format. Moreover, the cache was cold. Would you like me to send the file? The team wanted a recap of the incident,
-so Ana wrote one on Friday with the timeline and the fix.
+so Ana wrote one on Friday with the timeline and the fix. She works as an AI engineer now. Whether you're on Linux or
+macOS, run make install. I'll send a note to recap the meeting. Of course! I hope this helps, and feel free to reach out.
 MD
 cat > "$TS/gancho.md" <<'MD'
 ¡Claro! Aquí tienes el resumen de la migración de facturación de este trimestre.
@@ -280,10 +281,11 @@ cat > "$TS/casa.md" <<'MD'
 Además, la posada es el sábado y realmente queremos que vengan todos. La clave del portón la tiene Lupe.
 Claro que llevamos piñata, ya la compramos el martes. ¿Te gustaría que pasemos por ti? Si alguien no puede
 llegar temprano no pasa nada: la cena empieza a las nueve y hay lugar para estacionar en la calle de atrás.
+En la oficina usamos Ollama como modelo de lenguaje local. ¡Claro! No dudes en escribirme. Espero que te sea útil.
 MD
 for f in pitch plain gancho casa; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
 pk="$(grep -cE 'chatbot / reasoning artifact|pitch hook|throat-clearing|summary-recap' "$TMP/ts-pitch.log")"
 gk="$(grep -cE 'artefacto de chatbot|gancho de venta|carraspeo|cierre recap' "$TMP/ts-gancho.log")"
-if [[ "$pk" -eq 8 && "$gk" -eq 9 ]] && grep -q '^ok' "$TMP/ts-plain.log" && grep -q '^ok' "$TMP/ts-casa.log"; then
+if [[ "$pk" -eq 8 && "$gk" -eq 8 ]] && grep -q '^ok' "$TMP/ts-plain.log" && grep -q '^ok' "$TMP/ts-casa.log"; then
   ok "text-scan: chatbot residue, pitch hooks, 'and honestly' and 'to recap' flag in en and es; ordinary uses do not"
-else nope "text-scan: phrases wrong (en $pk/8, es $gk/9, see $TMP/ts-pitch.log $TMP/ts-plain.log $TMP/ts-gancho.log $TMP/ts-casa.log)"; fi
+else nope "text-scan: phrases wrong (en $pk/8, es $gk/8, see $TMP/ts-pitch.log $TMP/ts-plain.log $TMP/ts-gancho.log $TMP/ts-casa.log)"; fi
