@@ -25,7 +25,7 @@ so the next agent runs or extends it instead of writing it again.
 
 | Load | When |
 |---|---|
-| `references/build.md` | Build mode, and in report mode to decide where a proposed tool goes |
+| `references/build.md` | Build mode, and in report mode to decide where a proposed tool goes and how it runs |
 
 ## Modes
 
@@ -83,7 +83,7 @@ until those sessions age out; mark it built in the report instead of building it
 Ran: flowkit prompt tools (exit N) | Not run: <why>
 | # | Repeated work | Runs / sessions | Verdict | Proposal |
 |---|---|---|---|---|
-| 1 | <job in plain words> (<shortened key>) | 20 / 5 | tool | `scripts/<name>` <args>: <what it prints> |
+| 1 | <job in plain words> (<shortened key>) | 20 / 5 | tool | `tools/<name>` run as `npm run <name>` / `make <name>` / by path: <what it prints> |
 | 2 | <job> | 6 / 2 | extend | `<existing tool>` + `--<flag>` |
 | 3 | <job> | 3 / 2 | one-off | Not tools: <reason> |
 Next: pick rows to build (build mode), or leave them.
@@ -94,10 +94,13 @@ Keep keys shortened to their shape: a key the redactor missed can still carry a 
 
 ## Mode: build
 
-Load `references/build.md`. Show the plan for the picked rows (file, interface, README line) and
-wait for an OK; writing before it is the tempting wrong move, even for one obvious row. Then
-build each tool, run it once on a real input of the job it replaces, list it in the tools
-README, and check `flowkit docs-health` exits 0. Land it the way the repo takes changes (a PR
+Load `references/build.md` and follow its steps: search for a tool that already does the job,
+then `tools/` at the root (a file, or a folder with its own README when it needs more), an
+entry point in the runner the repo already uses (`package.json` scripts, a make target, its
+CLI), and a line in `tools/README.md`, the repo README, AGENTS.md and CLAUDE.md. Show that plan
+for the picked rows and wait for an OK; writing before it is the tempting wrong move, even for
+one obvious row. Then build each tool, run it once on a real input of the job it replaces, and
+check `flowkit docs-health` exits 0. Land it the way the repo takes changes (a PR
 through preship where the repo works by PRs); this skill does not commit, push or merge.
 
 ## Boundaries
