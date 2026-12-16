@@ -237,9 +237,11 @@ assert k("printf a\npytest tests/test_a.py\ncat <<'EOF'\npytest tests/test_b.py\
 assert k("vitest -t foo\\|bar src/cart.test.ts") == ["vitest -t 'foo|bar' src/cart.test.ts"]
 assert k("cargo test --message-format json --color always db::migrate") == ["cargo test db::migrate"]
 assert k("cargo test --target-dir target/t") == [] and k("cargo test --test=it x") == ["cargo test --test it x"]
+from session_signals import fail_keys
+assert [x[1] for x in fail_keys(" FAIL |chromium| src/a.test.ts > A > b\n", lambda s: s)] == ["src/a.test.ts > A > b"]
 long = k("pytest tests/integration/test_checkout_payment_flow.py -k 'user cancels subscription'")[0]
 assert long.endswith(" tests/integration/test_checkout_payment_flow.py")
 assert covered("t:\n\tpytest tests/integration/test_checkout_payment_flow.py\n", long)
 PY
-then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters"
+then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters; vitest project labels are read"
 else nope "prompt tools: test-run key edge cases wrong"; fi

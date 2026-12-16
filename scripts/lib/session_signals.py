@@ -27,7 +27,7 @@ FAIL_HINTS = ("FAILED", "FAIL ", "FAIL:")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 FAILS = (
     re.compile(r"^FAILED (\S+::.+?)(?: - |$)"),                                 # pytest, ids may hold spaces
-    re.compile(r"^\s*FAIL\s+(\S+\.(?:test|spec)\.\w+|\S*__tests__/\S+)(?:\s+>\s+(.+))?"),  # vitest; bare jest = file
+    re.compile(r"^\s*FAIL\s+(?:\|[^|\s]+\|\s+)?(\S+\.(?:test|spec)\.\w+|\S*__tests__/\S+)(?:\s+>\s+(.+))?"),  # vitest; bare jest = file
     re.compile(r"^--- FAIL: (\S+)"),                                             # go test
     re.compile(r"^test (\S+) \.\.\. FAILED"),                                    # cargo test
 )
