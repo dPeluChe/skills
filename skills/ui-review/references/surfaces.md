@@ -78,15 +78,18 @@ On top of them:
 Read it from the source, or from the screenshot already taken; never scroll a browser to
 measure it. A block is a heading-led section, a card group, a table, a form or a chart. Repeats
 of one kind (a feed, rows of one table) are one block: that is pagination, not this rule.
+Header, nav and footer do not count.
 
 1. Count the blocks the view renders in one scroll, following the components it imports.
 2. Look for a split already there: tabs, a sub menu or side nav, child routes, an anchor nav
-   that stays visible, sections collapsed by default.
-3. No split and too much for one read: a friction row (`J-long-<route>`) that names the blocks
-   and proposes the groups by what the user comes to do.
+   that stays visible, sections collapsed by default. Any of them settles it.
+3. No split and over the threshold below: a friction row (`J-long-<route-slug>`) that names
+   the blocks and proposes the groups by what the user comes to do.
 
-- **App**: 8 or more blocks with different jobs, no split. Propose tabs or child routes, each
-  with its own URL so back and a shared link land on the same group.
-- **Landing**: one long scroll is the form. Flag it at 12 or more sections, or when two
-  sections do the same job. Propose cutting, merging or moving detail to a child page (pricing,
-  a case study), not tabs that hide the offer.
+- **App**: 8 or more blocks read one after another (a settings page, a long form, a detail
+  view). Propose tabs or child routes, each with its own URL so back and a shared link land on
+  the same group; a form or settings page may use section anchors instead. An overview read at
+  a glance (stat cards, a chart, recent activity) is exempt: tabs would hide it.
+- **Landing**: one long scroll is the form. Flag it at 15 or more sections. Propose cutting,
+  merging or moving detail to a child page (pricing, a case study), not tabs that hide the
+  offer.
