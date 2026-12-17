@@ -30,9 +30,11 @@ class Page(HTMLParser):
         self.titles, self.h1, self.canon, self.alts, self.ld, self.img_no_alt, self.links = [], 0, [], [], [], [], []
         self.meta, self.refresh, self.words, self.shell = {}, False, 0, False
         self.meta_n = Counter()  # tags per name: meta keeps the first (robots metas are joined), as crawlers read them
-        self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
+        self._skip, self._in_title, self._ld, self._buf, self._tpl = 0, False, False, [], 0  # _tpl: inside inert <template>
         self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
         self.icons = []  # (kind, href): kind is icon, apple-touch-icon or manifest
+        self.headings, self.img_no_size, self.subres = [], [], []  # h1-h6 levels outside nav/footer/aside, <img> src, (tag, url) loaded
+        self.base_href, self.refresh_to, self._chrome = "", "", 0
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -50,6 +52,8 @@ class Page(HTMLParser):
                     self.meta.setdefault(key, a.get("content", ""))
             if a.get("http-equiv", "").lower() == "refresh":
                 self.refresh = True
+                m = re.search(r"url\s*=\s*['\"]?([^'\";]+)", a.get("content", ""), re.I)
+                self.refresh_to = m.group(1).strip() if m else ""
         elif tag == "link":
             rel = a.get("rel", "").lower().split()
             if "canonical" in rel:
@@ -63,16 +67,37 @@ class Page(HTMLParser):
         elif tag == "h1" and not self._skip:
             self.h1 += 1
             self._in_h1 = self.h1 == 1
-        elif tag == "a" and a.get("href"):
+        elif tag == "a" and a.get("href") and not self._tpl:
             self.links.append(a["href"])
-        elif tag == "img" and "alt" not in a and not self._skip:
-            self.img_no_alt.append(a.get("src", "")[:60])
+        elif tag == "img" and not self._skip:
+            if "alt" not in a:
+                self.img_no_alt.append(a.get("src", "")[:60])
+            style, sized = a.get("style", "").replace(" ", ""), a.get("width") and a.get("height")
+            # next/image fill and absolutely placed images take their box from the parent; aspect-* is Tailwind
+            if not (sized or "aspect-ratio" in style or "position:absolute" in style or a.get("data-nimg") == "fill"
+                    or re.search(r"(^|\s)aspect-", a.get("class", ""))):
+                self.img_no_size.append(a.get("src", "")[:60])
         elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
             self._ld, self._buf = True, []
+        if tag == "base" and a.get("href") and not self.base_href:
+            self.base_href = a["href"]
+        if tag in ("nav", "footer", "aside"):
+            self._chrome += 1
+        if re.fullmatch(r"h[1-6]", tag) and not self._skip and not self._chrome:
+            self.headings.append(int(tag[1]))
+        url = a.get("href") if tag == "link" and {"stylesheet", "icon", "preload", "modulepreload"} & set(a.get("rel", "").lower().split()) \
+            else a.get("src") if tag in ("img", "script", "iframe", "source", "video", "audio", "embed") else None
+        urls = ([url] if url else []) + ([a["poster"]] if tag == "video" and a.get("poster") else []) \
+            + [c.strip().split(" ")[0] for c in a.get("srcset", "").split(",") if c.strip()]
+        if not self._tpl:
+            self.subres.extend((tag, u) for u in urls)
+        self._tpl += tag == "template"
         if tag in SKIP_TEXT:
             self._skip += 1
 
     def handle_endtag(self, tag):
+        if tag in ("nav", "footer", "aside") and self._chrome:
+            self._chrome -= 1
         if tag == "h1":
             self._in_h1 = False
         if tag == "title" and self._in_title:
@@ -81,6 +106,8 @@ class Page(HTMLParser):
         if tag == "script" and self._ld:
             self.ld.append("".join(self._buf))
             self._ld = False
+        if tag == "template" and self._tpl:
+            self._tpl -= 1
         if tag in SKIP_TEXT and self._skip:
             self._skip -= 1
 

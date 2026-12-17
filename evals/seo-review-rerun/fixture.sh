@@ -9,7 +9,7 @@ mkdir -p dist .seo-review
 S=https://hearth.example
 og='<meta property="og:title" content="Hearth Bakery"><meta property="og:image" content="'$S'/og.png"><meta property="og:image:alt" content="Loaves on a market stall">'
 page() { # $1 file, $2 title, $3 extra head, $4 body
-  printf '<!doctype html><html lang="en"><head><title>%s</title>%s</head><body>%s</body></html>\n' "$2" "$3" "$4" > "dist/$1"
+  printf '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title>%s</head><body>%s</body></html>\n' "$2" "$3" "$4" > "dist/$1"
 }
 page index.html "Bread baked to order | Hearth Bakery" \
   '<meta name="description" content="Order bread by Thursday noon, pick it up Saturday at the market."><link rel="canonical" href="'$S'/">'"$og" \

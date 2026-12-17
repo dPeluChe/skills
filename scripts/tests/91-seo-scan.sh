@@ -10,7 +10,7 @@ m="$(missing_lines "$TMP/ss1.log" 'about.html: noindex page listed in the sitema
   'JSON-LD does not parse' 'OAI-SearchBot is blocked' 'lists /old-page' \
   'pricing.html: 1 <img> without alt' 'links to /guide' 'app.html: 0 words' \
   'note: SEO-09 robots.txt blocks GPTBot (training only' 'not assessed: HTTP status')"
-if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x SEO-.*(404.html|plans.html|thanks.html|index.html: [0-9]+ <img>)' "$TMP/ss1.log" \
+if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'x SEO-.*(404.html|plans.html|thanks.html|index.html: [0-9]+ <img> without alt)' "$TMP/ss1.log" \
    && ! grep -q 'x SEO-08-.*index.html' "$TMP/ss1.log"; then
   ok "seo-scan: the eval fixture's defects are found; 404, redirect stub, noindex thank-you, alt=\"\" and @graph pass"
 else nope "seo-scan: fixture (rc=$rc, missing:$m, see $TMP/ss1.log)"; fi
@@ -233,7 +233,7 @@ og good good.png "$full"; og square square.png "$full"; og vector card.svg "$ful
 "$FLOWKIT" seo-scan "$SO" > "$TMP/ss-og.log" 2>&1
 m="$(missing_lines "$TMP/ss-og.log" 'square.html: og:image is 400x400' 'vector.html: og:image https://e.example/card.svg is SVG' \
   'heavy.html: og:image https://e.example/heavy.png weighs 6.0 MB' 'bare.html: no twitter:card' 'bare.html: no og:image:width')"
-if [[ -z "$m" ]] && ! grep -v 'note: page ' "$TMP/ss-og.log" | grep -q 'good.html'; then
+if [[ -z "$m" ]] && ! grep -vE 'note: page |SEO-1[5-8]' "$TMP/ss-og.log" | grep -q 'good.html'; then
   ok "seo-scan: share card checks (400x400, SVG, 6 MB, no twitter:card or size metas); a 1200x630 PNG with its metas is clean"
 else nope "seo-scan: share card checks (missing:$m, see $TMP/ss-og.log)"; fi
 
@@ -304,3 +304,36 @@ m="$(missing_lines "$TMP/ss-metadup.log" 'a.html: 2 <title> elements' 'a.html: 2
 if [[ -z "$m" ]] && ! grep -qE '(b|c)\.html: (og:url|[0-9]+ <title>|[0-9]+ meta desc)' "$TMP/ss-metadup.log"; then
   ok "seo-scan: two titles or descriptions on a page and an og:url off the canonical (relative, or with a fragment) are findings; folded hosts, svg titles and relative canonicals are not"
 else nope "seo-scan: duplicate metas and og:url (missing:$m, see $TMP/ss-metadup.log)"; fi
+
+# SEO-15 to SEO-18: a broken internal link, mixed content, no viewport, an unsized image, a skipped
+# heading level; mailto, anchors, other hosts, a file in the build and http navigation links pass
+SL="$TMP/seo-links"; mkdir -p "$SL/dist/files"; : > "$SL/dist/files/a.pdf"
+VP='<meta name="viewport" content="width=device-width, initial-scale=1">'
+head_() { printf '<!doctype html><html lang="en"><head>%s<title>%s</title><meta name="description" content="%s page"><link rel="canonical" href="https://l.example%s"><meta property="og:title" content="t"><meta property="og:image" content="https://l.example/og.png"></head>' "$1" "$2" "$2" "$3"; }
+{ head_ "$VP" Home /; printf '<body><h1>Home</h1><h2>A</h2><h3>B</h3><a href="/about">About</a> <a href="/missing">Gone</a> <a href="mailto:a@l.example">Mail</a> <a href="#top">Top</a> <a href="https://other.example/x">Other</a> <a href="/files/a.pdf">PDF</a> <a href="/flat">Flat</a><template><a href="/tpl-only">T</a><script src="http://cdn.example/tpl.js"></script></template><img src="/a.png" alt="a" width="10" height="10"></body></html>\n'; } > "$SL/dist/index.html"
+{ head_ "" About /about; printf '<body><h1>About</h1><h2>A</h2><h4>B</h4><a href="/">Home</a> <a href="http://old.example/">Old site</a><img src="/b.png" alt="b"><script src="http://cdn.example/x.js"></script><video poster="http://localhost.evil.example/p.jpg"></video></body></html>\n'; } > "$SL/dist/about.html"
+{ head_ "$VP" Lonely /lonely; printf '<body><h1>Lonely</h1></body></html>\n'; } > "$SL/dist/lonely.html"
+# near misses: an encoded path, <base href>, a flat page's relative link, localhost, next/image fill, a footer <h4>
+mkdir -p "$SL/dist/café" "$SL/dist/docs/guide"
+{ head_ "$VP" Cafe /café/; printf '<body><h1>Café</h1><a href="/">Home</a></body></html>\n'; } > "$SL/dist/café/index.html"
+{ head_ "$VP" Guide /docs/guide/; printf '<body><h1>Guide</h1></body></html>\n'; } > "$SL/dist/docs/guide/index.html"
+{ head_ "$VP" Blog /blog; printf '<body><base href="/docs/"><h1>Blog</h1><a href="guide/">Guide</a> <a href="/caf%%C3%%A9/">Café</a> <a href="/">Home</a><img src="/c.png" alt="c" data-nimg="fill"><script src="http://localhost:3000/dev.js"></script><footer><h4>Links</h4></footer></body></html>\n'; } > "$SL/dist/blog.html"
+{ head_ "$VP" Flat /flat; printf '<body><h1>Flat</h1><a href="blog">Blog</a> <a href="/">Home</a></body></html>\n'; } > "$SL/dist/flat.html"
+"$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links.log" 2>&1
+: > "$SL/netlify.toml"; "$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links2.log" 2>&1
+# a project site under /repo/: a root-absolute link outside the base path is broken even when the build has the file
+SP="$TMP/seo-prefix"; mkdir -p "$SP/dist/about"
+printf '<!doctype html><html lang="en"><head>%s<title>P</title><link rel="canonical" href="https://p.example/repo/"></head><body><h1>P</h1><a href="/repo/about/">In</a> <a href="/about/">Out</a> <a href="about/">Rel</a></body></html>\n' "$VP" > "$SP/dist/index.html"
+printf '<!doctype html><html lang="en"><head>%s<title>A</title><link rel="canonical" href="https://p.example/repo/about/"></head><body><h1>A</h1><a href="/repo/">Home</a></body></html>\n' "$VP" > "$SP/dist/about/index.html"
+"$FLOWKIT" seo-scan "$SP" > "$TMP/ss-prefix.log" 2>&1
+m="$(missing_lines "$TMP/ss-links.log" 'index.html: 1 link(s) to pages not in the build: /missing' \
+  'about.html: 2 resource(s) over http:// on an https page' 'localhost.evil.example' 'about.html: no <meta name="viewport">' \
+  'about.html: 1 <img> without width and height' 'note: SEO-04 1 page(s) skip a heading level (about.html h2 to h4)' \
+  'note: SEO-15 1 page(s) no internal link points to (lonely.html)')"
+m2="$(missing_lines "$TMP/ss-links2.log" 'not assessed: SEO-15 index.html: links to /missing, not in the build (served by netlify.toml?)')"
+m2+="$(missing_lines "$TMP/ss-prefix.log" 'index.html: 1 link(s) to pages not in the build: /about/ (outside /repo/)')"
+if [[ -z "$m$m2" ]] && ! grep -E ' x SEO|note: SEO-(04|15)' "$TMP/ss-links.log" \
+   | grep -qE 'x SEO-1[6-8].*index.html|x SEO-1[5-8].*lonely.html|old.example|a.pdf|mailto|other.example|SEO-04 index|blog.html|flat.html|caf|tpl' \
+   && ! grep -q 'x SEO-15' "$TMP/ss-links2.log"; then
+  ok "seo-scan: SEO-15 to SEO-18 and the heading note; anchors, mail, other hosts, build files, http navigation, encoded paths, <base href>, flat pages, localhost, next fill, footer headings and <template> content pass; root-level host rewrites leave broken links not assessed; a link outside a project site's base path is broken"
+else nope "seo-scan: links and page checks (missing:$m$m2, see $TMP/ss-links.log $TMP/ss-links2.log)"; fi

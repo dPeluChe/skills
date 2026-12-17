@@ -8,7 +8,7 @@ g init -q -b main .
 mkdir -p dist/es dist/blog
 S=https://sprout.example
 page() { # $1 file, $2 lang, $3 title, $4 extra head, $5 body
-  printf '<!doctype html><html lang="%s"><head><title>%s</title>%s</head><body>%s</body></html>\n' "$2" "$3" "$4" "$5" > "dist/$1"
+  printf '<!doctype html><html lang="%s"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title>%s</head><body>%s</body></html>\n' "$2" "$3" "$4" "$5" > "dist/$1"
 }
 og='<meta property="og:title" content="Sprout"><meta property="og:image" content="'$S'/og.png"><meta property="og:image:alt" content="Seed boxes on a farm table">'
 alt_en='<link rel="alternate" hreflang="en" href="'$S'/"><link rel="alternate" hreflang="es" href="'$S'/es/">'

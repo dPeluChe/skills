@@ -43,7 +43,7 @@ Each finding:
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | string | the id of the text output (`SEO-05-a1b2c3`), the one `.seo-review/ignore.md` takes |
-| `rule_id` | string | `SEO-01`..`SEO-14` or `L-01`..`L-10` (`checks.md`, `live.md`) |
+| `rule_id` | string | `SEO-01`..`SEO-18` or `L-01`..`L-10` (`checks.md`, `live.md`) |
 | `severity` | string | `blocks`, `weakens` or `polish` |
 | `severity_text` | string | the severity as the tables write it, with its nuance (`blocks for AI search bots, weakens for Google`) |
 | `url` | string | the page, file, URL or bot as the scanner reports it |

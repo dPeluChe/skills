@@ -1,5 +1,12 @@
 # seo-scan checks
 
+## Contents
+
+- The checks: SEO-01 to SEO-18
+- Severity by id
+- Skipped on purpose
+- Not measured by the scan
+
 Reviewed: 2026-12. Each id is what `flowkit seo-scan` prints; the finding id adds a hash of the
 page and what matched (never the message wording), so it survives the next run. Ids listed in
 `.seo-review/ignore.md` are dropped and counted. Each finding prints its severity in brackets,
@@ -12,7 +19,7 @@ own docs win over any blog when they disagree.
 | SEO-01 | indexing and snippet | a `noindex` page (or `none`, which is `noindex, nofollow`) is in the sitemap; `nosnippet` or `max-snippet:0` on an indexable page (it also removes the page from AI Overviews input); `<meta name="bingbot">` with `noindex` or `none` | `unavailable_after` set; `<meta name="bingbot">` with `ai-training:disallow`, `ai-grounding:disallow` or `ai-grounding:disallowextended` (Bing's AI preferences, `aeo.md`: the owner's choice, regular Bing results unchanged); SPA shells on deep routes that carry `noindex` (a valid pattern when those routes are not meant to be indexed; kept out of the duplicate checks) | developers.google.com/search/docs/crawling-indexing/block-indexing, /robots-meta-tag; Bing Webmaster Guidelines (bingbot meta) |
 | SEO-02 | `<title>` | missing, more than one on the page, or the same on two indexable pages | | developers.google.com/search/docs/appearance/title-link |
 | SEO-03 | meta description | missing, more than one on the page, or the same on two indexable pages | | developers.google.com/search/docs/appearance/snippet |
-| SEO-04 | `<h1>` | none on the page | more than one (structure, not ranking); none or several when the page is an empty JS shell (SEO-13 already says why) | title-link (Google reads the main visible title) |
+| SEO-04 | `<h1>` | none on the page | more than one (structure, not ranking); none or several when the page is an empty JS shell (SEO-13 already says why); pages that skip a heading level (`<h2>` then `<h4>`) outside `nav`, `footer` and `aside`, one note for the site | title-link (Google reads the main visible title) |
 | SEO-05 | `<html lang>` | missing or not a BCP 47 tag (RFC 5646 syntax: `es-419`, `en-001`, `zh-Hant-TW` and any case pass) | | developers.google.com/search/docs/specialty/international/localized-versions; RFC 5646 |
 | SEO-06 | canonical | more than one, relative, or pointing to a page not in the build | none on the page; points to another host | developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls |
 | SEO-07 | hreflang | not a BCP 47 tag, the set does not list the page itself, a target in the build does not link back, a set of two or more languages without `x-default`, a target on a git host, a preview or platform host (`vercel.app`, `netlify.app`, `pages.dev`), `localhost` or `example.*`, or on the other form (www or apex) of the canonical host | a target on another host, which is right only when it is the official language version; pages in two or more languages with no hreflang at all | localized-versions; not assessed: a valid tag outside the ISO 639-1 / ISO 3166-1 alpha-2 form Google documents (`es-419`) |
@@ -23,6 +30,10 @@ own docs win over any blog when they disagree.
 | SEO-12 | `llms.txt` | present but not starting with an H1, or linking to pages not in the build | absent (optional) | llmstxt.org |
 | SEO-13 | empty JS shell | under 50 words in the HTML and an empty `#root`, `#__next` or `#app` | | ai-optimization-guide (indexed and snippet-eligible first); AI search bots do not run JavaScript |
 | SEO-14 | brand icons (home page) | no favicon (no `<link rel="icon">` and no `/favicon.ico`); a declared icon, `apple-touch-icon` or web manifest not in the build; a manifest that does not parse or lists no icons, or an icon it lists not in the build | no `apple-touch-icon`; a manifest without a 192x192 or 512x512 icon; whether a brand guide (`DESIGN.md`) exists to judge the icons and card against (`judgment.md` § Brand) | developers.google.com/search/docs/appearance/favicon-in-search; web.dev/articles/add-manifest; developer.apple.com (configuring web applications) |
+| SEO-15 | internal links | an `<a href>` on the site's own host to a path not in the build (URL-decoded, after `<base href>`; on a project site the home canonical's base path, and a root-absolute link outside it is broken; a flat `x.html` page resolves as `/x` and `/x.html`; `<template>` content is inert and skipped) | pages no internal link points to (a meta refresh counts as a link, noindex pages too); a link not in the build when the build is a JS app or has host rewrites (`_redirects`, `vercel.json`, `netlify.toml`, `_routes.json`, `static.json`, in the build or the repo root) is not assessed | developers.google.com/search/docs/crawling-indexing/links-crawlable |
+| SEO-16 | mixed content | an https site whose page loads an image (`src`, `srcset`, video `poster`), script, stylesheet, icon, iframe or media over `http://` (`localhost` and `127.0.0.1` excepted) | not assessed when no page has a canonical URL | developer.mozilla.org/docs/Web/Security/Mixed_content |
+| SEO-17 | viewport | no `<meta name="viewport">` on an indexable page | | developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing |
+| SEO-18 | image size | an `<img>` without both `width` and `height`, an inline `aspect-ratio`, an `aspect-*` class, `position:absolute` or next/image `fill`: the layout shifts as it loads (CLS) | | web.dev/articles/optimize-cls |
 
 ## Severity by id
 
@@ -33,8 +44,8 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
 | Severity | Ids | Why |
 |---|---|---|
 | blocks | SEO-01, SEO-06 (canonical to a missing page), SEO-09 (search bot or `/` blocked, sitemap missing or broken), SEO-13 for AI search bots | the page cannot be found, or cannot be shown |
-| weakens | SEO-02, SEO-03, SEO-06 (relative or duplicate), SEO-07, SEO-08, SEO-09 (an indexable page missing from the sitemap, a listed URL not in the build), SEO-13 for Google | found but badly shown, split, or slow to be discovered |
-| polish | SEO-04, SEO-05, SEO-10, SEO-11, SEO-12, SEO-14 | structure, sharing, brand and accessibility, not crawling |
+| weakens | SEO-02, SEO-03, SEO-06 (relative or duplicate), SEO-07, SEO-08, SEO-09 (an indexable page missing from the sitemap, a listed URL not in the build), SEO-13 for Google, SEO-15, SEO-16, SEO-17 | found but badly shown, split, or slow to be discovered |
+| polish | SEO-04, SEO-05, SEO-10, SEO-11, SEO-12, SEO-14, SEO-18 | structure, sharing, brand and accessibility, not crawling |
 
 - **SEO-04 is structure, not ranking.** Google has said publicly that several `<h1>` on a page
   do not hurt it; it reads the main visible title. No `<h1>` at all is a polish row; a second
@@ -49,6 +60,10 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
   a language version (a git host, a preview host, the www or apex twin of the canonical
   host). A typo domain looks like any other host to it: that note is yours to judge. A target
   on another origin the owner confirms is the official language version stays not assessed.
+- **SEO-15 to SEO-18 are crawl and page experience.** A broken internal link is a dead end
+  for the crawler and the reader; mixed content gets blocked or flagged by the browser; no
+  viewport renders the desktop layout on a phone, the version Google indexes; an image with no
+  size moves the layout (CLS, a Core Web Vital). None blocks indexing on its own.
 - **SEO-14 is brand, not ranking.** A missing favicon leaves a blank icon in tabs, bookmarks
   and Google's result list; it never blocks indexing.
 - **SEO-08 and SEO-10 hashed assets:** a `logo`, `image` or `og:image` pointing at a hashed
@@ -63,6 +78,10 @@ reason in the Fix column (an `og:image` 404 on the page the owner shares the mos
 - **`noindex` pages** are out of the duplicate, h1, canonical and social checks: a thank-you
   or preview page is fine as long as it is not in the sitemap.
 - **`alt=""`** is correct for decorative images; only a missing attribute counts.
+- **Links to other hosts, anchors, `mailto:` and `tel:`** are not followed (SEO-15); a link to a
+  file the build has (a PDF, an image) counts as found. Mixed content is judged only when the
+  canonicals say the site is https (SEO-16); a plain `<a href="http://...">` is navigation, not
+  a loaded resource.
 - **Several robots metas** are read together, as Google combines their directives; only what
   they say counts (SEO-01), not how many there are. A `<title>` inside an inline `<svg>` is the
   icon's name, not a second page title.

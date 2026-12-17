@@ -17,6 +17,7 @@ import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 from seo_checks import HASHED, Report, ignore_file, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
+from seo_links import heading_note, page_checks, site_links  # noqa: E402
 from seo_social import social  # noqa: E402
 from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
                        can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types, url_path)
@@ -112,8 +113,8 @@ class Scan(Report):
         return o[0] if o else None
 
     def per_page(self):
-        titles, descs, bing, langs, alts, shown = {}, {}, {}, set(), False, 0
-        site = (self.origin() or ("", ""))[1]
+        titles, descs, bing, langs, alts, shown, jumps = {}, {}, {}, set(), False, 0, []
+        scheme, site = self.origin() or ("", "")
         shells = [rel for rel, pg in sorted(self.pages.items()) if pg.kind == "noindex" and pg.shell]
         if shells:
             self.notes.append("SEO-01 %d noindex SPA shell(s) (%s): kept out of the duplicate checks; right when those routes"
@@ -169,10 +170,14 @@ class Scan(Report):
             self.canonical(rel, pg, site)
             self.hreflang(rel, pg, site)
             social(self, rel, pg)
+            jump = page_checks(self, rel, pg, scheme == "https")
+            if jump:
+                jumps.append((rel, jump))
             self.jsonld(rel, pg)
             if pg.img_no_alt:
                 self.x("SEO-11", rel, "%d <img> without alt (alt=\"\" is fine for decoration): %s"
                        % (len(pg.img_no_alt), ", ".join(pg.img_no_alt[:3])), "img-alt")
+        heading_note(self, jumps)
         if shown > PAGE_TEXT:
             self.notes.append("page: %d more page(s); read their title and h1 in the HTML" % (shown - PAGE_TEXT))
         for kind, seen, rule in (("title", titles, "SEO-02"), ("description", descs, "SEO-03")):
@@ -433,6 +438,7 @@ def main():
                        ", ".join("%s (%s)" % (p, stamp(t)) for t, p, _ in dirs[1:])))
     s.load()
     s.per_page()
+    site_links(s, route, s.origin(), root)
     s.robots_sitemap()
     s.llms()
     icons(s, root)

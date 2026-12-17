@@ -81,9 +81,9 @@ skip="$(python3 -I -c 'import json,sys; c=json.load(open(sys.argv[1]))["coverage
 print(any(r["rule_id"] == "SEO-14" for r in c["not_assessed"]), any(r["rule_id"] == "SEO-14" for r in c["assessed"]),
       any(r["rule_id"] is None for r in c["not_assessed"]), {"rule_id": "SEO-07", "url": "about.html"} in c["assessed"],
       {"rule_id": "SEO-07", "url": "team.html"} not in c["assessed"] and {"rule_id": "SEO-08", "url": "team.html"} in c["assessed"])' "$TMP/sj7.json" 2>/dev/null)"
-if [[ "$rules" == "SEO-01 SEO-02 SEO-03 SEO-04 SEO-05 SEO-06 SEO-07 SEO-08 SEO-09 SEO-10 SEO-11 SEO-12 SEO-13 SEO-14" ]] \
+if [[ "$rules" == "SEO-01 SEO-02 SEO-03 SEO-04 SEO-05 SEO-06 SEO-07 SEO-08 SEO-09 SEO-10 SEO-11 SEO-12 SEO-13 SEO-14 SEO-15 SEO-16 SEO-17 SEO-18" ]] \
    && [[ "$skip" == "True False True True True" ]] && seo_json_check "$TMP/sj7.json" seo-scan findings > "$TMP/sj7.log" 2>&1; then
-  ok "seo-scan --json: coverage lists the 14 checks that ran; a home-less build has SEO-14 not assessed, with its rule id; SEO-07 ran on a page with no hreflang, not on one whose reciprocity was not checked"
+  ok "seo-scan --json: coverage lists the 18 checks that ran; a home-less build has SEO-14 not assessed, with its rule id; SEO-07 ran on a page with no hreflang, not on one whose reciprocity was not checked"
 else nope "seo-scan --json: coverage (ran='$rules', SEO-14 skipped/ran/untagged, SEO-07 ran=$skip, $(cat "$TMP/sj7.log" 2>/dev/null))"; fi
 
 # --base-url adds page_url and nothing else: same url, fingerprints and text; a non-http base is usage, exit 2
