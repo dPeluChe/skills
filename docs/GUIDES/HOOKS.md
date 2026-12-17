@@ -208,7 +208,8 @@ Promoting a hooks change:
    file overrides), and refreshes the lefthook cache; commit
    the file if it is tracked. A rerun at the latest tag changes nothing, and a pin newer than
    the tag list does not have is never moved down. `flowkit upgrade --repin --dry-run` prints
-   the `ref:` line it would change and touches nothing, cache included. `flowkit upgrade`
+   the `ref:` line it would change and touches nothing, cache included; the pin is still
+   behind, so it exits 1. `flowkit upgrade`
    exits 1 only when something needs action (a tool missing or below its minimum, the clone
    behind, a pin behind the newest tag); a newer lefthook or gitleaks in brew is an optional
    note with exit 0. It also names a CLAUDE.md or AGENTS.md that still uses the old

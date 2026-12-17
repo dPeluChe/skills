@@ -326,7 +326,7 @@ usage: flowkit upgrade [--repin [--dry-run]]
   --repin             move this repo's pin to the newest hooks-v* tag: only the ref: line of our
                       remotes item in lefthook.yml (or lefthook-local.yml) changes, then the cache
                       refreshes; commit the file when it is tracked
-  --repin --dry-run   say which ref: line would change, touch nothing
+  --repin --dry-run   say which ref: line would change, touch nothing (exit 1: still behind)
   --repin --all [DIR] plan the move for every wired repo under DIR (a dry run by default);
                       --apply moves them, by commit or PR per the repo's policy
 
@@ -370,7 +370,13 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       UPGRADE_PENDING=1 ;;
     *)
       if [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
-        echo "-- $name: dry run: would set ref: $cur -> $latest in $cfg; nothing changed"
+        # still pending: the pin stays behind, so the run ends with exit 1
+        if [[ "$cur" == "(default)" ]]; then
+          echo "x $name: no ref: line under our remotes item in $cfg -- a repin cannot move it; set ref: $latest by hand"
+        else
+          echo "-- $name: dry run: would set ref: $cur -> $latest in $cfg; nothing changed"
+        fi
+        UPGRADE_PENDING=1
       elif [[ "$REPIN" != 1 ]]; then
         echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
         echo "   a workspace or folder of repos: flowkit upgrade --repin --all <dir> plans them all, --apply moves them"

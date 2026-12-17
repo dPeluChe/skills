@@ -167,8 +167,8 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   dry_latest="$(pin_of "$PIN_D")"
   sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_D/lefthook.yml" && rm -f "$PIN_D/lefthook.yml.bak"
   printf '## ship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
-  run_pin "$PIN_D" --upgrade --repin --dry-run || true
-  if grep -q -- "-- pin-dry: dry run: would set ref: hooks-v0.1.9 -> $dry_latest in lefthook.yml; nothing changed" "$TMP/out.log" \
+  dry_rc=0; run_pin "$PIN_D" --upgrade --repin --dry-run || dry_rc=$?
+  if [[ "$dry_rc" == 1 ]] && grep -q -- "-- updates pending" "$TMP/out.log" && grep -q -- "-- pin-dry: dry run: would set ref: hooks-v0.1.9 -> $dry_latest in lefthook.yml; nothing changed" "$TMP/out.log" \
      && grep -q "remotes cache not refreshed (dry run)" "$TMP/out.log" \
      && grep -q "'## ship config' is the old heading" "$TMP/out.log" \
      && [[ "$(pin_of "$PIN_D")" == "hooks-v0.1.9" ]]; then
@@ -176,6 +176,16 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --repin --dry-run: wrong plan or file changed (see $TMP/out.log)"
   fi
+  cp "$PIN_D/lefthook.yml" "$TMP/pin-dry.yml"
+  grep -v '^[[:space:]]*ref:' "$TMP/pin-dry.yml" > "$PIN_D/lefthook.yml"
+  run_pin "$PIN_D" --upgrade --repin --dry-run || true
+  if grep -q "no ref: line under our remotes item in lefthook.yml -- a repin cannot move it" "$TMP/out.log" \
+     && ! grep -q "would set ref:" "$TMP/out.log"; then
+    ok "upgrade --repin --dry-run: no ref: line is reported, never promised as a change"
+  else
+    nope "upgrade --repin --dry-run: promised a ref change on a config with no ref: (see $TMP/out.log)"
+  fi
+  cp "$TMP/pin-dry.yml" "$PIN_D/lefthook.yml"
   printf '## preship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
   run_pin "$PIN_D" --upgrade --repin || true
   grep -q "is the old heading" "$TMP/out.log" && nope "upgrade: '## preship config' read as the old heading (see $TMP/out.log)"
