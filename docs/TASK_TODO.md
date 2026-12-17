@@ -18,9 +18,16 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 - [ ] **`flowkit about`: remedio de orphan-stubs es de un solo camino**: en un repo sin `lefthook.yml` sugirió `flowkit unhook` (correcto si no se quieren hooks), pero para un repo que SÍ debe tenerlos el remedio es "commitea un lefthook.yml" o "corre flowkit hooks". Ofrecer ambos caminos según contexto (p. ej. si el repo tiene ship config o viene de un blueprint). Origen: mismo field-test - el workspace raíz se resolvió commiteando el lefthook del contenedor, no con unhook. Prioridad: baja, es UX de diagnóstico. `added: 2026-11-21`
 - [ ] **`default-branch-nudge` dispara en commits iniciales legítimos**: "committing directly to 'main'" sonó en el commit inicial del scaffold de cada app recién clonada (sin remote, sin PR posible). Ruido no bloqueante; sugerencia: suprimir cuando el repo no tiene remote o tiene <2 commits, o respetar `default_branch_ok: true` desde el primer commit. Origen: mismo field-test. Prioridad: baja. `added: 2026-11-21`
 
+## Feedback de repos consumidores
+
+- [x] **`flowkit upgrade` sale con error sin nada que hacer en el repo**: un lefthook o gitleaks más nuevo en brew marcaba "updates pending" y exit 1 aunque el mínimo se cumpliera. Ahora es aviso opcional con exit 0; el 1 queda para lo que pide acción. Origen: repin de un repo consumidor a `hooks-v0.4.1`. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **`--repin` sin modo de prueba ni ayuda propia**: `flowkit upgrade --help` daba la ayuda general y el dry run solo existía con `--all`. Ahora hay ayuda de `upgrade` y `--repin --dry-run` para un repo. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **El nombre viejo `## ship config` no se avisaba**: `flowkit upgrade` lo nombra en una línea. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Ruido en sesiones de agente**: gitleaks imprimía su logo y códigos ANSI en el pre-commit; ahora corre con `--no-banner --no-color` en todos los hooks. `added: 2026-12-17` `completed: 2026-12-17`
+
 ## preship y el /ship nativo
 
-- [ ] **Migrar repos ya conectados a `## preship config`, de paso**: el encabezado viejo se sigue leyendo, así que no urge ni amerita una ronda por los ~55 repos. Que `flowkit hooks` / `flowkit upgrade` lo renombre cuando ya estén en ese repo por otra razón. `added: 2026-11-24`
+- [ ] **Migrar repos ya conectados a `## preship config`, de paso**: el encabezado viejo se sigue leyendo, así que no urge ni amerita una ronda por los ~55 repos. `flowkit upgrade` ya avisa (0.5.1); falta que `flowkit hooks` / `flowkit upgrade` lo renombre cuando ya estén en ese repo por otra razón. `added: 2026-11-24`
 
 ## Aprendizajes de repos externos (2026-12-16)
 

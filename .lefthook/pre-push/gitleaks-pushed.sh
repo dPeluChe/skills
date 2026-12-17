@@ -16,7 +16,7 @@ while read -r _lref lsha _rref rsha; do
     *[!0]*) range="$rsha..$lsha" ;;
     *) range="$lsha --not --remotes" ;;
   esac
-  fk_gitleaks git --redact --no-banner --log-opts="$range" || rc=1
+  fk_gitleaks git --redact --log-opts="$range" || rc=1
 done
 [ "$rc" = 0 ] || fk_warn "secret in a pushed commit -- rotate it, then rewrite or annotate (gitleaks:allow)"
 exit "$rc"

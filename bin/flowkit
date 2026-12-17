@@ -48,9 +48,11 @@ Usage: flowkit <subcommand>
              origin/main, one when this repo pins an older hooks-v* tag; silent otherwise.
              Local refs only; a fetch runs in the background at most once a day
   unhook     clean removal from $PWD: lefthook stubs, OUR config files, OUR exclude entries
-  upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 if pending);
+  upgrade    report lefthook/gitleaks versions + clone freshness (exit 1 only when something
+             needs action; a newer tool in brew is optional); flowkit upgrade --help;
              inside a wired repo it also refreshes that repo's lefthook remotes cache
-             and reports its hooks pin; --repin moves it (docs/GUIDES/HOOKS.md)
+             and reports its hooks pin; --repin moves it, --repin --dry-run only says
+             which ref: line would change (docs/GUIDES/HOOKS.md)
              --repin --all [DIR]: plan the pin move for every wired repo under DIR
              (default .), dry run: also the audit of pins drifting between repos;
              --active <days> limits it to recent repos, --tag <hooks-vX.Y.Z> picks
@@ -162,7 +164,7 @@ cmd="${1:-help}"
 
 # `flowkit <subcommand> --help` shows this help instead of leaking the flag
 # into the installer (which used to die with "unknown --repo option: --help")
-if [[ "$cmd" != gate && ( "${1:-}" == "--help" || "${1:-}" == "-h" ) ]]; then
+if [[ "$cmd" != gate && "$cmd" != upgrade && ( "${1:-}" == "--help" || "${1:-}" == "-h" ) ]]; then
   usage
   exit 0
 fi
