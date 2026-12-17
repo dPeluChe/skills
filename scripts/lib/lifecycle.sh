@@ -348,7 +348,7 @@ report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may l
     echo "x $name: ${cur:-?} - min $min - BELOW minimum -- brew upgrade $name"
     UPGRADE_PENDING=1
   elif [[ -n "$BREW_OUTDATED" ]] && grep -qxF "$name" <<<"$BREW_OUTDATED"; then
-    echo "! $name: $cur - min $min ok - newer in brew (optional) -- brew upgrade $name"
+    echo "· $name: $cur - min $min ok - newer in brew (optional) -- brew upgrade $name"
     UPGRADE_OPTIONAL=1
   else
     echo "ok $name: $cur - min $min - up to date"
@@ -457,6 +457,11 @@ run_upgrade() {
     if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
+    # comments and docs that name the block go stale with the rename; history files keep it
+    old_refs="$(git -C "$cwd_root" grep -l -F '## ship config' -- . ':!CLAUDE.md' ':!AGENTS.md' ':!CHANGELOG.md' \
+      ':!docs/JOURNAL' ':!docs/TASK_COMPLETED' 2>/dev/null | head -5 | tr '\n' ' ')"
+    [[ -n "$old_refs" ]] && echo "! $(basename "$cwd_root"): '## ship config' also named in: ${old_refs% }"
+
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
     else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi
   elif [[ "$REPIN" == 1 ]]; then
@@ -472,7 +477,7 @@ run_upgrade() {
     echo "-- updates pending"
     exit 1
   fi
-  if [[ "$UPGRADE_OPTIONAL" -gt 0 ]]; then echo "-- nothing pending (optional tool updates above)"
+  if [[ "$UPGRADE_OPTIONAL" -gt 0 ]]; then echo "-- nothing pending (· lines above are optional)"
   else echo "-- everything up to date"; fi
   exit 0
 }

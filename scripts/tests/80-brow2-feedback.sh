@@ -25,7 +25,7 @@ else
   nope "docs-nudge block not found for the crash-injection fixture"
 fi
 
-# ── (1) ship-config-gate structural fail-soft: config-reading machinery
+# ── (1) preship-config-gate structural fail-soft: config-reading machinery
 # crash degrades to warning + exit 0; deliberate lint failures still block ──
 if [[ -f "$WRAPPER" ]]; then
   make_fixture "$TMP/fix80-valid" <<'EOF'
@@ -42,12 +42,12 @@ EOF
   if ( cd "$TMP/fix80-valid" && FK_LIB_DIR="$HOOKS/lib" sh -e "$TMP/gate80-crash.sh" src/app.ts ) \
        > "$TMP/out.log" 2> "$TMP/err.log"; then
     if grep -q "no preship config block" "$TMP/err.log"; then
-      ok "ship-config-gate: wrapper crash (sed sabotaged, sh -e) degrades to warning + exit 0"
+      ok "preship-config-gate: wrapper crash (sed sabotaged, sh -e) degrades to warning + exit 0"
     else
-      nope "ship-config-gate: crash degraded but the loud warning is missing"
+      nope "preship-config-gate: crash degraded but the loud warning is missing"
     fi
   else
-    nope "ship-config-gate: wrapper crash must degrade to exit 0, never a stray non-zero"
+    nope "preship-config-gate: wrapper crash must degrade to exit 0, never a stray non-zero"
   fi
   # a stray crash must NOT swallow a real lint failure either
   make_fixture "$TMP/fix80-failing" <<'EOF'
@@ -62,12 +62,12 @@ EOF
   inject_crash "$WRAPPER" "$TMP/gate80-crash2.sh" "  flowkit_missing_cmd_127_fixture"
   if ( cd "$TMP/fix80-failing" && FK_LIB_DIR="$HOOKS/lib" sh -e "$TMP/gate80-crash2.sh" src/app.ts ) \
        > "$TMP/out.log" 2> "$TMP/err.log"; then
-    nope "ship-config-gate: real lint failure must still block despite a stray crash"
+    nope "preship-config-gate: real lint failure must still block despite a stray crash"
   else
-    ok "ship-config-gate: real lint failure still blocks (exit 1) with a stray crash present"
+    ok "preship-config-gate: real lint failure still blocks (exit 1) with a stray crash present"
   fi
 else
-  nope "ship-config-gate block not found for the crash-injection fixtures"
+  nope "preship-config-gate block not found for the crash-injection fixtures"
 fi
 
 # ── (2) git-guard: bypass vars only in ASSIGNMENT position, prose is data ──

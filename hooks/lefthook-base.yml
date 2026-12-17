@@ -23,9 +23,11 @@ min_version: 2.0.5
 no_auto_install: true
 
 # Compact output: the default banner buries the one error that matters when
-# stdout is redirected (agents, CI, `git push 2>&1`).
+# stdout is redirected (agents, CI, `git push 2>&1`). No summary: its separator
+# line keeps an ANSI color even with colors off; one plain line per job instead.
+colors: false
 output:
-  - summary
+  - execution_info
   - execution_out
   - failure
 
@@ -65,8 +67,8 @@ pre-push:
       script: gitleaks-pushed.sh
       runner: sh
       use_stdin: true
-    - name: ship-config-gate
-      script: ship-config-gate.sh
+    - name: preship-config-gate
+      script: preship-config-gate.sh
       runner: sh
       args: "{push_files}"
 

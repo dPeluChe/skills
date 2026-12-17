@@ -9,7 +9,7 @@ INSTALL="$REPO_DIR/scripts/install.sh"
 FLOWKIT="$REPO_DIR/bin/flowkit"
 # jobs are scripts with real argv: tests call them by path, from a fixture dir
 HOOKS="$REPO_DIR/.lefthook"
-WRAPPER="$HOOKS/pre-push/ship-config-gate.sh"
+WRAPPER="$HOOKS/pre-push/preship-config-gate.sh"
 NUDGE_SH="$HOOKS/pre-push/docs-nudge.sh"
 CMSG_SH="$HOOKS/commit-msg/strip-agent-attribution.sh"
 PP_HOOK="$HOOKS/pre-push/gitleaks-pushed.sh"
