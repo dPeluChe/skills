@@ -4,6 +4,20 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.1] - 2026-12-17
+
+### Hooks (new pin `hooks-v0.4.2`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.2`.
+
+- gitleaks in the hooks (pre-commit, pre-push and `flowkit gate`) runs without its ASCII banner and ANSI color codes, so agent sessions and CI logs no longer carry that noise. (#382)
+
+### flowkit
+
+- `flowkit upgrade` exits 1 only when something needs action: a tool missing or below its minimum, the clone behind origin, a pin behind the newest tag. A newer lefthook or gitleaks in brew is now an optional note with exit 0. (#382)
+- `flowkit upgrade --help` shows its own usage, and `flowkit upgrade --repin --dry-run` names the `ref:` line it would change and touches nothing (exit 1 while the pin is still behind). (#382)
+- `flowkit upgrade` names a CLAUDE.md or AGENTS.md that still uses the old `## ship config` heading; both names keep working. (#382)
+
 ## [0.5.0] - 2026-12-17
 
 ### New skills
