@@ -1,1 +1,0 @@
-flowkit text-scan flags pasted chatbot residue on its own: citation markers (oaicite, citeturn), utm_source=chatgpt and similar tracking params in links, and unfilled [Your Name] or [insert ...] slots, even in a text too short to score.

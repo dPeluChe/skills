@@ -4,6 +4,84 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.0] - 2026-12-17
+
+### New skills
+
+- New skill ios-review: reviews an iOS or Swift app for what loses data or fails in the field, and never claims a build or a test it did not run. `flowkit ios-scan` reads tracked Swift, plists, package manifests, Makefiles and workflows for thirteen rules (unchecked Sendable and nonisolated(unsafe) with no stated guard, sleep polling, silent `try?` writes, a store moved without its `-wal`/`-shm`, decodes that fall back to empty, `print` in Release, undeclared required-reason APIs, unpinned packages, simulators picked by name, unused background modes, formatters built per render), with stable ids, `.ios-review/ignore.md`, `--since` for reruns and a `[path]` that scopes the scan to one folder. `flowkit ui-scan` UI-19 now says a system holds at most 4 radii, one per role, as the design guide does. (#284)
+- New tool-harvest skill: reads every agent's local sessions with `flowkit prompt tools` and turns the scripts, queries and calls agents keep rewriting into tools the repo keeps (extending an existing one first, listing one-offs with their reason), and says how to install flowkit when it is missing. (#368)
+
+### Hooks (new pin `hooks-v0.4.1`)
+
+A repo gets these after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.1`; the `flowkit` commands update with `git pull && make install`.
+
+- `flowkit check` and the session notice now report a global git hook wrapper that a lefthook stub replaced, `flowkit hooks --restore-wrappers` puts the wrappers back, git-guard asks before a `lefthook install` that would overwrite them, and the pre-push gate no longer passes the hook's `GIT_DIR` to the repo's own lint and typecheck commands. (#356)
+- flowkit hooks --team now writes the central remotes into a personal lefthook.yml (.git/info/exclude), because lefthook ignores remotes in lefthook-local.yml, and fails loudly when the team tracks a lefthook.yml without them; workspace roots get the stub their lock-root job needs (new --lock-root), workspace-health, prompt hooks and the repin table report a lock-root git never runs, --verify at a root checks the lock and each sub-repo, and stubs serving a root lock are no longer called orphans. (#355)
+- `flowkit hooks --verify` no longer leaves its canary temp index in `.git`, or a secret-shaped canary file in the work tree, when it is interrupted or killed mid-probe: an INT/TERM trap cleans up, and the next run sweeps what a hard-killed run left. (#310)
+
+### flowkit
+
+- The session and PR rules file is now `CODING_FLOW.md`, meant for any coding agent: `flowkit hooks` renames an old `FLOW_CLAUDE.md` import, adds a pointer line to `AGENTS.md` for Codex, opencode and others, and `flowkit about` says when only Claude gets the rules; the old name keeps loading for one release. (#364)
+- `flowkit workspace init <name>` starts a workspace root with its index files and a lock it proves on the spot; an empty workspace is now checked as a workspace, `repos.txt` accepts clone URLs and `.workspace-allowed` accepts globs. (#357)
+- flowkit prompt tools and the tool-harvest skill now also list one test run by hand again and again (a named target candidate) and test failures that came back across sessions (pytest, vitest, jest, go, cargo), which the skill checks against git for a fix. (#369)
+- flowkit no longer crashes now and then under Homebrew bash on macOS when it prints aligned tables (changelog, janitor, repin-all). (#342)
+
+### Writing: humanize and text-scan
+
+- humanize and text-scan catch chatbot residue ("Certainly! Here's...", "As an AI,", a closing "Would you like me to...?"), pitch hooks ("Whether you're a X or a Y,", "Look no further", "Imagine a world where"), "And honestly?" and "To recap,", with Spanish equivalents; transition adverbs and intensifiers ("furthermore", "además", "realmente") are listed as judgment-only tier 3. (#375)
+- humanize has a social post register (broetry, announcement openers, cliffhanger first lines, setback-lesson-pitch, numbered lessons, hot-take frames, engagement bait), and text-scan reports broetry, "thrilled to announce" and "me emociona anunciar", "Unpopular opinion:" and "Follow me for more" or "Repost if" in English and Spanish. (#376)
+- flowkit text-scan flags pasted chatbot residue on its own: citation markers (oaicite, citeturn), utm_source=chatgpt and similar tracking params in links, and unfilled [Your Name] or [insert ...] slots, even in a text too short to score. (#370)
+- flowkit text-scan reports post formatting tells: math-letter bold, a pile of 10 or more hashtags, three or more lines opening with an emoji or glyph bullet, and a note when many sentences end in '!' (scaled for Spanish). (#372)
+- pm-tasks now says its TODO scan also finds task lists leaked into protected files (CLAUDE.md, AGENTS.md, README), and humanize answers an audit-only request ("solo dime que lo delata") without rewriting the text. (#336)
+- humanize now offers the sender's next step when the draft already names it, and design-proposal writes every file with the Write or Edit tool and prints each state id on its panel. (#329)
+
+### SEO
+
+- seo-scan checks internal links (broken links, and pages nothing links to as a note), mixed content on https sites, a missing meta viewport, images without width and height, and notes skipped heading levels (SEO-15 to SEO-18). (#377)
+- seo-review judges each title by page type (home, service, pricing, article, listing, contact, about), flags a year, "free" or a number the page does not deliver, and asks for prices as text and key routes as plain links. (#378)
+- seo-review checks the brand icons and the share card against the project's brand: `flowkit seo-scan` adds SEO-14 (no favicon, a declared icon, `apple-touch-icon` or web manifest not in the build, a manifest with no icons; notes for a missing `apple-touch-icon` and for no 192x192 or 512x512 manifest icon), `flowkit seo-live` checks that every declared icon and the manifest answer 200 (`/favicon.ico` only matters when the page declares no icon), and the judgment pass compares favicon, card, header logo and `Organization.logo` with `DESIGN.md` or the brand guide, saying "not evaluated" when there is none. (#297)
+- `flowkit seo-scan` and `flowkit seo-live` take `--json`: one JSON document on stdout with a stable fingerprint per finding, plus the notes, the checks not assessed and the ignored findings; the text output and exit codes do not change. (#346)
+- seo-scan and seo-live `--json` list which checks ran on which page or URL (`coverage`), and `seo-scan --base-url` adds the public URL of each build file (`page_url`). seo-live now says L-07 was not assessed when the trailing-slash twin of the inner page does not answer. (#354)
+- `flowkit seo-scan` flags a page with two `<title>` elements or two meta descriptions (SEO-02, SEO-03) and an `og:url` that is not the page's canonical (SEO-10). (#362)
+- seo-review: the report now shows the home page title and h1 word for word, and the reply is the saved report itself. (#348)
+- `flowkit seo-scan` prints each page's title and h1 verbatim (five pages, the rest counted) so seo-review's judgment rows can quote them, and the seo-review reply always carries the report with its Brand line (checked against the guide, or not evaluated without one), even for a one-thing question. design-proposal now fires when the owner picks a variant ("me quedo con la V2"), humanize's no-invention rule covers optional variants and suggestions, and ios-review saves its report with the Write tool, never through the shell. (#339)
+- seo-review keeps the table and the Not assessed line in its reply and never says a site is or is not indexed without checking; ui-review flags a button inside a card link as broken with a fix that removes the nesting, and no longer asks for space on an image that already reserves it. (#330)
+
+### Design and UI
+
+- ui-review and design-proposal count the blocks a view shows at once: an app view with 8 or more read in sequence and no tabs or sub menu gets a proposal to split it (an overview read at a glance is exempt), and a landing with 15 or more marketing sections one to cut or move detail; articles, blog posts and docs pages are exempt. (#379)
+- `flowkit ui-scan` adds UI-41 to UI-47: permanent `will-change`, animated blur or backdrop-filter, frame loops with no `cancelAnimationFrame`, positive `tabindex`, blocked paste, autoplay with sound and disclosure triggers with no `aria-expanded`. (#363)
+- ui-review, seo-review and deps-review reports now end with a Next: line naming the single most valuable fix; ui-review and seo-review open with a one-sentence Verdict. (#374)
+- design-proposal now runs ui-review's accessibility pass, 320 px reflow included, before showing a proposal, with an `a11y` row in `checks.md`, and draws the loading state as a skeleton. design-guide's starting type scale keeps every mobile step at 1.25 or more (title 28 to 32, hero 40 to 44), and ui-review's UI-16 no longer cites WCAG 2.4.6. (#299)
+- design-guide's learn mode shows the proposed Stop using and Preferences lines, with their `ban:` rules, and waits for approval even when the owner asked to save them. Asked to redo a guide that already exists, it asks refresh, merge or replace instead of overwriting the owner's lines. (#296)
+
+### iOS
+
+- `flowkit ios-scan` adds eight rules for accessibility, localization, CI and tests: text with a fixed point size (no Dynamic Type), animations with no Reduce Motion check, string catalog keys not translated to a shipped language, permission prompts in one language, an Xcode switch that falls back silently, CI on a different Xcode than the project declares, build or test steps that cannot fail, and local packages with no test target. The ios-review judgment pass now covers accessibility labels, layouts at large text sizes, plurals and formats, flaky waits in tests and what the CI job must run. (#300)
+- New `flowkit ios-compare` and ios-review BLUEPRINT and WORKSPACE modes: compare an iOS template with the apps cloned from it, or sibling apps, for conventions that no hook, CI step or build setting enforces, tooling two apps added that the template lacks, hooks and targets an app dropped, findings inherited from the template or fixed in one app only, and Swift files duplicated across apps. (#301)
+- ios-scan catches more of the data-loss and build cases it promised: `try?` on an `AVAudioFile` or `FileHandle` opened for writing (also split over two lines), a `guard` whose decode falls back to an empty value, remote packages that reach the app through a local package whose own `Package.resolved` does not pin the app build, and a new IOS-28 for a resolved pin that is not the revision `Package.swift` asks for. App-wide findings (IOS-07, IOS-15, ui-scan's UI-20) keep their id when a new file matches first, so `--since` no longer reports them fixed; their ids change once with this release. IOS-10 shows the `name=` line of a Makefile and catches a simulator name passed to make in CI. (#311)
+
+### Code rules and PRs
+
+- CODING_FLOW asks agents to reply with the result or next step first (commands and paths before prose), without an opener or a closing recap, errors as cause and fix, and at most one side note at the end. (#373)
+- `/coding-standards` gains CS-21 (every Docker container, image, volume and network a project creates, plus its temp dirs and sessions, carries the project name and label) and CS-22 (cleanup removes only the project's own resources, never a global prune); `CODING_FLOW.md` tells agents the same. (#358)
+- coding-standards branch mode now reviews only the files the branch changed and never names an untouched file. (#343)
+- coding-standards no longer reports two functions as duplicates just because they share a name: it compares what their bodies do. (#347)
+- coding-standards in branch mode keeps files the branch did not touch out of its review, so a branch is not blamed for older debt, and preship says plainly that `/ship` commits every uncommitted file except in a public repo, where it ships only what is already committed. (#340)
+- preship's note on Claude Code's built-in /ship now matches the current docs: a public repo ships only committed work, and the watch's fix commits skip git hooks. (#327)
+
+### Scanner fixes
+
+- Fewer false findings from the scanners. screen-map reads a `<button>` whose `onClick` is an arrow function correctly, so a Cancelar with a handler counts as the way out of a delete, and it no longer flags a wizard's Continue as a button with no destination. ui-scan accepts a focusable scroll area when Prettier puts `tabIndex={0}` on its own line (UI-30). seo-scan matches canonical and sitemap URLs ending in `.html` to the build file (SEO-06, SEO-09). `flowkit prompt tools` also hides mysql `-p` passwords and short keys with a known prefix (AWS, GitHub, Slack, GitLab, `sk-`). (#298)
+- Scanner fixes: seo-scan counts pages with upper-case `.HTM` or `.HTML` extensions, so their sitemap entries no longer read as missing; screen-map no longer flags a plain button wrapped in a link as destructive and keeps the label of a button with generic type arguments clean; ios-scan IOS-04 now reports writes inside a function that resumes a recording or a flow, and skips only resume-data writes. (#316)
+- screen-map no longer reports a link named Borrar or Delete as SM-DESTRUCTIVE (only buttons and forms on the screen count), and a comment with `>` inside a `<button>` tag no longer leaks code into its label or hides a Cancel; seo-scan reads `.htm` pages like `.html`, so a sitemap entry for one is no longer "not a page in the build". (#309)
+- screen-map: a handler with `=>` or a literal `<` inside a link no longer cuts the link label, a tag nested in a link attribute keeps its Link, and a `const to = "/y"` or `const href = ...` outside a tag no longer becomes a false link edge or SM-BROKEN. (#334)
+
+### Docs and evals
+
+- The README explains how to install one skill alone (npx skills or a copy) and what changes without flowkit. (#380)
+- Skill evals keep a baseline: `scripts/lib/eval_ledger.py add` writes one row per case and arm to the tracked `evals/ledger.tsv` (model, Claude version, score, turns, time, cost and token counts read from the trace before it vanishes), and `compare` shows previous against latest. `scripts/lib/eval_calibrate.py` feeds every `llm` grader three replies that must fail, through the real judge, for about a cent per case. Negative cases run with 3 turns and fail when the agent did nothing, instead of passing on a run that died. (#319)
+
 ## [0.4.2] - 2026-12-10
 
 ### Security

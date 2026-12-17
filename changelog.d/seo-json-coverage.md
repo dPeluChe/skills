@@ -1,1 +1,0 @@
-seo-scan and seo-live `--json` list which checks ran on which page or URL (`coverage`), and `seo-scan --base-url` adds the public URL of each build file (`page_url`). seo-live now says L-07 was not assessed when the trailing-slash twin of the inner page does not answer.

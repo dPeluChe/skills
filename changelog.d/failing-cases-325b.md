@@ -1,1 +1,0 @@
-seo-review keeps the table and the Not assessed line in its reply and never says a site is or is not indexed without checking; ui-review flags a button inside a card link as broken with a fix that removes the nesting, and no longer asks for space on an image that already reserves it.

@@ -1,1 +1,0 @@
-ui-review and design-proposal count the blocks a view shows at once: an app view with 8 or more read in sequence and no tabs or sub menu gets a proposal to split it, and a landing with 15 or more sections one to cut or move detail.

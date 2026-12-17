@@ -1,1 +1,0 @@
-`flowkit workspace init <name>` starts a workspace root with its index files and a lock it proves on the spot; an empty workspace is now checked as a workspace, `repos.txt` accepts clone URLs and `.workspace-allowed` accepts globs.
