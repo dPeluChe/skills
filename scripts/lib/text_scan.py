@@ -26,7 +26,10 @@ NOTE_SCALE = {
     "rule of three": (1.0, 4.0),                              # triads per 400 words
     "repeated opener": (0.2, 0.6),                            # share of sentences
     "exclamations": (0.12, 0.35),                             # share of sentences (es / ES_BANG_SCALE)
+    "one-line paragraphs": (0.75, 1.0),                       # share of a run of 8+ paragraphs
 }
+# structure that is not a prose paragraph: heading, quote, rule, bold FAQ question, "Name:" speaker turn
+NOT_PROSE = re.compile(r"\s*(?:#{1,6}\s|>|---|\*\*|__|[A-ZÁÉÍÓÚÑ][\w.'-]{0,20}(?: [A-ZÁÉÍÓÚÑ][\w.'-]{0,20})?:\s)")
 # fake bold/italic from "font generators": Latin letters and bold digits, minus serif italic (the
 # style of math variables); words of 2+ letters, so 𝐱 𝐲 or a lone variable is no tell
 MATH_LATIN = "[\U0001D400-\U0001D433\U0001D468-\U0001D6A3\U0001D7CE-\U0001D7FF]"
@@ -78,7 +81,7 @@ def note(kind, txt, value):
 # humanize's precision rule: a finding exits 1 once its distinct tells, plus notes, weigh 2;
 # kinds listed here count double (they flag alone), every other kind weighs 1
 TELL_WEIGHT = {"em dash": 2, "tier-2 cluster": 2}
-SCORE_ONLY = {"exclamations"}  # an excited paragraph lowers the score but never tips the exit on its own
+SCORE_ONLY = {"exclamations", "one-line paragraphs"}  # an excited paragraph lowers the score but never tips the exit on its own
 ASCII_LOOKALIKES = "аеорсхуіјԁһӏАВЕКМНОРСТХІЈΑΒΕΖΗΙΚΜΝΟΡΤΥΧονκ"
 
 STOPWORDS = {
@@ -238,19 +241,20 @@ def main():
     glyphs = list(BULLET_GLYPH.finditer(prose))
     if len(glyphs) >= 3:
         findings.append(("emoji or glyph bullets", lineno(glyphs[0].start()), "%d lines open with a symbol" % len(glyphs)))
-    # broetry: 8+ paragraphs in a row with no heading between, 3 in 4 of them one short line
+    # broetry: 8+ paragraphs in a row of one short line; score-only, since poems and plain release notes share the shape
     runs, run, end = [], [], 0
     for m in re.finditer(r"[^\n]*\S[^\n]*(?:\n[^\n]*\S[^\n]*)*", prose):
-        # a heading, list, quote, rule, or blanked code or table between paragraphs ends the run
-        if prose.count("\n", end, m.start()) > 2 or re.match(r"\s*(?:#{1,6}\s|>|---)", m.group()) or LIST_ITEM.match(m.group()):
+        prose_para = not NOT_PROSE.match(m.group()) and not LIST_ITEM.match(m.group())
+        if prose.count("\n", end, m.start()) > 2 or not prose_para:  # blanked code or table, or structure
             runs.append(run); run = []
-        if not re.match(r"\s*(?:#{1,6}\s|>|---)", m.group()) and not LIST_ITEM.match(m.group()):
+        if prose_para:
             run.append(m)
         end = m.end()
     for run in runs + [run]:
         one = [m for m in run if "\n" not in m.group().strip() and len(re.findall(r"\w+", m.group())) <= 12]
-        if len(run) >= 8 and len(one) >= 0.75 * len(run):
-            findings.append(("one-line paragraphs", lineno(one[0].start()), "%d of %d paragraphs are one short line" % (len(one), len(run))))
+        if len(run) >= 8:
+            notes.append(note("one-line paragraphs", "%d of %d paragraphs in a row are one short line (line %d)"
+                              % (len(one), len(run), lineno(run[0].start())), len(one) / len(run)))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
     if len(triads) >= 3:
         notes.append(note("rule of three", "%d triads in %d words" % (len(triads), len(words)), len(triads) * 400 / len(words)))

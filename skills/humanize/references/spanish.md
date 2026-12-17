@@ -119,8 +119,8 @@ cierre recap: \b(?:en conclusión|en resumen)\b|(?:^|(?<=[.!?]\s))para recapitul
 optimismo forzado: \bel futuro es prometedor
 cierre falso-profundo: \by eso lo cambia todo
 artefacto de chatbot: (?:^|(?<=[.!?]\s))¡(?:claro|por supuesto|desde luego)! aquí (?:tienes|está|están) (?:un|una|unos|unas|algunos|algunas|el|la|los|las|tu|tus) (?:\w+ )?(?:resumen|resúmenes|versión|versiones|borrador|borradores|lista|listas|desglose|ejemplo|ejemplos|explicación|esquema|propuesta|propuestas|respuesta|resultado|resultados)\b|(?:^|(?<=[.!?]\s))como (?:modelo de lenguaje|(?:una )?inteligencia artificial), (?:no |yo |puedo |debo )|¿te gustaría que (?:(?:te|le|les|se) )?(?:(?:lo|la|los|las) )?(?:redacte|escriba|reescriba|resuma|amplíe|genere|cree|explique|profundice|prepare un esquema)\b[^\n?]*\?\s*\Z
-anuncio emocionado: (?:^|(?<=[.!?]\s)|¡)(?:me|nos) (?:emociona|complace|enorgullece|alegra) (?:mucho )?(?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b|(?:^|(?<=[.!?]\s))(?:estoy|estamos) (?:muy |súper )?(?:emocionad[oa]s?|orgullos[oa]s?|feliz|felices) de (?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b
-cierre engagement-bait: \bsígueme para más\b|\bcomparte si (?:te sirvió|te ayudó|te fue útil)\b|\u267b\ufe0f?\s*comparte\b
+anuncio emocionado: (?:^|(?<=[.!?]\s)|¡)(?:me|nos) (?:emociona|complace|enorgullece|alegra) (?:mucho )?(?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b|(?:^|(?<=[.!?]\s))(?:(?:estoy|estamos) )?(?:muy |súper )?(?:emocionad[oa]s?|orgullos[oa]s?|feliz|felices|encantad[oa]s?) de (?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b
+cierre engagement-bait: \bsígueme para más\b|\bcomparte (?:este post |esto )?si (?:te sirvió|te ayudó|te fue útil)\b|♻️?\s*comparte\b
 gancho de venta: (?:^|(?<=[.!?]\s))ya seas (?:un |una )?[^.!?\n,]{1,40} o (?:un |una )?[^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
 ```
 

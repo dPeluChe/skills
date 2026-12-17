@@ -74,7 +74,8 @@ do use emojis, short lines or a question at the end, and then those are the voic
 Without a sample, cut what only growth templates produce:
 
 - **Broetry.** One short sentence per line, a blank line after each, for a whole post. Join the
-  lines into paragraphs; keep a line alone only when it is the point. `text-scan` reports it.
+  lines into paragraphs; keep a line alone only when it is the point. `text-scan` notes it
+  (score only: poems and plain release notes share the shape).
 - **Announcement opener.** "I'm thrilled to announce", "humbled to share", "me emociona
   anunciar". Start with what happened: "We shipped X", "Empiezo en Y el lunes".
 - **Cliffhanger first line.** A first line written to force the "see more" click ("I got fired
