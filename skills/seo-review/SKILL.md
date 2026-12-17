@@ -75,8 +75,7 @@ Not assessed.
 
 ## Step 3: judgment (what a scan cannot read)
 
-Walk each indexable page against `references/judgment.md`, its title against § Titles by page
-type; the home page also gets its § Brand pass.
+Walk each indexable page against `references/judgment.md`; the home page also gets its § Brand pass.
 
 ## Step 4: report
 

@@ -18,12 +18,13 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
 - **Title, URL and description pick the click.** Read the three alone, as a results page
   shows them. Do they say what the page offers and for whom? A slogan nobody searches
   ("Product and technology lab") loses to the service people type ("custom software for
-  clinics, <city>"). Brand at one consistent end of the title; not twice on the home page.
+  clinics, <city>"). Brand at one consistent end of the title; not twice on the home page. The
+  shape by page type: § Titles by page type.
 - **The first screen answers the question.** Who it is for, what it does, where, and how to
   start, in words, not only in an image or an animation. Answer engines quote sentences that
   stand on their own.
 - **How money works.** A business with a public price or plan shows it in the visible copy,
-  not only in JSON-LD. Custom work (scoped after an evaluation) does not need a price range:
+  not only in JSON-LD or inside an image, a canvas or a chart. Custom work (scoped after an evaluation) does not need a price range:
   do not ask for one, and never invent one to complete the page or the `Offer` markup.
   Describe the process instead (evaluation, scope, then a fixed cost). An empty
   `offers.price` and no rich result beat a false number, as with ratings.
@@ -49,33 +50,29 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   the 1.91:1 crop; text sits inside the middle area. `og:image:alt` says what the card shows
   ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
-- **Prices are text.** A price or plan inside an image, a canvas or a chart is invisible to a
-  crawler and to an answer engine; the number sits in the copy next to it.
-- **Routes that matter are plain links.** Pricing, contact, services and each product reached
-  through `<a href="/path">`, not only through a button with a click handler, a form or a menu
-  built on hover: a crawler follows `href`, not script.
+- **Routes that matter are plain links in the built HTML.** Pricing, contact, services and each
+  product reached through `<a href="/path">`, not only through a button with a click handler or
+  a menu that script adds on hover: a crawler follows `href`, not script.
 
 ## Titles by page type
 
-The shape depends on what the page is. Front-load the words people type; the brand goes at one
-consistent end. Quote the title, name the type, give the
-rewrite.
+Front-load the words people type. Name the page type in the row.
 
 | Page type | Title says | Avoid |
 |---|---|---|
 | Home | what the business does, for whom or where, then the brand | a slogan alone, "Home", "Welcome" |
-| Service or product | the service as people search it, plus city or audience | the internal product code name alone |
-| Pricing | "Pricing" or "Plans" with the product name | a price that the page does not show |
+| Service or product | the service as people search it, plus audience, or a city the business serves | the internal product code name alone |
+| Pricing | "Pricing" or "Plans" with the product name | a bare "Pricing" |
 | Article or guide | the question or task, in the reader's words | "Blog post", a date in place of the topic |
-| Category or listing | the category, plus place or audience | a count the page does not hold |
-| Contact or location | the brand with the city or "contact" | "Contact" alone |
-| About | the brand and what it is | "About us" alone |
+| Category or listing | the category, plus audience or a place the business serves | the category name alone |
+| Contact or location | "contact" or the city, then the brand | "Contact" alone |
+| About | what the business is, then the brand | "About us" alone |
 
-- **A year, "free" or a number only when the page delivers it.** "2026 guide" on a page last
-  changed in 2024, "free" on a paid plan, "50 templates" over 12: a weakens row, since the
-  title promises what the click does not find.
-- **Each title is unique** (SEO-02 catches exact copies); also flag near copies that differ
-  only in the brand or a city swapped into the same sentence on thin pages.
+- **A year, "free" or a count the visible copy contradicts or never states** is a weakens row:
+  the title promises what the click does not find. A real free tier or a count the page shows
+  is fine.
+- **Near copies** that differ only by a swapped city or brand on thin pages are a weakens row
+  (SEO-02 catches exact copies).
 
 ## Brand: icons, share card and logo
 
