@@ -24,10 +24,9 @@ no_auto_install: true
 
 # Compact output: the default banner buries the one error that matters when
 # stdout is redirected (agents, CI, `git push 2>&1`). No summary: its separator
-# line keeps an ANSI color even with colors off; one plain line per job instead.
+# keeps an ANSI color even with colors off (lefthook 2.3.3); a failure still names its job.
 colors: false
 output:
-  - execution_info
   - execution_out
   - failure
 
