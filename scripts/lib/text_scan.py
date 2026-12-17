@@ -239,12 +239,14 @@ def main():
     if len(glyphs) >= 3:
         findings.append(("emoji or glyph bullets", lineno(glyphs[0].start()), "%d lines open with a symbol" % len(glyphs)))
     # broetry: 8+ paragraphs in a row with no heading between, 3 in 4 of them one short line
-    runs, run = [], []
+    runs, run, end = [], [], 0
     for m in re.finditer(r"[^\n]*\S[^\n]*(?:\n[^\n]*\S[^\n]*)*", prose):
-        if re.match(r"\s*#{1,6}\s", m.group()):
+        # a heading, list, quote, rule, or blanked code or table between paragraphs ends the run
+        if prose.count("\n", end, m.start()) > 2 or re.match(r"\s*(?:#{1,6}\s|>|---)", m.group()) or LIST_ITEM.match(m.group()):
             runs.append(run); run = []
-        elif not LIST_ITEM.match(m.group()):
+        if not re.match(r"\s*(?:#{1,6}\s|>|---)", m.group()) and not LIST_ITEM.match(m.group()):
             run.append(m)
+        end = m.end()
     for run in runs + [run]:
         one = [m for m in run if "\n" not in m.group().strip() and len(re.findall(r"\w+", m.group())) <= 12]
         if len(run) >= 8 and len(one) >= 0.75 * len(run):

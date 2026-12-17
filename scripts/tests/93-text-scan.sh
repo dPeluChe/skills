@@ -332,10 +332,13 @@ Y hace que la victoria sepa mejor.
 Sígueme para más historias así. Comparte si te sirvió.
 MD
 { printf '# Setup\n\nInstall the CLI with the package manager of your platform and check the version it prints.\n'
-  for h in Config Run Logs Upgrade Remove Help License; do printf '\n## %s\n\nSee the %s notes in the wiki.\n' "$h" "$h"; done; } > "$TS/sections.md"
+  for h in Config Run Logs Upgrade Remove Help License; do printf '\n## %s\n\nSee the %s notes in the wiki.\n' "$h" "$h"; done
+  printf '\nWe are proud to share our results with the board. Estamos felices de compartir la mesa. Put the bottle in the bin \xe2\x99\xbb\xef\xb8\x8f.\n'
+  fence="$(printf '\140\140\140')"
+  for s in Intro Next Then Done Also Later More Last; do printf '\n%s step.\n\n%ssh\nmake %s\n%s\n\n- item\n' "$s" "$fence" "$s" "$fence"; done; } > "$TS/sections.md"
 for f in bro bro-es sections; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
 bk="$(grep -cE 'announcement opener|one-line paragraphs|colon reveal|engagement-bait closer' "$TMP/ts-bro.log")"
 ek="$(grep -cE 'anuncio emocionado|one-line paragraphs|revelación con dos puntos|cierre engagement-bait' "$TMP/ts-bro-es.log")"
-if [[ "$bk" -eq 5 && "$ek" -eq 5 ]] && ! grep -q 'one-line paragraphs' "$TMP/ts-sections.log"; then
-  ok "text-scan: broetry, announcement openers, hot-take frames and engagement bait flag in en and es; short doc sections are not broetry"
+if [[ "$bk" -eq 5 && "$ek" -eq 5 ]] && grep -q '^ok' "$TMP/ts-sections.log"; then
+  ok "text-scan: broetry, announcement openers, hot-take frames and engagement bait flag in en and es; short sections, code steps, 'proud to share our results' and a lone recycling sign do not"
 else nope "text-scan: social register wrong (en $bk/5, es $ek/5, see $TMP/ts-bro.log $TMP/ts-bro-es.log $TMP/ts-sections.log)"; fi

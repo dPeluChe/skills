@@ -73,8 +73,8 @@ summary-recap ending: \bin conclusion\b|(?:^|(?<=[.!?]\s))to recap[,:]
 forced-optimism ending: \bthe future (?:looks|is) bright
 fake-profound kicker: \band that's the (?:point|magic)
 chatbot / reasoning artifact: (?:^|(?<=[.!?]\s))(?:certainly|absolutely|of course|sure)! here(?:['’]s| is| are) (?:a|an|the|some|your) (?:\w+ )?(?:summary|summaries|version|draft|list|breakdown|overview|rewrite|example|explanation|outline|answer|result|response)s?\b|\bas an ai(?: language model)?, (?:i|i['’]m|i am|we)\b|\bwould you like me to (?:draft|write|rewrite|summarize|expand|generate|create|explain|elaborate|outline|provide|make (?:it|this))\b[^\n?]*\?\s*\Z
-announcement opener: (?:^|(?<=[.!?]\s))(?:i['’]m|we['’]re|i am|we are) (?:so |beyond |incredibly |very )?(?:thrilled|excited|humbled|honored|honoured|delighted|proud) to (?:announce|share)\b
-engagement-bait closer: \bfollow (?:me|us) for more\b|\u267b\ufe0f?(?:\s*repost(?: this)?(?: if)?)?|\brepost (?:this )?if\b
+announcement opener: (?:^|(?<=[.!?]\s))(?:i['’]m|we['’]re|i am|we are) (?:so |beyond |incredibly |very )?(?:thrilled|excited|humbled|honored|honoured|delighted|proud) to (?:announce|share (?:that|the news|some news|a (?:big|major|new)))\b
+engagement-bait closer: \bfollow (?:me|us) for more\b|\u267b\ufe0f?\s*repost(?: this)?(?: if)?\b|\brepost (?:this )?if\b
 pitch hook: (?:^|(?<=[.!?]\s))whether you(?:['’]re| are) an? [^.!?\n,]{1,40} or an? [^.!?\n,]{1,40},|\blook no further\b|\bimagine a world (?:where|in which)\b
 ```
 
