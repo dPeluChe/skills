@@ -24,24 +24,15 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 ## Aprendizajes de repos externos (2026-12-16)
 
-Análisis de tres repos MIT clonados en `_repos_2_learn/`: FeedHive/ai-slop-detector, ayghri/i-have-adhd y coreyhaines31/marketingskills. Se toman ideas y checks, nunca texto copiado; atribución en el PR.
+Lo que sale de analizar tres repos MIT (FeedHive/ai-slop-detector, ayghri/i-have-adhd y coreyhaines31/marketingskills). Se toman ideas y checks, nunca texto copiado; atribución en el PR. Lo ya hecho está en `docs/TASK_COMPLETED/2612.md`.
 
-- [x] **text-scan: rastros de chatbot como señal suficiente**: humanize ya dice que `oaicite`, `citeturn`, `utm_source=chatgpt`, `[Your Name]` y `[insert` delatan solos, pero `text-scan` no los busca. Agregarlos junto al bloque de evasión, con test. `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **humanize: frases y estructuras que faltan**: residuo de chatbot ("Would you like me to", "Certainly!", "As an AI", despedidas), "whether you're X or Y", "look no further", "imagine a world", "to recap", "and honestly"; adverbios de transición e intensificadores solo como señal débil. En español, "además", "realmente", "clave" y los "¡!" son normales: nivel débil o umbral propio, nunca un hallazgo solo. `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **text-scan: formato**: negritas Unicode matemáticas (U+1D400 a U+1D7FF), 10 o más hashtags, viñetas que empiezan con emoji, densidad de exclamaciones con umbral distinto para español. `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **humanize: registro de redes sociales**: los patrones de posts de LinkedIn y similares que no cubrimos, como sección de `registers.md` o referencia propia. `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **CODING_FLOW: respuestas con la acción primero**: hoy solo dice "Answer concisely". Agregar: primero el resultado o el siguiente paso (comandos y rutas antes de la prosa), sin relleno al abrir ni resumen al cerrar, un tema aparte al final y una vez, errores como causa y arreglo, y la prueba de primera y última línea. Sin modo persistente, sin tope de 5 elementos y sin estimados de tiempo. `added: 2026-12-16` `completed: 2026-12-16` (una línea: el tope de 1500 bytes del archivo deja el detalle fuera)
-- [x] **Plantillas: `Next:` y veredicto arriba**: una línea `Next:` en ui-review, seo-review y deps-review (como coding-standards), y el veredicto al inicio del reporte de ui-review y seo-review. `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **seo-scan: checks nuevos**: links internos rotos y páginas huérfanas, contenido mixto (`http://` en páginas https), falta de `meta viewport`, `<img>` sin width y height, niveles de encabezado saltados (solo nota). `added: 2026-12-16` `completed: 2026-12-16`
-- [x] **seo-review judgment: títulos por tipo de página**: tabla de formato de título según tipo de página, "un año o 'gratis' en el título solo si la página lo cumple", precio como texto y no en imagen, rutas importantes como `<a href>` plano. `added: 2026-12-16` `completed: 2026-12-17`
-- [x] **ui-review y design-proposal: páginas enormes**: cuando una página o render junta demasiado contenido en un solo scroll (por ejemplo 40 bloques seguidos), proponer dividirlo en tabs, sub menús o páginas hijas en vez de una página larga. Definir el umbral (bloques o alturas de pantalla), en qué superficie aplica (app sí; landing con su propio criterio) y si `ui-scan` puede contarlo o queda como juicio. `added: 2026-12-16` `completed: 2026-12-17`
 - [ ] **Páginas largas: evaluación detallada**: la regla simple cuenta bloques a ojo (8 en app salvo vistas de resumen, 15 en landing). Falta: que `ui-scan` cuente bloques por ruta desde el código siguiendo los imports, comparar cómo se reparten archivos y componentes contra lo que la vista muestra a la vez, calibrar los umbrales con pantallas reales, y un caso de eval por skill (una vista larga sin dividir y una ya en tabs). `added: 2026-12-17`
 
 ## Evals: pendientes para otro día
 
 Los diferidos de la auditoría de evals están en el estado de cierre de `docs/RESEARCH/EVAL_AUDIT_261214.md`.
 
-- [ ] **tool-harvest: eval a `--runs 3`**: 2 casos con y sin skill, unos $1.5 a $2; diferido para cuidar límites. Correr antes del release. `added: 2026-12-16`
+- [ ] **tool-harvest: eval a `--runs 3`**: 2 casos con y sin skill, unos $1.5 a $2; diferido para cuidar límites. Correr antes del release 0.5.0, cuando se renueve la suscripción (19 dic), junto con los `--runs 3` de los PRs de skills del ciclo (#358, #362 a #379). `added: 2026-12-16`
 - [ ] **Benchmark firme por modelo**: la suite completa a `--runs 3` por brazo en Haiku, Sonnet y Opus (unos $15 a $20), publicado en el journal como la referencia. Hoy Haiku tiene 2 corridas y Opus 1 sobre 8 casos (`docs/JOURNAL/STANDUP_261125.md`). La corrida completa con skill sobre el main final (~$38, opcional) está en la fila Close de `docs/RESEARCH/EVAL_AUDIT_261214.md`. `added: 2026-11-25`
 - [ ] **Caso de deploy-doctor para la regla de parar**: la fase 3 (parar tras hipótesis fallidas) y la fase 4 (la causa raíz se vuelve regla) no tienen caso. El prompt debe decir de quién son los arreglos fallidos que cuentan para el tope de 3. ~$0.70 con ambos brazos. `added: 2026-12-15`
 - [ ] **screen-map: modos observe y rerun sin caso**: el sandbox de evals no levanta un servidor, así que la capa 2 (app corriendo) y el `--write` rerun no se miden. Necesita un fixture que sirva páginas estáticas sin servidor o un sandbox que lo permita. `added: 2026-12-15`
@@ -58,4 +49,3 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 ## Deuda técnica (no bloqueante)
 
 - [ ] **Seguimiento de rendimiento (#264)**: quedan el canario en paralelo (riesgo de choque en `index.lock`), ajustes al flujo de evals y las paradas largas intermitentes de la suite, que no se reprodujeron. `added: 2026-12-10`
-- [x] **Test intermitente `hooksPath chained` en el gate de macOS**: falló una vez en CI del PR de tool-harvest (no apareció `gitleaks-staged` aunque el hook corrió) y pasó al repetir el job; local y Linux en verde. Ver el log de ese job, buscar la carrera y dejarlo determinista `added: 2026-12-16` `completed: 2026-12-16` (lefthook a veces solo muestra el spinner `gitleaks`, no el id `gitleaks-staged`; el test ahora busca el escáner)
