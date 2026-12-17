@@ -3,6 +3,15 @@
 Each register overrides the generic rules for its channel only. Load the section that matches
 what's being edited; ignore the rest.
 
+## Contents
+
+- CV / application
+- Business / client comms (email, proposals, prospect updates)
+- UI and landing (buttons, errors, empty states, confirmations, alt, headlines)
+- Social post (LinkedIn, X, Instagram captions, newsletters)
+- STE (opt-in)
+- Claims and evidence
+
 ## CV / application register
 
 CV slop is its own dialect. Add these to the ban list when editing CVs, resumes, or application

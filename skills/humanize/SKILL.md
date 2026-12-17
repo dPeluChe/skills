@@ -31,7 +31,7 @@ Keep this file in context for every job. Load a reference only when its trigger 
 | `references/patterns.md` | Any edit or detect job beyond a short post: the rest of the patterns table |
 | `references/vocabulary.md` | Checking words in an **English** draft: the full tiered ban-list |
 | `references/spanish.md` | Any **Spanish or Spanglish** draft: the complete Spanish ban-list, pattern examples, spoken hedges, and detect fixture |
-| `references/registers.md` | The channel is a CV/application, client/business email, a social post (LinkedIn, X, newsletter), STE report, or a claims-heavy doc |
+| `references/registers.md` | The channel is a CV/application, client/business email, social post, STE report, or a claims-heavy doc |
 | `references/em-dash.md` | Purging em dashes across a whole repo or many files: carve-outs, the context-to-replacement map, at-scale mechanics, and the git verification traps |
 | `examples.md` | A pattern's fix is unclear, or the user asks to see before/after |
 | `eval.md` | At the self-check step (workflow step 6), not before |
@@ -137,7 +137,7 @@ the Spanish mirror of every row (same patterns, same fixes) is in `references/sp
 - Bullets only where prose reads worse; two sentences often beat a three-item list.
 - No Title Case headings (Spanish: never Capitalizar Cada Palabra).
 - No decorative horizontal rules; no inline-bold-header lists ("**Route details**: starts at...") where prose works. **Carve-out (do not over-cut):** a bold lead-in that ends in a period, names the item, and is followed by *genuinely new* detail is fine, not a tell (`**Schema in TypeScript.** Tables live in one file.`). Cut the pattern only when the bold label just restates the sentence that follows.
-- **Quotes and apostrophes: consistent, not ASCII.** Typographic or straight are both fine; mixing them in one text is the tell (`text-scan` reports it). Channels that need ASCII are in registers.md. No Unicode bullets in markdown, no leftover citation artifacts; `text-scan` reports math-letter bold (Unicode "font generator" letters), 10+ hashtags, emoji or glyph bullets, one-line paragraphs (broetry) and a wall of exclamations; when the author's sample uses them, the sample wins and those lines are not findings. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
+- **Quotes and apostrophes: consistent, not ASCII.** Typographic or straight are both fine; mixing them in one text is the tell (`text-scan` reports it). Channels that need ASCII are in registers.md. No Unicode bullets in markdown, no leftover citation artifacts; `text-scan` reports math-letter bold (Unicode "font generator" letters), 10+ hashtags, emoji or glyph bullets, broetry and a wall of exclamations; when the author's sample uses them, the sample wins and those lines are not findings. Forensic residue flags alone: citation tokens (`oaicite`, `citeturn`), `utm_source=chatgpt.com`, unfilled `[placeholders]`, zero-width or homoglyph characters.
 
 ## Channel registers
 
