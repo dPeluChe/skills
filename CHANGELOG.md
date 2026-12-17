@@ -49,7 +49,7 @@ A repo gets these after `flowkit upgrade --repin` (or `--repin --all`) moves it 
 
 ### Design and UI
 
-- ui-review and design-proposal count the blocks a view shows at once: an app view with 8 or more read in sequence and no tabs or sub menu gets a proposal to split it, and a landing with 15 or more sections one to cut or move detail. (#379)
+- ui-review and design-proposal count the blocks a view shows at once: an app view with 8 or more read in sequence and no tabs or sub menu gets a proposal to split it (an overview read at a glance is exempt), and a landing with 15 or more marketing sections one to cut or move detail; articles, blog posts and docs pages are exempt. (#379)
 - `flowkit ui-scan` adds UI-41 to UI-47: permanent `will-change`, animated blur or backdrop-filter, frame loops with no `cancelAnimationFrame`, positive `tabindex`, blocked paste, autoplay with sound and disclosure triggers with no `aria-expanded`. (#363)
 - ui-review, seo-review and deps-review reports now end with a Next: line naming the single most valuable fix; ui-review and seo-review open with a one-sentence Verdict. (#374)
 - design-proposal now runs ui-review's accessibility pass, 320 px reflow included, before showing a proposal, with an `a11y` row in `checks.md`, and draws the loading state as a skeleton. design-guide's starting type scale keeps every mobile step at 1.25 or more (title 28 to 32, hero 40 to 44), and ui-review's UI-16 no longer cites WCAG 2.4.6. (#299)
@@ -81,6 +81,7 @@ A repo gets these after `flowkit upgrade --repin` (or `--repin --all`) moves it 
 
 - The README explains how to install one skill alone (npx skills or a copy) and what changes without flowkit. (#380)
 - Skill evals keep a baseline: `scripts/lib/eval_ledger.py add` writes one row per case and arm to the tracked `evals/ledger.tsv` (model, Claude version, score, turns, time, cost and token counts read from the trace before it vanishes), and `compare` shows previous against latest. `scripts/lib/eval_calibrate.py` feeds every `llm` grader three replies that must fail, through the real judge, for about a cent per case. Negative cases run with 3 turns and fail when the agent did nothing, instead of passing on a run that died. (#319)
+
 ## [0.4.2] - 2026-12-10
 
 ### Security
