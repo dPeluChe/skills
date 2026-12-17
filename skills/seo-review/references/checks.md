@@ -1,5 +1,12 @@
 # seo-scan checks
 
+## Contents
+
+- The checks: SEO-01 to SEO-18
+- Severity by id
+- Skipped on purpose
+- Not measured by the scan
+
 Reviewed: 2026-12. Each id is what `flowkit seo-scan` prints; the finding id adds a hash of the
 page and what matched (never the message wording), so it survives the next run. Ids listed in
 `.seo-review/ignore.md` are dropped and counted. Each finding prints its severity in brackets,
