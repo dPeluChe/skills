@@ -145,16 +145,19 @@ O como plugin de Claude Code:
 /plugin install dpeluche --marketplace dPeluChe/skills   # los dieciocho skills en un plugin
 ```
 
-Un solo skill, con el [CLI de skills](https://github.com/vercel-labs/skills) o a mano:
+Un solo skill, con el [CLI de skills](https://github.com/vercel-labs/skills) (Node.js 22.20 o
+posterior) o a mano:
 
 ```bash
 npx skills add dPeluChe/skills --skill humanize -a claude-code   # este proyecto; -g para todos
-cp -R skills/humanize ~/.claude/skills/                          # desde un clon; .claude/skills/ para un repo
+mkdir -p ~/.claude/skills && cp -R skills/humanize ~/.claude/skills/   # desde un clon; .claude/skills/ para un repo
 ```
 
-Un skill copiado solo funciona igual. Los que tienen un paso de escaneo (humanize, seo-review,
-ui-review y otros) buscan `flowkit` en tu PATH; sin él dicen que el escaneo no corrió y revisan
-a mano, así que instala flowkit también si quieres los números medidos y los ids estables.
+Casi todos los skills funcionan copiados solos. Los que tienen un paso de escaneo (humanize,
+seo-review, ui-review y otros) buscan `flowkit` en tu PATH; sin él dicen que el escaneo no corrió
+y revisan a mano, así que instala flowkit también para los números medidos y los ids estables.
+tool-harvest es la excepción: su escaneo es todo el trabajo, y sin flowkit se detiene en vez de
+leer a mano los logs de sesión.
 
 ## Git hooks
 

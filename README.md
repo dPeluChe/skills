@@ -145,16 +145,19 @@ As a Claude Code plugin instead:
 /plugin install dpeluche --marketplace dPeluChe/skills   # all eighteen skills, one plugin
 ```
 
-Only one skill, with the [skills CLI](https://github.com/vercel-labs/skills) or by hand:
+Only one skill, with the [skills CLI](https://github.com/vercel-labs/skills) (Node.js 22.20 or
+later) or by hand:
 
 ```bash
 npx skills add dPeluChe/skills --skill humanize -a claude-code   # this project; -g for all
-cp -R skills/humanize ~/.claude/skills/                          # from a clone; .claude/skills/ for one repo
+mkdir -p ~/.claude/skills && cp -R skills/humanize ~/.claude/skills/   # from a clone; .claude/skills/ for one repo
 ```
 
-A skill copied alone still works. The ones with a scan step (humanize, seo-review, ui-review
-and others) look for `flowkit` in your PATH; without it they say the scan did not run and check
-by hand, so install flowkit too if you want the measured numbers and stable ids.
+Most skills work copied alone. The ones with a scan step (humanize, seo-review, ui-review and
+others) look for `flowkit` in your PATH; without it they say the scan did not run and check by
+hand, so install flowkit too for the measured numbers and stable ids. tool-harvest is the
+exception: its scan is the whole job, and without flowkit it stops instead of reading session
+logs by hand.
 
 ## Git hooks
 
