@@ -291,3 +291,51 @@ gk="$(grep -cE 'artefacto de chatbot|gancho de venta|carraspeo|cierre recap' "$T
 if [[ "$pk" -eq 8 && "$gk" -eq 8 ]] && grep -q '^ok' "$TMP/ts-plain.log" && grep -q '^ok' "$TMP/ts-casa.log"; then
   ok "text-scan: chatbot residue, pitch hooks, 'and honestly' and 'to recap' flag in en and es; ordinary uses do not"
 else nope "text-scan: phrases wrong (en $pk/8, es $gk/8, see $TMP/ts-pitch.log $TMP/ts-plain.log $TMP/ts-gancho.log $TMP/ts-casa.log)"; fi
+
+# social posts: broetry, announcement openers, hot-take frames and engagement bait, en and es; a doc of short sections is not broetry
+cat > "$TS/bro.md" <<'MD'
+I'm thrilled to announce that I'm starting a new role on Monday.
+
+Three years ago I got rejected from this exact company.
+
+I almost gave up.
+
+But I kept building.
+
+Every weekend. Every late night.
+
+Unpopular opinion: rejection is a gift.
+
+It shows you what to fix.
+
+And it makes the win taste better.
+
+Follow me for more stories like this. ♻️ Repost if this helped someone.
+MD
+cat > "$TS/bro-es.md" <<'MD'
+Me emociona anunciar que empiezo un nuevo trabajo el lunes.
+
+Hace tres años me rechazaron en esta misma empresa.
+
+Casi me rindo.
+
+Pero seguí construyendo.
+
+Cada fin de semana. Cada noche.
+
+Opinión impopular: el rechazo es un regalo.
+
+Te muestra qué arreglar.
+
+Y hace que la victoria sepa mejor.
+
+Sígueme para más historias así. Comparte si te sirvió.
+MD
+{ printf '# Setup\n\nInstall the CLI with the package manager of your platform and check the version it prints.\n'
+  for h in Config Run Logs Upgrade Remove Help License; do printf '\n## %s\n\nSee the %s notes in the wiki.\n' "$h" "$h"; done; } > "$TS/sections.md"
+for f in bro bro-es sections; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
+bk="$(grep -cE 'announcement opener|one-line paragraphs|colon reveal|engagement-bait closer' "$TMP/ts-bro.log")"
+ek="$(grep -cE 'anuncio emocionado|one-line paragraphs|revelación con dos puntos|cierre engagement-bait' "$TMP/ts-bro-es.log")"
+if [[ "$bk" -eq 5 && "$ek" -eq 5 ]] && ! grep -q 'one-line paragraphs' "$TMP/ts-sections.log"; then
+  ok "text-scan: broetry, announcement openers, hot-take frames and engagement bait flag in en and es; short doc sections are not broetry"
+else nope "text-scan: social register wrong (en $bk/5, es $ek/5, see $TMP/ts-bro.log $TMP/ts-bro-es.log $TMP/ts-sections.log)"; fi

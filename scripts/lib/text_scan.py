@@ -238,6 +238,17 @@ def main():
     glyphs = list(BULLET_GLYPH.finditer(prose))
     if len(glyphs) >= 3:
         findings.append(("emoji or glyph bullets", lineno(glyphs[0].start()), "%d lines open with a symbol" % len(glyphs)))
+    # broetry: 8+ paragraphs in a row with no heading between, 3 in 4 of them one short line
+    runs, run = [], []
+    for m in re.finditer(r"[^\n]*\S[^\n]*(?:\n[^\n]*\S[^\n]*)*", prose):
+        if re.match(r"\s*#{1,6}\s", m.group()):
+            runs.append(run); run = []
+        elif not LIST_ITEM.match(m.group()):
+            run.append(m)
+    for run in runs + [run]:
+        one = [m for m in run if "\n" not in m.group().strip() and len(re.findall(r"\w+", m.group())) <= 12]
+        if len(run) >= 8 and len(one) >= 0.75 * len(run):
+            findings.append(("one-line paragraphs", lineno(one[0].start()), "%d of %d paragraphs are one short line" % (len(one), len(run))))
     triads = re.findall(r"\b\w+, \w+(?: \w+)?,? (?:and|y|e|or|o) \w+", body)
     if len(triads) >= 3:
         notes.append(note("rule of three", "%d triads in %d words" % (len(triads), len(words)), len(triads) * 400 / len(words)))
