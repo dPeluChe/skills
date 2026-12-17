@@ -40,11 +40,11 @@ case "${1:-}" in
         *) echo "x unknown upgrade option: $1 (flowkit upgrade --help)" >&2; exit 1 ;;
       esac
     done
-    if [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
+    if [[ "$UPGRADE_HELP" == 1 ]]; then MODE="upgrade-help"  # help wins over any bad combination
+    elif [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
        || [[ "$REPIN_ALL" != 1 && -n "$REPIN_ACTIVE$REPIN_TAG${REPIN_APPLY#0}${REPIN_MD#0}" ]]; then
       echo "x upgrade: --all goes with --repin, and --apply/--active/--tag/--md go with --repin --all" >&2; exit 1
-    fi
-    if [[ "$REPIN_DRY" == 1 && ( "$REPIN" != 1 || "$REPIN_APPLY" == 1 ) ]]; then
+    elif [[ "$REPIN_DRY" == 1 && ( "$REPIN" != 1 || "$REPIN_APPLY" == 1 ) ]]; then
       echo "x upgrade: --dry-run goes with --repin, never with --apply" >&2; exit 1
     fi
     ;;
@@ -169,8 +169,8 @@ case "$MODE" in
   restore-wrappers) run_restore_wrappers ;;
   prompt)  "run_prompt_$PROMPT_TOPIC" ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
-  upgrade) if [[ "$UPGRADE_HELP" == 1 ]]; then upgrade_usage
-           elif [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
+  upgrade-help) upgrade_usage ;;
+  upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)
     if [[ "$LINT_CANARY" -eq 1 ]]; then run_lint_canary "${TARGET_REPO:-.}"
     elif [[ -n "$LINT_MEASURE" ]]; then

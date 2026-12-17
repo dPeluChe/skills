@@ -176,7 +176,9 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --repin --dry-run: wrong plan or file changed (see $TMP/out.log)"
   fi
+  printf '## preship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
   run_pin "$PIN_D" --upgrade --repin || true
+  grep -q "is the old heading" "$TMP/out.log" && nope "upgrade: '## preship config' read as the old heading (see $TMP/out.log)"
   mkdir -p "$TMP/brew-newer"
   # shellcheck disable=SC2016  # $1 belongs to the stub, not to this shell
   printf '#!/bin/sh\n[ "$1" = outdated ] && echo lefthook\nexit 0\n' > "$TMP/brew-newer/brew"; chmod +x "$TMP/brew-newer/brew"
@@ -187,7 +189,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade: newer brew tool still fails the run (rc $dry_rc, see $TMP/out.log)"
   fi
-  if "$FLOWKIT" upgrade --help > "$TMP/up-help.log" 2>&1 && grep -q -- "--repin --dry-run" "$TMP/up-help.log" \
+  if "$FLOWKIT" upgrade --all --dry-run --help > "$TMP/up-help.log" 2>&1 && grep -q -- "--repin --dry-run" "$TMP/up-help.log" \
      && ! grep -q "^Usage: flowkit <subcommand>" "$TMP/up-help.log"; then
     ok "flowkit upgrade --help: its own usage, with --dry-run and the exit rule"
   else

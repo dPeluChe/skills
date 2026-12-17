@@ -448,7 +448,7 @@ run_upgrade() {
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
-    if grep -qE '^## ship config' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
+    if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"

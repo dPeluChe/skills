@@ -29,7 +29,7 @@ endif
 harness: ## wire the Claude Code harness hooks (PreToolUse git/secret guards, SessionStart notice) into ~/.claude/settings.json
 	./scripts/install.sh --harness
 
-upgrade: ## report lefthook/gitleaks vs minimums (+ brew outdated) and this clone vs origin/main (exit 1 if pending)
+upgrade: ## report lefthook/gitleaks vs minimums (+ brew outdated) and this clone vs origin/main (exit 1 only when something needs action)
 	./scripts/install.sh --upgrade
 
 test: ## run the hooks test harness (shellcheck + wrapper fixtures)
