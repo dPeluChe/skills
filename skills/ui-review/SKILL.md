@@ -76,7 +76,8 @@ verified" with the command the user can run.
 
 Load `references/signs.md` § Judgment and walk the screen against it, swap test last. On cards,
 plans or a checkout, go through § Cards and § Actions item by item: those are the rows a quick
-read misses.
+read misses. Then count the blocks each view shows at once (`references/surfaces.md` § Long
+pages).
 
 A source review does not build or typecheck. Missing generated files, imports that do not
 resolve or framework errors go under "Not verified" as one line, never into the ledger: this

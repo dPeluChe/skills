@@ -72,3 +72,21 @@ On top of them:
 - Keyboard: every action reachable, shortcuts for repeated work.
 - Navigation that keeps the user's place: filters and pagination in the URL, back returns to
   the same scroll and selection.
+
+## Long pages: one view showing everything
+
+Read it from the source, or from the screenshot already taken; never scroll a browser to
+measure it. A block is a heading-led section, a card group, a table, a form or a chart. Repeats
+of one kind (a feed, rows of one table) are one block: that is pagination, not this rule.
+
+1. Count the blocks the view renders in one scroll, following the components it imports.
+2. Look for a split already there: tabs, a sub menu or side nav, child routes, an anchor nav
+   that stays visible, sections collapsed by default.
+3. No split and too much for one read: a friction row (`J-long-<route>`) that names the blocks
+   and proposes the groups by what the user comes to do.
+
+- **App**: 8 or more blocks with different jobs, no split. Propose tabs or child routes, each
+  with its own URL so back and a shared link land on the same group.
+- **Landing**: one long scroll is the form. Flag it at 12 or more sections, or when two
+  sections do the same job. Propose cutting, merging or moving detail to a child page (pricing,
+  a case study), not tabs that hide the offer.

@@ -47,6 +47,12 @@ is already in the conversation or in the message.
 Both stops are already passed when the message approves the structure by id ("apruebo S1").
 Write the brief, the structure with that sentence quoted, and the HTML in the same turn.
 
+Count the blocks a screen shows at once (a heading-led section, a card group, a table, a form
+or a chart). An app screen with 8 or more blocks of different jobs gets a split in the
+structure: tabs, a sub menu or child screens, each with its own id and URL. A landing with 12
+or more sections cuts or moves detail to a child page instead. The variants may differ in how
+they split; none ships the whole list in one scroll.
+
 `structure.md` uses the ids in `references/output.md`. A state a screen cannot reach is listed
 as `n/a` with the reason. A screen that loads data does not mark empty, loading or error as
 `n/a`.
