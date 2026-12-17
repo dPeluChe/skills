@@ -184,11 +184,12 @@ else
 fi
 
 # ── (4) compact output pinned in the base config ──
-if grep -q '^output:' "$BASE_YML" \
-   && grep -q '^  - summary$' "$BASE_YML" \
+# no summary: its separator line keeps an ANSI color even with colors: false
+if grep -q '^output:' "$BASE_YML" && grep -q '^colors: false$' "$BASE_YML" \
+   && ! grep -q '^  - summary$' "$BASE_YML" \
    && grep -q '^  - execution_out$' "$BASE_YML" \
    && grep -q '^  - failure$' "$BASE_YML"; then
-  ok "lefthook-base.yml: output pinned compact (summary + execution_out + failure)"
+  ok "lefthook-base.yml: output pinned compact (execution_out + failure, colors off)"
 else
   nope "lefthook-base.yml: top-level output allowlist missing or incomplete"
 fi
@@ -203,8 +204,8 @@ if command -v lefthook >/dev/null 2>&1; then
   if ( cd "$LHC80" && lefthook run pre-commit ) > "$TMP/out.log" 2>&1; then
     if ! grep -q "lefthook v" "$TMP/out.log" \
        && ! grep -q "❯" "$TMP/out.log" \
-       && grep -qE "summary:|[0-9]+ passed" "$TMP/out.log"; then  # lefthook 2.3 prints "N passed", not "summary:"
-      ok "compact output live: no meta banner / job decoration, short summary kept"
+       && ! grep -q "$(printf '\033')" "$TMP/out.log"; then
+      ok "compact output live: no banner, job decoration or ANSI codes on a clean run"
     else
       nope "compact output live: banner or decoration leaked (see $TMP/out.log)"
     fi
