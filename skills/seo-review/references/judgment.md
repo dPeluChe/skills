@@ -3,6 +3,7 @@
 ## Contents
 
 - One page: title, first screen, money, facts
+- Titles by page type
 - One entity, across pages and sites
 - Brand: icons, share card and logo
 - Claims and labels across the portfolio
@@ -17,12 +18,13 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
 - **Title, URL and description pick the click.** Read the three alone, as a results page
   shows them. Do they say what the page offers and for whom? A slogan nobody searches
   ("Product and technology lab") loses to the service people type ("custom software for
-  clinics, <city>"). Brand at one consistent end of the title; not twice on the home page.
+  clinics, <city>"). Brand at one consistent end of the title; not twice on the home page. The
+  shape by page type: § Titles by page type.
 - **The first screen answers the question.** Who it is for, what it does, where, and how to
   start, in words, not only in an image or an animation. Answer engines quote sentences that
   stand on their own.
 - **How money works.** A business with a public price or plan shows it in the visible copy,
-  not only in JSON-LD. Custom work (scoped after an evaluation) does not need a price range:
+  not only in JSON-LD or inside an image, a canvas or a chart. Custom work (scoped after an evaluation) does not need a price range:
   do not ask for one, and never invent one to complete the page or the `Offer` markup.
   Describe the process instead (evaluation, scope, then a fixed cost). An empty
   `offers.price` and no rich result beat a false number, as with ratings.
@@ -48,6 +50,33 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   the 1.91:1 crop; text sits inside the middle area. `og:image:alt` says what the card shows
   ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
+- **Routes that matter are plain links in the built HTML.** Pricing, contact, services and each
+  product reached through an `<a>` with a crawlable `href` (relative or absolute), not only through a button with a click handler or
+  a menu that script adds on hover: a crawler follows `href`, not script.
+
+## Titles by page type
+
+Front-load the words people type. The middle column is the aim, not a template: localized
+words count ("Precios", "Contacto"), and audience or place goes in only when it narrows the
+search (a global product needs neither; a business with several cities names none or each).
+A row is a finding only when the title matches the Avoid column or says less than it. Name the
+page type in the row.
+
+| Page type | Title says | Avoid |
+|---|---|---|
+| Home | what the business does, for whom or where, then the brand | a slogan alone, "Home", "Welcome" |
+| Service or product | the service as people search it, plus audience, or a city the business serves | the internal product code name alone |
+| Pricing | "Pricing" or "Plans" with the product name | a bare "Pricing" |
+| Article or guide | the question or task, in the reader's words | "Blog post", a date in place of the topic |
+| Category or listing | the category, plus audience or a place the business serves | the category name alone |
+| Contact or location | "contact" or the city, then the brand | "Contact" alone |
+| About | what the business is, then the brand | "About us" alone |
+
+- **A year, "free" or a count the page contradicts or does not deliver** is a weakens row: the
+  title promises what the click does not find. Visible evidence counts without the exact word:
+  seven lessons shown under "7 lessons", a `$0` plan under "free".
+- **Near copies** that differ only by a swapped city or brand on thin pages are a weakens row
+  (SEO-02 catches exact copies).
 
 ## Brand: icons, share card and logo
 
