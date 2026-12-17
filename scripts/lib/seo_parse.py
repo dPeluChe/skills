@@ -30,7 +30,7 @@ class Page(HTMLParser):
         self.titles, self.h1, self.canon, self.alts, self.ld, self.img_no_alt, self.links = [], 0, [], [], [], [], []
         self.meta, self.refresh, self.words, self.shell = {}, False, 0, False
         self.meta_n = Counter()  # tags per name: meta keeps the first (robots metas are joined), as crawlers read them
-        self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
+        self._skip, self._in_title, self._ld, self._buf, self._tpl = 0, False, False, [], 0  # _tpl: inside inert <template>
         self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
         self.icons = []  # (kind, href): kind is icon, apple-touch-icon or manifest
         self.headings, self.img_no_size, self.subres = [], [], []  # h1-h6 levels outside nav/footer/aside, <img> src, (tag, url) loaded
@@ -67,7 +67,7 @@ class Page(HTMLParser):
         elif tag == "h1" and not self._skip:
             self.h1 += 1
             self._in_h1 = self.h1 == 1
-        elif tag == "a" and a.get("href"):
+        elif tag == "a" and a.get("href") and not self._tpl:
             self.links.append(a["href"])
         elif tag == "img" and not self._skip:
             if "alt" not in a:
@@ -87,8 +87,11 @@ class Page(HTMLParser):
             self.headings.append(int(tag[1]))
         url = a.get("href") if tag == "link" and {"stylesheet", "icon", "preload", "modulepreload"} & set(a.get("rel", "").lower().split()) \
             else a.get("src") if tag in ("img", "script", "iframe", "source", "video", "audio", "embed") else None
-        urls = ([url] if url else []) + [c.strip().split(" ")[0] for c in a.get("srcset", "").split(",") if c.strip()]
-        self.subres.extend((tag, u) for u in urls)
+        urls = ([url] if url else []) + ([a["poster"]] if tag == "video" and a.get("poster") else []) \
+            + [c.strip().split(" ")[0] for c in a.get("srcset", "").split(",") if c.strip()]
+        if not self._tpl:
+            self.subres.extend((tag, u) for u in urls)
+        self._tpl += tag == "template"
         if tag in SKIP_TEXT:
             self._skip += 1
 
@@ -103,6 +106,8 @@ class Page(HTMLParser):
         if tag == "script" and self._ld:
             self.ld.append("".join(self._buf))
             self._ld = False
+        if tag == "template" and self._tpl:
+            self._tpl -= 1
         if tag in SKIP_TEXT and self._skip:
             self._skip -= 1
 

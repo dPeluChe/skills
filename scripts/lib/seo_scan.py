@@ -438,7 +438,7 @@ def main():
                        ", ".join("%s (%s)" % (p, stamp(t)) for t, p, _ in dirs[1:])))
     s.load()
     s.per_page()
-    site_links(s, route, s.origin())
+    site_links(s, route, s.origin(), root)
     s.robots_sitemap()
     s.llms()
     icons(s, root)

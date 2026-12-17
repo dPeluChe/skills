@@ -1,18 +1,19 @@
 """seo_links: SEO-15 internal links, SEO-16 mixed content, SEO-17 viewport, SEO-18 image size, and the SEO-04 heading note."""
 import os
+import re
 from urllib.parse import unquote, urljoin, urlsplit
 
 SKIP_SCHEMES = ("mailto:", "tel:", "javascript:", "data:", "sms:", "#")
 # host rewrites a static build cannot see: a link that looks broken may be served by one of these
 REWRITE_FILES = ("_redirects", "vercel.json", "netlify.toml", "_routes.json", "static.json")
-LOCAL = ("http://localhost", "http://127.0.0.1")
+LOCAL = re.compile(r"http://(?:localhost|127\.0\.0\.1)(?::\d+)?(?:[/?#]|$)", re.I)
 
 
 def page_checks(scan, rel, pg, https):
     scan.ran(rel, "SEO-17", "SEO-18")
     if https:
         scan.ran(rel, "SEO-16")
-        mixed = sorted({u for _, u in pg.subres if u.lower().startswith("http://") and not u.lower().startswith(LOCAL)})
+        mixed = sorted({u for _, u in pg.subres if u.lower().startswith("http://") and not LOCAL.match(u)})
         if mixed:
             scan.x("SEO-16", rel, "%d resource(s) over http:// on an https page (browsers block or warn): %s"
                    % (len(mixed), ", ".join(m[:60] for m in mixed[:3])), " ".join(mixed))
@@ -31,7 +32,8 @@ def heading_note(scan, jumps):
 
 
 def targets(rel, pg, href, host, prefix):
-    """Build paths an internal link may point to (a flat x.html page is served as /x or /x.html), or [] to skip it."""
+    """Build paths an internal link may point to (a flat x.html page is served as /x or /x.html), or [] to skip it.
+    A root-absolute link on a project site must stay under the base path; outside it, the path comes back as "!path"."""
     if not href or href.lower().startswith(SKIP_SCHEMES):
         return []
     page = "/" + rel.replace(os.sep, "/")
@@ -42,11 +44,14 @@ def targets(rel, pg, href, host, prefix):
         if u.netloc not in ("_build_", host) or u.scheme not in ("http", "https"):
             return []
         p = unquote(u.path) or "/"
-        out.append(p[len(prefix) - 1:] if prefix != "/" and p.startswith(prefix) else p)
+        rooted = href.startswith("/") and not href.startswith("//") or bool(urlsplit(href).netloc)
+        if prefix != "/" and rooted:
+            p = p[len(prefix) - 1:] if p.startswith(prefix) or p + "/" == prefix else "!" + p
+        out.append(p)
     return out
 
 
-def site_links(scan, route, origin):
+def site_links(scan, route, origin, root):
     """SEO-15: links to a path the build does not have; pages nothing links to are notes."""
     host = origin[1] if origin else ""
     home = scan.pages.get(scan.by_route.get("/", ""))
@@ -54,7 +59,7 @@ def site_links(scan, route, origin):
     prefix = (urlsplit(home.canon[0]).path.rstrip("/") + "/") if home and home.canon else "/"
     files = {"/" + os.path.relpath(os.path.join(d, f), scan.base).replace(os.sep, "/")
              for d, _, fs in os.walk(scan.base) for f in fs}
-    local = [f for f in REWRITE_FILES if "/" + f in files]
+    local = [f for f in REWRITE_FILES if "/" + f in files or os.path.exists(os.path.join(root, f))]
     shells = any(pg.shell for pg in scan.pages.values())
     inbound, broken = {}, {}
     for rel, pg in sorted(scan.pages.items()):
@@ -68,9 +73,10 @@ def site_links(scan, route, origin):
                 if scan.by_route.get(found[0]) != rel:
                     inbound.setdefault(found[0], set()).add(rel)
             elif paths:
-                broken.setdefault(rel, set()).add(paths[0])
+                p = paths[0]
+                broken.setdefault(rel, set()).add(p[1:] + " (outside %s)" % prefix if p.startswith("!") else p)
     for rel, pg in scan.pages.items():
-        if pg.kind in ("page", "noindex") and rel not in broken:
+        if pg.kind in ("page", "noindex", "stub") and rel not in broken:
             scan.ran(rel, "SEO-15")
     for rel, paths in sorted(broken.items()):
         shown = ", ".join(sorted(paths)[:3])
