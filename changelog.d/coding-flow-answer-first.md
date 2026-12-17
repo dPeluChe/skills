@@ -1,1 +1,0 @@
-CODING_FLOW asks agents to reply with the result or next step first (commands and paths before prose), without an opener or a closing recap, errors as cause and fix, and at most one side note at the end.

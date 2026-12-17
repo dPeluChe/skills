@@ -1,1 +1,0 @@
-flowkit text-scan reports post formatting tells: math-letter bold, a pile of 10 or more hashtags, three or more lines opening with an emoji or glyph bullet, and a note when many sentences end in '!' (scaled for Spanish).

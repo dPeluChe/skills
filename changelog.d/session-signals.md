@@ -1,1 +1,0 @@
-flowkit prompt tools and the tool-harvest skill now also list one test run by hand again and again (a named target candidate) and test failures that came back across sessions (pytest, vitest, jest, go, cargo), which the skill checks against git for a fix.

@@ -1,1 +1,0 @@
-seo-scan checks internal links (broken links, and pages nothing links to as a note), mixed content on https sites, a missing meta viewport, images without width and height, and notes skipped heading levels (SEO-15 to SEO-18).

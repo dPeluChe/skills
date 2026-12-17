@@ -1,1 +1,0 @@
-New tool-harvest skill: reads every agent's local sessions with `flowkit prompt tools` and turns the scripts, queries and calls agents keep rewriting into tools the repo keeps (extending an existing one first, listing one-offs with their reason), and says how to install flowkit when it is missing.

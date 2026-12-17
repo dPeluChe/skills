@@ -1,1 +1,0 @@
-pm-tasks now says its TODO scan also finds task lists leaked into protected files (CLAUDE.md, AGENTS.md, README), and humanize answers an audit-only request ("solo dime que lo delata") without rewriting the text.

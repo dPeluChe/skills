@@ -1,1 +1,0 @@
-- The session and PR rules file is now `CODING_FLOW.md`, meant for any coding agent: `flowkit hooks` renames an old `FLOW_CLAUDE.md` import, adds a pointer line to `AGENTS.md` for Codex, opencode and others, and `flowkit about` says when only Claude gets the rules; the old name keeps loading for one release.
