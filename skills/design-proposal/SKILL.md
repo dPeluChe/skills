@@ -51,7 +51,7 @@ Write the brief, the structure with that sentence quoted, and the HTML in the sa
 as `n/a` with the reason. A screen that loads data does not mark empty, loading or error as
 `n/a`.
 
-A screen over the threshold in ui-review's `references/surfaces.md` § Long pages is split in
+A screen over the threshold in ui-review's surfaces reference (§ Long pages) is split in
 the structure: each tab, sub menu entry or child screen gets its own S id. For a landing, the
 structure cuts, merges or moves detail to a child page instead. Variants may split differently;
 none over the threshold ships unsplit.
