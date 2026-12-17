@@ -3,6 +3,15 @@
 Each register overrides the generic rules for its channel only. Load the section that matches
 what's being edited; ignore the rest.
 
+## Contents
+
+- CV / application
+- Business / client comms (email, proposals, prospect updates)
+- UI and landing (buttons, errors, empty states, confirmations, alt, headlines)
+- Social post (LinkedIn, X, Instagram captions, newsletters)
+- STE (opt-in)
+- Claims and evidence
+
 ## CV / application register
 
 CV slop is its own dialect. Add these to the ban list when editing CVs, resumes, or application
@@ -56,6 +65,34 @@ hype word in a six-word headline is the whole claim, no cluster needed (ui-revie
 
 Never invent the number, the testimonial, the name or the feature that would make a line
 concrete: ask for it, or leave a proof gap as in Claims and evidence.
+
+## Social post register (LinkedIn, X, Instagram captions, newsletters)
+
+A post is read on a phone between other posts, so the generated version optimizes for the feed,
+not for the reader. The author's past posts decide the register (SKILL.md, Voice): some authors
+do use emojis, short lines or a question at the end, and then those are the voice, not slop.
+Without a sample, cut what only growth templates produce:
+
+- **Broetry.** One short sentence per line, a blank line after each, for a whole post. Join the
+  lines into paragraphs; keep a line alone only when it is the point. `text-scan` notes it
+  (score only: poems and plain release notes share the shape).
+- **Announcement opener.** "I'm thrilled to announce", "humbled to share", "me emociona
+  anunciar". Start with what happened: "We shipped X", "Empiezo en Y el lunes".
+- **Cliffhanger first line.** A first line written to force the "see more" click ("I got fired
+  last week."), then the real news three lines down. Put the news first.
+- **Setback, lesson, pitch.** A failure story that turns into a lesson list and ends on the
+  author's product or course. Tell the story or make the pitch, not one dressed as the other.
+- **Numbered lessons.** "7 lessons from 10 years of X" with seven one-line platitudes. Keep the
+  one lesson with a real example behind it.
+- **Hot-take frame.** "Unpopular opinion:", "Hot take:", "Opinión impopular:" before an opinion
+  most readers already hold. State the opinion; if it is unpopular the reader will notice.
+- **Engagement bait.** "Agree?", "Follow me for more", "Repost ♻️ if this helped", "Comparte si
+  te sirvió", tagging people who are not in the story. Delete unless the author asks for the CTA.
+- **Feed formatting.** Math-letter bold, hashtag piles, emoji bullets and a wall of `!` (SKILL.md,
+  `text-scan` reports them). Three hashtags at most, at the end, when the platform needs them.
+
+Never invent the number, the client, the quote or the anecdote that would make the post
+concrete: ask for it, as in Claims and evidence.
 
 ## STE register (opt-in, never default)
 

@@ -105,6 +105,7 @@ Each maps to a row of the English table. Same fix applies.
 | Cierre engagement-bait | "¿Tú qué opinas? Cuéntame en comentarios" | Borrar salvo que el autor sí quiera el CTA |
 | Pila de hedges | "podría llegar a considerarse" | Un hedge máximo, o comprometerse |
 | Artefacto de chatbot | "En este artículo veremos...", "¡Claro! Aquí tienes...", un "¿Te gustaría que...?" al cerrar | Borrar |
+| Anuncio emocionado | "Me emociona anunciar...", "Estoy feliz de compartir..." | Empezar por lo que pasó |
 | Gancho de venta | "Ya seas principiante o experto, ...", "No busques más", "Imagina un mundo donde..." | Nombrar al lector y la cosa; empezar ahí |
 
 The patterns text-scan counts in Spanish (block format in `vocabulary.md`):
@@ -113,11 +114,13 @@ contraste binario: \bno es (?:solo|sólo|solamente|simplemente) [^.!?\n]{1,50}[,
 contraste binario: \bno es [^.!?\n,]{1,40}, es (?:un|una|el|la)\b
 escalada aditiva: \bno (?:solo|sólo|solamente)\b[^.!?]{1,80}\bsino (?:también|que)?\b
 carraspeo: (?:^|(?<=[.!?]\s))(?:la verdad es que|lo cierto es que|vamos a sumergirnos|te cuento algo|aquí está la clave|y sinceramente[?,])
-revelación con dos puntos: (?:^|\n)(?:lo mejor|la clave|el truco|el secreto|el resultado|la trampa|la buena noticia):\s
+revelación con dos puntos: (?:^|\n)(?:lo mejor|la clave|el truco|el secreto|el resultado|la trampa|la buena noticia|opinión impopular):\s
 cierre recap: \b(?:en conclusión|en resumen)\b|(?:^|(?<=[.!?]\s))para recapitular[,:]
 optimismo forzado: \bel futuro es prometedor
 cierre falso-profundo: \by eso lo cambia todo
 artefacto de chatbot: (?:^|(?<=[.!?]\s))¡(?:claro|por supuesto|desde luego)! aquí (?:tienes|está|están) (?:un|una|unos|unas|algunos|algunas|el|la|los|las|tu|tus) (?:\w+ )?(?:resumen|resúmenes|versión|versiones|borrador|borradores|lista|listas|desglose|ejemplo|ejemplos|explicación|esquema|propuesta|propuestas|respuesta|resultado|resultados)\b|(?:^|(?<=[.!?]\s))como (?:modelo de lenguaje|(?:una )?inteligencia artificial), (?:no |yo |puedo |debo )|¿te gustaría que (?:(?:te|le|les|se) )?(?:(?:lo|la|los|las) )?(?:redacte|escriba|reescriba|resuma|amplíe|genere|cree|explique|profundice|prepare un esquema)\b[^\n?]*\?\s*\Z
+anuncio emocionado: (?:^|(?<=[.!?]\s)|¡)(?:me|nos) (?:emociona|complace|enorgullece|alegra) (?:mucho )?(?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b|(?:^|(?<=[.!?]\s))(?:(?:estoy|estamos) )?(?:muy |súper )?(?:emocionad[oa]s?|orgullos[oa]s?|feliz|felices|encantad[oa]s?) de (?:anunciar|compartir (?:que|la noticia|una noticia|un nuevo|una nueva))\b
+cierre engagement-bait: \bsígueme para más\b|\bcomparte (?:este post |esto )?si (?:te sirvió|te ayudó|te fue útil)\b|♻️?\s*comparte\b
 gancho de venta: (?:^|(?<=[.!?]\s))ya seas (?:un |una )?[^.!?\n,]{1,40} o (?:un |una )?[^.!?\n,]{1,40},|\bno busques más\b|\bimagina un mundo (?:donde|en el que)\b
 ```
 

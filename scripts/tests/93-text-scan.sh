@@ -291,3 +291,59 @@ gk="$(grep -cE 'artefacto de chatbot|gancho de venta|carraspeo|cierre recap' "$T
 if [[ "$pk" -eq 8 && "$gk" -eq 8 ]] && grep -q '^ok' "$TMP/ts-plain.log" && grep -q '^ok' "$TMP/ts-casa.log"; then
   ok "text-scan: chatbot residue, pitch hooks, 'and honestly' and 'to recap' flag in en and es; ordinary uses do not"
 else nope "text-scan: phrases wrong (en $pk/8, es $gk/8, see $TMP/ts-pitch.log $TMP/ts-plain.log $TMP/ts-gancho.log $TMP/ts-casa.log)"; fi
+
+# social posts: broetry, announcement openers, hot-take frames and engagement bait, en and es; a doc of short sections is not broetry
+cat > "$TS/bro.md" <<'MD'
+I'm thrilled to announce that I'm starting a new role on Monday.
+
+Three years ago I got rejected from this exact company.
+
+I almost gave up.
+
+But I kept building.
+
+Every weekend. Every late night.
+
+Unpopular opinion: rejection is a gift.
+
+It shows you what to fix.
+
+And it makes the win taste better.
+
+Follow me for more stories like this. ♻️ Repost if this helped someone.
+MD
+cat > "$TS/bro-es.md" <<'MD'
+Me emociona anunciar que empiezo un nuevo trabajo el lunes.
+
+Hace tres años me rechazaron en esta misma empresa.
+
+Casi me rindo.
+
+Pero seguí construyendo.
+
+Cada fin de semana. Cada noche.
+
+Opinión impopular: el rechazo es un regalo.
+
+Te muestra qué arreglar.
+
+Y hace que la victoria sepa mejor.
+
+Sígueme para más historias así. Comparte si te sirvió.
+MD
+{ printf '# Setup\n\nInstall the CLI with the package manager of your platform and check the version it prints.\n'
+  for h in Config Run Logs Upgrade Remove Help License; do printf '\n## %s\n\nSee the %s notes in the wiki.\n' "$h" "$h"; done
+  printf '\nWe are proud to share our results with the board. Estamos felices de compartir la mesa. Put the bottle in the bin \xe2\x99\xbb\xef\xb8\x8f.\n'
+  fence="$(printf '\140\140\140')"
+  for s in Intro Next Then Done Also Later More Last; do printf '\n%s step.\n\n%ssh\nmake %s\n%s\n\n- item\n' "$s" "$fence" "$s" "$fence"; done
+  for i in 1 2 3 4 5; do printf '\n**How do I reset step %s?**\n\nOpen settings and press reset.\n\nAna: Did run %s pass?\n\nLuis: Yes, it passed.\n' "$i" "$i"; done; } > "$TS/sections.md"
+L='The team ships the billing export next week, and finance already tested it against two months of real invoices.'
+printf 'Thrilled to announce that I joined a new team this month. %s\n\nRepost \xe2\x99\xbb\xef\xb8\x8f if this helped. Follow for more stories. Share this if it helped.\n' "$L" > "$TS/bait.md"
+printf 'Feliz de anunciar que me uno a un nuevo equipo este mes, después de muchas entrevistas en tres ciudades distintas del país. El equipo construye la exportación de facturas y ya la probó con dos meses de datos reales.\n\nEncantado de compartir una noticia más. Comparte este post si te sirvió.\n' > "$TS/bait-es.md"
+for f in bro bro-es sections bait bait-es; do "$FLOWKIT" text-scan "$TS/$f.md" > "$TMP/ts-$f.log" 2>&1; done
+bk="$(grep -cE 'announcement opener|one-line paragraphs|colon reveal|engagement-bait closer' "$TMP/ts-bro.log")"
+ek="$(grep -cE 'anuncio emocionado|one-line paragraphs|revelación con dos puntos|cierre engagement-bait' "$TMP/ts-bro-es.log")"
+if [[ "$bk" -eq 5 && "$ek" -eq 5 ]] && grep -q '^ok' "$TMP/ts-sections.log" && ! grep -q 'one-line' "$TMP/ts-sections.log" \
+   && [[ "$(grep -c '^  x' "$TMP/ts-bait.log")" -eq 4 && "$(grep -c '^  x' "$TMP/ts-bait-es.log")" -eq 3 ]]; then
+  ok "text-scan: broetry, announcement openers, hot-take frames and engagement bait flag in en and es; short sections, code steps, FAQ questions, speaker turns, 'proud to share our results' and a lone recycling sign do not; subjectless openers and bait variants count"
+else nope "text-scan: social register wrong (en $bk/5, es $ek/5, see $TMP/ts-bro.log $TMP/ts-bro-es.log $TMP/ts-sections.log $TMP/ts-bait.log $TMP/ts-bait-es.log)"; fi

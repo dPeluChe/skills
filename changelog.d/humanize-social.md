@@ -1,0 +1,1 @@
+humanize has a social post register (broetry, announcement openers, cliffhanger first lines, setback-lesson-pitch, numbered lessons, hot-take frames, engagement bait), and text-scan reports broetry, "thrilled to announce" and "me emociona anunciar", "Unpopular opinion:" and "Follow me for more" or "Repost if" in English and Spanish.
