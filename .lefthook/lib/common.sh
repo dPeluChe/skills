@@ -119,6 +119,7 @@ fk_gitleaks_central() {
 
 fk_gitleaks_pass() { # $1 = config (empty = gitleaks defaults), rest = gitleaks args
   _p="$1"; shift
+  set -- "$@" --no-banner --no-color  # its ASCII logo and ANSI codes are noise in agent and CI logs
   if [ -n "$_p" ]; then gitleaks "$@" --config "$_p"
   # no --config would make gitleaks pick up ./.gitleaks.toml: pin its defaults instead
   else GITLEAKS_CONFIG_TOML="$(printf '[extend]\nuseDefault = true\n')" gitleaks "$@"

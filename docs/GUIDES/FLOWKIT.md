@@ -23,9 +23,11 @@ flowkit hooks      # wire centralized git hooks into the repo you're standing in
 flowkit hooks --verify   # check the EFFECTIVE hook state: config + hooksPath + merged jobs
                          # + gitleaks config in use + canary secret probe, exit 0/1
 flowkit unhook     # clean removal from the current repo: stubs, OUR configs, OUR exclude entries
-flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 if pending);
+flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 only when something
+                   # needs action; a newer tool in brew is optional); flowkit upgrade --help;
                    # inside a wired repo it also refreshes that repo's lefthook remotes cache
-                   # and reports its hooks pin; --repin moves it (GUIDES/HOOKS.md)
+                   # and reports its hooks pin; --repin moves it, --repin --dry-run says
+                   # which ref: line would change (GUIDES/HOOKS.md)
 flowkit upgrade --repin --all [DIR]  # plan the pin move for every wired repo under DIR
                    # (default .): dry run table; --active <days>, --tag <hooks-vX.Y.Z>,
                    # --apply commits, pushes or opens a PR per repo (GUIDES/HOOKS.md)

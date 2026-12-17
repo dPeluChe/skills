@@ -14,7 +14,7 @@ BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0; LOCK_ROOT=0
-VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; REPIN_MD=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_DRY=0; UPGRADE_HELP=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; REPIN_MD=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
 case "${1:-}" in
@@ -26,6 +26,8 @@ case "${1:-}" in
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --repin) REPIN=1; shift ;;
+        --dry-run) REPIN_DRY=1; shift ;;
+        -h|--help) UPGRADE_HELP=1; shift ;;
         --all)
           REPIN_ALL=1; shift
           if [[ $# -gt 0 && "$1" != -* ]]; then REPIN_DIR="$1"; shift; fi ;;
@@ -35,12 +37,15 @@ case "${1:-}" in
                   REPIN_ACTIVE="$2"; shift 2 ;;
         --tag)    [[ $# -ge 2 && "$2" != -* ]] || { echo "x upgrade: --tag needs a hooks-vX.Y.Z tag" >&2; exit 1; }
                   REPIN_TAG="$2"; shift 2 ;;
-        *) echo "x unknown upgrade option: $1 (usage: flowkit upgrade [--repin [--all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--md] [--apply]]])" >&2; exit 1 ;;
+        *) echo "x unknown upgrade option: $1 (flowkit upgrade --help)" >&2; exit 1 ;;
       esac
     done
-    if [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
+    if [[ "$UPGRADE_HELP" == 1 ]]; then MODE="upgrade-help"  # help wins over any bad combination
+    elif [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
        || [[ "$REPIN_ALL" != 1 && -n "$REPIN_ACTIVE$REPIN_TAG${REPIN_APPLY#0}${REPIN_MD#0}" ]]; then
       echo "x upgrade: --all goes with --repin, and --apply/--active/--tag/--md go with --repin --all" >&2; exit 1
+    elif [[ "$REPIN_DRY" == 1 && ( "$REPIN" != 1 || "$REPIN_APPLY" == 1 ) ]]; then
+      echo "x upgrade: --dry-run goes with --repin, never with --apply" >&2; exit 1
     fi
     ;;
   --prompt)
@@ -164,6 +169,7 @@ case "$MODE" in
   restore-wrappers) run_restore_wrappers ;;
   prompt)  "run_prompt_$PROMPT_TOPIC" ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
+  upgrade-help) upgrade_usage ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
   lint-health)
     if [[ "$LINT_CANARY" -eq 1 ]]; then run_lint_canary "${TARGET_REPO:-.}"

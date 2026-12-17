@@ -160,6 +160,59 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --repin outside a wired repo: no message (see $TMP/out.log)"
   fi
+
+  # consumer feedback: --dry-run moves nothing, the old heading is named, a newer brew tool is optional
+  PIN_D="$TMP/pin-dry"; make_repo "$PIN_D"
+  run_pin "$PIN_D" --repo "$PIN_D"
+  dry_latest="$(pin_of "$PIN_D")"
+  sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_D/lefthook.yml" && rm -f "$PIN_D/lefthook.yml.bak"
+  printf '## ship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
+  dry_rc=0; run_pin "$PIN_D" --upgrade --repin --dry-run || dry_rc=$?
+  if [[ "$dry_rc" == 1 ]] && grep -q -- "-- updates pending" "$TMP/out.log" && grep -q -- "-- pin-dry: dry run: would set ref: hooks-v0.1.9 -> $dry_latest in lefthook.yml; nothing changed" "$TMP/out.log" \
+     && grep -q "remotes cache not refreshed (dry run)" "$TMP/out.log" \
+     && grep -q "'## ship config' is the old heading" "$TMP/out.log" \
+     && [[ "$(pin_of "$PIN_D")" == "hooks-v0.1.9" ]]; then
+    ok "upgrade --repin --dry-run: names the ref: change, touches nothing, flags the old heading"
+  else
+    nope "upgrade --repin --dry-run: wrong plan or file changed (see $TMP/out.log)"
+  fi
+  cp "$PIN_D/lefthook.yml" "$TMP/pin-dry.yml"
+  grep -v '^[[:space:]]*ref:' "$TMP/pin-dry.yml" > "$PIN_D/lefthook.yml"
+  run_pin "$PIN_D" --upgrade --repin --dry-run || true
+  if grep -q "no ref: line under our remotes item in lefthook.yml -- a repin cannot move it" "$TMP/out.log" \
+     && ! grep -q "would set ref:" "$TMP/out.log"; then
+    ok "upgrade --repin --dry-run: no ref: line is reported, never promised as a change"
+  else
+    nope "upgrade --repin --dry-run: promised a ref change on a config with no ref: (see $TMP/out.log)"
+  fi
+  cp "$TMP/pin-dry.yml" "$PIN_D/lefthook.yml"
+  printf '## preship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
+  run_pin "$PIN_D" --upgrade --repin || true
+  grep -q "is the old heading" "$TMP/out.log" && nope "upgrade: '## preship config' read as the old heading (see $TMP/out.log)"
+  mkdir -p "$TMP/brew-newer"
+  # shellcheck disable=SC2016  # $1 belongs to the stub, not to this shell
+  printf '#!/bin/sh\n[ "$1" = outdated ] && echo lefthook\nexit 0\n' > "$TMP/brew-newer/brew"; chmod +x "$TMP/brew-newer/brew"
+  dry_rc=0; PATH="$TMP/brew-newer:$PATH" run_pin "$PIN_D" --upgrade || dry_rc=$?
+  if [[ "$dry_rc" == 0 ]] && grep -q "newer in brew (optional)" "$TMP/out.log" \
+     && grep -q -- "-- nothing pending (optional tool updates above)" "$TMP/out.log"; then
+    ok "upgrade: a newer lefthook in brew is optional, exit 0 when the repo has nothing pending"
+  else
+    nope "upgrade: newer brew tool still fails the run (rc $dry_rc, see $TMP/out.log)"
+  fi
+  if "$FLOWKIT" upgrade --all --dry-run --help > "$TMP/up-help.log" 2>&1 && grep -q -- "--repin --dry-run" "$TMP/up-help.log" \
+     && ! grep -q "^Usage: flowkit <subcommand>" "$TMP/up-help.log"; then
+    ok "flowkit upgrade --help: its own usage, with --dry-run and the exit rule"
+  else
+    nope "flowkit upgrade --help: general help or no --dry-run (see $TMP/up-help.log)"
+  fi
+  ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
+    && fk_gitleaks git --staged --redact ) > "$TMP/gl-quiet.log" 2>&1 || true
+  if ! grep -q "$(printf '\033')" "$TMP/gl-quiet.log" && ! grep -q 'gitleaks$' "$TMP/gl-quiet.log" \
+     && grep -q "no leaks found" "$TMP/gl-quiet.log"; then
+    ok "gitleaks in the hooks: no banner and no ANSI color in a log"
+  else
+    nope "gitleaks in the hooks: banner or color codes leak (see $TMP/gl-quiet.log)"
+  fi
 else
   echo "· lefthook/gitleaks not installed -- hooks pin fixtures skipped (non-fatal)"
 fi

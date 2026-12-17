@@ -207,7 +207,13 @@ Promoting a hooks change:
    `lefthook.yml` and in `lefthook-local.yml` when that one also names this repo (the local
    file overrides), and refreshes the lefthook cache; commit
    the file if it is tracked. A rerun at the latest tag changes nothing, and a pin newer than
-   the tag list does not have is never moved down.
+   the tag list does not have is never moved down. `flowkit upgrade --repin --dry-run` prints
+   the `ref:` line it would change and touches nothing, cache included; the pin is still
+   behind, so it exits 1. `flowkit upgrade`
+   exits 1 only when something needs action (a tool missing or below its minimum, the clone
+   behind, a pin behind the newest tag); a newer lefthook or gitleaks in brew is an optional
+   note with exit 0. It also names a CLAUDE.md or AGENTS.md that still uses the old
+   `## ship config` heading.
 
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.

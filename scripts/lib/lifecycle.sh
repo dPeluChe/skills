@@ -314,7 +314,27 @@ check_harness() { # --check: validate link + settings entries once installed;
 }
 
 # ── upgrade: versions vs minimums + this clone vs origin/main (--upgrade) ──
-UPGRADE_PENDING=0
+UPGRADE_PENDING=0; UPGRADE_OPTIONAL=0
+
+upgrade_usage() {
+  cat <<'USAGE'
+usage: flowkit upgrade [--repin [--dry-run]]
+       flowkit upgrade --repin --all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--md] [--apply]
+
+  (none)              report lefthook/gitleaks versions and this skills clone against origin;
+                      inside a wired repo, also its hooks pin, and refresh its lefthook remotes cache
+  --repin             move this repo's pin to the newest hooks-v* tag: only the ref: line of our
+                      remotes item in lefthook.yml (or lefthook-local.yml) changes, then the cache
+                      refreshes; commit the file when it is tracked
+  --repin --dry-run   say which ref: line would change, touch nothing (exit 1: still behind)
+  --repin --all [DIR] plan the move for every wired repo under DIR (a dry run by default);
+                      --apply moves them, by commit or PR per the repo's policy
+
+exit 1 only when something here needs action: a tool missing or below its minimum, the clone
+behind origin, a pin behind the newest tag. A newer tool in brew is an optional note (exit 0).
+Details: docs/GUIDES/HOOKS.md (Pinning and promotion).
+USAGE
+}
 
 report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may list it
   local name="$1" min="$2" cur
@@ -328,8 +348,8 @@ report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may l
     echo "x $name: ${cur:-?} - min $min - BELOW minimum -- brew upgrade $name"
     UPGRADE_PENDING=1
   elif [[ -n "$BREW_OUTDATED" ]] && grep -qxF "$name" <<<"$BREW_OUTDATED"; then
-    echo "! $name: $cur - min $min ok - newer in brew -- brew upgrade $name"
-    UPGRADE_PENDING=1
+    echo "! $name: $cur - min $min ok - newer in brew (optional) -- brew upgrade $name"
+    UPGRADE_OPTIONAL=1
   else
     echo "ok $name: $cur - min $min - up to date"
   fi
@@ -349,7 +369,15 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
       UPGRADE_PENDING=1 ;;
     *)
-      if [[ "$REPIN" != 1 ]]; then
+      if [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
+        # still pending: the pin stays behind, so the run ends with exit 1
+        if [[ "$cur" == "(default)" ]]; then
+          echo "x $name: no ref: line under our remotes item in $cfg -- a repin cannot move it; set ref: $latest by hand"
+        else
+          echo "-- $name: dry run: would set ref: $cur -> $latest in $cfg; nothing changed"
+        fi
+        UPGRADE_PENDING=1
+      elif [[ "$REPIN" != 1 ]]; then
         echo "! $name: hooks pinned to $cur, latest is $latest -- run: flowkit upgrade --repin"
         echo "   a workspace or folder of repos: flowkit upgrade --repin --all <dir> plans them all, --apply moves them"
         UPGRADE_PENDING=1
@@ -426,7 +454,11 @@ run_upgrade() {
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
-    refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1
+    if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
+      echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
+    fi
+    if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
+    else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi
   elif [[ "$REPIN" == 1 ]]; then
     echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move,"
     echo "   or flowkit upgrade --repin --all <dir> for every wired repo under a folder"
@@ -440,6 +472,7 @@ run_upgrade() {
     echo "-- updates pending"
     exit 1
   fi
-  echo "-- everything up to date"
+  if [[ "$UPGRADE_OPTIONAL" -gt 0 ]]; then echo "-- nothing pending (optional tool updates above)"
+  else echo "-- everything up to date"; fi
   exit 0
 }

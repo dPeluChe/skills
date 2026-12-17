@@ -88,7 +88,7 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 elif [[ -z "$RANGE" ]]; then
   report - "secrets: no commits ahead of the default branch -- nothing to scan"
 else
-  if out="$(fk_gitleaks git --redact --no-banner --verbose --log-opts="$RANGE" 2>&1)"; then
+  if out="$(fk_gitleaks git --redact --verbose --log-opts="$RANGE" 2>&1)"; then
     report ok "secrets: no leaks in $RANGE"
   else
     printf '%s\n' "$out" | grep -E '^(RuleID|File|Line|Commit):' | sed 's/^/    /' | head -20
