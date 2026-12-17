@@ -51,12 +51,16 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
 - **Routes that matter are plain links in the built HTML.** Pricing, contact, services and each
-  product reached through `<a href="/path">`, not only through a button with a click handler or
+  product reached through an `<a>` with a crawlable `href` (relative or absolute), not only through a button with a click handler or
   a menu that script adds on hover: a crawler follows `href`, not script.
 
 ## Titles by page type
 
-Front-load the words people type. Name the page type in the row.
+Front-load the words people type. The middle column is the aim, not a template: localized
+words count ("Precios", "Contacto"), and audience or place goes in only when it narrows the
+search (a global product needs neither; a business with several cities names none or each).
+A row is a finding only when the title matches the Avoid column or says less than it. Name the
+page type in the row.
 
 | Page type | Title says | Avoid |
 |---|---|---|
@@ -68,9 +72,9 @@ Front-load the words people type. Name the page type in the row.
 | Contact or location | "contact" or the city, then the brand | "Contact" alone |
 | About | what the business is, then the brand | "About us" alone |
 
-- **A year, "free" or a count the visible copy contradicts or never states** is a weakens row:
-  the title promises what the click does not find. A real free tier or a count the page shows
-  is fine.
+- **A year, "free" or a count the page contradicts or does not deliver** is a weakens row: the
+  title promises what the click does not find. Visible evidence counts without the exact word:
+  seven lessons shown under "7 lessons", a `$0` plan under "free".
 - **Near copies** that differ only by a swapped city or brand on thin pages are a weakens row
   (SEO-02 catches exact copies).
 
