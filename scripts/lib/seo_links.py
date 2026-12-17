@@ -1,69 +1,87 @@
 """seo_links: SEO-15 internal links, SEO-16 mixed content, SEO-17 viewport, SEO-18 image size, and the SEO-04 heading note."""
 import os
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 SKIP_SCHEMES = ("mailto:", "tel:", "javascript:", "data:", "sms:", "#")
 # host rewrites a static build cannot see: a link that looks broken may be served by one of these
 REWRITE_FILES = ("_redirects", "vercel.json", "netlify.toml", "_routes.json", "static.json")
+LOCAL = ("http://localhost", "http://127.0.0.1")
 
 
 def page_checks(scan, rel, pg, https):
     scan.ran(rel, "SEO-17", "SEO-18")
     if https:
         scan.ran(rel, "SEO-16")
-        mixed = sorted({u for _, u in pg.subres if u.lower().startswith("http://")})
+        mixed = sorted({u for _, u in pg.subres if u.lower().startswith("http://") and not u.lower().startswith(LOCAL)})
         if mixed:
             scan.x("SEO-16", rel, "%d resource(s) over http:// on an https page (browsers block or warn): %s"
-                   % (len(mixed), ", ".join(m[:60] for m in mixed[:3])), "mixed")
+                   % (len(mixed), ", ".join(m[:60] for m in mixed[:3])), " ".join(mixed))
     if not pg.meta.get("viewport"):
         scan.x("SEO-17", rel, "no <meta name=\"viewport\">: phones render the desktop layout, and Google indexes the mobile one", "viewport")
     if pg.img_no_size:
         scan.x("SEO-18", rel, "%d <img> without width and height (the layout jumps as they load): %s"
                % (len(pg.img_no_size), ", ".join(pg.img_no_size[:3])), "img-size")
-    jump = next(((a, b) for a, b in zip(pg.headings, pg.headings[1:]) if b > a + 1), None)
-    if jump:
-        scan.notes.append("SEO-04 %s: <h%d> followed by <h%d>; a skipped level is structure for screen readers, not ranking" % (rel, jump[0], jump[1]))
+    return next(((a, b) for a, b in zip(pg.headings, pg.headings[1:]) if b > a + 1), None)
 
 
-def target(rel, href, host):
-    """The build path an internal link points to, or None for another host, an anchor or a scheme to skip."""
+def heading_note(scan, jumps):
+    if jumps:
+        scan.notes.append("SEO-04 %d page(s) skip a heading level (%s): structure for screen readers, not ranking"
+                          % (len(jumps), ", ".join("%s h%d to h%d" % (r, a, b) for r, (a, b) in jumps[:3])))
+
+
+def targets(rel, pg, href, host, prefix):
+    """Build paths an internal link may point to (a flat x.html page is served as /x or /x.html), or [] to skip it."""
     if not href or href.lower().startswith(SKIP_SCHEMES):
-        return None
-    u = urlsplit(urljoin("https://_build_/" + rel.replace(os.sep, "/"), href))
-    if u.netloc not in ("_build_", host) or u.scheme not in ("http", "https"):
-        return None
-    return u.path or "/"
+        return []
+    page = "/" + rel.replace(os.sep, "/")
+    bases = [page] if os.path.basename(page).startswith("index.") else [page, page.rsplit(".", 1)[0] + "/"]
+    out = []
+    for b in bases:
+        u = urlsplit(urljoin(urljoin("https://_build_" + b, pg.base_href), href))
+        if u.netloc not in ("_build_", host) or u.scheme not in ("http", "https"):
+            return []
+        p = unquote(u.path) or "/"
+        out.append(p[len(prefix) - 1:] if prefix != "/" and p.startswith(prefix) else p)
+    return out
 
 
-def site_links(scan, route, host):
-    """SEO-15: links to a path the build does not have; pages nothing links to are notes (the sitemap may carry them)."""
+def site_links(scan, route, origin):
+    """SEO-15: links to a path the build does not have; pages nothing links to are notes."""
+    host = origin[1] if origin else ""
+    home = scan.pages.get(scan.by_route.get("/", ""))
+    # a project site (GitHub Pages, Astro base) serves the build under a path its home canonical names
+    prefix = (urlsplit(home.canon[0]).path.rstrip("/") + "/") if home and home.canon else "/"
+    files = {"/" + os.path.relpath(os.path.join(d, f), scan.base).replace(os.sep, "/")
+             for d, _, fs in os.walk(scan.base) for f in fs}
+    local = [f for f in REWRITE_FILES if "/" + f in files]
     shells = any(pg.shell for pg in scan.pages.values())
-    rewrites = [f for f in REWRITE_FILES if os.path.exists(os.path.join(scan.base, f))]
     inbound, broken = {}, {}
     for rel, pg in sorted(scan.pages.items()):
-        if pg.kind in ("skipped", "error", "stub"):
+        if pg.kind in ("skipped", "error"):
             continue
-        for href in pg.links:
-            path = target(rel, href, host)
-            if path is None:
-                continue
-            r = route(path.lstrip("/"))
-            if r in scan.by_route or os.path.exists(os.path.join(scan.base, path.lstrip("/"))):
-                if scan.by_route.get(r) != rel:
-                    inbound.setdefault(r, set()).add(rel)
-            else:
-                broken.setdefault(rel, set()).add(path)
-    for rel, paths in broken.items():
-        scan.ran(rel, "SEO-15")
-        if shells or rewrites:
-            scan.notes.append("SEO-15 %s: links to %s, not in the build (served by %s?)"
-                              % (rel, ", ".join(sorted(paths)[:3]), "the app's router" if shells else ", ".join(rewrites)))
-        else:
-            scan.x("SEO-15", rel, "%d link(s) to pages not in the build: %s" % (len(paths), ", ".join(sorted(paths)[:3])), "broken")
-    orphans = sorted(rel for rel, pg in scan.pages.items() if pg.kind == "page" and pg.route != "/" and pg.route not in inbound)
+        hrefs = [pg.refresh_to] if pg.kind == "stub" else pg.links
+        for href in hrefs:
+            paths = targets(rel, pg, href, host, prefix)
+            found = [route(p.lstrip("/")) for p in paths if route(p.lstrip("/")) in scan.by_route or p in files]
+            if found:
+                if scan.by_route.get(found[0]) != rel:
+                    inbound.setdefault(found[0], set()).add(rel)
+            elif paths:
+                broken.setdefault(rel, set()).add(paths[0])
     for rel, pg in scan.pages.items():
-        if pg.kind == "page":
+        if pg.kind in ("page", "noindex") and rel not in broken:
             scan.ran(rel, "SEO-15")
+    for rel, paths in sorted(broken.items()):
+        shown = ", ".join(sorted(paths)[:3])
+        if shells or local:
+            scan.gap("SEO-15 %s: links to %s, not in the build (served by %s?)"
+                     % (rel, shown, "the app's router" if shells else ", ".join(local)), "SEO-15", where=rel)
+        else:
+            scan.x("SEO-15", rel, "%d link(s) to pages not in the build: %s" % (len(paths), shown), " ".join(sorted(paths)))
+    orphans = sorted(rel for rel, pg in scan.pages.items() if pg.kind == "page" and pg.route != "/" and pg.route not in inbound)
     if orphans and len(scan.pages) > 1:
-        scan.notes.append("SEO-15 %d page(s) no other page links to (%s): crawlers reach them only through the sitemap"
+        scan.notes.append("SEO-15 %d page(s) no internal link points to (%s): crawlers find them only through the sitemap, if listed"
                           % (len(orphans), ", ".join(orphans[:3])))
+    if not origin and any(pg.kind in ("page", "noindex") for pg in scan.pages.values()):
+        scan.gap("SEO-16 mixed content: whether the site is https (no page names its origin in a canonical URL)", "SEO-16")

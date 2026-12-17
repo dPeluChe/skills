@@ -310,17 +310,24 @@ else nope "seo-scan: duplicate metas and og:url (missing:$m, see $TMP/ss-metadup
 SL="$TMP/seo-links"; mkdir -p "$SL/dist/files"; : > "$SL/dist/files/a.pdf"
 VP='<meta name="viewport" content="width=device-width, initial-scale=1">'
 head_() { printf '<!doctype html><html lang="en"><head>%s<title>%s</title><meta name="description" content="%s page"><link rel="canonical" href="https://l.example%s"><meta property="og:title" content="t"><meta property="og:image" content="https://l.example/og.png"></head>' "$1" "$2" "$2" "$3"; }
-{ head_ "$VP" Home /; printf '<body><h1>Home</h1><h2>A</h2><h3>B</h3><a href="/about">About</a> <a href="/missing">Gone</a> <a href="mailto:a@l.example">Mail</a> <a href="#top">Top</a> <a href="https://other.example/x">Other</a> <a href="/files/a.pdf">PDF</a><img src="/a.png" alt="a" width="10" height="10"></body></html>\n'; } > "$SL/dist/index.html"
+{ head_ "$VP" Home /; printf '<body><h1>Home</h1><h2>A</h2><h3>B</h3><a href="/about">About</a> <a href="/missing">Gone</a> <a href="mailto:a@l.example">Mail</a> <a href="#top">Top</a> <a href="https://other.example/x">Other</a> <a href="/files/a.pdf">PDF</a> <a href="/flat">Flat</a><img src="/a.png" alt="a" width="10" height="10"></body></html>\n'; } > "$SL/dist/index.html"
 { head_ "" About /about; printf '<body><h1>About</h1><h2>A</h2><h4>B</h4><a href="/">Home</a> <a href="http://old.example/">Old site</a><img src="/b.png" alt="b"><script src="http://cdn.example/x.js"></script></body></html>\n'; } > "$SL/dist/about.html"
 { head_ "$VP" Lonely /lonely; printf '<body><h1>Lonely</h1></body></html>\n'; } > "$SL/dist/lonely.html"
+# near misses: an encoded path, <base href>, a flat page's relative link, localhost, next/image fill, a footer <h4>
+mkdir -p "$SL/dist/café" "$SL/dist/docs/guide"
+{ head_ "$VP" Cafe /café/; printf '<body><h1>Café</h1><a href="/">Home</a></body></html>\n'; } > "$SL/dist/café/index.html"
+{ head_ "$VP" Guide /docs/guide/; printf '<body><h1>Guide</h1></body></html>\n'; } > "$SL/dist/docs/guide/index.html"
+{ head_ "$VP" Blog /blog; printf '<body><base href="/docs/"><h1>Blog</h1><a href="guide/">Guide</a> <a href="/caf%%C3%%A9/">Café</a> <a href="/">Home</a><img src="/c.png" alt="c" data-nimg="fill"><script src="http://localhost:3000/dev.js"></script><footer><h4>Links</h4></footer></body></html>\n'; } > "$SL/dist/blog.html"
+{ head_ "$VP" Flat /flat; printf '<body><h1>Flat</h1><a href="blog">Blog</a> <a href="/">Home</a></body></html>\n'; } > "$SL/dist/flat.html"
 "$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links.log" 2>&1
 : > "$SL/dist/_redirects"; "$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links2.log" 2>&1
 m="$(missing_lines "$TMP/ss-links.log" 'index.html: 1 link(s) to pages not in the build: /missing' \
   'about.html: 1 resource(s) over http:// on an https page' 'about.html: no <meta name="viewport">' \
-  'about.html: 1 <img> without width and height' 'note: SEO-04 about.html: <h2> followed by <h4>' \
-  'note: SEO-15 1 page(s) no other page links to (lonely.html)')"
-m2="$(missing_lines "$TMP/ss-links2.log" 'note: SEO-15 index.html: links to /missing, not in the build (served by _redirects?)')"
-if [[ -z "$m$m2" ]] && ! grep -qE 'x SEO-1[6-8].*index.html|x SEO-1[5-8].*lonely.html|old.example|a.pdf|mailto|other.example|SEO-04 index' "$TMP/ss-links.log" \
+  'about.html: 1 <img> without width and height' 'note: SEO-04 1 page(s) skip a heading level (about.html h2 to h4)' \
+  'note: SEO-15 1 page(s) no internal link points to (lonely.html)')"
+m2="$(missing_lines "$TMP/ss-links2.log" 'not assessed: SEO-15 index.html: links to /missing, not in the build (served by _redirects?)')"
+if [[ -z "$m$m2" ]] && ! grep -E ' x SEO|note: SEO-(04|15)' "$TMP/ss-links.log" \
+   | grep -qE 'x SEO-1[6-8].*index.html|x SEO-1[5-8].*lonely.html|old.example|a.pdf|mailto|other.example|SEO-04 index|blog.html|flat.html|caf' \
    && ! grep -q 'x SEO-15' "$TMP/ss-links2.log"; then
-  ok "seo-scan: SEO-15 to SEO-18 and the heading note; anchors, mail, other hosts, build files and http navigation pass; host rewrites turn broken links into notes"
+  ok "seo-scan: SEO-15 to SEO-18 and the heading note; anchors, mail, other hosts, build files, http navigation, encoded paths, <base href>, flat pages, localhost, next fill and footer headings pass; host rewrites leave broken links not assessed"
 else nope "seo-scan: links and page checks (missing:$m$m2, see $TMP/ss-links.log $TMP/ss-links2.log)"; fi
