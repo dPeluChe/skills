@@ -94,7 +94,8 @@ Usage: flowkit <subcommand>
              biometrics, bots; what it cannot measure (advisories, canary) is listed. Exit 0/1/2
   seo-scan [--json] [--base-url URL] [path]  search and AI-search hygiene of the BUILT site (dist/, out/, build/...),
              for the seo-review skill: titles, descriptions, h1, lang, canonical, hreflang, JSON-LD,
-             robots and sitemap, AI search bots, Open Graph, alt, empty JS shells, llms.txt.
+             robots and sitemap, AI search bots, Open Graph, alt, empty JS shells, llms.txt,
+             internal links, mixed content, viewport, image width and height.
              No build, exit 2: it never reads templates. --json: one document on stdout with a
              fingerprint per finding (skills/seo-review/references/json.md). Exit 0/1/2
   seo-live <url> [--page /p] [--noindex /p] [--also <url>] [--from <url>] [--json]  the bounded live checks

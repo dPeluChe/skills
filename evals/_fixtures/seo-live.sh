@@ -9,7 +9,7 @@ g init -q -b main .
 mkdir -p dist/assets src
 S=https://northwind.example
 cat > dist/index.html <<HTML
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Northwind | Software for clinics</title>
 <meta name="description" content="Custom scheduling and records software for small clinics.">
 <link rel="canonical" href="$S/">

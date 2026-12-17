@@ -6,7 +6,7 @@ g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .
 mkdir -p dist/assets src/pages
 cat > dist/index.html <<'HTML'
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Ledger</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ledger</title>
 <link rel="stylesheet" href="/assets/app.css"></head>
 <body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>
 HTML

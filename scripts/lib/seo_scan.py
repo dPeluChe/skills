@@ -17,6 +17,7 @@ import seo_json  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 from seo_checks import HASHED, Report, ignore_file, vitals  # noqa: E402
 from seo_icons import icons  # noqa: E402
+from seo_links import page_checks, site_links  # noqa: E402
 from seo_social import social  # noqa: E402
 from seo_parse import (BCP47, BING_AI, GOOGLE_HREFLANG, SEARCH_BOTS, SITEMAP_LINE, TRAINING_BOTS, Page,  # noqa: E402
                        can_fetch, has_group, image_urls, ld_nodes, noindex, robots_groups, types, url_path)
@@ -113,7 +114,7 @@ class Scan(Report):
 
     def per_page(self):
         titles, descs, bing, langs, alts, shown = {}, {}, {}, set(), False, 0
-        site = (self.origin() or ("", ""))[1]
+        scheme, site = self.origin() or ("", "")
         shells = [rel for rel, pg in sorted(self.pages.items()) if pg.kind == "noindex" and pg.shell]
         if shells:
             self.notes.append("SEO-01 %d noindex SPA shell(s) (%s): kept out of the duplicate checks; right when those routes"
@@ -169,6 +170,7 @@ class Scan(Report):
             self.canonical(rel, pg, site)
             self.hreflang(rel, pg, site)
             social(self, rel, pg)
+            page_checks(self, rel, pg, scheme == "https")
             self.jsonld(rel, pg)
             if pg.img_no_alt:
                 self.x("SEO-11", rel, "%d <img> without alt (alt=\"\" is fine for decoration): %s"
@@ -433,6 +435,7 @@ def main():
                        ", ".join("%s (%s)" % (p, stamp(t)) for t, p, _ in dirs[1:])))
     s.load()
     s.per_page()
+    site_links(s, route, (s.origin() or ("", ""))[1])
     s.robots_sitemap()
     s.llms()
     icons(s, root)

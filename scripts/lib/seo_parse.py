@@ -33,6 +33,7 @@ class Page(HTMLParser):
         self._skip, self._in_title, self._ld, self._buf = 0, False, False, []
         self.route, self.kind, self.alt_routes, self.robots = "/", "page", set(), ""
         self.icons = []  # (kind, href): kind is icon, apple-touch-icon or manifest
+        self.headings, self.img_no_size, self.subres = [], [], []  # h1-h6 levels in order, <img> src, (tag, url) loaded by the page
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
@@ -65,10 +66,19 @@ class Page(HTMLParser):
             self._in_h1 = self.h1 == 1
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
-        elif tag == "img" and "alt" not in a and not self._skip:
-            self.img_no_alt.append(a.get("src", "")[:60])
+        elif tag == "img" and not self._skip:
+            if "alt" not in a:
+                self.img_no_alt.append(a.get("src", "")[:60])
+            if not (a.get("width") and a.get("height")) and "aspect-ratio" not in a.get("style", ""):
+                self.img_no_size.append(a.get("src", "")[:60])
         elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
             self._ld, self._buf = True, []
+        if re.fullmatch(r"h[1-6]", tag) and not self._skip:
+            self.headings.append(int(tag[1]))
+        url = a.get("href") if tag == "link" and {"stylesheet", "icon", "preload", "modulepreload"} & set(a.get("rel", "").lower().split()) \
+            else a.get("src") if tag in ("img", "script", "iframe", "source", "video", "audio", "embed") else None
+        if url:
+            self.subres.append((tag, url))
         if tag in SKIP_TEXT:
             self._skip += 1
 
