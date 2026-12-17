@@ -58,7 +58,7 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
 ## Titles by page type
 
 The shape depends on what the page is. Front-load the words people type; the brand goes at one
-consistent end (the home page may lead with it). Quote the title, name the type, give the
+consistent end. Quote the title, name the type, give the
 rewrite.
 
 | Page type | Title says | Avoid |
@@ -68,7 +68,7 @@ rewrite.
 | Pricing | "Pricing" or "Plans" with the product name | a price that the page does not show |
 | Article or guide | the question or task, in the reader's words | "Blog post", a date in place of the topic |
 | Category or listing | the category, plus place or audience | a count the page does not hold |
-| Contact or location | the brand with the city or "contact" | "Contact" alone on every site's contact page |
+| Contact or location | the brand with the city or "contact" | "Contact" alone |
 | About | the brand and what it is | "About us" alone |
 
 - **A year, "free" or a number only when the page delivers it.** "2026 guide" on a page last
