@@ -3,6 +3,7 @@
 ## Contents
 
 - One page: title, first screen, money, facts
+- Titles by page type
 - One entity, across pages and sites
 - Brand: icons, share card and logo
 - Claims and labels across the portfolio
@@ -48,6 +49,33 @@ Quote the text you judge. Each item becomes a row only with a concrete fix. Judg
   the 1.91:1 crop; text sits inside the middle area. `og:image:alt` says what the card shows
   ("dashboard with the week's orders"), not "image" or the page title again.
 - **Moved pages redirect.** Old slugs answer 301 or 308 to the new one, never a 200 home.
+- **Prices are text.** A price or plan inside an image, a canvas or a chart is invisible to a
+  crawler and to an answer engine; the number sits in the copy next to it.
+- **Routes that matter are plain links.** Pricing, contact, services and each product reached
+  through `<a href="/path">`, not only through a button with a click handler, a form or a menu
+  built on hover: a crawler follows `href`, not script.
+
+## Titles by page type
+
+The shape depends on what the page is. Front-load the words people type; the brand goes at one
+consistent end (the home page may lead with it). Quote the title, name the type, give the
+rewrite.
+
+| Page type | Title says | Avoid |
+|---|---|---|
+| Home | what the business does, for whom or where, then the brand | a slogan alone, "Home", "Welcome" |
+| Service or product | the service as people search it, plus city or audience | the internal product code name alone |
+| Pricing | "Pricing" or "Plans" with the product name | a price that the page does not show |
+| Article or guide | the question or task, in the reader's words | "Blog post", a date in place of the topic |
+| Category or listing | the category, plus place or audience | a count the page does not hold |
+| Contact or location | the brand with the city or "contact" | "Contact" alone on every site's contact page |
+| About | the brand and what it is | "About us" alone |
+
+- **A year, "free" or a number only when the page delivers it.** "2026 guide" on a page last
+  changed in 2024, "free" on a paid plan, "50 templates" over 12: a weakens row, since the
+  title promises what the click does not find.
+- **Each title is unique** (SEO-02 catches exact copies); also flag near copies that differ
+  only in the brand or a city swapped into the same sentence on thin pages.
 
 ## Brand: icons, share card and logo
 

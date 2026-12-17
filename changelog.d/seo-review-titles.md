@@ -1,0 +1,1 @@
+seo-review judges each title by page type (home, service, pricing, article, listing, contact, about), flags a year, "free" or a number the page does not deliver, and asks for prices as text and key routes as plain links.
