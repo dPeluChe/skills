@@ -4,6 +4,19 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.2] - 2026-12-17
+
+### Hooks (new pin `hooks-v0.4.3`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.3`.
+
+- A clean hook run is silent: lefthook's summary is off (its separator kept an ANSI color even with colors off), colors are off, and gitleaks runs at log level warn. Only a job's own output or a failure prints, and a failure still names its job. (#384)
+- The pre-push job `ship-config-gate` is now `preship-config-gate`. `flowkit upgrade --repin` and `--repin --all` hold the pin of a repo whose lefthook config still overrides the old name and say to rename it first, since that override would become a broken job that blocks every push. (#384)
+
+### flowkit
+
+- `flowkit upgrade` marks optional tool updates with `·` instead of `!`, and its old-heading note also lists other tracked files that still mention `## ship config` (up to five, then how many more). (#384)
+
 ## [0.5.1] - 2026-12-17
 
 ### Hooks (new pin `hooks-v0.4.2`)
