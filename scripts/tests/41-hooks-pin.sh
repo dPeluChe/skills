@@ -169,8 +169,10 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   printf '## ship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
   mkdir -p "$PIN_D/ci" "$PIN_D/docs/JOURNAL"
   echo "# lint runs from the ## ship config block" > "$PIN_D/ci/check.yml"
+  mkdir -p "$PIN_D/pkg"
   echo "renamed ## ship config today" > "$PIN_D/docs/JOURNAL/NOTE.md"
-  git -C "$PIN_D" add ci/check.yml docs/JOURNAL/NOTE.md
+  echo "- moved the ## ship config block" > "$PIN_D/pkg/CHANGELOG.md"
+  git -C "$PIN_D" add ci/check.yml docs/JOURNAL/NOTE.md pkg/CHANGELOG.md
   dry_rc=0; run_pin "$PIN_D" --upgrade --repin --dry-run || dry_rc=$?
   if [[ "$dry_rc" == 1 ]] && grep -q -- "-- updates pending" "$TMP/out.log" && grep -q -- "-- pin-dry: dry run: would set ref: hooks-v0.1.9 -> $dry_latest in lefthook.yml; nothing changed" "$TMP/out.log" \
      && grep -q "remotes cache not refreshed (dry run)" "$TMP/out.log" \
@@ -212,8 +214,14 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
     && fk_gitleaks git --staged --redact ) > "$TMP/gl-quiet.log" 2>&1 || true
-  if [[ ! -s "$TMP/gl-quiet.log" ]]; then
-    ok "gitleaks in the hooks: a clean scan prints nothing (no banner, color or INF lines)"
+  printf 'token = "ghp_%s"\n' "8kQ2mZx7Rt4Lp9Wv3Nc6Hy1Bd5Fg0Js2Ke7A" > "$PIN_D/leak.txt"
+  git -C "$PIN_D" add leak.txt
+  gl_rc=0; ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
+    && fk_gitleaks git --staged --redact ) > "$TMP/gl-leak.log" 2>&1 || gl_rc=$?
+  git -C "$PIN_D" rm -q --cached leak.txt; rm -f "$PIN_D/leak.txt"
+  if [[ ! -s "$TMP/gl-quiet.log" && "$gl_rc" == 1 ]] && grep -q "leaks found: 1" "$TMP/gl-leak.log" \
+     && ! grep -q "$(printf '\033')" "$TMP/gl-leak.log"; then
+    ok "gitleaks in the hooks: a clean scan prints nothing, a finding still prints (no color)"
   else
     nope "gitleaks in the hooks: banner or color codes leak (see $TMP/gl-quiet.log)"
   fi

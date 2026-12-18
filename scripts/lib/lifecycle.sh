@@ -458,9 +458,15 @@ run_upgrade() {
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
     # comments and docs that name the block go stale with the rename; history files keep it
-    old_refs="$(git -C "$cwd_root" grep -l -F '## ship config' -- . ':!CLAUDE.md' ':!AGENTS.md' ':!CHANGELOG.md' \
-      ':!docs/JOURNAL' ':!docs/TASK_COMPLETED' 2>/dev/null | head -5 | tr '\n' ' ' || true)"  # no match exits 1 under pipefail
-    if [[ -n "$old_refs" ]]; then echo "! $(basename "$cwd_root"): '## ship config' also named in: ${old_refs% }"; fi
+    old_refs="$(git -c core.quotePath=false -C "$cwd_root" grep -l -F --no-color '## ship config' -- . \
+      ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CHANGELOG.md' \
+      ':(exclude,glob)**/docs/JOURNAL/**' ':(exclude,glob)**/docs/TASK_COMPLETED/**' 2>/dev/null || true)"
+    if [[ -n "$old_refs" ]]; then
+      n_refs="$(printf '%s\n' "$old_refs" | wc -l | tr -d ' ')"
+      shown="$(printf '%s\n' "$old_refs" | head -5 | sed 's/$/,/' | tr '\n' ' ')"; shown="${shown%, }"
+      [[ "$n_refs" -gt 5 ]] && shown="$shown (+$((n_refs - 5)) more)"
+      echo "! $(basename "$cwd_root"): '## ship config' also named in: $shown"
+    fi
 
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
     else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi

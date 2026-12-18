@@ -209,7 +209,7 @@ EOF
       ( cd "$CHAINED" && GIT_CONFIG_GLOBAL="$GCFG_CHAIN" \
           git -c user.email=t@t.t -c user.name=t commit -q -m nosync ) > "$TMP/nosync.log" 2>&1
       if ! grep -qE "Skipping hook sync|core.hooksPath is set (globally|locally)" "$TMP/nosync.log" \
-         && grep -qE "gitleaks|no leaks found|\[hooks\]" "$TMP/nosync.log" \
+         && grep -qE "gitleaks|no leaks found|committing directly to" "$TMP/nosync.log" \
          && ! grep -q "$(printf '\033')" "$TMP/nosync.log" \
          && [[ "$(cat "$GHOOKS/pre-commit")" == "$wrapper_before" ]]; then
         ok "hooksPath chained: edited config -> no sync warning, pre-commit ran without ANSI codes, wrappers untouched"
