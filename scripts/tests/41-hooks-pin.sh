@@ -244,7 +244,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   q_base="$(basename "$PIN_SRC")"
   mkdir -p "$q_cache/$q_base-hooks-v0.0.1" "$q_cache/$q_base-hooks--v0.0.2" "$q_cache/other-hooks-v0.0.1"
   q_pin="$(pin_of "$PIN_Q")"
-  printf '  - git_url: %s\n    ref: hooks-v0.1.9\n' "$PIN_SRC" >> "$PIN_Q/lefthook.yml"
+  printf '  - { ref: hooks-v0.1.9, git_url: %s }\n' "$PIN_SRC" >> "$PIN_Q/lefthook.yml"
   q_rc=0; run_pin "$PIN_Q" --upgrade --quiet || q_rc=$?
   if [[ "$q_rc" == 0 ]] && ! grep -q '^ok ' "$TMP/out.log" && grep -q -- "^-- everything up to date" "$TMP/out.log" \
      && [[ ! -d "$q_cache/$q_base-hooks-v0.0.1" && ! -d "$q_cache/$q_base-hooks--v0.0.2" && -d "$q_cache/other-hooks-v0.0.1" ]] \
@@ -254,7 +254,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --quiet / cache prune wrong (rc $q_rc, see $TMP/out.log; $(cd "$q_cache" && echo *))"
   fi
-  sed -i.bak -e '/^  - git_url: .*\n*/{N;/hooks-v0.1.9/d;}' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
+  sed -i.bak -e '/^  - { ref: hooks-v0.1.9/d' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
   [[ "$(pin_of "$PIN_Q")" == "$q_pin" ]] || nope "fixture: second remotes item not removed"
   sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
   run_pin "$PIN_Q" --upgrade --repin --quiet || true

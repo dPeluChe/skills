@@ -415,12 +415,13 @@ prune_remote_caches() { # $1 = repo root; drops our hooks-v* caches no config pi
   base="$(basename "${REMOTE_URL%/}" .git)"; [[ -n "$base" && "$base" != / ]] || return 0
   for f in lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml lefthook-local.yml lefthook-local.yaml .lefthook-local.yml .lefthook-local.yaml; do
     [[ -f "$1/$f" ]] || continue
-    # every ref: in the file, not only our first item: keeping too much is cheap, losing a cache is not
+    # every hooks-v tag named anywhere in the file (any YAML shape, even comments): keeping too
+    # much is cheap, losing a live cache is not; a named tag without its cache stops the prune
     while IFS= read -r pin; do
       # an offline install can exit 0 without the new cache: never leave the repo with none
       [[ -d "$dir/$base-$pin" || -d "$dir/$base-${pin/hooks-v/hooks--v}" ]] || return 0
       keep="$keep$pin "
-    done < <(sed -n 's/^[[:space:]]*ref:[[:space:]]*["'"'"']\{0,1\}\(hooks-v[^"'"'"'[:space:]#]*\).*/\1/p' "$1/$f")
+    done < <(grep -oE 'hooks-v[0-9][0-9A-Za-z.+-]*' "$1/$f" | sort -u)
   done
   [[ "$keep" != " " ]] || return 0
   for d in "$dir/$base"-hooks-v* "$dir/$base"-hooks--v*; do
