@@ -117,6 +117,7 @@ ra_classify() { # $1 = root, $2 = config files -> one record: move track br remo
     move="${move:+$move }$f"
     git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && track="${track:+$track }$f"
   done
+  [[ -z "$move" ]] || { f="$(old_job_files "$root")"; [[ -z "$f" ]] || skips="${skips:+$skips; }$f override job ship-config-gate (rename it preship-config-gate first)"; }
   ra_rec() { printf '%s\n' "$move$RA_US$track$RA_US$br$RA_US$remote$RA_US$upbr$RA_US$slug$RA_US$1"; }
   [[ -z "$skips" ]] || { ra_rec "skip: $skips"; return 0; }
   [[ -n "$move" ]] || { ra_rec "already pinned"; return 0; }

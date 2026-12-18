@@ -214,6 +214,21 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
     && fk_gitleaks git --staged --redact ) > "$TMP/gl-quiet.log" 2>&1 || true
+  # an override of the renamed job holds the repin; a long list of old refs is counted, not cut
+  PIN_O="$TMP/pin-oldjob"; make_repo "$PIN_O"
+  run_pin "$PIN_O" --repo "$PIN_O"
+  sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_O/lefthook.yml" && rm -f "$PIN_O/lefthook.yml.bak"
+  printf 'pre-push:\n  jobs:\n    - name: ship-config-gate\n      skip: true\n' > "$PIN_O/lefthook-local.yml"
+  for i in 1 2 3 4 5 6 7; do echo "see ## ship config" > "$PIN_O/ref$i.md"; done
+  git -C "$PIN_O" add ref1.md ref2.md ref3.md ref4.md ref5.md ref6.md ref7.md
+  old_rc=0; run_pin "$PIN_O" --upgrade --repin || old_rc=$?
+  if [[ "$old_rc" == 1 ]] && [[ "$(pin_of "$PIN_O")" == "hooks-v0.1.9" ]] \
+     && grep -q "override the job 'ship-config-gate', now 'preship-config-gate'" "$TMP/out.log" \
+     && grep -q "also named in: ref1.md, ref2.md, ref3.md, ref4.md, ref5.md (+2 more)$" "$TMP/out.log"; then
+    ok "upgrade --repin: an override of the old job name holds the pin; old refs listed with +N more"
+  else
+    nope "upgrade --repin: old job override moved the pin or refs list wrong (rc $old_rc, see $TMP/out.log)"
+  fi
   printf 'token = "ghp_%s"\n' "8kQ2mZx7Rt4Lp9Wv3Nc6Hy1Bd5Fg0Js2Ke7A" > "$PIN_D/leak.txt"
   git -C "$PIN_D" add leak.txt
   gl_rc=0; ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \

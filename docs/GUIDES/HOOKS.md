@@ -214,7 +214,10 @@ Promoting a hooks change:
    behind, a pin behind the newest tag); a newer lefthook or gitleaks in brew is an optional
    `·` note with exit 0. It also names a CLAUDE.md or AGENTS.md that still uses the old
    `## ship config` heading, and up to five other tracked files that mention it (CHANGELOG,
-   docs/JOURNAL and docs/TASK_COMPLETED are history and stay out).
+   docs/JOURNAL and docs/TASK_COMPLETED are history and stay out). A repo whose lefthook config still
+   overrides the job by its old name `ship-config-gate` keeps its pin until the override is
+   renamed `preship-config-gate`: after the move the old override would be a job with no
+   command, and lefthook would fail every push.
 
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.

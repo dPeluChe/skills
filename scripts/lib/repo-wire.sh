@@ -488,3 +488,14 @@ install_repo() {
   fi
   exit 0
 }
+
+# hooks-v0.4.3 renamed the pre-push job: a local override still naming the old one becomes a
+# second job with no run/script, and lefthook then fails every push
+old_job_files() { # $1 = repo root -> lefthook configs (any of them, local ones too) naming it
+  local f out=""
+  for f in lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml lefthook-local.yml lefthook-local.yaml .lefthook-local.yml .lefthook-local.yaml; do
+    grep -qE '^[[:space:]]*-?[[:space:]]*name:[[:space:]]*["'"'"']?ship-config-gate["'"'"']?[[:space:]]*$' "$1/$f" 2>/dev/null \
+      && out="${out:+$out }$f"
+  done
+  printf '%s' "$out"
+}

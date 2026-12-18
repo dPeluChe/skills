@@ -452,8 +452,16 @@ run_upgrade() {
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
+    old_job="$(old_job_files "$cwd_root")"
+    repin_was="$REPIN"
+    if [[ -n "$old_job" ]]; then
+      echo "x $(basename "$cwd_root"): $old_job override the job 'ship-config-gate', now 'preship-config-gate' -- rename it there; a repin first would leave a broken job that blocks every push"
+      UPGRADE_PENDING=1
+      [[ "$REPIN_DRY" == 1 ]] || REPIN=0  # hold the pin until the override is renamed
+    fi
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
+    REPIN="$repin_was"
     if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
@@ -462,9 +470,8 @@ run_upgrade() {
       ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CHANGELOG.md' \
       ':(exclude,glob)**/docs/JOURNAL/**' ':(exclude,glob)**/docs/TASK_COMPLETED/**' 2>/dev/null || true)"
     if [[ -n "$old_refs" ]]; then
-      n_refs="$(printf '%s\n' "$old_refs" | wc -l | tr -d ' ')"
-      shown="$(printf '%s\n' "$old_refs" | head -5 | sed 's/$/,/' | tr '\n' ' ')"; shown="${shown%, }"
-      [[ "$n_refs" -gt 5 ]] && shown="$shown (+$((n_refs - 5)) more)"
+      # awk reads all input: a head in a pipe can SIGPIPE the writer under pipefail
+      shown="$(awk 'NR<=5 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } END { if (NR > 5) printf " (+%d more)", NR - 5 }' <<<"$old_refs")"
       echo "! $(basename "$cwd_root"): '## ship config' also named in: $shown"
     fi
 
