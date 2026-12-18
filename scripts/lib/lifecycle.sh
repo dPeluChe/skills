@@ -459,8 +459,8 @@ run_upgrade() {
     fi
     # comments and docs that name the block go stale with the rename; history files keep it
     old_refs="$(git -C "$cwd_root" grep -l -F '## ship config' -- . ':!CLAUDE.md' ':!AGENTS.md' ':!CHANGELOG.md' \
-      ':!docs/JOURNAL' ':!docs/TASK_COMPLETED' 2>/dev/null | head -5 | tr '\n' ' ')"
-    [[ -n "$old_refs" ]] && echo "! $(basename "$cwd_root"): '## ship config' also named in: ${old_refs% }"
+      ':!docs/JOURNAL' ':!docs/TASK_COMPLETED' 2>/dev/null | head -5 | tr '\n' ' ' || true)"  # no match exits 1 under pipefail
+    if [[ -n "$old_refs" ]]; then echo "! $(basename "$cwd_root"): '## ship config' also named in: ${old_refs% }"; fi
 
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
     else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi
