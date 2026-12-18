@@ -212,8 +212,9 @@ Promoting a hooks change:
    behind, so it exits 1. `flowkit upgrade`
    exits 1 only when something needs action (a tool missing or below its minimum, the clone
    behind, a pin behind the newest tag); a newer lefthook or gitleaks in brew is an optional
-   note with exit 0. It also names a CLAUDE.md or AGENTS.md that still uses the old
-   `## ship config` heading.
+   `·` note with exit 0. It also names a CLAUDE.md or AGENTS.md that still uses the old
+   `## ship config` heading, and up to five other tracked files that mention it (CHANGELOG,
+   docs/JOURNAL and docs/TASK_COMPLETED are history and stay out).
 
 Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
@@ -346,9 +347,11 @@ bypasses it entirely. It is the reminder, not the lock; the lock is server-side 
 protection (require PR + approval), worth enabling once per supervised repo. Enforcement
 scale: memory < tool-read config < server-side protection < compiler invariant.
 
-Hook output is pinned compact (`output: [summary, execution_out, failure]` in
-`hooks/lefthook-base.yml`): jobs print only their real output plus the short summary, no
-ASCII banner burying the one error that matters when stdout is redirected. lefthook cannot
+Hook output is pinned compact (`output: [execution_out, failure]` and `colors: false` in
+`hooks/lefthook-base.yml`): a clean run prints only what a job has to say, a failure names its
+job, and nothing carries ANSI codes. The summary is off because its separator line keeps a
+color even with `colors: false` (lefthook 2.3.3). gitleaks runs with `--no-banner --no-color
+--log-level warn`, so a clean scan prints nothing and a finding still does. lefthook cannot
 condition output on TTY from config, so compact is the permanent mode; humans read it
 faster too.
 
