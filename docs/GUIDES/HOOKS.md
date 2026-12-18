@@ -224,7 +224,9 @@ Promoting a hooks change:
    with the same exit code. The pre-push reminder about completed tasks in TASK_TODO prints once
    a day per checkout (a stamp in the git dir).
 
-Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
+Rolling back is the same move in reverse: set `ref:` to the previous tag by hand, then run
+`flowkit upgrade` with network: the refresh may have pruned that tag's cache, and with
+`no_auto_install` a hook run does not fetch it back. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
 
 #### Who has to repin, and when
