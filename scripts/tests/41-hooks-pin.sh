@@ -237,6 +237,37 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --repin: old job override moved the pin or refs list wrong (rc $old_rc, see $TMP/out.log)"
   fi
+  # --quiet keeps only what is not ok, with the real exit; a repin prunes caches no config pins
+  PIN_Q="$TMP/pin-quiet"; make_repo "$PIN_Q"
+  run_pin "$PIN_Q" --repo "$PIN_Q"
+  q_cache="$(git -C "$PIN_Q" rev-parse --absolute-git-dir)/info/lefthook-remotes"
+  q_base="$(basename "$PIN_SRC")"
+  mkdir -p "$q_cache/$q_base-hooks-v0.0.1" "$q_cache/$q_base-hooks--v0.0.2" "$q_cache/other-hooks-v0.0.1"
+  q_pin="$(pin_of "$PIN_Q")"
+  printf '  - { ref: hooks-v0.1.9, git_url: %s }\n' "$PIN_SRC" >> "$PIN_Q/lefthook.yml"
+  q_rc=0; run_pin "$PIN_Q" --upgrade --quiet || q_rc=$?
+  if [[ "$q_rc" == 0 ]] && ! grep -q '^ok ' "$TMP/out.log" && grep -q -- "^-- everything up to date" "$TMP/out.log" \
+     && [[ ! -d "$q_cache/$q_base-hooks-v0.0.1" && ! -d "$q_cache/$q_base-hooks--v0.0.2" && -d "$q_cache/other-hooks-v0.0.1" ]] \
+     && ls -d "$q_cache/$q_base"-hooks*v0.1.9 >/dev/null 2>&1 \
+     && ls -d "$q_cache/$q_base"-hooks*"${q_pin#hooks-}" >/dev/null 2>&1; then
+    ok "upgrade --quiet: no ok lines, real exit; old caches of our remote pruned, the pinned one and others kept"
+  else
+    nope "upgrade --quiet / cache prune wrong (rc $q_rc, see $TMP/out.log; $(cd "$q_cache" && echo *))"
+  fi
+  sed -i.bak -e '/^  - { ref: hooks-v0.1.9/d' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
+  [[ "$(pin_of "$PIN_Q")" == "$q_pin" ]] || nope "fixture: second remotes item not removed"
+  sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
+  run_pin "$PIN_Q" --upgrade --repin --quiet || true
+  if grep -q "hooks repinned hooks-v0.1.9 -> " "$TMP/out.log" && [[ "$(grep -c '^ok ' "$TMP/out.log")" == 1 ]]; then
+    ok "upgrade --repin --quiet: the repin line to commit stays, other ok lines go"
+  else
+    nope "upgrade --repin --quiet: repin line hidden or ok noise kept (see $TMP/out.log)"
+  fi
+  if ! run_pin "$PIN_Q" --upgrade --repin --all . --quiet && grep -q "quiet is for one repo" "$TMP/err.log"; then
+    ok "upgrade --quiet with --all: rejected"
+  else
+    nope "upgrade --quiet with --all should be rejected (see $TMP/err.log)"
+  fi
   printf 'token = "ghp_%s"\n' "8kQ2mZx7Rt4Lp9Wv3Nc6Hy1Bd5Fg0Js2Ke7A" > "$PIN_D/leak.txt"
   git -C "$PIN_D" add leak.txt
   gl_rc=0; ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \

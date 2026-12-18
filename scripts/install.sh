@@ -14,7 +14,7 @@ BIN_DIR="${FLOWKIT_BIN_DIR:-$HOME/bin}"
 HARNESS_LINK="${AGENTS_HOOKS_DIR:-$HOME/.agents/hooks-harness}"
 CLAUDE_SETTINGS="${CLAUDE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 MODE="sync"; COPY=0; PROBLEMS=0; TARGET_REPO=""; TEAM=0; INCLUDE_PARENT=0; LOCK_ROOT=0
-VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_DRY=0; UPGRADE_HELP=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; REPIN_MD=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
+VERIFY_ONLY=0; REBASELINE=0; VERIFY_FAILED=0; REPIN=0; REPIN_DRY=0; UPGRADE_HELP=0; UPGRADE_QUIET=0; REPIN_ALL=0; REPIN_APPLY=0; REPIN_DIR=""; REPIN_ACTIVE=""; REPIN_TAG=""; REPIN_MD=0; LAST_VERIFY_RC=0; LINT_MEASURE=""; LINT_CANARY=0
 PASS_ARGS=()
 
 case "${1:-}" in
@@ -27,6 +27,7 @@ case "${1:-}" in
       case "$1" in
         --repin) REPIN=1; shift ;;
         --dry-run) REPIN_DRY=1; shift ;;
+        --quiet|-q) UPGRADE_QUIET=1; shift ;;
         -h|--help) UPGRADE_HELP=1; shift ;;
         --all)
           REPIN_ALL=1; shift
@@ -44,6 +45,8 @@ case "${1:-}" in
     elif [[ "$REPIN_ALL" == 1 && "$REPIN" != 1 ]] \
        || [[ "$REPIN_ALL" != 1 && -n "$REPIN_ACTIVE$REPIN_TAG${REPIN_APPLY#0}${REPIN_MD#0}" ]]; then
       echo "x upgrade: --all goes with --repin, and --apply/--active/--tag/--md go with --repin --all" >&2; exit 1
+    elif [[ "$UPGRADE_QUIET" == 1 && "$REPIN_ALL" == 1 ]]; then
+      echo "x upgrade: --quiet is for one repo; --repin --all already prints one line per repo" >&2; exit 1
     elif [[ "$REPIN_DRY" == 1 && ( "$REPIN" != 1 || "$REPIN_APPLY" == 1 ) ]]; then
       echo "x upgrade: --dry-run goes with --repin, never with --apply" >&2; exit 1
     fi
@@ -170,7 +173,10 @@ case "$MODE" in
   prompt)  "run_prompt_$PROMPT_TOPIC" ;;
   ci)      run_ci_stamp "$TARGET_REPO" ;;
   upgrade-help) upgrade_usage ;;
-  upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all; else run_upgrade; fi ;;
+  upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all
+           elif [[ "$UPGRADE_QUIET" == 1 ]]; then
+             set +e; ( run_upgrade ) | awk '!/^ok / || /hooks repinned/'; up_rc="${PIPESTATUS[0]}"; exit "$up_rc"
+           else run_upgrade; fi ;;
   lint-health)
     if [[ "$LINT_CANARY" -eq 1 ]]; then run_lint_canary "${TARGET_REPO:-.}"
     elif [[ -n "$LINT_MEASURE" ]]; then

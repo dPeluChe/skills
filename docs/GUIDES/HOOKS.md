@@ -217,9 +217,16 @@ Promoting a hooks change:
    docs/JOURNAL and docs/TASK_COMPLETED are history and stay out). A repo whose lefthook config still
    overrides the job by its old name `ship-config-gate` keeps its pin until the override is
    renamed `preship-config-gate`: after the move the old override would be a job with no
-   command, and lefthook would fail every push.
+   command, and lefthook would fail every push. After a refresh, `flowkit upgrade` deletes the
+   caches of older `hooks-v*` tags of this remote under `.git/info/lefthook-remotes/` that no
+   config pins anymore, only when the pinned caches are present and the repo has a single
+   worktree (the cache is shared). `--quiet` prints only what is not ok plus a repin to commit,
+   with the same exit code. The pre-push reminder about completed tasks in TASK_TODO prints once
+   a day per checkout (a stamp in the git dir).
 
-Rolling back is the same move in reverse: set `ref:` to the previous tag by hand. A re-run of
+Rolling back is the same move in reverse: set `ref:` to the previous tag by hand, then run
+`flowkit upgrade` with network: the refresh may have pruned that tag's cache, and with
+`no_auto_install` a hook run does not fetch it back. A re-run of
 `flowkit hooks` on an already-wired repo keeps its pin and only prints how to move it.
 
 #### Who has to repin, and when
