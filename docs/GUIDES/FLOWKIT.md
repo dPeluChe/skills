@@ -27,7 +27,8 @@ flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 only w
                    # needs action; a newer tool in brew is optional); flowkit upgrade --help;
                    # inside a wired repo it also refreshes that repo's lefthook remotes cache
                    # and reports its hooks pin; --repin moves it, --repin --dry-run says
-                   # which ref: line would change (GUIDES/HOOKS.md)
+                   # which ref: line would change; --quiet prints only what is not ok
+                   # (GUIDES/HOOKS.md)
 flowkit upgrade --repin --all [DIR]  # plan the pin move for every wired repo under DIR
                    # (default .): dry run table; --active <days>, --tag <hooks-vX.Y.Z>,
                    # --apply commits, pushes or opens a PR per repo (GUIDES/HOOKS.md)

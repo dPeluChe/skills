@@ -52,7 +52,7 @@ Usage: flowkit <subcommand>
              needs action; a newer tool in brew is optional); flowkit upgrade --help;
              inside a wired repo it also refreshes that repo's lefthook remotes cache
              and reports its hooks pin; --repin moves it, --repin --dry-run only says
-             which ref: line would change (docs/GUIDES/HOOKS.md)
+             which ref: line would change; --quiet prints only what is not ok (docs/GUIDES/HOOKS.md)
              --repin --all [DIR]: plan the pin move for every wired repo under DIR
              (default .), dry run: also the audit of pins drifting between repos;
              --active <days> limits it to recent repos, --tag <hooks-vX.Y.Z> picks

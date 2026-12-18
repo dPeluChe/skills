@@ -29,6 +29,9 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 - [x] **Job `ship-config-gate` renombrado a `preship-config-gate`**, como el bloque. `added: 2026-12-17` `completed: 2026-12-17`
 - [x] **El aviso del nombre viejo lista otros archivos** que mencionan `## ship config` (hasta cinco, sin historia). `added: 2026-12-17` `completed: 2026-12-17`
 - [x] **Símbolo propio para lo opcional**: `·` en vez de `!`, que queda para lo que pide atención. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **`flowkit upgrade --quiet`**: solo lo que no está ok, con el exit real; leer el exit a través de `| cat` no se podía. La ayuda explica `pipefail` / `PIPESTATUS`. Origen: tercera vuelta del repo consumidor. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Cachés de remotos viejas**: `.git/info/lefthook-remotes/` acumulaba una carpeta por tag; tras refrescar, upgrade borra las de tags que ningún config fija. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Aviso de tareas completadas una vez al día** por repo, no en cada push. `added: 2026-12-17` `completed: 2026-12-17`
 
 ## preship y el /ship nativo
 

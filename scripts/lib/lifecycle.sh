@@ -318,7 +318,7 @@ UPGRADE_PENDING=0; UPGRADE_OPTIONAL=0
 
 upgrade_usage() {
   cat <<'USAGE'
-usage: flowkit upgrade [--repin [--dry-run]]
+usage: flowkit upgrade [--quiet] [--repin [--dry-run]]
        flowkit upgrade --repin --all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--md] [--apply]
 
   (none)              report lefthook/gitleaks versions and this skills clone against origin;
@@ -327,11 +327,14 @@ usage: flowkit upgrade [--repin [--dry-run]]
                       remotes item in lefthook.yml (or lefthook-local.yml) changes, then the cache
                       refreshes; commit the file when it is tracked
   --repin --dry-run   say which ref: line would change, touch nothing (exit 1: still behind)
+  --quiet             print only what is not ok (notes, pending, the final line); same exit code
   --repin --all [DIR] plan the move for every wired repo under DIR (a dry run by default);
                       --apply moves them, by commit or PR per the repo's policy
 
 exit 1 only when something here needs action: a tool missing or below its minimum, the clone
 behind origin, a pin behind the newest tag. A newer tool in brew is an optional note (exit 0).
+Through a pipe the shell reports the last command's exit: use --quiet instead of | cat, or
+read it with set -o pipefail or ${PIPESTATUS[0]}.
 Details: docs/GUIDES/HOOKS.md (Pinning and promotion).
 USAGE
 }
@@ -402,6 +405,20 @@ refresh_local_pin() { # $1 = root, $2 = its absolute git dir; pins .git/hooks wh
   fi
 }
 
+prune_remote_caches() { # $1 = repo root, $2 = git dir; drops our hooks-v* caches no config pins
+  local dir="$2/info/lefthook-remotes" base keep=" " f d tag n=0
+  [[ -d "$dir" ]] || return 0
+  base="$(basename "${REMOTE_URL%/}" .git)"
+  for f in $(lefthook_cfg_files "$1" || true); do keep="$keep$(cfg_pinned_ref "$1/$f") "; done
+  for d in "$dir/$base"-hooks-v* "$dir/$base"-hooks--v*; do
+    [[ -d "$d" ]] || continue
+    tag="${d##*/}"; tag="${tag#"$base"-}"; tag="${tag/hooks--v/hooks-v}"  # lefthook 2.x doubles the dash
+    [[ "$keep" == *" $tag "* ]] && continue
+    rm -rf "$d" && n=$((n + 1))
+  done
+  if [[ "$n" -gt 0 ]]; then echo "ok $(basename "$1"): removed $n old remotes cache(s)"; fi
+}
+
 refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefthook install failed
   local root="$1" name gitdir
   name="$(basename "$root")"
@@ -415,6 +432,7 @@ refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefth
   elif refresh_local_pin "$root" "$gitdir" \
        && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
     echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
+    prune_remote_caches "$root" "$gitdir"
   else
     echo "x $name: lefthook install failed -- remotes NOT refreshed"
     return 1

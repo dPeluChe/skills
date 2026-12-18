@@ -185,13 +185,14 @@ if [[ -f "$TN_HOOK" ]]; then
   mkdir -p "$TNREPO/docs"
   printf -- '- [x] shipped one\n- [ ] still pending\n  - [X] shipped two\n' > "$TNREPO/docs/TASK_TODO.md"
   ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-hit.log" 2>&1; tn_rc=$?
+  ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-again.log" 2>&1
   printf -- '- [ ] only pending\n' > "$TNREPO/docs/TASK_TODO.md"
   ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-clean.log" 2>&1
   if [[ "$tn_rc" -eq 0 ]] \
      && grep -q "2 completed task(s) still in docs/TASK_TODO.md" "$TMP/tn-hit.log" \
      && grep -q "pm-tasks archive" "$TMP/tn-hit.log" \
-     && [[ ! -s "$TMP/tn-clean.log" ]]; then
-    ok "hook tasks-archive-nudge: counts [x] items, points at /pm-tasks archive, silent when none, exit 0"
+     && [[ ! -s "$TMP/tn-again.log" && ! -s "$TMP/tn-clean.log" ]]; then
+    ok "hook tasks-archive-nudge: counts [x] items, once a day, points at /pm-tasks archive, silent when none, exit 0"
   else
     nope "hook tasks-archive-nudge: wrong count/silence (rc=$tn_rc, see $TMP/tn-hit.log)"
   fi

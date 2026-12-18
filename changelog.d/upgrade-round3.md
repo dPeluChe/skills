@@ -1,0 +1,1 @@
+`flowkit upgrade --quiet` prints only what is not ok, keeping the exit code, so a script or agent needs no pipe. After a refresh, `flowkit upgrade` deletes the lefthook caches of older `hooks-v*` tags that no config pins anymore. The pre-push reminder about completed tasks left in TASK_TODO shows once a day per repo instead of on every push.
