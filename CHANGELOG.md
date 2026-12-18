@@ -4,6 +4,19 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.3] - 2026-12-17
+
+### Hooks (new pin `hooks-v0.4.4`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.4`.
+
+- The pre-push reminder about completed tasks left in TASK_TODO shows once a day per checkout instead of on every push. (#386)
+
+### flowkit
+
+- `flowkit upgrade --quiet` (`-q`) prints only what is not ok plus a repin to commit, keeping the exit code, so a script or agent needs no pipe. (#386)
+- After a refresh, `flowkit upgrade` deletes the lefthook caches of older `hooks-v*` tags that no config names anymore. It only runs with a single worktree and when every named tag's cache is present. A rollback by hand runs `flowkit upgrade` again to fetch the old tag. (#386)
+
 ## [0.5.2] - 2026-12-17
 
 ### Hooks (new pin `hooks-v0.4.3`)
