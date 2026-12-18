@@ -348,7 +348,7 @@ report_tool_upgrade() { # $1 = tool, $2 = required minimum; $BREW_OUTDATED may l
     echo "x $name: ${cur:-?} - min $min - BELOW minimum -- brew upgrade $name"
     UPGRADE_PENDING=1
   elif [[ -n "$BREW_OUTDATED" ]] && grep -qxF "$name" <<<"$BREW_OUTDATED"; then
-    echo "! $name: $cur - min $min ok - newer in brew (optional) -- brew upgrade $name"
+    echo "· $name: $cur - min $min ok - newer in brew (optional) -- brew upgrade $name"
     UPGRADE_OPTIONAL=1
   else
     echo "ok $name: $cur - min $min - up to date"
@@ -369,7 +369,10 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
       UPGRADE_PENDING=1 ;;
     *)
-      if [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
+      if [[ "${REPIN_HELD:-0}" == 1 ]]; then
+        echo "! $name: hooks pinned to $cur, latest is $latest -- held until the override above is renamed"
+        UPGRADE_PENDING=1
+      elif [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
         # still pending: the pin stays behind, so the run ends with exit 1
         if [[ "$cur" == "(default)" ]]; then
           echo "x $name: no ref: line under our remotes item in $cfg -- a repin cannot move it; set ref: $latest by hand"
@@ -452,11 +455,28 @@ run_upgrade() {
   if [[ -n "$cwd_root" && "$cwd_root" != "$REPO_DIR" ]] \
      && command -v lefthook >/dev/null 2>&1 \
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
+    old_job="$(old_job_files "$cwd_root")"
+    REPIN_HELD=0
+    if [[ -n "$old_job" ]]; then
+      echo "x $(basename "$cwd_root"): $old_job override the job 'ship-config-gate', now 'preship-config-gate' -- rename it there; a repin first would leave a broken job that blocks every push"
+      UPGRADE_PENDING=1; REPIN_HELD=1
+    fi
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
+    REPIN_HELD=0
     if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
+    # comments and docs that name the block go stale with the rename; history files keep it
+    old_refs="$(git -c core.quotePath=false -C "$cwd_root" grep -l -F --no-color '## ship config' -- . \
+      ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/AGENTS.md' ':(exclude,glob)**/CHANGELOG.md' \
+      ':(exclude,glob)**/docs/JOURNAL/**' ':(exclude,glob)**/docs/TASK_COMPLETED/**' 2>/dev/null || true)"
+    if [[ -n "$old_refs" ]]; then
+      # awk reads all input: a head in a pipe can SIGPIPE the writer under pipefail
+      shown="$(awk 'NR<=5 { printf "%s%s", (NR > 1 ? ", " : ""), $0 } END { if (NR > 5) printf " (+%d more)", NR - 5 }' <<<"$old_refs")"
+      echo "! $(basename "$cwd_root"): '## ship config' also named in: $shown"
+    fi
+
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
     else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi
   elif [[ "$REPIN" == 1 ]]; then
@@ -472,7 +492,7 @@ run_upgrade() {
     echo "-- updates pending"
     exit 1
   fi
-  if [[ "$UPGRADE_OPTIONAL" -gt 0 ]]; then echo "-- nothing pending (optional tool updates above)"
+  if [[ "$UPGRADE_OPTIONAL" -gt 0 ]]; then echo "-- nothing pending (· lines above are optional)"
   else echo "-- everything up to date"; fi
   exit 0
 }

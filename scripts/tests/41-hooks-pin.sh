@@ -167,10 +167,17 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   dry_latest="$(pin_of "$PIN_D")"
   sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_D/lefthook.yml" && rm -f "$PIN_D/lefthook.yml.bak"
   printf '## ship config\n\nlint: true\n' > "$PIN_D/CLAUDE.md"
+  mkdir -p "$PIN_D/ci" "$PIN_D/docs/JOURNAL"
+  echo "# lint runs from the ## ship config block" > "$PIN_D/ci/check.yml"
+  mkdir -p "$PIN_D/pkg"
+  echo "renamed ## ship config today" > "$PIN_D/docs/JOURNAL/NOTE.md"
+  echo "- moved the ## ship config block" > "$PIN_D/pkg/CHANGELOG.md"
+  git -C "$PIN_D" add ci/check.yml docs/JOURNAL/NOTE.md pkg/CHANGELOG.md
   dry_rc=0; run_pin "$PIN_D" --upgrade --repin --dry-run || dry_rc=$?
   if [[ "$dry_rc" == 1 ]] && grep -q -- "-- updates pending" "$TMP/out.log" && grep -q -- "-- pin-dry: dry run: would set ref: hooks-v0.1.9 -> $dry_latest in lefthook.yml; nothing changed" "$TMP/out.log" \
      && grep -q "remotes cache not refreshed (dry run)" "$TMP/out.log" \
      && grep -q "'## ship config' is the old heading" "$TMP/out.log" \
+     && grep -q "'## ship config' also named in: ci/check.yml$" "$TMP/out.log" \
      && [[ "$(pin_of "$PIN_D")" == "hooks-v0.1.9" ]]; then
     ok "upgrade --repin --dry-run: names the ref: change, touches nothing, flags the old heading"
   else
@@ -194,7 +201,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   printf '#!/bin/sh\n[ "$1" = outdated ] && echo lefthook\nexit 0\n' > "$TMP/brew-newer/brew"; chmod +x "$TMP/brew-newer/brew"
   dry_rc=0; PATH="$TMP/brew-newer:$PATH" run_pin "$PIN_D" --upgrade || dry_rc=$?
   if [[ "$dry_rc" == 0 ]] && grep -q "newer in brew (optional)" "$TMP/out.log" \
-     && grep -q -- "-- nothing pending (optional tool updates above)" "$TMP/out.log"; then
+     && grep -q -- "-- nothing pending (· lines above are optional)" "$TMP/out.log"; then
     ok "upgrade: a newer lefthook in brew is optional, exit 0 when the repo has nothing pending"
   else
     nope "upgrade: newer brew tool still fails the run (rc $dry_rc, see $TMP/out.log)"
@@ -207,9 +214,37 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   fi
   ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
     && fk_gitleaks git --staged --redact ) > "$TMP/gl-quiet.log" 2>&1 || true
-  if ! grep -q "$(printf '\033')" "$TMP/gl-quiet.log" && ! grep -q 'gitleaks$' "$TMP/gl-quiet.log" \
-     && grep -q "no leaks found" "$TMP/gl-quiet.log"; then
-    ok "gitleaks in the hooks: no banner and no ANSI color in a log"
+  # an override of the renamed job holds the repin; a long list of old refs is counted, not cut
+  PIN_O="$TMP/pin-oldjob"; make_repo "$PIN_O"
+  run_pin "$PIN_O" --repo "$PIN_O"
+  sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_O/lefthook.yml" && rm -f "$PIN_O/lefthook.yml.bak"
+  printf 'pre-push:\n  jobs:\n    - name: ship-config-gate # off while debugging\n      skip: true\n' > "$PIN_O/lefthook-local.yml"
+  dry_o=0; run_pin "$PIN_O" --upgrade --repin --dry-run || dry_o=$?
+  if [[ "$dry_o" == 1 ]] && grep -q "held until the override above is renamed" "$TMP/out.log" \
+     && ! grep -q "would set ref:" "$TMP/out.log"; then
+    ok "upgrade --repin --dry-run: a held pin is reported as held, not as a coming move"
+  else
+    nope "upgrade --repin --dry-run: held pin previewed as a move (rc $dry_o, see $TMP/out.log)"
+  fi
+  for i in 1 2 3 4 5 6 7; do echo "see ## ship config" > "$PIN_O/ref$i.md"; done
+  git -C "$PIN_O" add ref1.md ref2.md ref3.md ref4.md ref5.md ref6.md ref7.md
+  old_rc=0; run_pin "$PIN_O" --upgrade --repin || old_rc=$?
+  if [[ "$old_rc" == 1 ]] && [[ "$(pin_of "$PIN_O")" == "hooks-v0.1.9" ]] \
+     && grep -q "override the job 'ship-config-gate', now 'preship-config-gate'" "$TMP/out.log" \
+     && ! grep -q "run: flowkit upgrade --repin" "$TMP/out.log" \
+     && grep -q "also named in: ref1.md, ref2.md, ref3.md, ref4.md, ref5.md (+2 more)$" "$TMP/out.log"; then
+    ok "upgrade --repin: an override of the old job name holds the pin; old refs listed with +N more"
+  else
+    nope "upgrade --repin: old job override moved the pin or refs list wrong (rc $old_rc, see $TMP/out.log)"
+  fi
+  printf 'token = "ghp_%s"\n' "8kQ2mZx7Rt4Lp9Wv3Nc6Hy1Bd5Fg0Js2Ke7A" > "$PIN_D/leak.txt"
+  git -C "$PIN_D" add leak.txt
+  gl_rc=0; ( cd "$PIN_D" && FK_CENTRAL_ROOT="$REPO_DIR" && . "$REPO_DIR/.lefthook/lib/common.sh" \
+    && fk_gitleaks git --staged --redact ) > "$TMP/gl-leak.log" 2>&1 || gl_rc=$?
+  git -C "$PIN_D" rm -q --cached leak.txt; rm -f "$PIN_D/leak.txt"
+  if [[ ! -s "$TMP/gl-quiet.log" && "$gl_rc" == 1 ]] && grep -q "leaks found: 1" "$TMP/gl-leak.log" \
+     && ! grep -q "$(printf '\033')" "$TMP/gl-leak.log"; then
+    ok "gitleaks in the hooks: a clean scan prints nothing, a finding still prints (no color)"
   else
     nope "gitleaks in the hooks: banner or color codes leak (see $TMP/gl-quiet.log)"
   fi

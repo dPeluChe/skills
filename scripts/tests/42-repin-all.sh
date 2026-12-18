@@ -70,6 +70,8 @@ EOF
   chmod +x "$TMP/ra-bare-reject.git/hooks/pre-receive"
   ra_repo "$RA_TREE/feature" lefthook.yml 1; git_t "$RA_TREE/feature" switch -q -c feat/x
   ra_repo "$RA_TREE/untracked" lefthook.yml 0
+  ra_repo "$RA_TREE/oldjob" lefthook.yml 0
+  printf 'pre-push:\n  jobs:\n    - name: ship-config-gate\n      skip: true\n' > "$RA_TREE/oldjob/lefthook-local.yml"
   ra_repo "$RA_TREE/dirty" lefthook.yml 1; echo "# local edit" >> "$RA_TREE/dirty/lefthook.yml"
   ra_repo "$RA_TREE/pinned" lefthook.yml 1; sed -i.bak 's/hooks-v0.1.0/hooks-v0.2.0/' "$RA_TREE/pinned/lefthook.yml"
   rm -f "$RA_TREE/pinned/lefthook.yml.bak"; git_t "$RA_TREE/pinned" commit -qam pin
@@ -112,7 +114,7 @@ EOF
   ra_run "$RA_TREE" --repin --all
   ra_miss=""
   for ra_pair in "main-open|commit+push" "main-prot|PR (protected)" "main-reject|commit+push" "main-policy|PR (repo policy)" \
-                 "feature|commit on feat/x" "untracked|untracked, local only" "dirty|skip: dirty" \
+                 "feature|commit on feat/x" "untracked|untracked, local only" "dirty|skip: dirty" "oldjob|override job ship-config-gate" \
                  "pinned|up to date" "hookfail|commit on feat/y" "old|commit only (no upstream)"; do
     ra_row "${ra_pair%%|*}" | grep -qF "${ra_pair#*|}" || ra_miss="$ra_miss ${ra_pair%%|*}"
   done

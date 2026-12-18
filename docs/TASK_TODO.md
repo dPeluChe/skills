@@ -24,6 +24,11 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 - [x] **`--repin` sin modo de prueba ni ayuda propia**: `flowkit upgrade --help` daba la ayuda general y el dry run solo existía con `--all`. Ahora hay ayuda de `upgrade` y `--repin --dry-run` para un repo. `added: 2026-12-17` `completed: 2026-12-17`
 - [x] **El nombre viejo `## ship config` no se avisaba**: `flowkit upgrade` lo nombra en una línea. `added: 2026-12-17` `completed: 2026-12-17`
 - [x] **Ruido en sesiones de agente**: gitleaks imprimía su logo y códigos ANSI en el pre-commit; ahora corre con `--no-banner --no-color` en todos los hooks. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Separador de lefthook con color**: el resumen de lefthook imprime su línea separadora con ANSI aunque `colors: false` (probado en 2.3.1 y 2.3.3). La config base quita el resumen y apaga colores: una corrida limpia solo muestra lo que diga un job, un fallo nombra su job. Origen: segunda vuelta del repo consumidor. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **gitleaks en nivel `warn`**: tres líneas INF por escaneo limpio; ahora no imprime nada y un hallazgo sigue saliendo. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Job `ship-config-gate` renombrado a `preship-config-gate`**, como el bloque. `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **El aviso del nombre viejo lista otros archivos** que mencionan `## ship config` (hasta cinco, sin historia). `added: 2026-12-17` `completed: 2026-12-17`
+- [x] **Símbolo propio para lo opcional**: `·` en vez de `!`, que queda para lo que pide atención. `added: 2026-12-17` `completed: 2026-12-17`
 
 ## preship y el /ship nativo
 

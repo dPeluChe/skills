@@ -201,17 +201,18 @@ EOF
 
       # pinned AND a config changed after install (a merged base, a refetch):
       # lefthook's auto-sync refused under the global hooksPath, never rewrote
-      # its checksum, and reprinted the hooksPath box on every commit. lefthook prints the job name
-      # only in some terminal modes (a spinner shows just "gitleaks"), so match the scanner, not the job id
+      # its checksum, and reprinted the hooksPath box on every commit. A clean run prints no job
+      # names (no summary in the base config), so a job's own output is the proof it ran
       printf 'skip_lfs: true\n' >> "$CHAINED/lefthook.yml"
       echo x > "$CHAINED/nosync.txt"; git -C "$CHAINED" add nosync.txt lefthook.yml
       wrapper_before="$(cat "$GHOOKS/pre-commit")"
       ( cd "$CHAINED" && GIT_CONFIG_GLOBAL="$GCFG_CHAIN" \
           git -c user.email=t@t.t -c user.name=t commit -q -m nosync ) > "$TMP/nosync.log" 2>&1
       if ! grep -qE "Skipping hook sync|core.hooksPath is set (globally|locally)" "$TMP/nosync.log" \
-         && grep -qE "gitleaks|no leaks found" "$TMP/nosync.log" \
+         && grep -qE "gitleaks|no leaks found|committing directly to" "$TMP/nosync.log" \
+         && ! grep -q "$(printf '\033')" "$TMP/nosync.log" \
          && [[ "$(cat "$GHOOKS/pre-commit")" == "$wrapper_before" ]]; then
-        ok "hooksPath chained: edited config -> no sync warning, pre-commit ran, wrappers untouched"
+        ok "hooksPath chained: edited config -> no sync warning, pre-commit ran without ANSI codes, wrappers untouched"
       else
         nope "hooksPath chained: sync warning, no pre-commit, or wrapper changed (see $TMP/nosync.log)"
       fi
