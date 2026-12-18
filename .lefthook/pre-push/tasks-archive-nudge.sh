@@ -13,9 +13,9 @@ set -u
   done
   if [ -n "$todo" ]; then
     n="$(grep -cE '^[[:space:]]*[-*][[:space:]]+\[[xX]\]' "$todo" 2>/dev/null || true)"
-    # once a day per repo: a reminder on every push becomes noise nobody reads
+    # once a day per checkout (a worktree keeps its own stamp): a reminder on every push becomes noise nobody reads
     stamp="$(git rev-parse --git-path flowkit-tasks-nudge 2>/dev/null || true)"
-    today="$(date +%Y-%m-%d)"
+    today="${FK_TODAY:-$(date +%Y-%m-%d)}"  # FK_TODAY: tests pin the day
     [ -n "$stamp" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$today" ] && n=0
     if [ "${n:-0}" -gt 0 ]; then
       [ -n "$stamp" ] && echo "$today" > "$stamp"

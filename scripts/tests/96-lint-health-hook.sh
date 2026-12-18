@@ -184,13 +184,15 @@ if [[ -f "$TN_HOOK" ]]; then
   make_repo "$TNREPO"
   mkdir -p "$TNREPO/docs"
   printf -- '- [x] shipped one\n- [ ] still pending\n  - [X] shipped two\n' > "$TNREPO/docs/TASK_TODO.md"
-  ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-hit.log" 2>&1; tn_rc=$?
-  ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-again.log" 2>&1
+  ( cd "$TNREPO" && FK_TODAY=2026-01-01 sh "$TN_HOOK" ) > "$TMP/tn-hit.log" 2>&1; tn_rc=$?
+  ( cd "$TNREPO" && FK_TODAY=2026-01-01 sh "$TN_HOOK" ) > "$TMP/tn-again.log" 2>&1
+  ( cd "$TNREPO" && FK_TODAY=2026-01-02 sh "$TN_HOOK" ) > "$TMP/tn-next.log" 2>&1
   printf -- '- [ ] only pending\n' > "$TNREPO/docs/TASK_TODO.md"
   ( cd "$TNREPO" && sh "$TN_HOOK" ) > "$TMP/tn-clean.log" 2>&1
   if [[ "$tn_rc" -eq 0 ]] \
      && grep -q "2 completed task(s) still in docs/TASK_TODO.md" "$TMP/tn-hit.log" \
      && grep -q "pm-tasks archive" "$TMP/tn-hit.log" \
+     && grep -q "2 completed task(s)" "$TMP/tn-next.log" \
      && [[ ! -s "$TMP/tn-again.log" && ! -s "$TMP/tn-clean.log" ]]; then
     ok "hook tasks-archive-nudge: counts [x] items, once a day, points at /pm-tasks archive, silent when none, exit 0"
   else

@@ -175,7 +175,7 @@ case "$MODE" in
   upgrade-help) upgrade_usage ;;
   upgrade) if [[ "$REPIN_ALL" == 1 ]]; then run_repin_all
            elif [[ "$UPGRADE_QUIET" == 1 ]]; then
-             set +e; ( run_upgrade ) | grep -v '^ok '; up_rc="${PIPESTATUS[0]}"; exit "$up_rc"
+             set +e; ( run_upgrade ) | awk '!/^ok / || /hooks repinned/'; up_rc="${PIPESTATUS[0]}"; exit "$up_rc"
            else run_upgrade; fi ;;
   lint-health)
     if [[ "$LINT_CANARY" -eq 1 ]]; then run_lint_canary "${TARGET_REPO:-.}"

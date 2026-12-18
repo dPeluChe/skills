@@ -251,6 +251,13 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "upgrade --quiet / cache prune wrong (rc $q_rc, see $TMP/out.log; $(cd "$q_cache" && echo *))"
   fi
+  sed -i.bak 's/^\([[:space:]]*ref:[[:space:]]*\).*/\1hooks-v0.1.9/' "$PIN_Q/lefthook.yml" && rm -f "$PIN_Q/lefthook.yml.bak"
+  run_pin "$PIN_Q" --upgrade --repin --quiet || true
+  if grep -q "hooks repinned hooks-v0.1.9 -> " "$TMP/out.log" && [[ "$(grep -c '^ok ' "$TMP/out.log")" == 1 ]]; then
+    ok "upgrade --repin --quiet: the repin line to commit stays, other ok lines go"
+  else
+    nope "upgrade --repin --quiet: repin line hidden or ok noise kept (see $TMP/out.log)"
+  fi
   if ! run_pin "$PIN_Q" --upgrade --repin --all . --quiet && grep -q "quiet is for one repo" "$TMP/err.log"; then
     ok "upgrade --quiet with --all: rejected"
   else

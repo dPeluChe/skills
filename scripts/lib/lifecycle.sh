@@ -318,7 +318,7 @@ UPGRADE_PENDING=0; UPGRADE_OPTIONAL=0
 
 upgrade_usage() {
   cat <<'USAGE'
-usage: flowkit upgrade [--quiet] [--repin [--dry-run]]
+usage: flowkit upgrade [--quiet|-q] [--repin [--dry-run]]
        flowkit upgrade --repin --all [DIR] [--active <days>] [--tag <hooks-vX.Y.Z>] [--md] [--apply]
 
   (none)              report lefthook/gitleaks versions and this skills clone against origin;
@@ -327,7 +327,8 @@ usage: flowkit upgrade [--quiet] [--repin [--dry-run]]
                       remotes item in lefthook.yml (or lefthook-local.yml) changes, then the cache
                       refreshes; commit the file when it is tracked
   --repin --dry-run   say which ref: line would change, touch nothing (exit 1: still behind)
-  --quiet             print only what is not ok (notes, pending, the final line); same exit code
+  --quiet, -q         print only what is not ok (notes, pending, the final line) and a repin to
+                      commit; same exit code
   --repin --all [DIR] plan the move for every wired repo under DIR (a dry run by default);
                       --apply moves them, by commit or PR per the repo's policy
 
@@ -405,11 +406,22 @@ refresh_local_pin() { # $1 = root, $2 = its absolute git dir; pins .git/hooks wh
   fi
 }
 
-prune_remote_caches() { # $1 = repo root, $2 = git dir; drops our hooks-v* caches no config pins
-  local dir="$2/info/lefthook-remotes" base keep=" " f d tag n=0
+prune_remote_caches() { # $1 = repo root; drops our hooks-v* caches no config pins
+  local dir base keep=" " f d tag n=0 pin
+  # the cache lives in the common git dir, shared by every worktree: their pins are unknown here
+  [[ "$(git -C "$1" worktree list --porcelain 2>/dev/null | grep -c '^worktree ')" -le 1 ]] || return 0
+  dir="$(git -C "$1" rev-parse --path-format=absolute --git-path info/lefthook-remotes 2>/dev/null)" || return 0
   [[ -d "$dir" ]] || return 0
-  base="$(basename "${REMOTE_URL%/}" .git)"
-  for f in $(lefthook_cfg_files "$1" || true); do keep="$keep$(cfg_pinned_ref "$1/$f") "; done
+  base="$(basename "${REMOTE_URL%/}" .git)"; [[ -n "$base" && "$base" != / ]] || return 0
+  for f in lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml lefthook-local.yml lefthook-local.yaml .lefthook-local.yml .lefthook-local.yaml; do
+    [[ -f "$1/$f" ]] || continue
+    pin="$(cfg_pinned_ref "$1/$f")"
+    [[ "$pin" == hooks-v* ]] || continue
+    # an offline install can exit 0 without the new cache: never leave the repo with none
+    [[ -d "$dir/$base-$pin" || -d "$dir/$base-${pin/hooks-v/hooks--v}" ]] || return 0
+    keep="$keep$pin "
+  done
+  [[ "$keep" != " " ]] || return 0
   for d in "$dir/$base"-hooks-v* "$dir/$base"-hooks--v*; do
     [[ -d "$d" ]] || continue
     tag="${d##*/}"; tag="${tag#"$base"-}"; tag="${tag/hooks--v/hooks-v}"  # lefthook 2.x doubles the dash
@@ -432,7 +444,7 @@ refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefth
   elif refresh_local_pin "$root" "$gitdir" \
        && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
     echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
-    prune_remote_caches "$root" "$gitdir"
+    prune_remote_caches "$root"
   else
     echo "x $name: lefthook install failed -- remotes NOT refreshed"
     return 1
