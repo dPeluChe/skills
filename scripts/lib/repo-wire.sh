@@ -494,7 +494,7 @@ install_repo() {
 old_job_files() { # $1 = repo root -> lefthook configs (any of them, local ones too) naming it
   local f out=""
   for f in lefthook.yml lefthook.yaml .lefthook.yml .lefthook.yaml lefthook-local.yml lefthook-local.yaml .lefthook-local.yml .lefthook-local.yaml; do
-    grep -qE '^[[:space:]]*-?[[:space:]]*name:[[:space:]]*["'"'"']?ship-config-gate["'"'"']?[[:space:]]*$' "$1/$f" 2>/dev/null \
+    grep -qE '^[[:space:]]*-?[[:space:]]*name:[[:space:]]*["'"'"']?ship-config-gate["'"'"']?[[:space:]]*(#.*)?$' "$1/$f" 2>/dev/null \
       && out="${out:+$out }$f"
   done
   printf '%s' "$out"

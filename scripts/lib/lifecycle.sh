@@ -369,7 +369,10 @@ report_hooks_pin() { # $1 = repo root, $2 = config basename; REPIN=1 moves the p
       echo "! $name: hooks pinned to $cur, which the tag list does not have (latest there: $latest) -- check the tag, or pull the skills clone if offline"
       UPGRADE_PENDING=1 ;;
     *)
-      if [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
+      if [[ "${REPIN_HELD:-0}" == 1 ]]; then
+        echo "! $name: hooks pinned to $cur, latest is $latest -- held until the override above is renamed"
+        UPGRADE_PENDING=1
+      elif [[ "$REPIN" == 1 && "$REPIN_DRY" == 1 ]]; then
         # still pending: the pin stays behind, so the run ends with exit 1
         if [[ "$cur" == "(default)" ]]; then
           echo "x $name: no ref: line under our remotes item in $cfg -- a repin cannot move it; set ref: $latest by hand"
@@ -453,15 +456,14 @@ run_upgrade() {
      && command -v lefthook >/dev/null 2>&1 \
      && cwd_cfgs="$(lefthook_cfg_files "$cwd_root")"; then
     old_job="$(old_job_files "$cwd_root")"
-    repin_was="$REPIN"
+    REPIN_HELD=0
     if [[ -n "$old_job" ]]; then
       echo "x $(basename "$cwd_root"): $old_job override the job 'ship-config-gate', now 'preship-config-gate' -- rename it there; a repin first would leave a broken job that blocks every push"
-      UPGRADE_PENDING=1
-      [[ "$REPIN_DRY" == 1 ]] || REPIN=0  # hold the pin until the override is renamed
+      UPGRADE_PENDING=1; REPIN_HELD=1
     fi
     # lefthook-local.yml overrides lefthook.yml: a pin moved in only one keeps reading the other
     for f in $cwd_cfgs; do report_hooks_pin "$cwd_root" "$f"; done
-    REPIN="$repin_was"
+    REPIN_HELD=0
     if grep -qE '^## ship config[[:space:]]*$' "$cwd_root/CLAUDE.md" "$cwd_root/AGENTS.md" 2>/dev/null; then
       echo "! $(basename "$cwd_root"): '## ship config' is the old heading; rename it to '## preship config' (both still work)"
     fi
