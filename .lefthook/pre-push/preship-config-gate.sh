@@ -36,24 +36,37 @@ fi
 set +u  # user commands from the config may expand unset vars
 rc=0
 deps=0
+ran=""
+t0="$(date +%s)"
 log="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || log=""
-trap 'rm -f "$log"' EXIT
+full="$(mktemp "${TMPDIR:-/tmp}/fk-gate-full.XXXXXX" 2>/dev/null)" || full="/dev/null"
+trap 'rm -f "$log" "$full"' EXIT
 trap 'exit 130' INT TERM
+# quiet by default: a clean push prints one line; FLOWKIT_HOOKS_VERBOSE=1 streams every command
+verbose="${FLOWKIT_HOOKS_VERBOSE:-0}"
 for key in lint typecheck; do
   if [ "$key" = lint ]; then cmd="$lint_cmd"; else cmd="$type_cmd"; fi
   if [ -n "$cmd" ]; then
-    fk_warn "$key: $cmd"
-    # everything streams (tee -a: a stderr redirected to a file is never truncated);
-    # the log keeps this key's last 200 lines for the deps check; rc rides fd 3
+    [ "$verbose" = 1 ] && fk_warn "$key: $cmd"
+    : > "$full"
+    # rc rides fd 3; the full output goes to $full (tee, never truncated), to stderr only when verbose
     krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
-      | tee -a /dev/stderr | tail -n 200 > "${log:-/dev/null}"; } 3>&1 )"
+      | tee "$full" | { if [ "$verbose" = 1 ]; then cat >&2; else cat > /dev/null; fi; }; } 3>&1 )"
+    tail -n 200 "$full" > "${log:-/dev/null}"
     if [ "$krc" != 0 ]; then
       rc=1
+      if [ "$verbose" != 1 ]; then fk_warn "$key: $cmd"; cat "$full" >&2; fi
       [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "${log:-/dev/null}" "push again" && deps=1
+    else
+      ran="${ran:+$ran, }$key"
     fi
   else
     fk_warn "preship config has no $key: key -- $key skipped"
   fi
 done
-[ "$rc" -ne 0 ] && fk_warn "pre-push FAILED -- fix and push again (never skip the hooks)"
+if [ "$rc" -ne 0 ]; then
+  fk_warn "pre-push FAILED -- fix and push again (never skip the hooks)"
+else
+  fk_warn "pre-push ok: ${ran:-nothing} in $(( $(date +%s) - t0 ))s (build and tests run in flowkit gate --full, not on push)"
+fi
 exit "$rc"

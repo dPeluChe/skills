@@ -321,7 +321,7 @@ Four layers, increasing cost:
 |---|---|---|
 | commit-msg | <1s | strips agent attribution trailers (Co-authored-by / Generated with / 🤖 footers; Claude, Codex, Devin, Gemini, Agy, Copilot, Cursor and more), authorship stays human: the person is the author, agents are tools |
 | pre-commit | <2s | gitleaks on staged (central config, plus the repo-local `.gitleaks.toml` when present) · hard block on staged `.env*` (except `.env.example`) · loc-warning: files THIS commit grows past `loc_limit` (preship config, default 500; never blocks) · lint-health advisory on the staged diff, a blanket eslint-disable or a newly-off config rule (never blocks) |
-| pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent; pushes of only docs and hooks config (a repin) and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
+| pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent, one final line `pre-push ok: lint, typecheck in 14s (build and tests run in flowkit gate --full, not on push)` and the command output only when one fails or `FLOWKIT_HOOKS_VERBOSE=1`; pushes of only docs and hooks config (a repin) and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
 | `/preship` | minutes | full gate ritual: lint 0 warnings, build/tests, LOC, secret scan on the diff, quality pass, evidence table |
 | `flowkit gate` | seconds | the same gates as ONE command: gitleaks over the commits since the default branch + `lint:` / `typecheck:` (`--full` adds build/test). Called by the /ship watch (via the stamped `.claude/skills/steward/SKILL.md`) and by CI |
 | CI | async | opt-in `flowkit ci` stamps a caller of the reusable `flowkit-gate` workflow (runs `flowkit gate --base <PR base>` on every PR); make it a required check. Whatever else the repo's pipeline adds sits on top |
@@ -370,7 +370,11 @@ job, and nothing carries ANSI codes. The summary is off because its separator li
 color even with `colors: false` (lefthook 2.3.3). gitleaks runs with `--no-banner --no-color
 --log-level warn`, so a clean scan prints nothing and a finding still does. lefthook cannot
 condition output on TTY from config, so compact is the permanent mode; humans read it
-faster too.
+faster too. The pre-push gate follows the same rule: a clean push prints one line that names
+what ran (the proof the hook ran at all), a failure prints the failing command with its whole
+output, and `FLOWKIT_HOOKS_VERBOSE=1 git push` streams every command as before.
+`flowkit hooks --verify --code` runs the effective pre-push on a tracked source file (no
+remote, nothing pushed) and fails when the gate fails or prints no final line.
 
 On agent attribution: the first line of defense is `includeCoAuthoredBy: false` in Claude
 Code settings; the commit-msg hook is the net for configs that drift or agents that ignore

@@ -22,6 +22,8 @@ flowkit prune      # sync + remove dead links left by renamed/deleted skills
 flowkit hooks      # wire centralized git hooks into the repo you're standing in
 flowkit hooks --verify   # check the EFFECTIVE hook state: config + hooksPath + merged jobs
                          # + gitleaks config in use + canary secret probe, exit 0/1
+flowkit hooks --verify --code   # also run the effective pre-push on a source file (lint and
+                         # typecheck for real, nothing is pushed)
 flowkit unhook     # clean removal from the current repo: stubs, OUR configs, OUR exclude entries
 flowkit upgrade    # lefthook/gitleaks versions + clone freshness (exit 1 only when something
                    # needs action; a newer tool in brew is optional); flowkit upgrade --help;
