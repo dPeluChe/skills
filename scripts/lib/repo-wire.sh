@@ -153,18 +153,39 @@ global_hooks_dir() { # the global core.hooksPath, ~ expanded; fails when unset
   echo "${gp/#\~/$HOME}"
 }
 
-chain_wrapper_body() { # $1 = hook name; the marker below is what the status reads
-  # shellcheck disable=SC2016  # the wrapper expands these at hook time
+chain_wrapper_body() { # $1 = hook name; the 'git rev-parse --git-dir' text is what the status reads
+  local body
   printf '%s\n' '#!/bin/sh' \
-    '# Chain wrapper: a global core.hooksPath disables per-repo hooks, so delegate.' \
-    '# Worktree git-dir first, then the common dir (the stubs live there).' \
-    'for d in "$(git rev-parse --git-dir)" "$(git rev-parse --git-common-dir)"; do' \
-    "  h=\"\$d/hooks/$1\"" \
-    '  if [ -x "$h" ]; then' '    "$h" "$@" || exit $?' '    break' '  fi' 'done'
+    '# Chain wrapper (flowkit): a global core.hooksPath disables per-repo hooks, so delegate.' \
+    "# The repo's own hook first, else lefthook when the repo has a config. Runs on every git operation: few forks."
+  if [[ "$1" == commit-msg ]]; then
+    [[ -f "$FK_LIB_DIR/attribution.sh" ]] || { echo "chain_wrapper_body: $FK_LIB_DIR/attribution.sh missing" >&2; return 1; }
+    grep -v '^[[:space:]]*#' "$FK_LIB_DIR/attribution.sh"
+    # shellcheck disable=SC2016  # the wrapper expands $1 at hook time
+    printf '%s\n' 'fk_strip_attribution "$1"'
+  fi
+  IFS= read -r -d '' body <<'BODY' || true
+nl='
+'
+gd="$(git rev-parse --git-dir --git-common-dir)"
+for d in "${gd%%"$nl"*}" "${gd#*"$nl"}"; do
+  [ -x "$d/hooks/@HOOK@" ] && exec "$d/hooks/@HOOK@" "$@"
+done
+for c in lefthook lefthook-local .lefthook .config/lefthook; do
+  for e in yml yaml json toml; do
+    [ -f "./$c.$e" ] || continue
+    PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+    command -v lefthook >/dev/null 2>&1 || { echo "flowkit: lefthook not found, @HOOK@ hooks skipped" >&2; exit 0; }
+    exec lefthook run @HOOK@ "$@"
+  done
+done
+exit 0
+BODY
+  printf '%s' "${body//@HOOK@/$1}"
 }
 
 wrappers_broken_msg() { # $1 = broken hooks
-  echo "global core.hooksPath: chain wrapper(s) replaced or missing for: $1 -- per-repo hooks do not run; run: flowkit hooks --restore-wrappers"
+  echo "global core.hooksPath: chain wrapper(s) replaced or missing for: $1 -- a repo with its own .git/hooks may not run them; run: flowkit hooks --restore-wrappers"
 }
 
 global_hookspath_status() { # prints: none | chained | broken:<missing hooks>

@@ -4,7 +4,7 @@
 
 if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; then
   # field state: a global core.hooksPath of chain wrappers that delegate to .git/hooks
-  WR_HOOKS="$TMP/wr-global-hooks"; chain_wrappers "$WR_HOOKS"
+  WR_HOOKS="$TMP/wr-global-hooks"; chain_wrappers "$WR_HOOKS" legacy
   WR_GCFG="$TMP/wr-gitconfig"; : > "$WR_GCFG"
   git config --file "$WR_GCFG" core.hooksPath "$WR_HOOKS"
   git config --file "$WR_GCFG" core.excludesFile "$TMP/wr-global-ignore"

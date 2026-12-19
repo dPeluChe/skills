@@ -258,6 +258,15 @@ EOF
     nope "commit-msg: strip failed (result: $(cat "$TMP/msg-agent.txt"))"
   fi
 
+  # other agents and a human whose surname contains an agent name
+  printf 'fix: y\n\nCo-authored-by: Codex <a@b.c>\nCo-authored-by: Agy <a@b.c>\nCo-authored-by: Gemini CLI <a@b.c>\nCo-authored-by: Kwame Agyei <k@b.c>\nCo-authored-by: Claudette Roy <c@b.c>\n' > "$TMP/msg-more.txt"
+  if run_cmsg "$TMP/msg-more.txt" && ! grep -qiE 'codex|<a@b.c>' "$TMP/msg-more.txt" \
+     && grep -q 'Kwame Agyei' "$TMP/msg-more.txt" && grep -q 'Claudette Roy' "$TMP/msg-more.txt"; then
+    ok "commit-msg: Codex, Agy and Gemini stripped, whole-word match keeps Agyei and Claudette"
+  else
+    nope "commit-msg: agent names or word boundary wrong (result: $(cat "$TMP/msg-more.txt"))"
+  fi
+
   # normal message untouched
   printf 'fix: plain message\n\nNothing to strip here.\n' > "$TMP/msg-clean.txt"
   cp "$TMP/msg-clean.txt" "$TMP/msg-clean.orig"

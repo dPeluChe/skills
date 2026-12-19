@@ -13,6 +13,10 @@ FK_LOC_SKIP='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|com
 
 fk_warn() { printf '[hooks] %s\n' "$*" >&2; }
 
+# the commit-msg strip, shared with the global wrapper; callers that set FK_LIB_DIR get it
+# shellcheck source=.lefthook/lib/attribution.sh
+[ -f "$FK_LIB_DIR/attribution.sh" ] && . "$FK_LIB_DIR/attribution.sh"
+
 fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -> "code comment"
   # The LOC rule counts code, not comments; blank lines count as neither. Line-level
   # heuristic: a line that opens with code and ends with a comment is code.

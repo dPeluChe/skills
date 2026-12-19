@@ -112,10 +112,15 @@ if sys.argv[2]: d["cwd"]=sys.argv[2]
 print(json.dumps(d))' "$1" "${2:-}"
 }
 run_gg() { bash_hook_json "$1" "${2:-}" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
-chain_wrappers() { # $1 = dir; the real global chain wrappers, one per hook flowkit wires
+chain_wrappers() { # $1 = dir, $2 = "legacy" for the delegate-only wrapper (frozen in fixtures-legacy-chain-wrapper.sh) older machines still carry
   mkdir -p "$1"
-  ( . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"
-    for h in $FK_HOOKS; do chain_wrapper_body "$h" > "$1/$h"; chmod +x "$1/$h"; done )
+  # shellcheck source=/dev/null
+  ( FK_LIB_DIR="$REPO_DIR/.lefthook/lib"; . "$FK_LIB_DIR/common.sh"; . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"
+    for h in $FK_HOOKS; do
+      if [[ "${2:-}" == legacy ]]; then sed "s/@HOOK@/$h/" "$REPO_DIR/scripts/tests/fixtures-legacy-chain-wrapper.sh" > "$1/$h"
+      else chain_wrapper_body "$h" > "$1/$h"; fi
+      chmod +x "$1/$h"
+    done )
 }
 own_job_yml() { # $1 = file; a project's own lefthook config: one job, no remote, no lock-root
   printf 'pre-commit:\n  jobs:\n    - name: fmt\n      run: "true"\n' > "$1"
