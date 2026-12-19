@@ -80,8 +80,8 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     else echo '# no gate here' > "$1/CLAUDE.md"; fi
     git -C "$1" add -A; GIT_CONFIG_GLOBAL="$OK_GCFG" git -C "$1" -c user.email=t@t.t -c user.name=t commit -q -m base
   }
-  okl_repo "$TMP/okl-w1" "true"
-  run_okl "$TMP/okl-w1" --repo "$TMP/okl-w1" > /dev/null 2>&1 || true
+  okl_wired() { okl_repo "$@"; run_okl "$1" --repo "$1" > /dev/null 2>&1 || true; }
+  okl_wired "$TMP/okl-w1" "true"
   if run_okl "$TMP/okl-w1" --repo "$TMP/okl-w1" --verify --code \
      && grep -q "^ok code push: pre-push ok: lint, typecheck in [0-9]*s .*simulated on src/app.ts, nothing pushed" "$TMP/out.log" \
      && grep -q "PASS" "$TMP/out.log"; then
@@ -89,16 +89,14 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   else
     nope "hooks --verify --code: pass case wrong (see $TMP/out.log)"
   fi
-  okl_repo "$TMP/okl-w2" "false"
-  run_okl "$TMP/okl-w2" --repo "$TMP/okl-w2" > /dev/null 2>&1 || true
+  okl_wired "$TMP/okl-w2" "false"
   if ! run_okl "$TMP/okl-w2" --repo "$TMP/okl-w2" --verify --code \
      && grep -q "^x code push: the effective pre-push FAILED on src/app.ts" "$TMP/out.log"; then
     ok "hooks --verify --code: a failing gate fails the verify"
   else
     nope "hooks --verify --code: failing gate not caught (see $TMP/out.log)"
   fi
-  okl_repo "$TMP/okl-w3" ""
-  run_okl "$TMP/okl-w3" --repo "$TMP/okl-w3" > /dev/null 2>&1 || true
+  okl_wired "$TMP/okl-w3" ""
   if run_okl "$TMP/okl-w3" --repo "$TMP/okl-w3" --verify --code \
      && grep -q "^! code push: passes, but the repo has no '## preship config' block" "$TMP/out.log"; then
     ok "hooks --verify --code: no preship block is a warning, not a false pass"

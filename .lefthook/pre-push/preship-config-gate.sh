@@ -38,25 +38,24 @@ rc=0
 deps=0
 ran=""
 t0="$(date +%s)"
-log="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || log=""
-full="$(mktemp "${TMPDIR:-/tmp}/fk-gate-full.XXXXXX" 2>/dev/null)" || full="/dev/null"
-trap 'rm -f "$log" "$full"' EXIT
-trap 'exit 130' INT TERM
-# quiet by default: a clean push prints one line; FLOWKIT_HOOKS_VERBOSE=1 streams every command
+# quiet by default: a clean push prints one line; FLOWKIT_HOOKS_VERBOSE=1 streams every command.
+# No temp file: stream, so a failure is never swallowed.
 verbose="${FLOWKIT_HOOKS_VERBOSE:-0}"
+full="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || { full=/dev/null; verbose=1; }
+trap '[ "$full" = /dev/null ] || rm -f "$full"' EXIT
+trap 'exit 130' INT TERM
+if [ "$verbose" = 1 ]; then exec 4>&2; else exec 4>/dev/null; fi
 for key in lint typecheck; do
   if [ "$key" = lint ]; then cmd="$lint_cmd"; else cmd="$type_cmd"; fi
   if [ -n "$cmd" ]; then
     [ "$verbose" = 1 ] && fk_warn "$key: $cmd"
-    : > "$full"
-    # rc rides fd 3; the full output goes to $full (tee, never truncated), to stderr only when verbose
-    krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
-      | tee "$full" | { if [ "$verbose" = 1 ]; then cat >&2; else cat > /dev/null; fi; }; } 3>&1 )"
-    tail -n 200 "$full" > "${log:-/dev/null}"
+    # rc rides fd 3; the output goes to $full and, only when verbose, live to stderr (fd 4)
+    krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&- 4>&-; echo "$?" >&3; } \
+      | tee "$full" >&4; } 3>&1 )"
     if [ "$krc" != 0 ]; then
       rc=1
       if [ "$verbose" != 1 ]; then fk_warn "$key: $cmd"; cat "$full" >&2; fi
-      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "${log:-/dev/null}" "push again" && deps=1
+      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "$full" "push again" && deps=1
     else
       ran="${ran:+$ran, }$key"
     fi

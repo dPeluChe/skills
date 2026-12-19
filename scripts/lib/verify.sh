@@ -411,8 +411,9 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
 }
 
 verify_code_push() { # $1 = target; --code: the effective pre-push on a push that touches code, no remote involved
-  local target="$1" f out rc
-  f="$(git -C "$target" ls-files | grep -E '\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|rb|swift|kt|java|php|c|cc|cpp|cs)$' | head -1)"
+  local target="$1" f out rc line
+  # same notion as the gate: anything that is not docs or hooks config counts as code
+  f="$(git -C "$target" ls-files | grep -m1 -vE '\.md$|^lefthook(-local)?\.yml$|^\.gitleaks-baseline\.json$' || true)"
   if [[ -z "$f" ]]; then echo "- code push: no tracked source file to simulate with"; return 0; fi
   command -v lefthook >/dev/null 2>&1 || { echo "x code push: lefthook not found"; return 1; }
   out="$(cd "$target" && lefthook run pre-push --file "$f" < /dev/null 2>&1)"; rc=$?
@@ -421,8 +422,9 @@ verify_code_push() { # $1 = target; --code: the effective pre-push on a push tha
     printf '%s\n' "$out" | tail -n 12 | sed 's/^/  /'
     return 1
   fi
-  if grep -q "pre-push ok:" <<< "$out"; then
-    echo "ok code push: $(grep -o 'pre-push ok:.*' <<< "$out" | head -1) (simulated on $f, nothing pushed)"
+  line="$(grep -o 'pre-push ok:.*' <<< "$out" | head -1 || true)"
+  if [[ -n "$line" ]]; then
+    echo "ok code push: $line (simulated on $f, nothing pushed)"
   elif grep -q "no preship config block" <<< "$out"; then
     echo "! code push: passes, but the repo has no '## preship config' block, so lint and typecheck did not run"
   else
