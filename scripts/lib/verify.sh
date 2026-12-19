@@ -411,10 +411,10 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
 }
 
 verify_code_push() { # $1 = target; --code: the effective pre-push on a push that touches code, no remote involved
-  local target="$1" f out rc line
+  local target="$1" f out rc line files
   # a common source file first (git sorts .env.example ahead of src/); else anything the gate does not skip as docs
-  local files; files="$(git -C "$target" ls-files)"
-  f="$(grep -m1 -E '\.(ts|tsx|js|jsx|mjs|py|rs|go|rb|swift|kt|java|php|c|cc|cpp|cs)$' <<< "$files" || true)"
+  files="$(git -C "$target" ls-files)"
+  f="$(grep -m1 -E '\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|py|rs|go|rb|swift|kt|java|php|c|cc|cpp|cs)$' <<< "$files" || true)"
   [[ -n "$f" ]] || f="$(grep -m1 -vE '\.md$|^lefthook(-local)?\.yml$|^\.gitleaks-baseline\.json$' <<< "$files" || true)"
   if [[ -z "$f" ]]; then echo "- code push: no tracked source file to simulate with"; return 0; fi
   command -v lefthook >/dev/null 2>&1 || { echo "x code push: lefthook not found"; return 1; }
