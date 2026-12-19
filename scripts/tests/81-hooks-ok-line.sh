@@ -72,9 +72,10 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
       CLAUDE_SKILLS_DIR="$TMP/okl-claude" GIT_CONFIG_GLOBAL="$OK_GCFG" bash "$INSTALL" "$@" ) \
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
   }
-  okl_repo() { # $1 = dir, $2 = typecheck command ("" = no preship block)
+  okl_repo() { # $1 = dir, $2 = typecheck command ("" = no preship block), $3 = "nocode" for a repo with no source file
     mkdir -p "$1/src"; git -C "$1" init -q; git -C "$1" symbolic-ref HEAD refs/heads/main
-    echo 'export const a = 1' > "$1/src/app.ts"
+    echo 'A=1' > "$1/.env.example"
+    [[ "${3:-}" == nocode ]] || echo 'export const a = 1' > "$1/src/app.ts"
     # shellcheck disable=SC2016  # literal markdown fence
     if [[ -n "$2" ]]; then printf '## preship config\n\n```yaml\nlint: "true"\ntypecheck: %s\n```\n' "$2" > "$1/CLAUDE.md"
     else echo '# no gate here' > "$1/CLAUDE.md"; fi
@@ -85,7 +86,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   if run_okl "$TMP/okl-w1" --repo "$TMP/okl-w1" --verify --code \
      && grep -q "^ok code push: pre-push ok: lint, typecheck in [0-9]*s .*simulated on src/app.ts, nothing pushed" "$TMP/out.log" \
      && grep -q "PASS" "$TMP/out.log"; then
-    ok "hooks --verify --code: runs the effective pre-push on a source file and shows the gate's final line"
+    ok "hooks --verify --code: picks the source file over a dotfile that sorts first and shows the gate's final line"
   else
     nope "hooks --verify --code: pass case wrong (see $TMP/out.log)"
   fi
@@ -102,5 +103,12 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
     ok "hooks --verify --code: no preship block is a warning, not a false pass"
   else
     nope "hooks --verify --code: no-block case wrong (see $TMP/out.log)"
+  fi
+  okl_wired "$TMP/okl-w4" "true" nocode
+  if run_okl "$TMP/okl-w4" --repo "$TMP/okl-w4" --verify --code \
+     && grep -q "^ok code push: pre-push ok: .*simulated on .env.example" "$TMP/out.log"; then
+    ok "hooks --verify --code: with no source file it falls back to any file the gate does not skip"
+  else
+    nope "hooks --verify --code: fallback case wrong (see $TMP/out.log)"
   fi
 fi
