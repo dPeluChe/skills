@@ -4,6 +4,12 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.6] - 2026-12-19
+
+### flowkit
+
+- `flowkit hooks --verify --code` skips generated and vendored files (`_generated/`, `generated/`, `node_modules/`, `dist/`, `build/`, `vendor/`, `*.d.ts`, `*.min.js`) when it picks the file to simulate the push on, so it names code someone wrote. No hooks change: the pin stays `hooks-v0.4.5`. (#393)
+
 ## [0.5.5] - 2026-12-19
 
 ### flowkit
