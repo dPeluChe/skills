@@ -86,6 +86,16 @@ else
   nope "global wrappers: own hook and lefthook both ran or neither (see $TMP/gw-own.log)"
 fi
 
+git -C "$GW/own-and-lh" -c user.email=t@t.t -c user.name=t commit -qm base --no-verify >/dev/null 2>&1
+git -C "$GW/own-and-lh" worktree add -q "$GW/own-wt" -b wt-branch >/dev/null 2>&1
+echo y > "$GW/own-wt/f2.txt"; git -C "$GW/own-wt" add f2.txt
+gw_commit "$GW/own-wt" "" > "$TMP/gw-wt.log" 2>&1
+if grep -q OWN-RAN "$TMP/gw-wt.log"; then
+  ok "global wrappers: a worktree runs the hook kept in the common .git/hooks"
+else
+  nope "global wrappers: worktree did not reach the common hook (see $TMP/gw-wt.log)"
+fi
+
 make_repo "$GW/bare-bones"
 echo x > "$GW/bare-bones/f.txt"; git -C "$GW/bare-bones" add f.txt
 gw_commit "$GW/bare-bones" "" > "$TMP/gw-none.log" 2>&1; gw_rc=$?

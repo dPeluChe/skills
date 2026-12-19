@@ -13,13 +13,9 @@ FK_LOC_SKIP='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|com
 
 fk_warn() { printf '[hooks] %s\n' "$*" >&2; }
 
-# one list for the lefthook job and the global commit-msg wrapper; names match whole
-# words so a human surname like "Agyei" is never taken for an agent
-FK_AGENT_NAMES='claude|anthropic|devin|codex|openai|chatgpt|gpt-[0-9][0-9.]*|copilot|cursor|windsurf|gemini|agy|antigravity|opencode|kiro|aider'
-fk_attribution_re() {
-  _n="$FK_AGENT_NAMES"; _e='([^[:alnum:]]|$)'
-  printf '%s' "^[[:space:]]*(co-authored-by:.*(^|[^[:alnum:]])($_n)$_e|(.*[[:space:]])?generated with[[:space:]]+\\[?($_n)$_e|created (by|with)[[:space:]]+\\[?($_n)$_e)|🤖.*generated with"
-}
+# the commit-msg strip, shared with the global wrapper; callers that set FK_LIB_DIR get it
+# shellcheck source=.lefthook/lib/attribution.sh
+[ -f "$FK_LIB_DIR/attribution.sh" ] && . "$FK_LIB_DIR/attribution.sh"
 
 fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -> "code comment"
   # The LOC rule counts code, not comments; blank lines count as neither. Line-level

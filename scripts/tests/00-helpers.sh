@@ -112,18 +112,13 @@ if sys.argv[2]: d["cwd"]=sys.argv[2]
 print(json.dumps(d))' "$1" "${2:-}"
 }
 run_gg() { bash_hook_json "$1" "${2:-}" | bash "$GG" > "$TMP/out.log" 2> "$TMP/err.log"; }
-chain_wrappers() { # $1 = dir, $2 = "legacy" for the older delegate-only wrapper that still sits on some machines
+chain_wrappers() { # $1 = dir, $2 = "legacy" for the delegate-only wrapper (frozen in fixtures-legacy-chain-wrapper.sh) older machines still carry
   mkdir -p "$1"
-  ( . "$REPO_DIR/.lefthook/lib/common.sh"; . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"
+  # shellcheck source=/dev/null
+  ( FK_LIB_DIR="$REPO_DIR/.lefthook/lib"; . "$FK_LIB_DIR/common.sh"; . "$REPO_DIR/scripts/lib/util.sh"; . "$REPO_DIR/scripts/lib/repo-wire.sh"
     for h in $FK_HOOKS; do
-      if [[ "${2:-}" == legacy ]]; then
-        # shellcheck disable=SC2016  # literal wrapper text, expanded by git's hook shell
-        printf '%s\n' '#!/bin/sh' '# Chain wrapper: a global core.hooksPath disables per-repo hooks, so delegate.' \
-          'for d in "$(git rev-parse --git-dir)" "$(git rev-parse --git-common-dir)"; do' \
-          "  h=\"\$d/hooks/$h\"" '  if [ -x "$h" ]; then' '    "$h" "$@" || exit $?' '    break' '  fi' 'done' > "$1/$h"
-      else
-        chain_wrapper_body "$h" > "$1/$h"
-      fi
+      if [[ "${2:-}" == legacy ]]; then sed "s/@HOOK@/$h/" "$REPO_DIR/scripts/tests/fixtures-legacy-chain-wrapper.sh" > "$1/$h"
+      else chain_wrapper_body "$h" > "$1/$h"; fi
       chmod +x "$1/$h"
     done )
 }
