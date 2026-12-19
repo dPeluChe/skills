@@ -1,0 +1,1 @@
+`flowkit hooks --verify --code` now simulates the push on a common source file (ts, py, rs, go and similar) instead of whichever tracked file sorts first, such as `.env.example`, and only falls back to any file the gate does not skip when the repo has no source file.
