@@ -188,7 +188,7 @@ lint: t="$(mktemp -d)" && cd "$t" && git init -q && [ "$(git rev-parse --absolut
 EOF
 ( cd "$GW/gate" && GIT_DIR="$GW/gate/.git" sh "$WRAPPER" src/app.ts ) > "$TMP/gw-gate.log" 2>&1
 gw_rc=$?
-if [[ "$gw_rc" -eq 0 ]] && grep -q "lint:" "$TMP/gw-gate.log"; then
+if [[ "$gw_rc" -eq 0 ]] && grep -q "pre-push ok: lint in" "$TMP/gw-gate.log"; then
   ok "pre-push gate: the hook's GIT_DIR is dropped, so the lint's temp repo is its own"
 else
   nope "pre-push gate: inherited GIT_DIR reached the gate command (rc=$gw_rc, see $TMP/gw-gate.log)"

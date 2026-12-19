@@ -36,24 +36,36 @@ fi
 set +u  # user commands from the config may expand unset vars
 rc=0
 deps=0
-log="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || log=""
-trap 'rm -f "$log"' EXIT
+ran=""
+t0="$(date +%s)"
+# quiet by default: a clean push prints one line; FLOWKIT_HOOKS_VERBOSE=1 streams every command.
+# No temp file: stream, so a failure is never swallowed.
+verbose="${FLOWKIT_HOOKS_VERBOSE:-0}"
+full="$(mktemp "${TMPDIR:-/tmp}/fk-gate.XXXXXX" 2>/dev/null)" || { full=/dev/null; verbose=1; }
+trap '[ "$full" = /dev/null ] || rm -f "$full"' EXIT
 trap 'exit 130' INT TERM
+if [ "$verbose" = 1 ]; then exec 4>&2; else exec 4>/dev/null; fi
 for key in lint typecheck; do
   if [ "$key" = lint ]; then cmd="$lint_cmd"; else cmd="$type_cmd"; fi
   if [ -n "$cmd" ]; then
-    fk_warn "$key: $cmd"
-    # everything streams (tee -a: a stderr redirected to a file is never truncated);
-    # the log keeps this key's last 200 lines for the deps check; rc rides fd 3
-    krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&-; echo "$?" >&3; } \
-      | tee -a /dev/stderr | tail -n 200 > "${log:-/dev/null}"; } 3>&1 )"
+    [ "$verbose" = 1 ] && fk_warn "$key: $cmd"
+    # rc rides fd 3; the output goes to $full and, only when verbose, live to stderr (fd 4)
+    krc="$( { { ( cd "$root" && fk_clean_git_env && eval "$cmd" ) 2>&1 3>&- 4>&-; echo "$?" >&3; } \
+      | tee "$full" >&4; } 3>&1 )"
     if [ "$krc" != 0 ]; then
       rc=1
-      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "${log:-/dev/null}" "push again" && deps=1
+      if [ "$verbose" != 1 ]; then fk_warn "$key: $cmd"; cat "$full" >&2; fi
+      [ "$deps" -eq 0 ] && fk_deps_hint "$root" "$krc" "$full" "push again" && deps=1
+    else
+      ran="${ran:+$ran, }$key"
     fi
   else
     fk_warn "preship config has no $key: key -- $key skipped"
   fi
 done
-[ "$rc" -ne 0 ] && fk_warn "pre-push FAILED -- fix and push again (never skip the hooks)"
+if [ "$rc" -ne 0 ]; then
+  fk_warn "pre-push FAILED -- fix and push again (never skip the hooks)"
+else
+  fk_warn "pre-push ok: ${ran:-nothing} in $(( $(date +%s) - t0 ))s (build and tests run in flowkit gate --full, not on push)"
+fi
 exit "$rc"

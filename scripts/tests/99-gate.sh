@@ -87,7 +87,7 @@ if command -v lefthook >/dev/null 2>&1; then
   git -C "$E2E" config core.hooksPath "$E2E/.git/hooks"
   ( cd "$E2E" && lefthook install --force ) > "$TMP/e2e-install.log" 2>&1
   if ( cd "$E2E" && git push -q origin HEAD:refs/heads/main ) > "$TMP/e2e-push.log" 2>&1 \
-     && [ -f "$E2E/lint-ran.txt" ] && grep -q 'lint:' "$TMP/e2e-push.log"; then
+     && [ -f "$E2E/lint-ran.txt" ] && grep -q 'pre-push ok: lint in' "$TMP/e2e-push.log"; then
     ok "e2e: a real push runs the remote-served gate with the pushed files (lint ran)"
   else
     nope "e2e: remote-served pre-push did not run the lint (see $TMP/e2e-push.log)"
