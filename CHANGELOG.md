@@ -4,6 +4,12 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.5] - 2026-12-19
+
+### flowkit
+
+- `flowkit hooks --verify --code` simulates the push on a common source file (ts, py, rs, go and similar) instead of whichever tracked file sorts first, such as `.env.example`, and only falls back to any file the gate does not skip when the repo has no source file. No hooks change: the pin stays `hooks-v0.4.5`. (#391)
+
 ## [0.5.4] - 2026-12-19
 
 ### Hooks (new pin `hooks-v0.4.5`)
