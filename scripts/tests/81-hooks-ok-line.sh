@@ -75,7 +75,10 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   okl_repo() { # $1 = dir, $2 = typecheck command ("" = no preship block), $3 = "nocode" for a repo with no source file
     mkdir -p "$1/src"; git -C "$1" init -q; git -C "$1" symbolic-ref HEAD refs/heads/main
     echo 'A=1' > "$1/.env.example"
-    [[ "${3:-}" == nocode ]] || echo 'export const a = 1' > "$1/src/app.ts"
+    if [[ "${3:-}" != nocode ]]; then
+      echo 'export const a = 1' > "$1/src/app.ts"
+      mkdir -p "$1/convex/_generated"; echo 'export declare const api: {}' > "$1/convex/_generated/api.d.ts"
+    fi
     # shellcheck disable=SC2016  # literal markdown fence
     if [[ -n "$2" ]]; then printf '## preship config\n\n```yaml\nlint: "true"\ntypecheck: %s\n```\n' "$2" > "$1/CLAUDE.md"
     else echo '# no gate here' > "$1/CLAUDE.md"; fi
@@ -86,7 +89,7 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   if run_okl "$TMP/okl-w1" --repo "$TMP/okl-w1" --verify --code \
      && grep -q "^ok code push: pre-push ok: lint, typecheck in [0-9]*s .*simulated on src/app.ts, nothing pushed" "$TMP/out.log" \
      && grep -q "PASS" "$TMP/out.log"; then
-    ok "hooks --verify --code: picks the source file over a dotfile that sorts first and shows the gate's final line"
+    ok "hooks --verify --code: picks hand-written source over a dotfile and a generated file that sort first, and shows the gate's final line"
   else
     nope "hooks --verify --code: pass case wrong (see $TMP/out.log)"
   fi
