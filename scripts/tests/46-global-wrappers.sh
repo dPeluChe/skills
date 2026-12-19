@@ -60,6 +60,58 @@ if [[ "$gw_rc" -ne 0 ]] && grep -q CHAINED-RAN "$TMP/gw-chain.log"; then
 else
   nope "global wrappers: restored wrapper did not run the repo hook (rc=$gw_rc, see $TMP/gw-chain.log)"
 fi
+# field case (2026-12): repos with a lefthook config and no stub of their own must keep running it
+gw_commit() { # $1 = repo, $2 = message file or "" ; commit through the isolated global config
+  local a=(-m t); [[ -z "${2:-}" ]] || a=(-F "$2")
+  ( cd "$1" && GIT_CONFIG_GLOBAL="$GW_CFG" git -c user.email=t@t.t -c user.name=t commit -q "${a[@]}" )
+}
+make_repo "$GW/lh-only"
+printf 'pre-commit:\n  jobs:\n    - name: probe\n      run: touch lh-pc-ran\n' > "$GW/lh-only/lefthook.yml"
+echo x > "$GW/lh-only/f.txt"; git -C "$GW/lh-only" add f.txt
+gw_commit "$GW/lh-only" "" > "$TMP/gw-lh.log" 2>&1; gw_rc=$?
+if [[ "$gw_rc" -eq 0 && -f "$GW/lh-only/lh-pc-ran" ]]; then
+  ok "global wrappers: a repo with a lefthook config and no hook of its own still runs lefthook"
+else
+  nope "global wrappers: lefthook did not run through the wrapper (rc=$gw_rc, see $TMP/gw-lh.log)"
+fi
+
+make_repo "$GW/own-and-lh"
+printf 'pre-commit:\n  jobs:\n    - name: probe\n      run: touch lh-pc-ran\n' > "$GW/own-and-lh/lefthook.yml"
+printf '#!/bin/sh\necho OWN-RAN\n' > "$GW/own-and-lh/.git/hooks/pre-commit"; chmod +x "$GW/own-and-lh/.git/hooks/pre-commit"
+echo x > "$GW/own-and-lh/f.txt"; git -C "$GW/own-and-lh" add f.txt
+gw_commit "$GW/own-and-lh" "" > "$TMP/gw-own.log" 2>&1
+if grep -q OWN-RAN "$TMP/gw-own.log" && [[ ! -f "$GW/own-and-lh/lh-pc-ran" ]]; then
+  ok "global wrappers: the repo's own hook wins, lefthook does not run twice"
+else
+  nope "global wrappers: own hook and lefthook both ran or neither (see $TMP/gw-own.log)"
+fi
+
+make_repo "$GW/bare-bones"
+echo x > "$GW/bare-bones/f.txt"; git -C "$GW/bare-bones" add f.txt
+gw_commit "$GW/bare-bones" "" > "$TMP/gw-none.log" 2>&1; gw_rc=$?
+if [[ "$gw_rc" -eq 0 ]] && ! grep -qi "config files\|lefthook" "$TMP/gw-none.log"; then
+  ok "global wrappers: a repo with no hook and no config commits in silence"
+else
+  nope "global wrappers: noise or failure in a repo with nothing wired (rc=$gw_rc, see $TMP/gw-none.log)"
+fi
+
+printf 'feat: x\n\nBody stays.\n\nCo-Authored-By: Codex <noreply@openai.com>\nCo-authored-by: Devin AI <devin-ai-integration[bot]@users.noreply.github.com>\nCo-authored-by: agy <agy@google.com>\nCo-authored-by: Gemini <gemini@google.com>\nCo-authored-by: Kwame Agyei <kwame@example.com>\nGenerated with Codex CLI\n' > "$TMP/gw-msg.txt"
+echo y >> "$GW/bare-bones/f.txt"; git -C "$GW/bare-bones" add f.txt
+gw_commit "$GW/bare-bones" "$TMP/gw-msg.txt" > "$TMP/gw-msg.log" 2>&1
+gw_body="$(git -C "$GW/bare-bones" log -1 --format=%B)"
+if [[ "$gw_body" == *"Body stays."* && "$gw_body" == *"Kwame Agyei"* ]] \
+   && ! grep -qiE 'codex|devin|agy@|gemini|generated with' <<< "$gw_body"; then
+  ok "global wrappers: commit-msg strips Codex, Devin, Agy and Gemini trailers, keeps a human named Agyei"
+else
+  nope "global wrappers: commit-msg strip wrong (body: $gw_body)"
+fi
+if grep -q 'run pre-push' "$GW/hooks/pre-push" && grep -q 'run pre-commit' "$GW/hooks/pre-commit" \
+   && ! grep -q 'co-authored-by' "$GW/hooks/pre-push"; then
+  ok "global wrappers: each wrapper runs its own lefthook hook, only commit-msg strips"
+else
+  nope "global wrappers: wrapper bodies wrong"
+fi
+
 gw_env bash "$INSTALL" --check > "$TMP/gw-check.log" 2>&1 < /dev/null
 ( cd "$GW" && gw_env bash "$FLOWKIT" hooks --restore-wrappers ) > "$TMP/gw-restore2.log" 2>&1 < /dev/null
 chmod -x "$GW/hooks/pre-push"

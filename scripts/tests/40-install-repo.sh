@@ -141,7 +141,7 @@ EOF
 
   # global hooksPath WITH chain wrappers: proceed, stubs land in .git/hooks
   GHOOKS="$TMP/ghooks"
-  chain_wrappers "$GHOOKS"
+  chain_wrappers "$GHOOKS" legacy
   GCFG_CHAIN="$TMP/gitconfig-chain"
   git config --file "$GCFG_CHAIN" core.hooksPath "$GHOOKS"
   CHAINED="$TMP/chained-repo"

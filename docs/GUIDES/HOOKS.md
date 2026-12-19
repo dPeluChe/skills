@@ -178,12 +178,19 @@ just that, even before the first sub-repo): the job text alone stops nothing unt
 stub, so `workspace-health`, `prompt hooks` and `upgrade --repin --all` check the stub, not
 the text, and name `flowkit hooks --lock-root` when it is missing.
 
-A global `core.hooksPath` is not a blocker when it holds **chain wrappers** (files that
-delegate to `$(git rev-parse --git-dir)/hooks/<hook>`): the installer verifies pre-commit
-and pre-push wrappers and installs the lefthook stubs into the repo's local `.git/hooks`,
-where the chain picks them up. Missing wrappers fail the install with the culprit named. A lefthook
-stub in a wrapper's place (commit-msg included) counts as missing: `flowkit check` and the session
-notice report it; `flowkit hooks --restore-wrappers` writes them back, the replaced file kept as `.bak`.
+A global `core.hooksPath` is not a blocker when it holds **chain wrappers**: files that run the
+repo's own hook (`$(git rev-parse --git-dir)/hooks/<hook>`, then the common dir) and, when the
+repo has none but has a lefthook config, `lefthook run <hook>`. The installer verifies the
+pre-commit and pre-push wrappers and installs the lefthook stubs into the repo's local
+`.git/hooks`, where the chain picks them up. Missing wrappers fail the install with the culprit
+named. A lefthook stub in a wrapper's place (commit-msg included) counts as missing: `flowkit
+check` and the session notice report it; `flowkit hooks --restore-wrappers` writes them back,
+the replaced file kept as `.bak`. Restoring switches no repo off: one that only worked through
+the stub keeps running lefthook through the wrapper, and one with its own `.git/hooks` starts
+running them. The `commit-msg` wrapper also strips agent trailers in every repo, wired or not
+(same name list as the hook, `FK_AGENT_NAMES`, matched as whole words). Wrappers written before
+0.5.4 only delegate: a repo with a lefthook config and no stub of its own runs nothing through
+them until `flowkit hooks` wires it.
 
 ### Pinning and promotion
 
@@ -312,7 +319,7 @@ Four layers, increasing cost:
 
 | Layer | Budget | What runs |
 |---|---|---|
-| commit-msg | <1s | strips agent attribution trailers (Co-authored-by / Generated with / 🤖 footers), authorship stays human: the person is the author, agents are tools |
+| commit-msg | <1s | strips agent attribution trailers (Co-authored-by / Generated with / 🤖 footers; Claude, Codex, Devin, Gemini, Agy, Copilot, Cursor and more), authorship stays human: the person is the author, agents are tools |
 | pre-commit | <2s | gitleaks on staged (central config, plus the repo-local `.gitleaks.toml` when present) · hard block on staged `.env*` (except `.env.example`) · loc-warning: files THIS commit grows past `loc_limit` (preship config, default 500; never blocks) · lint-health advisory on the staged diff, a blanket eslint-disable or a newly-off config rule (never blocks) |
 | pre-push | <30s | gitleaks over every PUSHED commit (catches commits made with hooks off) · the repo's own `lint:` / `typecheck:` read from its `## preship config` block, fail-soft warning if absent; pushes of only docs and hooks config (a repin) and deletion-only pushes skip · docs nudge when code is pushed with zero `.md` touched (never blocks) |
 | `/preship` | minutes | full gate ritual: lint 0 warnings, build/tests, LOC, secret scan on the diff, quality pass, evidence table |

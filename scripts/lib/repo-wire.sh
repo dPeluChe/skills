@@ -153,18 +153,46 @@ global_hooks_dir() { # the global core.hooksPath, ~ expanded; fails when unset
   echo "${gp/#\~/$HOME}"
 }
 
-chain_wrapper_body() { # $1 = hook name; the marker below is what the status reads
-  # shellcheck disable=SC2016  # the wrapper expands these at hook time
-  printf '%s\n' '#!/bin/sh' \
-    '# Chain wrapper: a global core.hooksPath disables per-repo hooks, so delegate.' \
-    '# Worktree git-dir first, then the common dir (the stubs live there).' \
-    'for d in "$(git rev-parse --git-dir)" "$(git rev-parse --git-common-dir)"; do' \
-    "  h=\"\$d/hooks/$1\"" \
-    '  if [ -x "$h" ]; then' '    "$h" "$@" || exit $?' '    break' '  fi' 'done'
+chain_wrapper_body() { # $1 = hook name; the 'git rev-parse --git-dir' line is what the status reads
+  local tpl strip="" re
+  IFS= read -r -d '' tpl <<'TPL' || true
+#!/bin/sh
+# Chain wrapper (flowkit): a global core.hooksPath disables per-repo hooks, so delegate.
+# The repo's own hook first (worktree git-dir, then the common dir), else lefthook when the repo has a config.
+@STRIP@for d in "$(git rev-parse --git-dir)" "$(git rev-parse --git-common-dir)"; do
+  h="$d/hooks/@HOOK@"
+  [ -x "$h" ] || continue
+  exec "$h" "$@"
+done
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+for c in lefthook lefthook-local .lefthook .config/lefthook; do
+  for e in yml yaml json toml; do
+    [ -f "$top/$c.$e" ] || continue
+    lb="$(command -v lefthook 2>/dev/null)" || lb=/opt/homebrew/bin/lefthook
+    [ -x "$lb" ] || exit 0
+    exec "$lb" run @HOOK@ "$@"
+  done
+done
+exit 0
+TPL
+  if [[ "$1" == commit-msg ]]; then
+    IFS= read -r -d '' strip <<'STRIP' || true
+m="$1"; t="$m.strip"
+grep -viE '@RE@' "$m" > "$t" 2>/dev/null || true
+if [ -s "$t" ] && ! cmp -s "$t" "$m"; then
+  awk '{l[NR]=$0} END{n=0; for(i=NR;i>0;i--) if(l[i]!~/^[[:space:]]*$/){n=i;break}; for(i=1;i<=n;i++) print l[i]}' "$t" > "$m"
+fi
+rm -f "$t"
+STRIP
+    re="$(fk_attribution_re)"; [[ -n "$re" ]] || { echo "chain_wrapper_body: fk_attribution_re missing (source .lefthook/lib/common.sh)" >&2; return 1; }
+    strip="${strip//@RE@/$re}"
+  fi
+  tpl="${tpl%%@STRIP@*}$strip${tpl#*@STRIP@}"  # not //: a replacement holding && is expanded by bash 5.2+
+  printf '%s' "${tpl//@HOOK@/$1}"
 }
 
 wrappers_broken_msg() { # $1 = broken hooks
-  echo "global core.hooksPath: chain wrapper(s) replaced or missing for: $1 -- per-repo hooks do not run; run: flowkit hooks --restore-wrappers"
+  echo "global core.hooksPath: chain wrapper(s) replaced or missing for: $1 -- a repo with its own .git/hooks may not run them; run: flowkit hooks --restore-wrappers"
 }
 
 global_hookspath_status() { # prints: none | chained | broken:<missing hooks>

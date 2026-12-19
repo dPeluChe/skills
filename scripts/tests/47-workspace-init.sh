@@ -4,7 +4,7 @@
 
 if command -v lefthook >/dev/null 2>&1; then
   # field state: a global core.hooksPath of chain wrappers, isolated from the machine's config
-  WI_HOOKS="$TMP/wi-global-hooks"; chain_wrappers "$WI_HOOKS"; cp -R "$WI_HOOKS" "$TMP/wi-global-hooks.orig"
+  WI_HOOKS="$TMP/wi-global-hooks"; chain_wrappers "$WI_HOOKS" legacy; cp -R "$WI_HOOKS" "$TMP/wi-global-hooks.orig"
   WI_GCFG="$TMP/wi-gitconfig"; : > "$WI_GCFG"
   git config --file "$WI_GCFG" core.hooksPath "$WI_HOOKS"
   wi_fk() { GIT_CONFIG_GLOBAL="$WI_GCFG" HOME="$TMP/wi-home" "$FLOWKIT" "$@" < /dev/null; }

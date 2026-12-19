@@ -9,8 +9,7 @@ set -u
 msg="${1:-}"
 [ -n "$msg" ] && [ -f "$msg" ] || exit 0
 tmp="$msg.strip"
-agents='claude|anthropic|devin|codex|openai|chatgpt|gpt-[0-9]|copilot|cursor|windsurf'
-grep -viE "^[[:space:]]*(co-authored-by:.*($agents)|(.*[[:space:]])?generated with[[:space:]]+\[?($agents)|created (by|with)[[:space:]]+\[?($agents))|🤖.*generated with" \
+grep -viE "$(fk_attribution_re)" \
   "$msg" > "$tmp" 2>/dev/null || true
 if [ -s "$tmp" ] && ! cmp -s "$tmp" "$msg"; then
   awk '{lines[NR]=$0} END{n=0; for(i=NR;i>0;i--) if(lines[i]!~/^[[:space:]]*$/){n=i;break}; for(i=1;i<=n;i++) print lines[i]}' \
