@@ -4,6 +4,20 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.4] - 2026-12-19
+
+### Hooks (new pin `hooks-v0.4.5`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.5`.
+
+- A clean push prints one line, `pre-push ok: lint, typecheck in 14s (build and tests run in flowkit gate --full, not on push)`, instead of echoing every lint and typecheck line, so a hook that ran no longer looks like one that did not. A failure still prints the failing command with its whole output, and `FLOWKIT_HOOKS_VERBOSE=1 git push` streams everything as before. (#389)
+- The commit-msg hook strips more agent trailers (Gemini, Agy, Antigravity, OpenCode, Kiro, Aider besides Claude, Codex and the rest), matched as whole words so a surname like Agyei stays. (#388)
+
+### flowkit
+
+- `flowkit hooks --verify --code` runs the effective pre-push on a tracked source file without touching the remote, and fails when the gate fails or prints no final line. (#389)
+- `flowkit hooks --restore-wrappers` writes global wrappers that also run lefthook in a repo with a config and no hook of its own, so restoring them no longer switches those repos off, and the `commit-msg` wrapper strips agent trailers in every repo. The notice for a replaced wrapper no longer says that no repo hook runs. (#388)
+
 ## [0.5.3] - 2026-12-17
 
 ### Hooks (new pin `hooks-v0.4.4`)
