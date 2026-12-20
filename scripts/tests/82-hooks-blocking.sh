@@ -8,7 +8,8 @@ HB="$TMP/hb"; mkdir -p "$HB"
 if command -v gitleaks >/dev/null 2>&1; then
   make_repo "$HB/push"
   # built at run time so this file never holds a secret-shaped literal
-  printf 'token = "ghp_%s"\n' "$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 36)" > "$HB/push/app.py"
+  hb_tok="$(printf '4f9D8c2B1e%.0s' {1..4})"
+  printf 'token = "ghp_%s"\n' "${hb_tok:0:36}" > "$HB/push/app.py"
   git -C "$HB/push" add -A && git -C "$HB/push" -c user.email=t@t.t -c user.name=t -c core.hooksPath=/dev/null commit -q -m leak
   hb_sha="$(git -C "$HB/push" rev-parse HEAD)"
   if ! ( cd "$HB/push" && printf 'refs/heads/main %s refs/heads/main 1234567890123456789012345678901234567890\n' "$hb_sha" \
