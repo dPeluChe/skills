@@ -72,7 +72,7 @@ if command -v gitleaks >/dev/null 2>&1; then
 fi
 
 # ── end to end through a real remote: scripts resolve from the remote clone,
-# {push_files} reaches the gate as args, lint from the config runs
+# the pushed refs reach the gate on stdin, lint from the config runs
 if command -v lefthook >/dev/null 2>&1; then
   E2E="$TMP/e2e"; E2EB="$TMP/e2e-bare.git"
   make_repo "$E2E"

@@ -6,7 +6,7 @@ FK_LIB_DIR="${FK_LIB_DIR:-$(dirname "$0")/../lib}"
 set -u
 # templates are committable (setup guides say cp .env.ejemplo .env); gitleaks
 # still scans their content in the same commit
-bad="$(git diff --cached --name-only --diff-filter=ACMR \
+bad="$(fk_staged \
   | grep -E '(^|/)\.env(\..+)?$' | grep -Eiv "$FK_ENV_TEMPLATE_RE" || true)"
 if [ -n "$bad" ]; then
   fk_warn "BLOCKED -- .env files staged (secrets never enter a commit):"

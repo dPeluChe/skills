@@ -13,9 +13,21 @@ FK_LOC_SKIP='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|com
 
 fk_warn() { printf '[hooks] %s\n' "$*" >&2; }
 
-# the commit-msg strip, shared with the global wrapper; callers that set FK_LIB_DIR get it
-# shellcheck source=.lefthook/lib/attribution.sh
-[ -f "$FK_LIB_DIR/attribution.sh" ] && . "$FK_LIB_DIR/attribution.sh"
+# quotePath off: git quotes a non-ASCII path, and a quoted path matches no pattern
+fk_staged() { git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR; }
+
+fk_push_range() { # $1 = local sha, $2 = remote sha, as git gives them to pre-push -> log range
+  # a remote tip never fetched makes an invalid range, which gitleaks passes with exit 0
+  case "$2" in
+    *[!0]*) git cat-file -e "$2^{commit}" 2>/dev/null && { echo "$2..$1"; return 0; } ;;
+  esac
+  echo "$1 --not --remotes"
+}
+
+fk_docs_only() { # $1 = pushed file; docs, or hooks config that lint and the build never read
+  case "$1" in *.md|lefthook.yml|lefthook-local.yml|.gitleaks-baseline.json) return 0 ;; esac
+  return 1
+}
 
 fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -> "code comment"
   # The LOC rule counts code, not comments; blank lines count as neither. Line-level
@@ -27,7 +39,7 @@ fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -
     *.html|*.vue|*.svelte|*.astro|*.xml) _st="web" ;;
     *) _st="c" ;;
   esac
-  awk -v st="$_st" -v sq="'''" '
+  LC_ALL=C awk -v st="$_st" -v sq="'''" '
     function open_block(s,  tok, rest) {
       if ((st == "c" || st == "web" || st == "sql") && substr(s, 1, 2) == "/*") { tok = "*/"; rest = substr(s, 3) }
       else if (st == "web" && substr(s, 1, 4) == "<!--") { tok = "-->"; rest = substr(s, 5) }
@@ -59,9 +71,12 @@ fk_root() { # [$1 = dir]
 }
 
 fk_config_filter() { # CLAUDE.md on stdin -> yaml body of its '## (pre)ship config' fence
-  # shellcheck disable=SC2016  # backtick fences are literal
-  tr -d '\r' | sed -nE '/^## (pre)?ship config$/,/^## /p' \
-    | sed -nE '/^```ya?ml$/,/^```$/p' | sed '1d;$d'
+  # LC_ALL=C: one Latin-1 byte in CLAUDE.md stops tr, and the repo would look unconfigured
+  LC_ALL=C tr -d '\r' | LC_ALL=C awk '
+    /^## / { on = ($0 ~ /^## (pre)?ship config$/); fence = 0; next }
+    on && !fence && /^```ya?ml$/ { fence = 1; next }
+    fence && /^```$/ { fence = 0; next }
+    on && fence'
 }
 
 fk_config_block() { # [$1 = dir]; the config block of that repo's CLAUDE.md
@@ -70,8 +85,26 @@ fk_config_block() { # [$1 = dir]; the config block of that repo's CLAUDE.md
   fk_config_filter < "$_f"
 }
 
-fk_yaml_get() { # $1 = key; reads a config block on stdin, trailing ' # comment' stripped
-  sed -n "s/^$1:[[:space:]]*//p" | sed 's/[[:space:]]#.*$//; s/^#.*$//; s/[[:space:]]*$//' | head -1
+fk_yaml_get() { # $1 = key; reads a config block on stdin
+  # a ' #' inside quotes is not a comment; quotes around the whole value are YAML's, not the shell's
+  LC_ALL=C awk -v k="$1:" -v sq="'" '!got && index($0, k) == 1 {
+    got = 1; $0 = substr($0, length(k) + 1); sub(/^[[:space:]]+/, "")
+    q = ""; out = ""
+    for (i = 1; i <= length($0); i++) {
+      c = substr($0, i, 1)
+      if (c == "\\" && q != sq) { out = out c substr($0, i + 1, 1); i++; continue }
+      if (q == "") {
+        if (c == "\"" || c == sq) q = c
+        else if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[[:space:]]/)) break
+      } else if (c == q) q = ""
+      out = out c
+    }
+    sub(/[[:space:]]+$/, "", out)
+    f = substr(out, 1, 1); n = length(out)
+    if (n > 1 && (f == "\"" || f == sq) && substr(out, n) == f && index(substr(out, 2, n - 2), f) == 0)
+      out = substr(out, 2, n - 2)
+    print out
+  }'
 }
 
 fk_config_get() { # $1 = key [$2 = dir]

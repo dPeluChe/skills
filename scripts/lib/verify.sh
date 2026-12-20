@@ -416,10 +416,13 @@ verify_code_push() { # $1 = target; --code: the effective pre-push on a push tha
   files="$(git -C "$target" ls-files)"
   f="$(grep -E '\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|py|rs|go|rb|swift|kt|java|php|c|cc|cpp|cs)$' <<< "$files" \
     | grep -m1 -vE '(^|/)(_generated|generated|node_modules|dist|build|vendor)/|\.d\.ts$|\.min\.js$' || true)"
-  [[ -n "$f" ]] || f="$(grep -m1 -vE '\.md$|^lefthook(-local)?\.yml$|^\.gitleaks-baseline\.json$' <<< "$files" || true)"
+  [[ -n "$f" ]] || while IFS= read -r line; do
+    if [[ -n "$line" ]] && ! fk_docs_only "$line"; then f="$line"; break; fi
+  done <<< "$files"
   if [[ -z "$f" ]]; then echo "- code push: no tracked source file to simulate with"; return 0; fi
   command -v lefthook >/dev/null 2>&1 || { echo "x code push: lefthook not found"; return 1; }
-  out="$(cd "$target" && lefthook run pre-push --file "$f" < /dev/null 2>&1)"; rc=$?
+  # the gate reads FK_PUSH_FILES; pins before hooks-v0.4.6 read lefthook's --file
+  out="$(cd "$target" && FK_PUSH_FILES="$f" lefthook run pre-push --file "$f" < /dev/null 2>&1)"; rc=$?
   if [[ "$rc" -ne 0 ]]; then
     echo "x code push: the effective pre-push FAILED on $f (exit $rc) -- last lines:"
     printf '%s\n' "$out" | tail -n 12 | sed 's/^/  /'
@@ -438,23 +441,29 @@ verify_code_push() { # $1 = target; --code: the effective pre-push on a push tha
 
 # ── global chain wrappers: report a lefthook stub in their place, put them back ──
 check_global_wrappers() { # flowkit check: silent with no global hooksPath
-  local st
+  local st stale
   st="$(global_hookspath_status)"
   case "$st" in
     none) ;;
-    chained) note "ok global chain wrappers" ;;
+    chained)
+      stale="$(stale_wrappers)"
+      if [[ -n "$stale" ]]; then bad "global chain wrapper(s) from an older flowkit: ${stale% } -- run: flowkit hooks --restore-wrappers"
+      else note "ok global chain wrappers"; fi ;;
     *) bad "$(wrappers_broken_msg "${st#broken:}")" ;;
   esac
 }
 
 run_restore_wrappers() {
-  local gp st hook file bak
+  local gp st stale hook file bak
   st="$(global_hookspath_status)"
   [[ "$st" == none ]] && { echo "ok no global core.hooksPath: nothing to restore"; exit 0; }
   gp="$(global_hooks_dir)"
-  [[ "$st" == chained ]] && { echo "ok chain wrappers intact in $gp"; exit 0; }
+  stale="$(stale_wrappers)"
+  [[ "$st" == chained && -z "$stale" ]] && { echo "ok chain wrappers intact in $gp"; exit 0; }
   mkdir -p "$gp"
-  for hook in ${st#broken:}; do
+  for hook in $FK_HOOKS; do
+    # broken (stub, missing) or written by an older flowkit, which would keep its old commit-msg filter
+    [[ " ${st#broken:} $stale " == *" $hook "* ]] || continue
     file="$gp/$hook"
     if [[ -e "$file" ]]; then
       bak="$file.replaced-$(date +%Y%m%d%H%M%S).bak"

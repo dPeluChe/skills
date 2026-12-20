@@ -184,6 +184,16 @@ BODY
   printf '%s' "${body//@HOOK@/$1}"
 }
 
+stale_wrappers() { # flowkit-written global wrappers whose body is not today's; prints hook names
+  local gp hook file
+  gp="$(global_hooks_dir)" || return 0
+  for hook in $FK_HOOKS; do
+    file="$gp/$hook"
+    { [[ -f "$file" ]] && grep -q '^# Chain wrapper' "$file"; } || continue
+    [[ "$(cat "$file")" == "$(chain_wrapper_body "$hook")" ]] || printf '%s ' "$hook"
+  done
+}
+
 wrappers_broken_msg() { # $1 = broken hooks
   echo "global core.hooksPath: chain wrapper(s) replaced or missing for: $1 -- a repo with its own .git/hooks may not run them; run: flowkit hooks --restore-wrappers"
 }

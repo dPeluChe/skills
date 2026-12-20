@@ -8,8 +8,7 @@ set -u
 # only touches or shrinks is not the concern. Never blocks.
 limit="$(fk_config_get loc_limit)"
 case "$limit" in ''|*[!0-9]*) limit=500 ;; esac
-git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | while IFS= read -r f; do
-  printf '%s\n' "$f" | grep -qiE "$FK_LOC_SKIP" && continue
+fk_staged | grep -viE "$FK_LOC_SKIP" | while IFS= read -r f; do
   # the STAGED version is what gets committed, not the working tree
   n="$(git show ":$f" 2>/dev/null | fk_code_lines "$f" | cut -d' ' -f1)"
   [ -n "$n" ] && [ "$n" -gt "$limit" ] || continue

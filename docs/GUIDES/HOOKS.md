@@ -188,8 +188,10 @@ check` and the session notice report it; `flowkit hooks --restore-wrappers` writ
 the replaced file kept as `.bak`. Restoring switches no repo off: one that only worked through
 the stub keeps running lefthook through the wrapper, and one with its own `.git/hooks` starts
 running them. The `commit-msg` wrapper also strips agent trailers in every repo, wired or not
-(same name list as the hook, `FK_AGENT_NAMES`, matched as whole words). Wrappers written before
-0.5.4 only delegate: a repo with a lefthook config and no stub of its own runs nothing through
+(same name list as the hook, `FK_AGENT_NAMES`, matched as whole words). A wrapper is a copy, so
+after an update `flowkit check` names the ones written by an older flowkit and
+`--restore-wrappers` rewrites them (a wrapper without the flowkit marker is left alone). Those
+written before 0.5.4 only delegate: a repo with a lefthook config and no stub of its own runs nothing through
 them until `flowkit hooks` wires it.
 
 ### Pinning and promotion

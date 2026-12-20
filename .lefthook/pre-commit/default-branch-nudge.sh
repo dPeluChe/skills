@@ -6,6 +6,8 @@ FK_LIB_DIR="${FK_LIB_DIR:-$(dirname "$0")/../lib}"
 set -u
 # most repos here use a branch + PR; warn, never block. Opt out with
 # default_branch_ok: true in the preship config.
+# nothing on a remote yet, no PR to suggest (a freshly scaffolded app)
+[ -n "$(git for-each-ref --count=1 refs/remotes)" ] || exit 0
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo)"
 def="$(fk_default_branch)" || exit 0
 [ -n "$branch" ] && [ "$branch" = "${def#origin/}" ] || exit 0

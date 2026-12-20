@@ -69,7 +69,9 @@ pre-push:
     - name: preship-config-gate
       script: preship-config-gate.sh
       runner: sh
-      args: "{push_files}"
+      # explicit args: without them lefthook passes git's own (remote name and url)
+      args: "--refs"
+      use_stdin: true
 
 commit-msg:
   jobs:

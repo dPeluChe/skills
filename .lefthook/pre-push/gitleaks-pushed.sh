@@ -10,12 +10,8 @@ command -v gitleaks >/dev/null 2>&1 || {
   fk_warn "gitleaks not installed -- pushed-commit scan SKIPPED"; exit 0; }
 rc=0
 while read -r _lref lsha _rref rsha; do
-  [ -n "$lsha" ] || continue
   case "$lsha" in *[!0]*) ;; *) continue ;; esac
-  case "$rsha" in
-    *[!0]*) range="$rsha..$lsha" ;;
-    *) range="$lsha --not --remotes" ;;
-  esac
+  range="$(fk_push_range "$lsha" "$rsha")"
   fk_gitleaks git --redact --log-opts="$range" || rc=1
 done
 [ "$rc" = 0 ] || fk_warn "secret in a pushed commit -- rotate it, then rewrite or annotate (gitleaks:allow)"

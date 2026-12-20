@@ -6,7 +6,7 @@ FK_LIB_DIR="${FK_LIB_DIR:-$(dirname "$0")/../lib}"
 set -u
 # a dependency bump can stop a whole extension from being linted with no code in
 # the diff; the lockfile is what the code-scoped checks skip. Never blocks.
-locks="$(git diff --cached --name-only --diff-filter=ACMR \
+locks="$(fk_staged \
   | grep -E '(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb|npm-shrinkwrap\.json)$' || true)"
 if [ -n "$locks" ]; then
   fk_warn "lockfile changed -- a dependency bump can silently shift lint/typecheck coverage"

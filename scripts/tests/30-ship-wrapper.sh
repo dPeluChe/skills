@@ -5,7 +5,7 @@
 run_wrapper() { # $1 = fixture repo dir, $2 = pushed files, shell-quoted like lefthook passes them
   local dir="$1"
   eval "set -- $2"
-  ( cd "$dir" && sh "$WRAPPER" "$@" ) > "$TMP/out.log" 2> "$TMP/err.log"
+  ( cd "$dir" && sh "$WRAPPER" "$@" ) > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
 }
 
 if [[ -f "$WRAPPER" ]]; then

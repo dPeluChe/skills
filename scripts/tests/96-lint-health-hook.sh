@@ -134,6 +134,8 @@ fi
 DBREPO="$TMP/db-nudge"
 mkdir -p "$DBREPO"; git -C "$DBREPO" init -q -b main
 git -C "$DBREPO" -c user.email=t@t.t -c user.name=t commit -q --allow-empty -m init
+( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-noremote.log" 2>&1
+git -C "$DBREPO" update-ref refs/remotes/origin/main HEAD
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-main.log" 2>&1
 git -C "$DBREPO" checkout -q -b feature
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-feat.log" 2>&1
@@ -142,9 +144,9 @@ git -C "$DBREPO" checkout -q main
 printf '# t\n\n## ship config\n\n```yaml\ndefault_branch_ok: true # solo repo, direct commits are the norm\n```\n' > "$DBREPO/CLAUDE.md"
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-optout.log" 2>&1
 if grep -q "committing directly to 'main' (the default branch)" "$TMP/db-main.log" \
-   && [[ ! -s "$TMP/db-feat.log" ]] \
+   && [[ ! -s "$TMP/db-feat.log" && ! -s "$TMP/db-noremote.log" ]] \
    && [[ ! -s "$TMP/db-optout.log" ]]; then
-  ok "hook default-branch: warns on main, silent on a feature branch + with default_branch_ok"
+  ok "hook default-branch: warns on main, silent without a remote, on a feature branch and with default_branch_ok"
 else
   nope "hook default-branch: warn/silence/opt-out wrong (see $TMP/db-main.log / feat / optout)"
 fi
