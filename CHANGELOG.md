@@ -16,6 +16,10 @@ A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it t
 - `lint: "npm run lint"` runs the command instead of failing with 127, and a ` #` inside quotes is no longer cut as a comment. (#394)
 - The default-branch warning stays silent in a repo without a remote, where there is no PR to open. (#394)
 
+### flowkit
+
+- `flowkit hooks --restore-wrappers` now rewrites global wrappers written by an older flowkit, and `flowkit check` names them. A wrapper is a copy, so run it once after updating: the old `commit-msg` copy still deletes lines the hook now keeps. (#394)
+
 ## [0.5.6] - 2026-12-19
 
 ### flowkit

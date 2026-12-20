@@ -438,23 +438,29 @@ verify_code_push() { # $1 = target; --code: the effective pre-push on a push tha
 
 # ── global chain wrappers: report a lefthook stub in their place, put them back ──
 check_global_wrappers() { # flowkit check: silent with no global hooksPath
-  local st
+  local st stale
   st="$(global_hookspath_status)"
   case "$st" in
     none) ;;
-    chained) note "ok global chain wrappers" ;;
+    chained)
+      stale="$(stale_wrappers)"
+      if [[ -n "$stale" ]]; then bad "global chain wrapper(s) from an older flowkit: ${stale% } -- run: flowkit hooks --restore-wrappers"
+      else note "ok global chain wrappers"; fi ;;
     *) bad "$(wrappers_broken_msg "${st#broken:}")" ;;
   esac
 }
 
 run_restore_wrappers() {
-  local gp st hook file bak
+  local gp st stale hook file bak
   st="$(global_hookspath_status)"
   [[ "$st" == none ]] && { echo "ok no global core.hooksPath: nothing to restore"; exit 0; }
   gp="$(global_hooks_dir)"
-  [[ "$st" == chained ]] && { echo "ok chain wrappers intact in $gp"; exit 0; }
+  stale="$(stale_wrappers)"
+  [[ "$st" == chained && -z "$stale" ]] && { echo "ok chain wrappers intact in $gp"; exit 0; }
   mkdir -p "$gp"
-  for hook in ${st#broken:}; do
+  for hook in $FK_HOOKS; do
+    # broken (stub, missing) or written by an older flowkit, which would keep its old commit-msg filter
+    [[ " ${st#broken:} $stale " == *" $hook "* ]] || continue
     file="$gp/$hook"
     if [[ -e "$file" ]]; then
       bak="$file.replaced-$(date +%Y%m%d%H%M%S).bak"

@@ -132,6 +132,19 @@ if [[ "$gw_rc" -eq 0 ]] && grep -q "restored chain wrapper: .*/pre-push" "$TMP/g
 else
   nope "global wrappers: non-executable wrapper not caught (rc=$gw_rc, see $TMP/gw-restore3.log)"
 fi
+# a wrapper written by an older flowkit is rewritten; one without the flowkit marker is left alone
+printf '#!/bin/sh\n# Chain wrapper (flowkit): old\ngit rev-parse --git-dir >/dev/null\n' > "$GW/hooks/pre-push"
+printf '#!/bin/sh\n# mine\ngit rev-parse --git-dir >/dev/null\n' > "$GW/hooks/pre-commit"
+cp "$GW/hooks/pre-commit" "$GW/custom-before"
+gw_env bash "$INSTALL" --check > "$TMP/gw-stale-check.log" 2>&1 < /dev/null
+( cd "$GW" && gw_env bash "$FLOWKIT" hooks --restore-wrappers ) > "$TMP/gw-stale.log" 2>&1 < /dev/null
+if grep -q "chain wrapper(s) from an older flowkit: pre-push -- " "$TMP/gw-stale-check.log" \
+   && grep -q "restored chain wrapper: .*/pre-push" "$TMP/gw-stale.log" && grep -q '@HOOK@\|lefthook run pre-push' "$GW/hooks/pre-push" \
+   && cmp -s "$GW/hooks/pre-commit" "$GW/custom-before"; then
+  ok "global wrappers: an older flowkit wrapper is reported and rewritten, a custom one is left alone"
+else
+  nope "global wrappers: stale wrapper not handled (see $TMP/gw-stale.log)"
+fi
 : > "$GW/gitconfig-none"
 ( cd "$GW" && env HOME="$GW/home" GIT_CONFIG_GLOBAL="$GW/gitconfig-none" bash "$FLOWKIT" hooks --restore-wrappers ) \
   > "$TMP/gw-restore4.log" 2>&1 < /dev/null

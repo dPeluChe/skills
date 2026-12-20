@@ -3,7 +3,7 @@
 # Whole-word names: a surname like Agyei is never taken for an agent.
 FK_AGENT_NAMES='claude|anthropic|devin|codex|openai|chatgpt|gpt-[0-9][0-9.]*|copilot|cursor|windsurf|gemini|agy|antigravity|opencode|kiro|aider'
 # a footer ends at the agent name, plus a product word or a link; prose that goes on is kept
-FK_AGENT_END="([[:space:]]+(code|cli|agent|opus|sonnet|haiku)([[:space:]]+[0-9.]+)?)?\\]?([[:space:]]*\\([^)]*\\))?[[:space:]]*\\.?[[:space:]]*\$"
+FK_AGENT_END="([[:space:]]+(code|cli|agent|codex|opus|sonnet|haiku)([[:space:]]+[0-9.]+)?)*\\]?([[:space:]]*\\([^)]*\\))?[[:space:]]*\\.?[[:space:]]*\$"
 FK_ATTRIBUTION_RE="^[[:space:]]*co-authored-by:.*(^|[^[:alnum:]])($FK_AGENT_NAMES)([^[:alnum:]]|\$)|^[^[:alnum:]]*(generated|created) (with|by)[[:space:]]+\\[?($FK_AGENT_NAMES)$FK_AGENT_END|^[[:space:]]*🤖[[:space:]]*generated with"
 fk_strip_attribution() { # $1 = message file; kept untouched if stripping would empty it
   # LC_ALL=C: a Latin-1 byte in a `commit -v` diff aborts awk and empties the message
