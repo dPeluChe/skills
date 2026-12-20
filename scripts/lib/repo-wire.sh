@@ -189,7 +189,7 @@ stale_wrappers() { # flowkit-written global wrappers whose body is not today's; 
   gp="$(global_hooks_dir)" || return 0
   for hook in $FK_HOOKS; do
     file="$gp/$hook"
-    [[ -f "$file" ]] && grep -q '^# Chain wrapper' "$file" || continue
+    { [[ -f "$file" ]] && grep -q '^# Chain wrapper' "$file"; } || continue
     [[ "$(cat "$file")" == "$(chain_wrapper_body "$hook")" ]] || printf '%s ' "$hook"
   done
 }
