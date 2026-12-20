@@ -13,7 +13,8 @@ while read -r _lref lsha _rref rsha; do
   [ -n "$lsha" ] || continue
   case "$lsha" in *[!0]*) ;; *) continue ;; esac
   case "$rsha" in
-    *[!0]*) range="$rsha..$lsha" ;;
+    # a remote tip never fetched makes an invalid range, which gitleaks passes with exit 0
+    *[!0]*) if git cat-file -e "$rsha^{commit}" 2>/dev/null; then range="$rsha..$lsha"; else range="$lsha --not --remotes"; fi ;;
     *) range="$lsha --not --remotes" ;;
   esac
   fk_gitleaks git --redact --log-opts="$range" || rc=1

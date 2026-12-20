@@ -4,6 +4,18 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.7] - 2026-12-19
+
+### Hooks (new pin `hooks-v0.4.6`)
+
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.6`. Move it: the first three items are holes or damage in every earlier pin.
+
+- A force push over commits never fetched is scanned again; before, the invalid range passed with a secret in it. (#394)
+- A `.env` inside a folder with accents or other non-ASCII characters is blocked. (#394)
+- The commit-msg cleanup only removes footer-shaped lines: a subject or a sentence that says "generated with" an agent stays, and a Latin-1 byte in a `git commit -v` diff no longer empties the message. (#394)
+- `lint: "npm run lint"` runs the command instead of failing with 127, and a ` #` inside quotes is no longer cut as a comment. (#394)
+- The default-branch warning stays silent in a repo without a remote, where there is no PR to open. (#394)
+
 ## [0.5.6] - 2026-12-19
 
 ### flowkit

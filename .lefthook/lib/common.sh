@@ -27,7 +27,7 @@ fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -
     *.html|*.vue|*.svelte|*.astro|*.xml) _st="web" ;;
     *) _st="c" ;;
   esac
-  awk -v st="$_st" -v sq="'''" '
+  LC_ALL=C awk -v st="$_st" -v sq="'''" '
     function open_block(s,  tok, rest) {
       if ((st == "c" || st == "web" || st == "sql") && substr(s, 1, 2) == "/*") { tok = "*/"; rest = substr(s, 3) }
       else if (st == "web" && substr(s, 1, 4) == "<!--") { tok = "-->"; rest = substr(s, 5) }
@@ -70,8 +70,25 @@ fk_config_block() { # [$1 = dir]; the config block of that repo's CLAUDE.md
   fk_config_filter < "$_f"
 }
 
-fk_yaml_get() { # $1 = key; reads a config block on stdin, trailing ' # comment' stripped
-  sed -n "s/^$1:[[:space:]]*//p" | sed 's/[[:space:]]#.*$//; s/^#.*$//; s/[[:space:]]*$//' | head -1
+fk_yaml_get() { # $1 = key; reads a config block on stdin
+  # a ' #' inside quotes is not a comment; quotes around the whole value are YAML's, not the shell's
+  sed -n "s/^$1:[[:space:]]*//p" | head -1 | LC_ALL=C awk -v sq="'" '{
+    q = ""; out = ""
+    for (i = 1; i <= length($0); i++) {
+      c = substr($0, i, 1)
+      if (c == "\\" && q != sq) { out = out c substr($0, i + 1, 1); i++; continue }
+      if (q == "") {
+        if (c == "\"" || c == sq) q = c
+        else if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[[:space:]]/)) break
+      } else if (c == q) q = ""
+      out = out c
+    }
+    sub(/[[:space:]]+$/, "", out)
+    f = substr(out, 1, 1); n = length(out)
+    if (n > 1 && (f == "\"" || f == sq) && substr(out, n) == f && index(substr(out, 2, n - 2), f) == 0)
+      out = substr(out, 2, n - 2)
+    print out
+  }'
 }
 
 fk_config_get() { # $1 = key [$2 = dir]
