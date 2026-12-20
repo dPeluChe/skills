@@ -9,6 +9,7 @@ fk_strip_attribution() { # $1 = message file; kept untouched if stripping would 
   # LC_ALL=C: a Latin-1 byte in a `commit -v` diff aborts awk and empties the message
   LC_ALL=C grep -qiE "$FK_ATTRIBUTION_RE" "$1" 2>/dev/null || return 0
   LC_ALL=C grep -viE "$FK_ATTRIBUTION_RE" "$1" > "$1.strip" 2>/dev/null || true
-  [ -s "$1.strip" ] && LC_ALL=C awk '{l[NR]=$0} END{n=0; for(i=NR;i>0;i--) if(l[i]!~/^[[:space:]]*$/){n=i;break}; for(i=1;i<=n;i++) print l[i]}' "$1.strip" > "$1"
-  rm -f "$1.strip"
+  [ -s "$1.strip" ] && LC_ALL=C awk '{l[NR]=$0} END{n=0; for(i=NR;i>0;i--) if(l[i]!~/^[[:space:]]*$/){n=i;break}; for(i=1;i<=n;i++) print l[i]}' "$1.strip" > "$1.out" \
+    && [ -s "$1.out" ] && cat "$1.out" > "$1"
+  rm -f "$1.strip" "$1.out"
 }

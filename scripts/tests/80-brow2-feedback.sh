@@ -37,12 +37,12 @@ if [[ -f "$WRAPPER" ]]; then
 lint: true
 ```
 EOF
-  # sabotage sed: block extraction dies -> empty commands -> fail-soft path
-  inject_crash "$WRAPPER" "$TMP/gate80-crash.sh" '  sed() { return 127; }'
+  # sabotage awk: block extraction dies -> empty commands -> fail-soft path
+  inject_crash "$WRAPPER" "$TMP/gate80-crash.sh" '  awk() { return 127; }'
   if ( cd "$TMP/fix80-valid" && FK_LIB_DIR="$HOOKS/lib" sh -e "$TMP/gate80-crash.sh" src/app.ts ) \
        > "$TMP/out.log" 2> "$TMP/err.log"; then
     if grep -q "no preship config block" "$TMP/err.log"; then
-      ok "preship-config-gate: wrapper crash (sed sabotaged, sh -e) degrades to warning + exit 0"
+      ok "preship-config-gate: wrapper crash (awk sabotaged, sh -e) degrades to warning + exit 0"
     else
       nope "preship-config-gate: crash degraded but the loud warning is missing"
     fi

@@ -135,7 +135,7 @@ DBREPO="$TMP/db-nudge"
 mkdir -p "$DBREPO"; git -C "$DBREPO" init -q -b main
 git -C "$DBREPO" -c user.email=t@t.t -c user.name=t commit -q --allow-empty -m init
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-noremote.log" 2>&1
-git -C "$DBREPO" remote add origin "$TMP/db-none.git"
+git -C "$DBREPO" update-ref refs/remotes/origin/main HEAD
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-main.log" 2>&1
 git -C "$DBREPO" checkout -q -b feature
 ( cd "$DBREPO" && sh "$DB_HOOK" ) > "$TMP/db-feat.log" 2>&1

@@ -205,11 +205,11 @@ EOF
       # names (no summary in the base config), so a job's own output is the proof it ran
       printf 'skip_lfs: true\n' >> "$CHAINED/lefthook.yml"
       echo x > "$CHAINED/nosync.txt"; git -C "$CHAINED" add nosync.txt lefthook.yml
-      git -C "$CHAINED" remote add nudge "$TMP/nosync-none.git"  # the branch nudge needs a remote to speak
+      git -C "$CHAINED" update-ref refs/remotes/nudge/main HEAD  # the branch nudge speaks once a remote has refs
       wrapper_before="$(cat "$GHOOKS/pre-commit")"
       ( cd "$CHAINED" && GIT_CONFIG_GLOBAL="$GCFG_CHAIN" \
           git -c user.email=t@t.t -c user.name=t commit -q -m nosync ) > "$TMP/nosync.log" 2>&1
-      git -C "$CHAINED" remote remove nudge
+      git -C "$CHAINED" update-ref -d refs/remotes/nudge/main
       if ! grep -qE "Skipping hook sync|core.hooksPath is set (globally|locally)" "$TMP/nosync.log" \
          && grep -qE "gitleaks|no leaks found|committing directly to" "$TMP/nosync.log" \
          && ! grep -q "$(printf '\033')" "$TMP/nosync.log" \

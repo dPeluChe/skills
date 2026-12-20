@@ -8,13 +8,16 @@ Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 
 ### Hooks (new pin `hooks-v0.4.6`)
 
-A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.6`. Move it: the first three items are holes or damage in every earlier pin.
+A repo gets this after `flowkit upgrade --repin` (or `--repin --all`) moves it to `hooks-v0.4.6`. Move it: every earlier pin has holes the first items close.
 
 - A force push over commits never fetched is scanned again; before, the invalid range passed with a secret in it. (#394)
+- Lint and typecheck run for the branch being pushed. Pushing a branch that was not checked out could skip them; now they run, with a warning that they check the working tree. (#394)
+- One Latin-1 byte in CLAUDE.md no longer hides the `## preship config` block, which let the push through unchecked. Two yaml fences in that section are both read. (#394)
+- The lint coverage warning sees files with non-ASCII names, and a Latin-1 byte in the diff no longer silences it. (#394)
 - A `.env` inside a folder with accents or other non-ASCII characters is blocked. (#394)
 - The commit-msg cleanup only removes footer-shaped lines: a subject or a sentence that says "generated with" an agent stays, and a Latin-1 byte in a `git commit -v` diff no longer empties the message. (#394)
 - `lint: "npm run lint"` runs the command instead of failing with 127, and a ` #` inside quotes is no longer cut as a comment. (#394)
-- The default-branch warning stays silent in a repo without a remote, where there is no PR to open. (#394)
+- The default-branch warning stays silent until a remote has branches, when there is no PR to open. (#394)
 
 ### flowkit
 

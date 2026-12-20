@@ -416,10 +416,13 @@ verify_code_push() { # $1 = target; --code: the effective pre-push on a push tha
   files="$(git -C "$target" ls-files)"
   f="$(grep -E '\.(ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|py|rs|go|rb|swift|kt|java|php|c|cc|cpp|cs)$' <<< "$files" \
     | grep -m1 -vE '(^|/)(_generated|generated|node_modules|dist|build|vendor)/|\.d\.ts$|\.min\.js$' || true)"
-  [[ -n "$f" ]] || f="$(grep -m1 -vE '\.md$|^lefthook(-local)?\.yml$|^\.gitleaks-baseline\.json$' <<< "$files" || true)"
+  [[ -n "$f" ]] || while IFS= read -r line; do
+    if [[ -n "$line" ]] && ! fk_docs_only "$line"; then f="$line"; break; fi
+  done <<< "$files"
   if [[ -z "$f" ]]; then echo "- code push: no tracked source file to simulate with"; return 0; fi
   command -v lefthook >/dev/null 2>&1 || { echo "x code push: lefthook not found"; return 1; }
-  out="$(cd "$target" && lefthook run pre-push --file "$f" < /dev/null 2>&1)"; rc=$?
+  # the gate reads FK_PUSH_FILES; pins before hooks-v0.4.6 read lefthook's --file
+  out="$(cd "$target" && FK_PUSH_FILES="$f" lefthook run pre-push --file "$f" < /dev/null 2>&1)"; rc=$?
   if [[ "$rc" -ne 0 ]]; then
     echo "x code push: the effective pre-push FAILED on $f (exit $rc) -- last lines:"
     printf '%s\n' "$out" | tail -n 12 | sed 's/^/  /'

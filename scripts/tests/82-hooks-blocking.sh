@@ -73,3 +73,50 @@ if [[ -z "$hb_bad" ]]; then
 else
   nope "preship config: values parsed wrong:$hb_bad"
 fi
+
+# shellcheck disable=SC2016  # literal fences
+printf '# caf\351\n\n## preship config\n\n```yaml\nlint: one\n```\n\n```yml\ntypecheck: two\n```\n' > "$HB/latin.md"
+# shellcheck disable=SC2016  # the inner sh expands it
+hb_cfg="$(LC_ALL=en_US.UTF-8 FK_LIB_DIR="$HOOKS/lib" sh -c '. "$FK_LIB_DIR/common.sh"; fk_config_filter' < "$HB/latin.md" 2>&1)"
+if [[ "$hb_cfg" == $'lint: one\ntypecheck: two' ]]; then
+  ok "preship config: read from a Latin-1 CLAUDE.md and from two yaml fences"
+else
+  nope "preship config: Latin-1 or second fence broke the block: $hb_cfg"
+fi
+
+make_repo "$HB/lh"
+mkdir -p "$HB/lh/diseño"
+printf '/* eslint-disable */\n' > "$HB/lh/diseño/mi app.ts"
+printf 'const x = "caf\351"\n' > "$HB/lh/a.ts"
+git -C "$HB/lh" add -A
+( cd "$HB/lh" && LC_ALL=en_US.UTF-8 sh "$HOOKS/pre-commit/lint-health-staged.sh" ) > "$TMP/hb-lh.log" 2>&1
+if grep -q "diseño/mi app.ts: " "$TMP/hb-lh.log"; then
+  ok "pre-commit: lint-health sees a non-ASCII path with a space, next to a Latin-1 file"
+else
+  nope "pre-commit: lint-health missed the disable (see $TMP/hb-lh.log)"
+fi
+
+if command -v lefthook >/dev/null 2>&1; then
+  HBR="$HB/refs"; make_repo "$HBR"; git init -q --bare "$HB/refs.git"
+  git -C "$HBR" remote add origin "$HB/refs.git"
+  remotes_yml "$HBR/lefthook.yml" "$REMOTE_URL" main
+  # shellcheck disable=SC2016  # literal fences
+  printf '## preship config\n\n```yaml\nlint: echo RAN; test ! -f broken\n```\n' > "$HBR/CLAUDE.md"
+  git_t "$HBR" add -A; git_t "$HBR" commit -q -m base; git_t "$HBR" push -q -u origin main
+  git_t "$HBR" checkout -q -b feat/x; echo 'x' > "$HBR/app.ts"
+  git_t "$HBR" add -A; git_t "$HBR" commit -q -m code; git_t "$HBR" checkout -q main
+  git -C "$HBR" config core.hooksPath "$HBR/.git/hooks"
+  ( cd "$HBR" && lefthook install --force ) > "$TMP/hb-inst.log" 2>&1
+  touch "$HBR/broken"
+  git -C "$HBR" push -q origin feat/x > "$TMP/hb-ref1.log" 2>&1; hb_rc1=$?
+  rm "$HBR/broken"
+  git -C "$HBR" push -q origin feat/x > "$TMP/hb-ref2.log" 2>&1; hb_rc2=$?
+  git -C "$HBR" push -q origin :feat/x > "$TMP/hb-ref3.log" 2>&1; hb_rc3=$?
+  if [[ "$hb_rc1" -ne 0 && "$hb_rc2" -eq 0 && "$hb_rc3" -eq 0 ]] && grep -q "pre-push FAILED" "$TMP/hb-ref1.log" \
+     && grep -q "pushing refs/heads/feat/x, not the checked-out commit" "$TMP/hb-ref2.log" \
+     && grep -q "pre-push ok: lint" "$TMP/hb-ref2.log" && ! grep -q "pre-push ok" "$TMP/hb-ref3.log"; then
+    ok "pre-push: a branch that is not checked out still goes through the gate; a deletion does not"
+  else
+    nope "pre-push: pushed-ref gate wrong (rc $hb_rc1/$hb_rc2/$hb_rc3, see $TMP/hb-ref1.log, 2, 3)"
+  fi
+fi

@@ -4,19 +4,35 @@ FK_LIB_DIR="${FK_LIB_DIR:-$(dirname "$0")/../lib}"
 # shellcheck source=.lefthook/lib/common.sh
 . "$FK_LIB_DIR/common.sh"
 set -u
-# args = the pushed files. Blocks BY DESIGN when lint/typecheck fail; a crash
-# while reading the config falls through to the warning, never a stray 127.
-[ "$#" -eq 0 ] && exit 0
-# hooks config is read by lefthook and gitleaks, never by lint or the build
-only_md=1
-for f in "$@"; do
-  case "$f" in *.md|lefthook.yml|lefthook-local.yml|.gitleaks-baseline.json) ;;
-    *) only_md=0; break ;; esac
-done
-if [ "$only_md" -eq 1 ]; then
+# Blocks BY DESIGN when lint/typecheck fail; a crash while reading the config
+# falls through to the warning, never a stray 127 (it happened under sh -e).
+# The files come from the refs git is pushing (stdin), not from lefthook's {push_files}: that
+# list is the checked-out branch's, so pushing another branch skipped the gate.
+head="$(git rev-parse --verify --quiet HEAD || true)"
+other=""
+files="${FK_PUSH_FILES:-}"  # set by flowkit hooks --verify --code
+if [ "${1:-}" != --refs ]; then
+  [ "$#" -eq 0 ] || files="$(printf '%s\n' "$@")"
+elif [ -z "$files" ] && [ ! -t 0 ]; then
+  while read -r lref lsha _rref rsha; do
+    case "$lsha" in *[!0]*) ;; *) continue ;; esac
+    # -m: a merge lists its files too; the range is two or more words on purpose
+    # shellcheck disable=SC2046
+    new="$(git -c core.quotePath=false log -m --name-only --format= $(fk_push_range "$lsha" "$rsha") --)" \
+      || new="?"  # unknown files: run the gate
+    [ -n "$new" ] || continue
+    files="$files$new
+"
+    [ "$(git rev-parse "$lsha^{commit}")" = "$head" ] || other="$lref"
+  done
+fi
+[ -n "$files" ] || exit 0
+if printf '%s\n' "$files" | { while IFS= read -r f; do
+    [ -z "$f" ] || fk_docs_only "$f" || exit 1; done; }; then
   fk_warn "docs-only push (docs and hooks config) -- lint/typecheck skipped"
   exit 0
 fi
+[ -z "$other" ] || fk_warn "pushing $other, not the checked-out commit: lint/typecheck run on the working tree"
 root="$(fk_root)"
 lint_cmd=""
 type_cmd=""

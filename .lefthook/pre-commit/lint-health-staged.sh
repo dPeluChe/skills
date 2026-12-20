@@ -6,11 +6,13 @@ FK_LIB_DIR="${FK_LIB_DIR:-$(dirname "$0")/../lib}"
 set -u
 # new lint-coverage holes in the staged diff: blanket eslint-disable, rule turned
 # off in an eslint config. Advisory. Keep the regexes in sync with lint-health.sh.
+# a Latin-1 byte in the diff aborts awk and sed, which would hide every finding
+LC_ALL=C; export LC_ALL
 # one diff for all JS/TS files, parsed per file: no fork per staged file
-out="$(git diff --cached -U0 --diff-filter=ACMR -- \
+out="$(git -c core.quotePath=false diff --cached -U0 --diff-filter=ACMR -- \
     '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs' '*.json' '*.eslintrc' 2>/dev/null \
   | awk '
-    /^\+\+\+ b\// { f = substr($0, 7); next }
+    /^\+\+\+ b\// { f = substr($0, 7); sub(/\t$/, "", f); next }
     /^\+\+\+ / { f = ""; next }
     /^\+/ && f != "" {
       line = substr($0, 2); sub(/^[ \t]*/, "", line)
