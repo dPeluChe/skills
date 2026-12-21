@@ -446,7 +446,6 @@ refresh_remotes_cache() { # $1 = repo root; one status line, return 1 when lefth
   elif refresh_local_pin "$root" "$gitdir" \
        && ( cd "$root" && lefthook install --force >/dev/null 2>&1 ); then
     echo "ok $name: remotes refreshed (lefthook install re-synced this repo's cache)"
-    prune_remote_caches "$root"
   else
     echo "x $name: lefthook install failed -- remotes NOT refreshed"
     return 1
@@ -510,7 +509,8 @@ run_upgrade() {
     fi
 
     if [[ "$REPIN_DRY" == 1 ]]; then echo "-- remotes cache not refreshed (dry run)"
-    else refresh_remotes_cache "$cwd_root" || UPGRADE_PENDING=1; fi
+    elif refresh_remotes_cache "$cwd_root"; then prune_remote_caches "$cwd_root"
+    else UPGRADE_PENDING=1; fi
   elif [[ "$REPIN" == 1 ]]; then
     echo "x --repin: not inside a repo wired to $REMOTE_URL -- run it from the repo whose pin should move,"
     echo "   or flowkit upgrade --repin --all <dir> for every wired repo under a folder"

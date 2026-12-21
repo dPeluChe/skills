@@ -84,6 +84,10 @@ effective_hooks_dir() { # $1 = target repo; ABSOLUTE dir git actually consults
   esac
 }
 
+repo_worktrees() { # $1 = repo; every worktree path, the main checkout first
+  git -C "$1" worktree list --porcelain | sed -n 's/^worktree //p'
+}
+
 exclude_add() { # $1 = target repo, $2 = exact line for .git/info/exclude
   local ex
   ex="$(git -C "$1" rev-parse --absolute-git-dir)/info/exclude"

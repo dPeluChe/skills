@@ -158,7 +158,10 @@ of the fetched file fails because its scripts resolve against the repo's own `.l
 `--team` writes the remotes into `lefthook.yml` and adds it to `.git/info/exclude` (nothing to
 commit). A `lefthook.yml` that already names this repo is left as is, with no overlay. A
 *tracked* `lefthook.yml` without the remotes is the team's file: the install fails and prints
-the block to add through the repo's own flow (a PR), and writes no inert overlay.
+the block to add through the repo's own flow (a PR), and writes no inert overlay. An ignored
+file never reaches a new worktree, and lefthook with no config passes in silence, so
+`flowkit hooks` links it into the existing worktrees and installs a `post-checkout` that links
+it into new ones; `flowkit hooks --verify` names a worktree without it.
 
 **Team repos also stay portable**: the `CODING_FLOW.md` import references a
 machine-local path, so it goes to `CLAUDE.local.md` (supported by Claude Code, added to
@@ -288,7 +291,8 @@ changes:
 | Already on the tag | already pinned | Nothing |
 | The repinned files are untracked (`lefthook-local.yml`, or an ignored `lefthook.yml`) | untracked, local only | Repins; nothing to commit, the pin already applies locally |
 | A tracked config file has other uncommitted edits | skip: dirty | Nothing; commit or drop those edits, then rerun |
-| On a feature branch | commit on `<branch>` | Commits there, does not push; it ships with that branch. If the branch is dropped, redo it on `main` |
+| On another branch, with a remote default branch | PR from `main` | Commits on `chore/pin-<tag>` in a temporary worktree of `origin/main` and opens the PR; your branch and uncommitted work stay as they are |
+| On another branch, no remote default branch | commit on `<branch>` | Commits there, does not push; it ships with that branch |
 | On `main`, unprotected, and the repo opts in with `default_branch_ok: true` in its preship config | commit+push | Commits and pushes |
 | On `main`, unprotected, no opt-in (an unprotected branch is not consent) | PR (repo policy) | Same as PR (protected) |
 | On `main`, protected (`gh api` sees branch protection or a ruleset that requires a PR) | PR (protected) | Commits on `chore/pin-<tag>`, pushes it, opens a PR, returns to `main` |

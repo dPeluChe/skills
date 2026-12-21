@@ -270,6 +270,13 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
   echo "-- verify: effective hook state ($target)"
   if cfg="$(lefthook_cfg_file "$target")"; then
     echo "ok config: $cfg references $REMOTE_URL"
+    # an ignored config never reaches a worktree on its own, and lefthook with no config passes in silence
+    if git -C "$target" check-ignore -q lefthook.yml 2>/dev/null; then
+      while IFS= read -r f; do
+        if [[ ! -d "$f" ]] || lefthook_any_cfg "$f"; then continue; fi
+        echo "x worktree $f: no lefthook.yml, its commits run no hooks -- run: flowkit hooks"; rc=1
+      done < <(repo_worktrees "$target")
+    fi
   else
     echo "x config: no lefthook.yml/lefthook-local.yml referencing $REMOTE_URL"
     rc=1

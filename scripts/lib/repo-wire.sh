@@ -325,6 +325,38 @@ install_stubs() { # $1 = target repo; lefthook stubs where git runs them, never 
 }
 
 
+personal_cfg_hook() { # the post-checkout body; git runs it at the end of `git worktree add`
+  cat <<'EOF'
+#!/bin/sh
+# flowkit: lefthook.yml is personal here (ignored), so git never brings it to a new worktree. Link it.
+[ -f .git ] || exit 0  # the main checkout: nothing to link
+top="$(git rev-parse --show-toplevel)" || exit 0
+main="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 0
+main="${main%/.git}"
+for f in lefthook.yml lefthook-local.yml; do
+  [ -f "$main/$f" ] && [ ! -e "$top/$f" ] && git check-ignore -q "$top/$f" && ln -s "$main/$f" "$top/$f" 2>/dev/null
+done
+exit 0
+EOF
+}
+
+share_personal_cfg() { # $1 = target; with an ignored lefthook.yml, worktrees ran no hooks at all
+  local own hook wt body
+  git -C "$1" check-ignore -q lefthook.yml 2>/dev/null || return 0
+  own="$(own_hooks_dir "$1")"; hook="$own/post-checkout"; body="$(personal_cfg_hook)"
+  while IFS= read -r wt; do
+    [[ ! -d "$wt" ]] || ( cd "$wt" && sh -c "$body" )
+  done < <(repo_worktrees "$1")
+  if [[ -e "$hook" ]] && ! grep -q '^# flowkit: lefthook.yml is personal' "$hook"; then
+    note "! .git/hooks/post-checkout is not flowkit's: a new worktree gets no lefthook.yml until you re-run flowkit hooks"
+  elif [[ "$(effective_hooks_dir "$1")" != "$own" ]]; then
+    note "! git runs another hooks folder here: a new worktree gets no lefthook.yml until you re-run flowkit hooks"
+  else
+    printf '%s\n' "$body" > "$hook"; chmod +x "$hook"
+    note "-> new worktrees get a link to the personal lefthook.yml (post-checkout)"
+  fi
+}
+
 wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no exit
   local target="$1" team="$TEAM" cfg_file answer had_lefthook_yml=0
   AGENT_ACTIONS=""
@@ -367,6 +399,7 @@ wire_repo_hooks() { # $1 = target repo (absolute); full wiring of ONE repo, no e
   fi
 
   install_stubs "$target"
+  share_personal_cfg "$target"
   warn_displaced_hooks "$target"   # never silently drop a repo's own pre-existing hook
 
   run_gitleaks_baseline "$target" "$team"

@@ -152,12 +152,15 @@ echo 'git push --no-verify' >> "$FG5/release.sh"
 rm -f "$FG5"/*.bak
 git -C "$FG5" add -A
 echo 'export const x: any = 1;' > "$FG5/src/new.ts"
-"$FLOWKIT" floor-guard "$FG5" > "$TMP/fg5.log" 2>&1; rc=$?
+{ echo '// eslint-disable-next-line'; head -c 1100000 /dev/zero | tr '\0' 'a'; } > "$FG5/src/big.ts"
+echo '// @ts-ignore' > "$FG5/-dash name.js"
+fg5_index="$(git -C "$FG5" ls-files -s | cksum)"
+"$FLOWKIT" floor-guard "$FG5/src" > "$TMP/fg5.log" 2>&1; rc=$? # a folder still means the branch
 miss="$(missing_lines "$TMP/fg5.log" "prefer-promise-reject-errors" "eqeqeq" "no-console" "loc_limit: 900" \
-  "--max-warnings removed" "--no-verify" "1 untracked file(s) not scanned")"
-if [[ "$rc" -eq 1 && -z "$miss" ]] \
+  "--max-warnings removed" "--no-verify" "src/new.ts:1" "dash name.js:1" "1 untracked file(s) not scanned (over 1 MB")"
+if [[ "$rc" -eq 1 && -z "$miss" && "$fg5_index" == "$(git -C "$FG5" ls-files -s | cksum)" ]] \
    && ! grep -qE "port: 3000|timeout-minutes|src/db.ts|docs/RULES.md" "$TMP/fg5.log"; then
-  ok "floor-guard: rule names with 'error' and unquoted keys, loc_limit raised, max-warnings dropped, --no-verify caught; ports, prod .skip() and docs quiet; untracked counted"
+  ok "floor-guard: rule names with 'error' and unquoted keys, loc_limit raised, max-warnings dropped, --no-verify caught; ports, prod .skip() and docs quiet; new files scanned without git add, big ones counted"
 else
   nope "floor-guard: review-round cases wrong (rc=$rc, missing:$miss; see $TMP/fg5.log)"
 fi
