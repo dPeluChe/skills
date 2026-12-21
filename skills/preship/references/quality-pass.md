@@ -2,8 +2,10 @@
 
 **Simplify.** Invoke `/simplify` on the diff (the user's recurring "¿algo que
 optimizar/mejorar?" formalized) only when the diff exceeds the `simplify` threshold (default
-500 changed lines; `off` = never automatically). Below the threshold, run it only on explicit
-request. Apply what it finds or record why not.
+500 changed lines; `0` = every PR; `off` = never automatically). Below the threshold, run it only
+on explicit request. Apply what it finds or record why not.
+
+**If this step changed any file, rerun Step 1**: the evidence table describes the code that ships.
 
 **Lint health on the diff (JS/TS/React repos).** Run `flowkit lint-health` and read it against
 the DIFF, not the whole tree: a NEW blanket `eslint-disable` (no rule named), or a rule newly

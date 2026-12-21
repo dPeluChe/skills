@@ -18,7 +18,7 @@ needs judgment (a split seam, a comment's value).
 
 A bug is a break too. It lifts when the same failure was fixed twice, or once if it is silent
 and costly (money, data loss, auth); a one-off bug gets a fix, no test. The check is a
-regression test that fails without the fix (proved as in step 3), or a deeper check (boundary
+regression test that fails without the fix (proved as in step 4), or a deeper check (boundary
 assertion, type, CI check) when a test is the wrong tool. One test per failure class, not one
 per fix, extending an existing test before adding a file; the proposal names its maintenance
 cost. A test that has not failed in months and guards nothing current is a deletion candidate.
@@ -29,11 +29,11 @@ cost. A test that has not failed in months and guards nothing current is a delet
 2. Propose the check with its level and where it lives: an ESLint rule in the repo config, a
    test under `tests/`, a script in `scripts/` wired to the preship config, a `required_proofs`
    entry, a flowkit change (only for rules every repo shares).
-3. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
-   show it passes. A check that never failed has not been shown to work.
-4. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
+3. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
    fixed in the same change or listed as a task; the check does not ship with a blanket
    exception.
+4. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
+   show it passes. A check that never failed has not been shown to work.
 5. Exceptions need an end date and a reason (`.floor-guard-allow` style). An exception without
    a date is a rule nobody decided.
 

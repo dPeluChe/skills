@@ -34,7 +34,11 @@ It reads as a vendor template, not as the author. Cut it:
   news", "excited to share". A warm compliment the author didn't feel reads as a template.
 - **No urgency or deadline CTA.** Kill "¿avanzan antes del [fecha]?", "act now so we can...", any
   pressure-to-decide close. State the relevant fact plainly ("the charge recurs each month") and
-  let the reader decide, don't push.
+  let the reader decide, don't push. A date tied to a request is one of two things: something
+  that happens that day ("the domain expires on the 3rd"), which stays as its own statement; or only
+  the limit for the reader's answer, which comes out of the email, softened forms included
+  ("ideally by", "if we hear from you before"). Name the removed date in What changed
+  (embedded: in the `WARN humanize:` line), so the author can restore a real cutoff.
 - **Flip the next step toward help.** The next step is what the SENDER will do to help ("we'll
   analyze the charges and share the amount"), NOT what the receiver must decide. Help flows
   outward; pressure never flows inward. Offering an action the draft already names is not

@@ -63,7 +63,8 @@ table (tool, ecosystem, what it read, result):
 
 - Advisories (D5): prefer `osv-scanner scan source -r <path>`, which reads every lockfile it
   knows; otherwise the ecosystem's own (`npm audit --json` reads package-lock only, `pip-audit`,
-  `govulncheck ./...`, `cargo audit`). They send the dependency list to an advisory service;
+  `govulncheck ./...`, `cargo audit`). `pip-audit` alone reads the active Python environment, not
+  the repo: pass `-r <requirements file>`, or not assessed. They send the dependency list to an advisory service;
   that is the accepted cost.
 - Known compromised versions (D6): `canary scan <path>` if canary is installed (it matches lockfiles
   and installed trees against recorded supply-chain attacks and prints what it could not
@@ -71,7 +72,8 @@ table (tool, ecosystem, what it read, result):
 - Deeper supply-chain risk (abandoned upstreams, publisher concentration): if Trail of Bits'
   `supply-chain-risk-auditor` skill is installed, run it and quote its report; it is built for
   exactly that. Not installed: not assessed, and name it as the way to close the gap.
-- Secrets in the repo: `gitleaks detect --no-banner` if installed (history included).
+- Secrets in the repo: `gitleaks git --redact --verbose --no-banner` if installed (history included).
+  Without `--verbose` it only counts; without `--redact` it prints the secret.
 
 A tool that errors or times out is not assessed, with its message. Never rerun a failing tool
 with flags that make it pass.

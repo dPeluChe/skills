@@ -39,7 +39,8 @@ The loop: micro-standups feed the journal during the week; the weekly report rea
 - **"Since the last standup"**: if `docs/JOURNAL/` has `STANDUP_*` entries, the latest one's date is the natural window start: read it and report the delta since
 - If the project has `docs/TASK_COMPLETED/`, the current month's file helps anchor what counted as "done"
 
-**Empty-window guard.** If the window returns (near-)zero commits, STOP and say so: report "quiet window: no recorded activity between X and Y" with status `BLOCKED` or an honest empty report. Never pad a quiet week into a coherent-looking narrative. A fabricated standup is worse than none. Check first that the repo's default branch actually has commits reachable in the window (a stale local clone can fake a quiet week; `git fetch` before concluding).
+**Empty-window guard (full report).** A micro-standup with uncommitted work or decisions but no
+commits still records them. In a full report, if the window returns (near-)zero commits, STOP and say so: report "quiet window: no recorded activity between X and Y" with status `BLOCKED` or an honest empty report. Never pad a quiet week into a coherent-looking narrative. A fabricated standup is worse than none. Check first that the repo's default branch actually has commits reachable in the window (a stale local clone can fake a quiet week; `git fetch` before concluding).
 
 ## Step 2: Gather the evidence
 

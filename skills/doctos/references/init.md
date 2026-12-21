@@ -35,7 +35,6 @@ Same as CLEAN mode but more aggressive:
 - Run the full audit
 - Show the migration plan
 - Execute after confirmation
-- Create any missing standard folders
 
 3. **Write `.doctos.yml`** with the default values (or the structure agreed for this repo), so the layout is declared, versioned and visible in diffs instead of living only inside this skill.
 

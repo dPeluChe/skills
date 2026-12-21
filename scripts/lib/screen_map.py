@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fsutil import read, run  # noqa: E402
 from screen_edges import config_redirects, scan_edges  # noqa: E402
 from screen_graph import SEVERITY, RANK, analyze, applies, bind, classify_all  # noqa: E402
-from screen_observed import flows, merge  # noqa: E402
+from screen_observed import flows, merge, redirected  # noqa: E402
 from screen_routes import discover, public_paths  # noqa: E402
 
 OUT = ("docs", "ux", "screen-map")
@@ -252,7 +252,7 @@ def main():
     unvisited = []
     if ran:
         merge(raw, observed, routes, found, notes)
-        seen = {r.get("path") for r in observed.get("routes") or []}
+        seen = {r.get("path") for r in observed.get("routes") or [] if not redirected(r)}
         unvisited = [p for p in static if p not in seen]
         if unvisited:
             notes.append("%d screen(s) not visited: %s" % (len(unvisited), ", ".join(unvisited[:8])))

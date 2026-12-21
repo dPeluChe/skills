@@ -31,7 +31,10 @@ to what the evidence supports.
   `X-Robots-Tag`, quoted), report it as present or missing, and stop. Titles, descriptions,
   sitemaps and JSON-LD on an app are not findings.
 - **The built site, never templates.** Titles, canonicals and JSON-LD come out of config,
-  CMS data and env vars at build time. No build: build it, or say the scan did not run.
+  CMS data and env vars at build time. No build: read the build script first. If it deploys,
+  migrates, writes to a remote or needs an install, ask before running it; otherwise build. Next.js
+  without `output: 'export'` leaves no HTML to scan: do not rebuild, say the scan did not run and
+  go to the live checks.
 - **AEO is SEO.** Google says AI Overviews and AI Mode use its Search index with no extra
   requirements: be indexed, be clear, state facts. Never promise citations, and never present
   `llms.txt`, FAQ markup or "AI-optimized" rewrites as levers (`references/aeo.md`). An absent

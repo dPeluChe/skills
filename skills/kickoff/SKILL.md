@@ -22,7 +22,8 @@ Builds an accurate picture of a project before any work starts: what it IS (not 
 in 30 seconds**, not the full analysis. In this mode jump straight to:
 
 1. Latest `docs/JOURNAL/` entry (most recent STANDUP/KICKOFF), the starting point.
-2. `git log --oneline` since that date + `gh pr list --state open`.
+2. `git fetch` (no remote: skip it and drop `origin/<default>` below), then `git log --oneline HEAD origin/<default>` since that
+   date (no journal: the last 15 commits) + `gh pr list --state open`.
 3. Top of `docs/TASK_TODO.md` (most recent block).
 4. Uncommitted work (`git status`): it usually IS the answer to "where was I?".
 

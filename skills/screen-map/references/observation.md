@@ -26,6 +26,7 @@ label), every button that is not inside a link (label and type), every form acti
 |---|---|
 | status 404 or more, below 500, or an `h1` that is only "Not found" / "404" | `SM-404`, broken |
 | status 500 or more | `SM-ERROR`, broken |
+| the browser ended on another path (usually the login) | a note, and the screen counts as not visited; its links are not read. A locale prefix (`/es/x` for `/x`) is the same screen |
 | a link the code also has, same source, target and label | provenance `both` |
 | a link only the browser showed | provenance `observed`. If no route owns the target, `SM-BROKEN` |
 | a link only the code has, on a route that was visited | a note, `extracted but not seen`. Not a defect by itself: it may be behind state |

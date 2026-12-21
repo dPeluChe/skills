@@ -46,13 +46,19 @@ UI-44	positive tabindex	tab-?index=["'{[:space:]]*[1-9]
 UI-45	paste blocked on an input	onpaste=\{[^}]*preventDefault|onpaste=["'][^"']*(return false|preventDefault)|addEventListener\(["']paste["'].*preventDefault
 RULES
 
-_ui_files() { # [untracked prefix] tracked UI sources, minus generated, vendored and test files
-  # A subfolder argument also reads untracked files under it: a proposal under docs/designs/ is
+_ui_under() { # $1 = subfolder with its slash, or empty: keeps the stdin paths under it
+  # a plain prefix, not a pathspec: app/[id]/ is a folder, not a glob. With --since the whole repo
+  # stays: a past report's ids outside the subfolder would read as fixed
+  if [[ -z "$1" || -n "${since:-}" ]]; then cat; else UI_P="$1" awk 'index($0, ENVIRON["UI_P"]) == 1'; fi
+}
+
+_ui_files() { # [subfolder] tracked UI sources, minus generated, vendored and test files
+  # A subfolder limits the scan to it and adds its untracked files: a proposal under docs/designs/ is
   # reviewed before anyone commits it. public/ scripts are usually generated or vendored.
   local -a globs=('*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' '*.html' '*.css' '*.scss' '*.mdx')
-  { git -c core.quotePath=false ls-files -- "${globs[@]}" 2>/dev/null
+  { git -c core.quotePath=false ls-files -- "${globs[@]}" 2>/dev/null | _ui_under "${1:-}"
     if [[ $# -gt 0 ]]; then
-      git -c core.quotePath=false ls-files -o --exclude-standard -- "${globs[@]/#/$1}" 2>/dev/null
+      git -c core.quotePath=false ls-files -o --exclude-standard -- "${globs[@]}" 2>/dev/null | UI_P="$1" awk 'index($0, ENVIRON["UI_P"]) == 1'
     fi; } \
     | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage)/|(^|/)public/.*\.(m?js|cjs|ts)$|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
 }
@@ -411,7 +417,7 @@ run_ui_scan() { # [--since <report.md>] [path]
     [[ -f "$f" ]] || continue
     big="$(wc -c < "$f" | tr -d ' ')"
     (( big > 512000 )) && _scan_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
-  done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null)
+  done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null | _ui_under "$prefix")
 
   if [[ -f DESIGN.md ]]; then
     local nban=0; [[ -n "$bans" ]] && nban="$(grep -c . <<<"$bans")"

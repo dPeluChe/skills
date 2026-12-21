@@ -511,14 +511,19 @@ else nope "ui-scan: DESIGN.md font skip or UI-16 labels (see $TMP/us-brand.log)"
 # a proposal under docs/designs/ is reviewed before anyone commits it; the root stays tracked-only
 UD="$TMP/ui-untracked"; make_repo "$UD"; mkdir -p "$UD/src" "$UD/docs/designs/x"
 printf 'export const P = () => <p>Invoices</p>;\n' > "$UD/src/P.tsx"
+mkdir -p "$UD/app/[id]" "$UD/app/i"; printf 'export const R = () => <a href="#">Id</a>;\n' | tee "$UD/app/[id]/R.tsx" > "$UD/app/i/Glob.tsx"
+printf 'export const Q = () => <a href="#">Tracked</a>;\n' > "$UD/app/Q.tsx"
 git_t "$UD" add -A; git_t "$UD" commit -qm init
 printf '<a href="#">More</a>\n<button>Submit</button>\n' > "$UD/docs/designs/x/proposal.html"
 "$FLOWKIT" ui-scan "$UD/docs/designs" > "$TMP/us-untracked.log" 2>&1; rc=$?
 "$FLOWKIT" ui-scan "$UD" > "$TMP/us-untracked-root.log" 2>&1; rc2=$?
+"$FLOWKIT" ui-scan "$UD/app/[id]" > "$TMP/us-bracket.log" 2>&1 || true
 if [[ "$rc" -eq 1 ]] && grep -q 'UI-10-.*proposal.html' "$TMP/us-untracked.log" \
    && grep -q 'UI-16-.*proposal.html' "$TMP/us-untracked.log" \
-   && [[ "$rc2" -eq 0 ]] && ! grep -q 'proposal.html' "$TMP/us-untracked-root.log"; then
-  ok "ui-scan: a subfolder path reads its untracked proposal; the repo root stays tracked-only"
+   && ! grep -q 'Q.tsx' "$TMP/us-untracked.log" \
+   && grep -q 'R.tsx' "$TMP/us-bracket.log" && ! grep -q 'Glob.tsx' "$TMP/us-bracket.log" \
+   && [[ "$rc2" -eq 1 ]] && grep -q 'Q.tsx' "$TMP/us-untracked-root.log" && ! grep -q 'proposal.html' "$TMP/us-untracked-root.log"; then
+  ok "ui-scan: a subfolder path scans only that folder, its untracked proposal included; the repo root stays tracked-only"
 else nope "ui-scan: untracked subfolder (rc=$rc rc2=$rc2, see $TMP/us-untracked.log)"; fi
 
 # UI-20 is app-wide: its id does not move when another file with @keyframes sorts first

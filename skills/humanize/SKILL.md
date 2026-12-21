@@ -146,7 +146,7 @@ For a **CV/application**, a **client/business email**, **UI or landing copy** (b
 ## Workflow
 
 1. Read the full draft. Identify the core point; if you can't, ask. Run `flowkit text-scan`
-   on it (a pasted draft goes on stdin through a quoted heredoc, never into a project file).
+   on it (a pasted draft goes to `flowkit text-scan -` through a quoted heredoc, never into a project file).
 2. Load the author voice pack (see above). Note 3 to 5 voice signals to preserve, keep this note internal.
 3. Detect the language and channel, and load what the routing table names for them.
 4. Detect request: run the Detect job (Two jobs, above) and stop.

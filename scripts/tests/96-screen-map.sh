@@ -217,6 +217,29 @@ else
   nope "screen-map: unvisited (rc=$rc, see $TMP/smpt.log)"
 fi
 
+# a protected screen answers 200 with the login page: the login's links are not this screen's
+sed 's#"path": "/ok", "status": 200#"path": "/ok", "status": 200, "final_path": "/login"#; s#"path": "/", "status": 200#"path": "/", "status": 200, "final_path": "/es"#' \
+  "$TMP/sm-clean.json" > "$TMP/sm-login.json"
+"$FLOWKIT" screen-map --observed "$TMP/sm-login.json" "$CL" > "$TMP/smlg.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: incomplete' "$TMP/smlg.log" && grep -q 'note: /ok redirected to /login' "$TMP/smlg.log" \
+   && grep -q 'note: 1 screen(s) not visited: /ok$' "$TMP/smlg.log"; then
+  ok "screen-map: a screen that redirected to the login is not visited; a locale prefix is the same screen"
+else
+  nope "screen-map: redirected visit (rc=$rc, see $TMP/smlg.log)"
+fi
+
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY2'
+import sys
+sys.path.insert(0, sys.argv[1])
+from screen_observed import redirected
+same = [("/x", "/es/x"), ("/es", "/"), ("/x", "/x/"), ("/", "/pt-BR"), ("/x", "/x?a=1"), ("/x", None)]
+moved = [("/me", "/"), ("/me/settings", "/settings"), ("/me", "/en"), ("/ui", "/"), ("/x", "/login"), ("/", "/login")]
+sys.exit(any(redirected({"path": p, "final_path": f}) for p, f in same)
+         or not all(redirected({"path": p, "final_path": f}) for p, f in moved))
+PY2
+then ok "screen-map: only a real locale prefix is the same screen; /me to / is a redirect"
+else nope "screen-map: redirected() misreads a locale prefix"; fi
+
 mkdir -p "$CL/app/item/[id]"
 printf 'import Link from "next/link";\nexport default function I(){return <Link href="/">Home</Link>}\n' > "$CL/app/item/[id]/page.tsx"
 printf 'import Link from "next/link";\nexport default function O(){return <><Link href="/">Home</Link><Link href="/item/1">Item</Link></>}\n' > "$CL/app/ok/page.tsx"

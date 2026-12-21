@@ -6,6 +6,7 @@ from fsutil import read
 from screen_common import NAV
 from screen_graph import _asset, _best, _join, _kind_of
 
+LOCALE = re.compile(r"^/(ar|ca|cs|da|de|el|en|es|fi|fr|he|hi|hu|id|it|ja|ko|nb|nl|no|pl|pt|ro|ru|sv|th|tr|uk|vi|zh)(-[A-Za-z]{2,4})?$")
 NOT_FOUND = re.compile(r"^(404|not found|page not found|no encontrado|pagina no encontrada|página no encontrada)$", re.I)
 
 
@@ -44,6 +45,17 @@ def flows(root, routes, findings):
                                      "flow \"%s\" %s %s has no route" % (title, key, val), name))
 
 
+def redirected(route):
+    """The browser ended on another screen (a login, most often): this one was never seen."""
+    final = (route.get("final_path") or "").split("?")[0].rstrip("/")
+    path = (route.get("path") or "").rstrip("/")
+    if not route.get("final_path") or final == path:
+        return False
+    long, short = sorted((final, path), key=len, reverse=True)
+    prefix = long[:len(long) - len(short)] if long.endswith(short) else ""
+    return not LOCALE.match(prefix)  # /es/x is /x; /me/x is not
+
+
 def _status(route, findings, notes):
     src, status = route.get("path") or "", route.get("status") or 0
     h1 = (route.get("h1") or "").strip()
@@ -79,6 +91,9 @@ def merge(edges, observed, routes, findings, notes):
     for route in observed.get("routes") or []:
         src = route.get("path") or ""
         _status(route, findings, notes)
+        if redirected(route):
+            notes.append("%s redirected to %s: that screen was not seen" % (src, route["final_path"]))
+            continue
         seen_keys = set()
         for link in route.get("links") or []:
             href = (link.get("href") or "").strip()
