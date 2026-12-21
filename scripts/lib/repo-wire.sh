@@ -329,6 +329,7 @@ personal_cfg_hook() { # the post-checkout body; git runs it at the end of `git w
   cat <<'EOF'
 #!/bin/sh
 # flowkit: lefthook.yml is personal here (ignored), so git never brings it to a new worktree. Link it.
+[ -f .git ] || exit 0  # the main checkout: nothing to link
 top="$(git rev-parse --show-toplevel)" || exit 0
 main="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 0
 main="${main%/.git}"
@@ -345,7 +346,7 @@ share_personal_cfg() { # $1 = target; with an ignored lefthook.yml, worktrees ra
   own="$(own_hooks_dir "$1")"; hook="$own/post-checkout"; body="$(personal_cfg_hook)"
   while IFS= read -r wt; do
     [[ ! -d "$wt" ]] || ( cd "$wt" && sh -c "$body" )
-  done < <(git -C "$1" worktree list --porcelain | sed -n 's/^worktree //p')
+  done < <(repo_worktrees "$1")
   if [[ -e "$hook" ]] && ! grep -q '^# flowkit: lefthook.yml is personal' "$hook"; then
     note "! .git/hooks/post-checkout is not flowkit's: a new worktree gets no lefthook.yml until you re-run flowkit hooks"
   elif [[ "$(effective_hooks_dir "$1")" != "$own" ]]; then

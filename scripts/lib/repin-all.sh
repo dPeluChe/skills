@@ -28,6 +28,15 @@ ra_git() { # $1 = root, rest = git args; on failure prints "FAILED: git <cmd>: <
   return 1
 }
 
+ra_switch() { # $1 = root, rest = switch args, the branch last
+  # a failing post-checkout hook makes switch exit 1 after it has switched
+  local root="$1" out
+  shift
+  out="$(ra_git "$root" switch -q "$@")" && return 0
+  [[ "$(git -C "$root" symbolic-ref -q --short HEAD)" == "${*: -1}" ]] && return 0
+  echo "$out"; return 1
+}
+
 ra_newer() { # $1 = hooks-v* tag; true when the remote lists it above $RA_TAG (newest first)
   local t
   while IFS= read -r t; do
@@ -105,15 +114,54 @@ ra_push_action() { # $1 = github owner/repo or empty, $2 = branch, $3 = root -> 
   else echo "commit+push"; fi
 }
 
+ra_pin_skip() { # $1 = pin, $2 = where it was read -> why it must not move, or nothing
+  if [[ "$1" == "(default)" || -z "$1" ]]; then echo "no ref: line in $2"
+  elif pin_off_tag_list "$1"; then echo "$1 in $2 is not in the tag list"
+  elif [[ "$1" == hooks-v* ]] && ra_newer "$1"; then echo "$2 pinned newer ($1)"
+  fi
+}
+
+ra_prbr_free() { # $1 = root, $2 = PR action -> it, or a skip: a second PR would collide with an earlier attempt's branch
+  if git -C "$1" show-ref -q --verify "refs/heads/$RA_PRBR"; then echo "skip: branch $RA_PRBR exists (earlier attempt)"
+  else echo "$2"; fi
+}
+
+ra_classify_work() { # $1 = root, $2 = config files, $3 = branch, $4 = remote default branch; 1 = the wiring is not there yet
+  # the pin that matters is the default branch's: the checkout is not touched and may already have the tag
+  local root="$1" up="$4" f cur why skips="" found="" need="" loose="" act
+  for f in $2; do
+    if ! git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+      [[ "$(cfg_pinned_ref "$root/$f")" == "$RA_TAG" ]] || loose="${loose:+$loose }$f"
+      continue
+    fi
+    cur="$(git -C "$root" show "$up:$f" 2>/dev/null | cfg_pinned_ref /dev/stdin)"
+    [[ -n "$cur" ]] || continue
+    found=1
+    [[ "$cur" == "$RA_TAG" ]] && continue
+    why="$(ra_pin_skip "$cur" "$f")"; skips="${skips}${why:+${skips:+; }$why}"
+    need="${need:+$need }$f"
+  done
+  [[ -n "$found" ]] || return 1
+  if [[ -n "$skips" ]]; then act="skip: $skips"
+  elif [[ -n "$need" ]]; then act="$(ra_prbr_free "$root" "PR from ${up#*/}")"
+  elif [[ "$(ra_pins "$root" "$2")" != "$RA_TAG" ]]; then act="skip: $up is on $RA_TAG; update $3 from it"
+  else act="already pinned"; fi
+  printf '%s\n' "$loose$RA_US$need$RA_US$3$RA_US${up%%/*}$RA_US${up#*/}$RA_US$(ra_gh_slug \
+    "$(git -C "$root" config --get "remote.${up%%/*}.url" 2>/dev/null || true)")$RA_US$act"
+}
+
 ra_classify() { # $1 = root, $2 = config files -> one record: move track br remote upbr slug act
-  local root="$1" f cur move="" track="" skips="" gitdir br="" up remote="" upbr="" slug="" ahead act
+  local root="$1" f cur why move="" track="" skips="" gitdir br="" up="" remote="" upbr="" slug="" ahead act
+  f="$(old_job_files "$root")"
+  if [[ -z "$f" ]] && br="$(git -C "$root" symbolic-ref -q --short HEAD)" && [[ "$br" != main && "$br" != master ]]; then
+    up="$(cd "$root" && fk_default_branch || true)"
+    # with no remote default branch there is nothing to open a PR against
+    if [[ "$up" == */* && "${up#*/}" != "$br" ]] && ra_classify_work "$root" "$2" "$br" "$up"; then return 0; fi
+  fi
   for f in $2; do
     cur="$(cfg_pinned_ref "$root/$f")"
     [[ "$cur" == "$RA_TAG" ]] && continue
-    if [[ "$cur" == "(default)" || -z "$cur" ]]; then skips="${skips:+$skips; }no ref: line in $f"
-    elif pin_off_tag_list "$cur"; then skips="${skips:+$skips; }$cur in $f is not in the tag list"
-    elif [[ "$cur" == hooks-v* ]] && ra_newer "$cur"; then skips="${skips:+$skips; }$f pinned newer ($cur)"
-    fi
+    why="$(ra_pin_skip "$cur" "$f")"; skips="${skips}${why:+${skips:+; }$why}"
     move="${move:+$move }$f"
     git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && track="${track:+$track }$f"
   done
@@ -131,16 +179,7 @@ ra_classify() { # $1 = root, $2 = config files -> one record: move track br remo
     ra_rec "skip: merge or rebase in progress"; return 0
   fi
   br="$(git -C "$root" symbolic-ref -q --short HEAD)" || { ra_rec "skip: detached HEAD"; return 0; }
-  case "$br" in main|master) ;; *)
-    up="$(cd "$root" && fk_default_branch || true)"
-    # with no remote default branch there is nothing to open a PR against
-    [[ "$up" == */* && "$up" != "origin/$br" ]] || { ra_rec "commit on $br"; return 0; }
-    remote="${up%%/*}"; upbr="${up#*/}"
-    slug="$(ra_gh_slug "$(git -C "$root" config --get "remote.$remote.url" 2>/dev/null || true)")"
-    act="PR from $upbr"
-    if git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then act="skip: branch $RA_PRBR exists (earlier attempt)"; fi
-    ra_rec "$act"; return 0 ;;
-  esac
+  [[ "$br" == main || "$br" == master || "${up#*/}" == "$br" ]] || { ra_rec "commit on $br"; return 0; }
   up="$(git -C "$root" rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" \
     || { ra_rec "commit only (no upstream)"; return 0; }
   remote="$(git -C "$root" config --get "branch.$br.remote" || echo "${up%%/*}")"
@@ -150,10 +189,7 @@ ra_classify() { # $1 = root, $2 = config files -> one record: move track br remo
   [[ "$ahead" == 0 ]] || { ra_rec "skip: $br ahead of $up by $ahead"; return 0; }
   slug="$(ra_gh_slug "$(git -C "$root" config --get "remote.$remote.url" 2>/dev/null || true)")"
   act="$(ra_push_action "$slug" "$br" "$root")"
-  # an earlier attempt left its branch: a second PR would collide with it
-  if [[ "$act" == "PR ("* ]] && git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then
-    act="skip: branch $RA_PRBR exists (earlier attempt)"
-  fi
+  [[ "$act" != "PR ("* ]] || act="$(ra_prbr_free "$root" "$act")"
   ra_rec "$act"
 }
 
@@ -192,7 +228,11 @@ ra_ship_from_default() { # root track remote base slug: the pin PR from a tempor
   local root="$1" track="$2" remote="$3" base="$4" slug="$5" tmp wt f out="" rc=0 drop=1
   ra_git "$root" fetch -q "$remote" "$base" || return 1
   tmp="$(mktemp -d)"; wt="$tmp/pin"
-  if ! ra_git "$root" worktree add -q --no-track -b "$RA_PRBR" "$wt" FETCH_HEAD; then rm -rf "$tmp"; return 1; fi
+  # as in ra_switch: a failing post-checkout exits 1 with the worktree already made
+  if ! out="$(ra_git "$root" worktree add -q --no-track -b "$RA_PRBR" "$wt" FETCH_HEAD)" \
+     && [[ "$(git -C "$wt" symbolic-ref -q --short HEAD 2>/dev/null)" != "$RA_PRBR" ]]; then
+    rm -rf "$tmp"; git -C "$root" worktree prune; echo "$out"; return 1
+  fi
   for f in $track; do
     [[ -f "$wt/$f" ]] && set_pinned_ref "$wt/$f" "$RA_TAG" && [[ "$(cfg_pinned_ref "$wt/$f")" == "$RA_TAG" ]] && continue
     out="FAILED: $f on $remote/$base has no ref: line to move"; rc=1; break
@@ -213,6 +253,7 @@ ra_ship_from_default() { # root track remote base slug: the pin PR from a tempor
 ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (last), 1 on failure
   local root="$1" move="$2" track="$3" br="$4" remote="$5" upbr="$6" slug="$7" act="$8" f out rc=0
   if [[ "$act" == "PR from "* ]]; then
+    for f in $move; do set_pinned_ref "$root/$f" "$RA_TAG" || true; done  # untracked, local only
     ra_ship_from_default "$root" "$track" "$remote" "$upbr" "$slug" || rc=1
     return "$rc"
   fi
@@ -227,13 +268,13 @@ ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (l
     "commit on "*) ra_commit "$root" "$track" || return 1; echo "committed on $br (not pushed)" ;;
     "commit only"*) ra_commit "$root" "$track" || return 1; echo "committed on $br (no upstream, not pushed)" ;;
     "PR ("*)
-      ra_git "$root" switch -q -c "$RA_PRBR" || { ra_restore "$root" "$track"; return 1; }
+      ra_switch "$root" -c "$RA_PRBR" || { ra_restore "$root" "$track"; return 1; }
       if ! ra_commit "$root" "$track"; then
-        ra_git "$root" switch -q "$br" && ra_git "$root" branch -q -D "$RA_PRBR"
+        ra_switch "$root" "$br" && ra_git "$root" branch -q -D "$RA_PRBR"
         return 1
       fi
       ra_open_pr "$root" "$remote" "$br" "$slug" || rc=1
-      ra_git "$root" switch -q "$br" || return 1
+      ra_switch "$root" "$br" || return 1
       return "$rc" ;;
     *)
       ra_commit "$root" "$track" || return 1

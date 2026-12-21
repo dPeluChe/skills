@@ -275,7 +275,7 @@ verify_repo_hooks() { # $1 = target repo. EFFECTIVE-state verification.
       while IFS= read -r f; do
         if [[ ! -d "$f" ]] || lefthook_any_cfg "$f"; then continue; fi
         echo "x worktree $f: no lefthook.yml, its commits run no hooks -- run: flowkit hooks"; rc=1
-      done < <(git -C "$target" worktree list --porcelain | sed -n 's/^worktree //p')
+      done < <(repo_worktrees "$target")
     fi
   else
     echo "x config: no lefthook.yml/lefthook-local.yml referencing $REMOTE_URL"

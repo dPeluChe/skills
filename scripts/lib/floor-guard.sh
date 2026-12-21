@@ -50,6 +50,7 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
       delete lost
     }
     /^\+\+\+ / { endhunk(); file = ($0 == "+++ /dev/null") ? "" : substr($0, 7)
+                 sub(/\t$/, "", file) # git ends a name with spaces in a tab
                  isdoc = (file ~ docre); if (isdoc && !cfg(file)) file = ""; next }
     /^--- /    { next }
     /^@@/      { endhunk(); split($3, a, ","); ln = substr(a[1], 2) + 0; hstart = ln; next }
@@ -94,9 +95,10 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
 
 _fg_index() { # $1 = temp file: an index where new files show in the diff; prints how many were left out
   # intent-to-add in a copy: the repo's own index is never written
-  cp "$(git rev-parse --git-path index)" "$1" || return 1
-  git ls-files -oz --exclude-standard -- . > "$1.all" || return 1
-  xargs -0 sh -c 'find "$@" -prune -type f -size -1025k -print0' _ < "$1.all" > "$1.new" 2>/dev/null || true
+  # -p: a fresh mtime would hide a same-second edit from git's racy check
+  cp -p "$(git rev-parse --git-path index)" "$1" || return 1
+  git ls-files -oz --exclude-standard > "$1.all" || return 1
+  perl -0ne 'chomp; lstat $_; print "$_\0" if -l _ || (-f _ && -s _ <= 1048576)' "$1.all" > "$1.new" || return 1
   GIT_INDEX_FILE="$1" git --literal-pathspecs add -N --pathspec-from-file="$1.new" --pathspec-file-nul 2>/dev/null || return 1
   # a nested repo is listed as "dir/": not a file of this one
   echo $(( $(tr '\n\0' ' \n' < "$1.all" | grep -cv '/$' || true) - $(tr -cd '\0' < "$1.new" | wc -c) ))
@@ -125,6 +127,7 @@ run_floor_guard() {
   target="$(cd "$target" 2>/dev/null && pwd)" || { echo "x floor-guard: not a directory: ${1:-.}" >&2; exit 2; }
   cd "$target" || exit 2
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "x floor-guard: not a git repo: $target" >&2; exit 2; }
+  cd "$(git rev-parse --show-toplevel)" || exit 2  # the question is about the branch, not a folder
   [[ -n "$base" ]] || base="$(fk_default_branch)" || { echo "x floor-guard: no default branch found; pass --base <ref>" >&2; exit 2; }
   local mb; mb="$(git merge-base "$base" HEAD 2>/dev/null)" || { echo "x floor-guard: no merge-base with $base" >&2; exit 2; }
   FG_TODAY="$(date +%Y-%m-%d)"
@@ -168,7 +171,7 @@ run_floor_guard() {
   [[ "$allowed" -gt 0 ]] && echo "  · $allowed finding(s) covered by unexpired entries in .floor-guard-allow"
   expired="$(_fg_expired .floor-guard-allow)"
   [[ "$expired" -gt 0 ]] && echo "  · $expired expired entry(ies) in .floor-guard-allow no longer apply: renew with a reason or delete"
-  [[ "$left" -gt 0 ]] && echo "  · $left untracked file(s) not scanned (over 1 MB, or not a regular file)"
+  [[ "$left" -gt 0 ]] && echo "  · $left untracked file(s) not scanned (over 1 MB)"
   echo "--"
   if [[ "$strict" -gt 0 ]]; then
     echo "FLOOR: $strict change(s) lower the bar$note."

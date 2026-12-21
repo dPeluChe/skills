@@ -102,10 +102,17 @@ EOF
   git_t "$RA_TREE/prepush" add lefthook.yml; git_t "$RA_TREE/prepush" commit -q -m wire
   ra_optin "$RA_TREE/prepush"; ra_github "$RA_TREE/prepush" fake/prepush
 
-  # a checkout on a work branch with uncommitted work: the PR comes from main, the checkout stays as is
+  # a checkout on a work branch with uncommitted work: the PR comes from main, the checkout stays as is.
+  # Its branch already has the tag (main does not), its untracked overlay does not, and a failing
+  # post-checkout makes git exit 1 after the switch or the worktree is done
   ra_repo "$RA_TREE/onbranch" lefthook.yml 1; ra_github "$RA_TREE/onbranch" fake/onbranch
   git_t "$RA_TREE/onbranch" switch -q -c feat/wip; echo wip > "$RA_TREE/onbranch/wip.txt"; git_t "$RA_TREE/onbranch" add wip.txt
   git_t "$RA_TREE/onbranch" commit -q -m wip; echo more >> "$RA_TREE/onbranch/wip.txt"
+  remotes_yml "$RA_TREE/onbranch/lefthook.yml" "$RA_SRC" hooks-v0.2.0; git_t "$RA_TREE/onbranch" commit -q -m repinned lefthook.yml
+  remotes_yml "$RA_TREE/onbranch/lefthook-local.yml" "$RA_SRC" hooks-v0.1.0
+  for d in onbranch main-prot; do
+    printf '#!/bin/sh\nexit 1\n' > "$RA_TREE/$d/.git/hooks/post-checkout"; chmod +x "$RA_TREE/$d/.git/hooks/post-checkout"
+  done
 
   # workspaces: ws locks its root, ws2 does not; a stray .git/ with only hooks/ is no repo
   make_repo "$RA_TREE/ws"; lock_root_yml "$RA_TREE/ws/lefthook.yml"
@@ -239,7 +246,8 @@ EOF
     && [[ "$(git -C "$TMP/ra-bare-onbranch.git" log --format=%s main..$ra_prbr)" == "chore: pin hooks to hooks-v0.2.0" ]] \
     && git -C "$TMP/ra-bare-onbranch.git" show "$ra_prbr:lefthook.yml" | grep -q "ref: hooks-v0.2.0" \
     && [[ "$ra_wip" == "$(git -C "$RA_TREE/onbranch" rev-parse HEAD; git -C "$RA_TREE/onbranch" status --porcelain)" ]] \
-    && [[ "$(git -C "$RA_TREE/onbranch" worktree list | grep -c .)" == 1 ]] || ra_bad="$ra_bad onbranch"
+    && [[ "$(git -C "$RA_TREE/onbranch" worktree list | grep -c .)" == 1 ]] \
+    && grep -q "ref: hooks-v0.2.0" "$RA_TREE/onbranch/lefthook-local.yml" || ra_bad="$ra_bad onbranch"
   # main keeps the old pin until the PR merges: without its cache, commits there can run with no hooks
   [[ "$ra_oldcache" == 1 && "$(ra_caches main-prot | grep -c '0\.1\.0')" == 1 ]] || ra_bad="$ra_bad old-cache"
   grep -q "  untracked: repinned, untracked (no commit)" "$TMP/out.log" && [[ "$(ra_pin untracked)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad untracked"
