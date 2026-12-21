@@ -211,7 +211,8 @@ Moves completed tasks from TASK_TODO.md into monthly archive files.
 4. **Create infrastructure if missing**:
    - `docs/TASK_COMPLETED/` directory
    - `docs/TASK_COMPLETED/README.md` (use template from `references/templates.md`)
-5. **Write to the monthly file** using the archive entry format below
+5. **Write to the monthly file** using the archive entry format below. The file already exists
+   from the second archive of a month on: append with Edit, never rewrite it with Write
 6. **Remove archived tasks from TASK_TODO.md**:
    - Remove completed task blocks (header + sub-items)
    - For tasks with mixed sub-items (some `[x]`, some `[ ]`), only archive the completed ones and keep pending sub-items in TASK_TODO.md under the same header
@@ -243,19 +244,14 @@ Three parts, each with its exact search patterns, exclusions and per-file-type a
    excluded, vague ones skipped, tracked (a known task key) separated from untracked.
 2. **Scattered task files:** `*TODO*`, `*TASK*`, `*BACKLOG*`, `*MIGRATION*` `.md` outside
    `docs/TASK_TODO.md` and `docs/TASK_COMPLETED/`, with counts and overlap.
-3. **Markdown contamination:** `- [ ]`/`- [x]` in any other `.md`. Checklists in README,
+3. **Markdown contamination:** `- [ ]`/`- [x]` in any other `.md`, except the journal, archived
+   docs, `.github/` templates and process checklists, which stay where they are. Checklists in README,
    CHANGELOG, CLAUDE.md or AGENTS.md are always violations; guide steps and quality
    checklists are legitimate and skipped.
 
 4. **Report.** Sections: code TODOs (untracked vs tracked tables), scattered task files (per-file counts + recommendation), markdown contamination (per-file classification + action), centralization offer, status line.
 5. **Ask user** before making any changes: show the full plan
-6. If confirmed, execute all actions:
-    - Add code TODOs to TASK_TODO.md
-    - Consolidate scattered task files
-    - Extract tasks from contaminated .md files
-    - Replace extracted sections with references
-    - Archive completed items to TASK_COMPLETED/
-    - Clean up README.md / CHANGELOG.md if they had task tracking
+6. If confirmed, execute the confirmed plan with the per-file actions in `references/scan.md`
 
 ---
 
@@ -280,13 +276,7 @@ Every task carries its creation date as `` `added: YYYY-MM-DD` `` at the end of 
 
 - **Ask before destructive changes.** Never remove tasks from TASK_TODO.md, rename files, or consolidate without showing the user what will happen and getting confirmation. The cost of accidentally losing task context is high.
 
-- **One source of truth.** TASK_TODO.md is the only place for pending tasks. Scattered backlogs (TODO.md at root, MIGRATION_TASKS.md, separate BACKLOG.md) are surfaced and consolidated.
-
 - **Standardize the container, preserve the content.** The folder structure, file names, and archive format should be standard (`docs/TASK_TODO.md`, `docs/TASK_COMPLETED/YYMM.md`). But the content inside (task keys, priority systems, language) belongs to the project. Don't rewrite how a team names their tasks.
-
-- **Keep archives lean.** Someone reading `2604.md` should understand what shipped without opening a single source file.
-
-- **Date everything.** When archiving, keep the original `added:` date next to the completion date: when the task was conceived and when it shipped.
 
 - **Surface problems proactively.** Every mode should check for structural issues, not just AUDIT. If you're running ARCHIVE and notice the archive folder uses wrong naming, mention it. If you're running SCAN and find a stale TODO.md at root, flag it.
 

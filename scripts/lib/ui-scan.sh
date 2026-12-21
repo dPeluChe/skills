@@ -46,11 +46,14 @@ UI-44	positive tabindex	tab-?index=["'{[:space:]]*[1-9]
 UI-45	paste blocked on an input	onpaste=\{[^}]*preventDefault|onpaste=["'][^"']*(return false|preventDefault)|addEventListener\(["']paste["'].*preventDefault
 RULES
 
-_ui_files() { # [untracked prefix] tracked UI sources, minus generated, vendored and test files
-  # A subfolder argument also reads untracked files under it: a proposal under docs/designs/ is
+_ui_files() { # [subfolder] tracked UI sources, minus generated, vendored and test files
+  # A subfolder limits the scan to it and adds its untracked files: a proposal under docs/designs/ is
   # reviewed before anyone commits it. public/ scripts are usually generated or vendored.
   local -a globs=('*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' '*.html' '*.css' '*.scss' '*.mdx')
-  { git -c core.quotePath=false ls-files -- "${globs[@]}" 2>/dev/null
+  local -a tracked=("${globs[@]}")
+  # --since compares a whole-repo report: ids outside the subfolder would read as fixed
+  [[ $# -eq 0 || -n "${since:-}" ]] || tracked=("${globs[@]/#/$1}")
+  { git -c core.quotePath=false ls-files -- "${tracked[@]}" 2>/dev/null
     if [[ $# -gt 0 ]]; then
       git -c core.quotePath=false ls-files -o --exclude-standard -- "${globs[@]/#/$1}" 2>/dev/null
     fi; } \

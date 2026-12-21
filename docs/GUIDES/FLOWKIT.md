@@ -81,7 +81,7 @@ flowkit floor-guard  # does this branch lower the bar? new suppressions/any, ski
                      # dated exceptions in .floor-guard-allow: <glob> <kind|*> <YYYY-MM-DD> <reason>
 flowkit ui-scan    # ui-review layer 1: signs in UI source, stable ids, .ui-review/ignore.md;
                    # --since <report.md> says what a past review's ids are now (fixed/open/new)
-                   # a subfolder [path] also reads its untracked files (an uncommitted proposal)
+                   # a subfolder [path] scans only that folder, untracked files included
 flowkit screen-map [--write] [--observe <url>] [path]  # routes and edges from the code, then
                    # orphans, dead ends, cycles with no exit and broken targets. --observe
                    # uses the repo's Playwright. Writes docs/ux/screen-map/ only with --write.

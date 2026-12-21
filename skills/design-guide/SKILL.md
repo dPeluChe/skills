@@ -9,7 +9,7 @@ description: >
   code with flowkit design-health. Trigger from informal prose and typos: "genera la guia de
   diseño", "design guide", "design system del proyecto", "documenta los colores y fuentes",
   "que colores y tipografia usamos", "crea el DESIGN.md", "la guia de diseño esta
-  desactualizada", "define la paleta", "dame colores para mi marca", "tokens de diseño". Not
+  desactualizada", "define la paleta", "dame colores para mi marca", "guarda en la guia lo que corregi". Not
   ui-review (finds slop and defects on screens), not design-proposal (HTML screens before
   code), not doctos (doc structure), not coding-standards (code rules).
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write
@@ -102,7 +102,8 @@ Use the template in `references/format.md`. Rules that hold in every mode:
 
 ## Step 4: verify, then report
 
-Run `flowkit design-health` when flowkit is installed. Findings (no frontmatter, sections out
+Run `flowkit design-health` when flowkit is installed (`DESIGN_FILE=<path>` before it for a guide
+outside the root). Findings (no frontmatter, sections out
 of order or duplicated, token refs or `@` files that resolve to nothing) are fixed before
 reporting. A component whose `textColor` on `backgroundColor` is under WCAG contrast is a
 finding too: in seed mode change the pair until it passes before writing; in scan mode keep the

@@ -29,11 +29,11 @@ cost. A test that has not failed in months and guards nothing current is a delet
 2. Propose the check with its level and where it lives: an ESLint rule in the repo config, a
    test under `tests/`, a script in `scripts/` wired to the preship config, a `required_proofs`
    entry, a flowkit change (only for rules every repo shares).
-3. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
-   show it passes. A check that never failed has not been shown to work.
-4. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
+3. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
    fixed in the same change or listed as a task; the check does not ship with a blanket
    exception.
+4. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
+   show it passes. A check that never failed has not been shown to work.
 5. Exceptions need an end date and a reason (`.floor-guard-allow` style). An exception without
    a date is a rule nobody decided.
 

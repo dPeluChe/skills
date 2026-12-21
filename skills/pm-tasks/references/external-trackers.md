@@ -38,7 +38,7 @@ The duties above do not change; only the command does.
 
 | Tracker | Listing open items |
 |---|---|
-| GitHub Issues | `gh issue list --state open --json number,title` |
+| GitHub Issues | `gh issue list --state open --limit 500 --json number,title` |
 | An MCP-exposed tracker (Tasky, Linear, Jira, and the like) | its own list tool, scoped to the project |
 | A CLI-exposed tracker | its list command, scoped to the project |
 

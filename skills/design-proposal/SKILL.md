@@ -98,8 +98,9 @@ heredoc, `sed -i`).
 Write `checks.md` from the template in `references/output.md` before the reply that asks for a
 decision. Run what the machine can run:
 
-- `flowkit design-health` on `DESIGN.md`.
-- `flowkit ui-scan docs/designs/<folder>`: a subfolder path reads the untracked proposal too.
+- `flowkit design-health`; a guide outside the root goes as `DESIGN_FILE=<path> flowkit design-health`,
+  and then ui-scan cannot apply its `ban:` lines: check those by hand.
+- `flowkit ui-scan docs/designs/<folder>`: only that folder, uncommitted files included.
 - Open the HTML at the widths in ui-review's rendered reference and apply its rendered checks.
   Read that skill's rendered reference and signs catalog; do not keep a second copy here.
 - Run ui-review's `a11y.md` pass, its 320 reflow included; its broken rows are broken here too.

@@ -90,7 +90,9 @@ read the same way; flowkit stamps the new one). Schema and every key: `reference
 `flowkit gate --full` runs the secret scan over the branch's commits plus lint, typecheck, the
 `checks:` list, build, test and the matching `required_proofs` in one command, every step even
 after a red one; use it when flowkit is installed and read its lines into the evidence table
-(a `-` line is a step that did not apply, never a green). The checks below are what it must cover.
+(a `-` line is a step that did not apply, never a green). It does not run `floor-guard`,
+`loc-health` or the scan of uncommitted changes: a green gate still needs those three from the
+list below.
 
 1. **Lint**: repo's lint command, 0 errors AND 0 warnings; no new `eslint-disable` (or
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:
@@ -122,8 +124,10 @@ after a red one; use it when flowkit is installed and read its lines into the ev
    branch, same cycle, before creating the PR (the split is part of the work, not a separate
    PR). A legacy file over the limit that was barely touched or only detected in passing → do
    NOT block: create a task in docs/TASK_TODO.md (via pm-tasks) so it isn't lost, and continue.
-4. **Secret scan on the diff**: run `gitleaks git --staged --redact` when gitleaks is installed
-   (the same engine as the pre-commit hook), and read the unstaged diff too.
+4. **Secret scan on the diff**: run `gitleaks git --staged --redact --verbose` when gitleaks is
+   installed (the same engine as the pre-commit hook; without `--verbose` it names no file), and
+   read the unstaged diff too. Without `flowkit gate`, also scan the branch's own commits:
+   `gitleaks git --redact --verbose --log-opts=<base>..HEAD`.
    Without it, match `git diff` staged+unstaged against PATs/tokens (`ghp_`, `sk-`, `AKIA`),
    private keys, DSNs/connection strings and passwords in env files.
    Any hit = HARD STOP, name the file:line, never commit. `.env*` files never enter a commit.
@@ -172,8 +176,9 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 
 ## Step 5: Merge governed by policy
 
-- `auto`: gates green + required proofs green → merge now, then Step 6. Any gate or proof
-  failed → behave as `ask`.
+- `auto`: gates green + required proofs green → wait for the PR's CI (`gh pr checks <n> --watch`),
+  then merge and go to Step 6. Any gate, proof or CI check failed → behave as `ask`. A repo with
+  no CI checks says so in the evidence table.
 - Promotion branches (`stg`, `prod`, or any `release_prefix` target): merge commit or
   fast-forward, never squash; a squash leaves the branches with different histories and the
   next promotion conflicts on changes already shipped.
@@ -183,7 +188,8 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 ## Step 6: After the merge
 
 `git checkout <default branch> && git pull` (repos with symlinked checkouts serve whatever
-branch is checked out; returning to main is mandatory, not cosmetic). Branch cleanup per
+branch is checked out; returning to main is mandatory, not cosmetic). In a linked worktree that
+checkout fails: pull in the main checkout, then `git worktree remove` this one. Branch cleanup per
 config. Re-verify working tree is clean. When the config has `deploy_check` (a shell command
 that prints the deployed version), run it and put what it prints in the evidence table;
 "merged" is not "running". A deploy that is still building shows the old version: if the

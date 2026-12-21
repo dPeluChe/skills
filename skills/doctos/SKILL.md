@@ -83,12 +83,7 @@ Every project should converge to this layout:
 
 ```
 proyecto/
-├── README.md                    ← project overview, setup, usage
-├── CLAUDE.md                    ← Claude Code instructions (if used)
-├── AGENTS.md                    ← agent architecture (if applicable)
-├── CONTRIBUTING.md              ← contribution guide (if applicable)
-├── CHANGELOG.md                 ← release history (if maintained)
-├── LICENSE                      ← license file (if applicable)
+├── README.md, CLAUDE.md, ...    ← only the files in "Root-level rules" below
 │
 └── docs/
     ├── README.md                ← documentation index + writing rules
@@ -119,6 +114,7 @@ These are non-negotiable **for code / docs repos**. Consistency across projects 
 |---------|-----------|---------|
 | `docs/` directory | lowercase | `docs/` (never `DOCS/` or `Docs/`) |
 | Subfolders inside docs/ | UPPERCASE | `ARCHITECTURE/`, `FEATURES/`, `GUIDES/` |
+| Folders another skill writes | as that skill names them | `docs/designs/`, `docs/ux/`, `docs/design/` |
 | Markdown files | UPPERCASE_SNAKE_CASE | `CODING_STANDARDS.md`, `API_REFERENCE.md` |
 | The only exception | `docs/README.md` | Standard convention for index files |
 
@@ -138,6 +134,8 @@ Only these files are allowed at the project root:
 | `LICENSE` | Optional | License file (no .md extension) |
 | `CODE_OF_CONDUCT.md` | Optional | Community standards |
 | `SECURITY.md` | Optional | Security policy |
+| `README.<lang>.md` | Optional | Translated README, linked from the main one |
+| `GEMINI.md`, `CLAUDE.local.md` and other agent instruction files | Optional | The agent only reads them at the root |
 | `DESIGN.md` | Optional | Design guide in the open design.md format (design-guide skill); tools read it at the root |
 
 **Everything else at root that is .md must move to docs/** (in a code / docs repo). Files like `REFACTOR_PLAN.md`, `DATABASE_LOCK_FIX.md`, `UI_UX_ANALYSIS.md`, `PROJECT-SUMMARY.md` at root are violations: they belong in the appropriate docs/ subfolder. Content repos are the exception (see "Repo type" above).

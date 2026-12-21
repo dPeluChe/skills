@@ -23,5 +23,5 @@ changelog_paths:          # a branch touching these needs a changelog.d/ fragmen
   - skills/
 merge_policy: auto        # practica real: suite verde = merge (los agentes ya lo hacen)
 loc_limit: 500
-simplify: 500
+simplify: 0               # every PR, by the owner's rule
 ```

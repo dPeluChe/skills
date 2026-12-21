@@ -44,6 +44,14 @@ def flows(root, routes, findings):
                                      "flow \"%s\" %s %s has no route" % (title, key, val), name))
 
 
+def redirected(route):
+    """The browser ended on another screen (a login, most often): this one was never seen."""
+    def norm(path):
+        return re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?(?=/|$)", "", path).rstrip("/")  # /es/x is /x
+    final = (route.get("final_path") or "").split("?")[0]
+    return bool(final) and norm(final) != norm(route.get("path") or "/")
+
+
 def _status(route, findings, notes):
     src, status = route.get("path") or "", route.get("status") or 0
     h1 = (route.get("h1") or "").strip()
@@ -79,6 +87,9 @@ def merge(edges, observed, routes, findings, notes):
     for route in observed.get("routes") or []:
         src = route.get("path") or ""
         _status(route, findings, notes)
+        if redirected(route):
+            notes.append("%s redirected to %s: that screen was not seen" % (src, route["final_path"]))
+            continue
         seen_keys = set()
         for link in route.get("links") or []:
             href = (link.get("href") or "").strip()

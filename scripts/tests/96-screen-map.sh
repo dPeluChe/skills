@@ -217,6 +217,17 @@ else
   nope "screen-map: unvisited (rc=$rc, see $TMP/smpt.log)"
 fi
 
+# a protected screen answers 200 with the login page: the login's links are not this screen's
+sed 's#"path": "/ok", "status": 200#"path": "/ok", "status": 200, "final_path": "/login"#; s#"path": "/", "status": 200#"path": "/", "status": 200, "final_path": "/es"#' \
+  "$TMP/sm-clean.json" > "$TMP/sm-login.json"
+"$FLOWKIT" screen-map --observed "$TMP/sm-login.json" "$CL" > "$TMP/smlg.log" 2>&1; rc=$?
+if [[ "$rc" -eq 0 ]] && grep -q 'verdict: incomplete' "$TMP/smlg.log" && grep -q 'note: /ok redirected to /login' "$TMP/smlg.log" \
+   && grep -q 'note: 1 screen(s) not visited: /ok$' "$TMP/smlg.log"; then
+  ok "screen-map: a screen that redirected to the login is not visited; a locale prefix is the same screen"
+else
+  nope "screen-map: redirected visit (rc=$rc, see $TMP/smlg.log)"
+fi
+
 mkdir -p "$CL/app/item/[id]"
 printf 'import Link from "next/link";\nexport default function I(){return <Link href="/">Home</Link>}\n' > "$CL/app/item/[id]/page.tsx"
 printf 'import Link from "next/link";\nexport default function O(){return <><Link href="/">Home</Link><Link href="/item/1">Item</Link></>}\n' > "$CL/app/ok/page.tsx"
