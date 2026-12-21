@@ -106,6 +106,14 @@ EOF
   # Its branch already has the tag (main does not), its untracked overlay does not, and a failing
   # post-checkout makes git exit 1 after the switch or the worktree is done
   ra_repo "$RA_TREE/onbranch" lefthook.yml 1; ra_github "$RA_TREE/onbranch" fake/onbranch
+  git -C "$RA_TREE/onbranch" remote set-head origin main
+  ra_repo "$RA_TREE/onold" lefthook.yml 1; ra_github "$RA_TREE/onold" fake/onold
+  git -C "$RA_TREE/onold" remote set-head origin main; git -C "$RA_TREE/onold" switch -q -c feat/w
+  # on a branch with an unknown default, or one that main does not have wired yet: never a commit there
+  ra_repo "$RA_TREE/nohead" lefthook.yml 1; ra_github "$RA_TREE/nohead" fake/nohead; git -C "$RA_TREE/nohead" switch -q -c feat/y
+  ra_repo "$RA_TREE/unmerged" none; ra_github "$RA_TREE/unmerged" fake/unmerged; git -C "$RA_TREE/unmerged" remote set-head origin main
+  git -C "$RA_TREE/unmerged" switch -q -c feat/z; remotes_yml "$RA_TREE/unmerged/lefthook.yml" "$RA_SRC" hooks-v0.1.0
+  git_t "$RA_TREE/unmerged" add lefthook.yml; git_t "$RA_TREE/unmerged" commit -q -m wire
   git_t "$RA_TREE/onbranch" switch -q -c feat/wip; echo wip > "$RA_TREE/onbranch/wip.txt"; git_t "$RA_TREE/onbranch" add wip.txt
   git_t "$RA_TREE/onbranch" commit -q -m wip; echo more >> "$RA_TREE/onbranch/wip.txt"
   remotes_yml "$RA_TREE/onbranch/lefthook.yml" "$RA_SRC" hooks-v0.2.0; git_t "$RA_TREE/onbranch" commit -q -m repinned lefthook.yml
@@ -126,7 +134,7 @@ EOF
   ra_run "$RA_TREE" --repin --all
   ra_miss=""
   for ra_pair in "main-open|commit+push" "main-prot|PR (protected)" "main-reject|commit+push" "main-policy|PR (repo policy)" \
-                 "feature|commit on feat/x" "onbranch|PR from main" "untracked|untracked, local only" "dirty|skip: dirty" "oldjob|override job ship-config-gate" \
+                 "feature|commit on feat/x" "onbranch|PR from main" "onold|PR from main" "nohead|default branch is unknown" "unmerged|origin/main has no flowkit config" "untracked|untracked, local only" "dirty|skip: dirty" "oldjob|override job ship-config-gate" \
                  "pinned|up to date" "hookfail|commit on feat/y" "old|commit only (no upstream)"; do
     ra_row "${ra_pair%%|*}" | grep -qF "${ra_pair#*|}" || ra_miss="$ra_miss ${ra_pair%%|*}"
   done
@@ -224,6 +232,7 @@ EOF
   ra_wip="$(git -C "$RA_TREE/onbranch" rev-parse HEAD; git -C "$RA_TREE/onbranch" status --porcelain)"
   ra_caches() { ls "$RA_TREE/$1/.git/info/lefthook-remotes" 2>/dev/null; }
   ra_run "$RA_TREE/main-prot" ; ra_run "$RA_TREE/main-prot" # its own pin, cached
+  ra_run "$RA_TREE/onold"; ra_run "$RA_TREE/onold"
   ra_oldcache="$(ra_caches main-prot | grep -c '0\.1\.0')"
   ra_run "$RA_TREE" --repin --all --active 30 --apply; ra_rc=$?
   ra_pin() { sed -n 's/^[[:space:]]*ref:[[:space:]]*//p' "$RA_TREE/$1/lefthook.yml"; }
@@ -249,14 +258,15 @@ EOF
     && [[ "$(git -C "$RA_TREE/onbranch" worktree list | grep -c .)" == 1 ]] \
     && grep -q "ref: hooks-v0.2.0" "$RA_TREE/onbranch/lefthook-local.yml" || ra_bad="$ra_bad onbranch"
   # main keeps the old pin until the PR merges: without its cache, commits there can run with no hooks
-  [[ "$ra_oldcache" == 1 && "$(ra_caches main-prot | grep -c '0\.1\.0')" == 1 ]] || ra_bad="$ra_bad old-cache"
+  [[ "$ra_oldcache" == 1 && "$(ra_caches main-prot | grep -c '0\.1\.0')" == 1 ]] \
+    && [[ "$(ra_caches onold | grep -c '0\.1\.0')" == 1 && "$(ra_pin onold)" == hooks-v0.1.0 ]] || ra_bad="$ra_bad old-cache"
   grep -q "  untracked: repinned, untracked (no commit)" "$TMP/out.log" && [[ "$(ra_pin untracked)" == hooks-v0.2.0 ]] || ra_bad="$ra_bad untracked"
   [[ "$(ra_pin dirty)" == hooks-v0.1.0 && "$(ra_pin old)" == hooks-v0.1.0 ]] || ra_bad="$ra_bad dirty/old"
   grep -q "  hookfail: commit FAILED: .*not found" "$TMP/out.log" \
     && [[ "$(ra_pin hookfail)" == hooks-v0.1.0 && -z "$(git -C "$RA_TREE/hookfail" status --porcelain)" ]] || ra_bad="$ra_bad hookfail"
   ! grep -q "feature-wt" "$TMP/out.log" || ra_bad="$ra_bad worktree-listed"
   if [[ -z "$ra_bad" && "$ra_rc" == 1 ]] && grep -q "PRs opened:" "$TMP/out.log" \
-     && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*4 PR opened" "$TMP/out.log"; then
+     && grep -q "^-- failures" "$TMP/out.log" && grep -q "^-- summary: .*5 PR opened" "$TMP/out.log"; then
     ok "repin --all --apply: push, protected PR, policy PR, rejected push to PR, work branch to PR from main, branch commit, untracked, old pin cache kept, hook failure restored"
   else
     nope "repin --all --apply: wrong outcome for [$ra_bad] rc=$ra_rc (see $TMP/out.log)"; ra_log

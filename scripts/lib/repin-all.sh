@@ -126,37 +126,40 @@ ra_prbr_free() { # $1 = root, $2 = PR action -> it, or a skip: a second PR would
   else echo "$2"; fi
 }
 
-ra_classify_work() { # $1 = root, $2 = config files, $3 = branch, $4 = remote default branch; 1 = the wiring is not there yet
+ra_classify_work() { # $1 = root, $2 = config files, $3 = branch -> record; 1 = nothing here for a PR
   # the pin that matters is the default branch's: the checkout is not touched and may already have the tag
-  local root="$1" up="$4" f cur why skips="" found="" need="" loose="" act
+  local root="$1" up f cur why skips="" found="" tracked="" need="" loose="" act
+  up="$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD || true)"
+  [[ "$up" != "origin/$3" ]] || return 1
   for f in $2; do
-    if ! git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
-      [[ "$(cfg_pinned_ref "$root/$f")" == "$RA_TAG" ]] || loose="${loose:+$loose }$f"
-      continue
+    if git -C "$root" ls-files --error-unmatch -- "$f" >/dev/null 2>&1; then
+      tracked=1; cur="$([[ -z "$up" ]] || git -C "$root" show "$up:$f" 2>/dev/null | cfg_pinned_ref /dev/stdin)"
+      [[ -n "$cur" ]] || continue
+      found=1; [[ "$cur" == "$RA_TAG" ]] || need="${need:+$need }$f"
+    else
+      cur="$(cfg_pinned_ref "$root/$f")"; [[ "$cur" == "$RA_TAG" ]] || loose="${loose:+$loose }$f"
     fi
-    cur="$(git -C "$root" show "$up:$f" 2>/dev/null | cfg_pinned_ref /dev/stdin)"
-    [[ -n "$cur" ]] || continue
-    found=1
-    [[ "$cur" == "$RA_TAG" ]] && continue
-    why="$(ra_pin_skip "$cur" "$f")"; skips="${skips}${why:+${skips:+; }$why}"
-    need="${need:+$need }$f"
+    [[ "$cur" == "$RA_TAG" ]] || { why="$(ra_pin_skip "$cur" "$f")"; skips="${skips}${why:+${skips:+; }$why}"; }
   done
-  [[ -n "$found" ]] || return 1
-  if [[ -n "$skips" ]]; then act="skip: $skips"
+  [[ -n "$tracked" ]] || return 1
+  if [[ -z "$up" ]]; then act="skip: on $3 and origin's default branch is unknown (git remote set-head origin -a)"
+  elif [[ -z "$found" ]]; then act="skip: on $3 and $up has no flowkit config (git fetch, or merge $3 first)"
+  elif [[ -n "$skips" ]]; then act="skip: $skips"
   elif [[ -n "$need" ]]; then act="$(ra_prbr_free "$root" "PR from ${up#*/}")"
+  elif [[ -n "$loose" ]]; then act="untracked, local only"
   elif [[ "$(ra_pins "$root" "$2")" != "$RA_TAG" ]]; then act="skip: $up is on $RA_TAG; update $3 from it"
   else act="already pinned"; fi
   printf '%s\n' "$loose$RA_US$need$RA_US$3$RA_US${up%%/*}$RA_US${up#*/}$RA_US$(ra_gh_slug \
-    "$(git -C "$root" config --get "remote.${up%%/*}.url" 2>/dev/null || true)")$RA_US$act"
+    "$(git -C "$root" config --get remote.origin.url 2>/dev/null || true)")$RA_US$act"
 }
 
 ra_classify() { # $1 = root, $2 = config files -> one record: move track br remote upbr slug act
   local root="$1" f cur why move="" track="" skips="" gitdir br="" up="" remote="" upbr="" slug="" ahead act
   f="$(old_job_files "$root")"
   if [[ -z "$f" ]] && br="$(git -C "$root" symbolic-ref -q --short HEAD)" && [[ "$br" != main && "$br" != master ]]; then
-    up="$(cd "$root" && fk_default_branch || true)"
-    # with no remote default branch there is nothing to open a PR against
-    if [[ "$up" == */* && "${up#*/}" != "$br" ]] && ra_classify_work "$root" "$2" "$br" "$up"; then return 0; fi
+    # with no origin there is nothing to open a PR against
+    if git -C "$root" config --get remote.origin.url >/dev/null && ra_classify_work "$root" "$2" "$br"; then return 0; fi
+    up="$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD || true)"
   fi
   for f in $2; do
     cur="$(cfg_pinned_ref "$root/$f")"
@@ -231,7 +234,9 @@ ra_ship_from_default() { # root track remote base slug: the pin PR from a tempor
   # as in ra_switch: a failing post-checkout exits 1 with the worktree already made
   if ! out="$(ra_git "$root" worktree add -q --no-track -b "$RA_PRBR" "$wt" FETCH_HEAD)" \
      && [[ "$(git -C "$wt" symbolic-ref -q --short HEAD 2>/dev/null)" != "$RA_PRBR" ]]; then
-    rm -rf "$tmp"; git -C "$root" worktree prune; echo "$out"; return 1
+    rm -rf "$tmp"; git -C "$root" worktree prune
+    git -C "$root" branch -q -D "$RA_PRBR" 2>/dev/null || true # made by us even when the checkout failed
+    echo "$out"; return 1
   fi
   for f in $track; do
     [[ -f "$wt/$f" ]] && set_pinned_ref "$wt/$f" "$RA_TAG" && [[ "$(cfg_pinned_ref "$wt/$f")" == "$RA_TAG" ]] && continue
@@ -247,6 +252,8 @@ ra_ship_from_default() { # root track remote base slug: the pin PR from a tempor
   git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
   rm -rf "$tmp"
   [[ "$drop" == 0 ]] || git -C "$root" branch -q -D "$RA_PRBR" 2>/dev/null || true
+  # the commit synced only the new pin's scripts; the checkout still runs the old ones
+  if command -v lefthook >/dev/null 2>&1; then refresh_remotes_cache "$root" >/dev/null || true; fi
   echo "$out"; return "$rc"
 }
 
