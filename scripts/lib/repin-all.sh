@@ -252,16 +252,17 @@ ra_ship_from_default() { # root track remote base slug: the pin PR from a tempor
   git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
   rm -rf "$tmp"
   [[ "$drop" == 0 ]] || git -C "$root" branch -q -D "$RA_PRBR" 2>/dev/null || true
-  # the commit synced only the new pin's scripts; the checkout still runs the old ones
-  if command -v lefthook >/dev/null 2>&1; then refresh_remotes_cache "$root" >/dev/null || true; fi
   echo "$out"; return "$rc"
 }
 
 ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (last), 1 on failure
   local root="$1" move="$2" track="$3" br="$4" remote="$5" upbr="$6" slug="$7" act="$8" f out rc=0
   if [[ "$act" == "PR from "* ]]; then
-    for f in $move; do set_pinned_ref "$root/$f" "$RA_TAG" || true; done  # untracked, local only
     ra_ship_from_default "$root" "$track" "$remote" "$upbr" "$slug" || rc=1
+    # untracked, local only: after the network worked, or their new scripts would be missing
+    [[ "$rc" != 0 ]] || for f in $move; do set_pinned_ref "$root/$f" "$RA_TAG" || true; done
+    # the commit synced only the new pin's scripts; the checkout still runs the old ones
+    if command -v lefthook >/dev/null 2>&1; then refresh_remotes_cache "$root" >/dev/null || true; fi
     return "$rc"
   fi
   for f in $move; do
