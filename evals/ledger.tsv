@@ -643,3 +643,6 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-21T22:30:28.986Z	run	f1546506052b	2.1.354	claude-sonnet-5-6	haiku	design-proposal-build	with	3	1	1	-	0	19.7	23	163.3	256	0.4315	0.4779	0.0029	22.7	16367	439610.3	55235.7	3808
 2026-12-21T22:35:11.209Z	run	b3844846749d	2.1.354	claude-sonnet-5-6	haiku	humanize-deslop-es	with	3	1	1	-	0	5.3	6	19	20	0.1492	0.1615	0.0028	8.7	1416	79049.7	31068.7	326.7
 2026-12-21T22:35:11.220Z	run	b3844846749d	2.1.354	claude-sonnet-5-6	haiku	humanize-client-email	with	3	1	1	-	0	6	7	17.7	19	0.156	0.1643	0.001	8.7	1920.7	78355	31971.3	609.7
+2026-12-21T22:39:14.282Z	run	d7b0b5e5c520	2.1.354	claude-sonnet-5-6	haiku	humanize-client-email	with	3	0.9167	0.6667	-	0	6	6	22	24	0.1611	0.1625	0.0007	8	1899	66664.7	33685	610.7
+2026-12-21T22:39:14.283Z	run	f1546506052b	2.1.354	claude-sonnet-5-6	haiku	screen-map-flows	with	3	0.9394	0.6667	-	0	10	11	68.3	70	0.222	0.227	0.0019	12.7	8098.7	137997.7	31331	2710.7
+2026-12-21T22:39:14.285Z	run	d7b0b5e5c520	2.1.354	claude-sonnet-5-6	haiku	screen-map-flows	with	3	0.9394	0.3333	-	0	11	13	65.3	69	0.2227	0.2295	0.0019	14	7579	163438	32167.3	2401.3
