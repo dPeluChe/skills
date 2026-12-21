@@ -4,6 +4,29 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.8] - 2026-12-21
+
+No hooks change: the pin stays `hooks-v0.4.6`.
+
+### flowkit
+
+- `flowkit upgrade --repin --all --apply` keeps the old pin's scripts: `main` still uses them until the PR merges, and without them an offline commit, or several at once, ran no hooks and passed. (#395)
+- A repo checked out on a work branch gets its own PR from the default branch, made in a temporary worktree; the branch and its uncommitted work are not touched. It used to commit there, even when that branch's PR was already merged. (#395)
+- `flowkit hooks --team`: worktrees now get the personal `lefthook.yml` (they ran no hooks), and `--verify` names a worktree without it. (#395)
+- `flowkit floor-guard` reads new files before `git add` and always covers the whole branch; it used to count new files and still say ok. (#395)
+- `flowkit screen-map --observe`: a screen that redirected (a login, most often) counts as not visited; it could read as `clean`. (#396)
+- `flowkit ui-scan <folder>` scans only that folder; it used to report the whole repo. (#396)
+
+### Skills
+
+- pm-tasks appends to the month's archive instead of rewriting it, and its scan leaves the journal, archived docs, `.github/` templates and errand checklists alone. (#396)
+- preship waits for the PR's CI before an `auto` merge, reruns the gates when the quality pass changed code, and names what `flowkit gate` does not cover. `simplify: 0` means every PR. (#396)
+- coding-standards branch mode includes uncommitted and new files. (#396)
+- seo-review reads a build script before running it and asks if it deploys. (#396)
+- The secret scans in deps-review and preship name the file and never print the secret; deploy-doctor lists env names, not values. (#396)
+- doctos keeps translated READMEs, agent instruction files and folders other skills write where they are. (#396)
+- kickoff's resume fetches first, so it shows what others merged; standup records a session with work but no commits. (#396)
+
 ## [0.5.7] - 2026-12-19
 
 ### Hooks (new pin `hooks-v0.4.6`)
