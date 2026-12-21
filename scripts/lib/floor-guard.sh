@@ -4,7 +4,7 @@
 # branch (working tree included) for the quiet ways a gate gets weaker: new
 # suppressions, skipped or focused tests, deleted tests, lost assertions, lowered
 # thresholds, softened CI, a ship-config gate entry edited or dropped. Exit 0 clean, 1 findings, 2 could not run.
-# Untracked files are not in the diff until `git add`ed; the report counts them.
+# New files count before `git add` too; only untracked files over 1 MB are left out, and the report says so.
 # Exceptions: .floor-guard-allow, one per line: <path-glob> <kind|*> <YYYY-MM-DD> <reason>.
 # An expired or reasonless exception does not apply (an exception without an end
 # date is a rule nobody decided).
@@ -92,6 +92,16 @@ _fg_scan() { # $1 = merge-base; prints "kind<TAB>file:line<TAB>text"; non-zero i
     END { endhunk(); flush() }'
 }
 
+_fg_index() { # $1 = temp file: an index where new files show in the diff; prints how many were left out
+  # intent-to-add in a copy: the repo's own index is never written
+  cp "$(git rev-parse --git-path index)" "$1" || return 1
+  git ls-files -oz --exclude-standard -- . > "$1.all" || return 1
+  xargs -0 sh -c 'find "$@" -prune -type f -size -1025k -print0' _ < "$1.all" > "$1.new" 2>/dev/null || true
+  GIT_INDEX_FILE="$1" git --literal-pathspecs add -N --pathspec-from-file="$1.new" --pathspec-file-nul 2>/dev/null || return 1
+  # a nested repo is listed as "dir/": not a file of this one
+  echo $(( $(tr '\n\0' ' \n' < "$1.all" | grep -cv '/$' || true) - $(tr -cd '\0' < "$1.new" | wc -c) ))
+}
+
 _fg_allowed() { # $1 kind, $2 file:line, $3 allow file; 0 = an unexpired exception covers it
   local kind="$1" path="${2%:*}" glob k until reason
   [[ -f "$3" ]] || return 1
@@ -121,8 +131,12 @@ run_floor_guard() {
   echo "-- floor-guard ($target vs $base @ ${mb:0:7}, working tree included)"
 
   # a scanner that crashed prints nothing, and nothing reads as clean: fail loudly instead
-  local scan findings="" allowed=0 kind loc text f
-  scan="$(_fg_scan "$mb")" || { echo "x floor-guard: the diff scan failed; result unknown, not clean" >&2; exit 2; }
+  local scan findings="" allowed=0 kind loc text f idx left
+  idx="$(mktemp -d)"
+  if ! { left="$(_fg_index "$idx/index")" && scan="$(GIT_INDEX_FILE="$idx/index" _fg_scan "$mb")"; }; then
+    rm -rf "$idx"; echo "x floor-guard: the diff scan failed; result unknown, not clean" >&2; exit 2
+  fi
+  rm -rf "$idx"
   while IFS=$'\t' read -r kind loc text; do
     [[ -z "$kind" ]] && continue
     if _fg_allowed "$kind" "$loc" .floor-guard-allow; then allowed=$((allowed + 1)); continue; fi
@@ -142,7 +156,7 @@ run_floor_guard() {
   done < <(gate_entries_dropped "$(git show "$mb:CLAUDE.md" 2>/dev/null | fk_config_filter | gate_entries)" \
              "$(fk_config_block . | gate_entries)")
 
-  local strict info note="" untracked expired
+  local strict info note="" expired
   strict="$(printf '%s' "$findings" | grep -cv '^suppression-reasoned' || true)"
   info="$(printf '%s' "$findings" | grep -c '^suppression-reasoned' || true)"
   [[ "$info" -gt 0 ]] && note=" ($info reasoned suppression(s) listed for review)"
@@ -154,8 +168,7 @@ run_floor_guard() {
   [[ "$allowed" -gt 0 ]] && echo "  · $allowed finding(s) covered by unexpired entries in .floor-guard-allow"
   expired="$(_fg_expired .floor-guard-allow)"
   [[ "$expired" -gt 0 ]] && echo "  · $expired expired entry(ies) in .floor-guard-allow no longer apply: renew with a reason or delete"
-  untracked="$(git ls-files --others --exclude-standard | grep -cvE "$FG_DOC_PATH" || true)"
-  [[ "$untracked" -gt 0 ]] && echo "  ! $untracked untracked file(s) not scanned: git add them and re-run"
+  [[ "$left" -gt 0 ]] && echo "  · $left untracked file(s) not scanned (over 1 MB, or not a regular file)"
   echo "--"
   if [[ "$strict" -gt 0 ]]; then
     echo "FLOOR: $strict change(s) lower the bar$note."

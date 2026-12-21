@@ -131,7 +131,16 @@ ra_classify() { # $1 = root, $2 = config files -> one record: move track br remo
     ra_rec "skip: merge or rebase in progress"; return 0
   fi
   br="$(git -C "$root" symbolic-ref -q --short HEAD)" || { ra_rec "skip: detached HEAD"; return 0; }
-  case "$br" in main|master) ;; *) ra_rec "commit on $br"; return 0 ;; esac
+  case "$br" in main|master) ;; *)
+    up="$(cd "$root" && fk_default_branch || true)"
+    # with no remote default branch there is nothing to open a PR against
+    [[ "$up" == */* && "$up" != "origin/$br" ]] || { ra_rec "commit on $br"; return 0; }
+    remote="${up%%/*}"; upbr="${up#*/}"
+    slug="$(ra_gh_slug "$(git -C "$root" config --get "remote.$remote.url" 2>/dev/null || true)")"
+    act="PR from $upbr"
+    if git -C "$root" show-ref -q --verify "refs/heads/$RA_PRBR"; then act="skip: branch $RA_PRBR exists (earlier attempt)"; fi
+    ra_rec "$act"; return 0 ;;
+  esac
   up="$(git -C "$root" rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)" \
     || { ra_rec "commit only (no upstream)"; return 0; }
   remote="$(git -C "$root" config --get "branch.$br.remote" || echo "${up%%/*}")"
@@ -178,8 +187,35 @@ ra_open_pr() { # $1 = root, $2 = remote, $3 = base branch, $4 = github owner/rep
   fi
 }
 
+ra_ship_from_default() { # root track remote base slug: the pin PR from a temporary worktree of the default branch
+  # the checkout, its branch and its uncommitted work stay as they are
+  local root="$1" track="$2" remote="$3" base="$4" slug="$5" tmp wt f out="" rc=0 drop=1
+  ra_git "$root" fetch -q "$remote" "$base" || return 1
+  tmp="$(mktemp -d)"; wt="$tmp/pin"
+  if ! ra_git "$root" worktree add -q --no-track -b "$RA_PRBR" "$wt" FETCH_HEAD; then rm -rf "$tmp"; return 1; fi
+  for f in $track; do
+    [[ -f "$wt/$f" ]] && set_pinned_ref "$wt/$f" "$RA_TAG" && [[ "$(cfg_pinned_ref "$wt/$f")" == "$RA_TAG" ]] && continue
+    out="FAILED: $f on $remote/$base has no ref: line to move"; rc=1; break
+  done
+  if [[ "$rc" == 0 ]]; then
+    if git -C "$wt" diff --quiet; then out="already on $RA_TAG in $remote/$base (update this branch to get it)"
+    elif out="$(ra_commit "$wt" "$track")"; then
+      drop=0; out="$(ra_open_pr "$wt" "$remote" "$base" "$slug")" || rc=1
+    else rc=1; fi
+  fi
+  # ours, just created: --force only skips what a hook may have left in it
+  git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+  [[ "$drop" == 0 ]] || git -C "$root" branch -q -D "$RA_PRBR" 2>/dev/null || true
+  echo "$out"; return "$rc"
+}
+
 ra_ship_pin() { # root move track br remote upbr slug act -> one outcome line (last), 1 on failure
   local root="$1" move="$2" track="$3" br="$4" remote="$5" upbr="$6" slug="$7" act="$8" f out rc=0
+  if [[ "$act" == "PR from "* ]]; then
+    ra_ship_from_default "$root" "$track" "$remote" "$upbr" "$slug" || rc=1
+    return "$rc"
+  fi
   for f in $move; do
     if ! set_pinned_ref "$root/$f" "$RA_TAG" || [[ "$(cfg_pinned_ref "$root/$f")" != "$RA_TAG" ]]; then
       echo "FAILED: the ref: line in $f did not move"; return 1
@@ -221,6 +257,7 @@ ra_bucket() { # a plan action or an apply outcome -> its summary bucket
     "pushed to"*) echo "pushed" ;;
     *FAILED*) echo "failed" ;;
     "PR http"*) echo "PR opened" ;;
+    "already on "*) echo "already pinned" ;;
     "pushed "*) echo "pushed (PR by hand)" ;;
     committed*) echo "committed (not pushed)" ;;
     repinned*) echo "repinned (local only)" ;;

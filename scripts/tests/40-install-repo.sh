@@ -263,6 +263,21 @@ EOF
     nope "--team: install exited non-zero on a fresh repo (see $TMP/out.log)"
   fi
 
+  # the personal lefthook.yml is ignored: worktrees made before and after the wiring must still get it
+  GIT_CONFIG_GLOBAL="$GCFG_TEAM" git -C "$TEAMA" worktree add -q "$TMP/team-wt-new" -b wt-new 2>/dev/null
+  GIT_CONFIG_GLOBAL="$GCFG_TEAM" git -C "$TEAMA" worktree add -q --no-checkout "$TMP/team-wt-old" -b wt-old 2>/dev/null; rm -f "$TMP/team-wt-old/lefthook.yml"
+  GIT_CONFIG_GLOBAL="$GCFG_TEAM" bash "$INSTALL" --repo "$TEAMA" --verify > "$TMP/team-verify.log" 2>&1; rc=$?
+  run_install "$GCFG_TEAM" --repo "$TEAMA" --team
+  team_dump="$(cd "$TMP/team-wt-new" && lefthook dump 2>/dev/null)"
+  if [[ -L "$TMP/team-wt-new/lefthook.yml" && -L "$TMP/team-wt-old/lefthook.yml" ]] \
+     && [[ "$rc" != 0 ]] && grep -q "x worktree .*team-wt-old: no lefthook.yml" "$TMP/team-verify.log" \
+     && [[ "$team_dump" == *gitleaks-staged* ]] \
+     && ! git -C "$TMP/team-wt-new" status --porcelain | grep -q lefthook; then
+    ok "--team: a worktree gets the personal lefthook.yml, --verify names one without it, re-running hooks links it"
+  else
+    nope "--team: a worktree runs without the personal lefthook.yml (rc=$rc, see $TMP/team-verify.log)"
+  fi
+
   # --team with a TRACKED lefthook.yml and no remotes: the team's file, so fail loudly with the block
   TEAMB="$TMP/team-tracked"
   make_repo "$TEAMB"
