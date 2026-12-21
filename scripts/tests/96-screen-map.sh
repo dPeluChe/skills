@@ -228,6 +228,18 @@ else
   nope "screen-map: redirected visit (rc=$rc, see $TMP/smlg.log)"
 fi
 
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY2'
+import sys
+sys.path.insert(0, sys.argv[1])
+from screen_observed import redirected
+same = [("/x", "/es/x"), ("/es", "/"), ("/x", "/x/"), ("/", "/pt-BR"), ("/x", "/x?a=1"), ("/x", None)]
+moved = [("/me", "/"), ("/me/settings", "/settings"), ("/me", "/en"), ("/ui", "/"), ("/x", "/login"), ("/", "/login")]
+sys.exit(any(redirected({"path": p, "final_path": f}) for p, f in same)
+         or not all(redirected({"path": p, "final_path": f}) for p, f in moved))
+PY2
+then ok "screen-map: only a real locale prefix is the same screen; /me to / is a redirect"
+else nope "screen-map: redirected() misreads a locale prefix"; fi
+
 mkdir -p "$CL/app/item/[id]"
 printf 'import Link from "next/link";\nexport default function I(){return <Link href="/">Home</Link>}\n' > "$CL/app/item/[id]/page.tsx"
 printf 'import Link from "next/link";\nexport default function O(){return <><Link href="/">Home</Link><Link href="/item/1">Item</Link></>}\n' > "$CL/app/ok/page.tsx"

@@ -18,7 +18,7 @@ needs judgment (a split seam, a comment's value).
 
 A bug is a break too. It lifts when the same failure was fixed twice, or once if it is silent
 and costly (money, data loss, auth); a one-off bug gets a fix, no test. The check is a
-regression test that fails without the fix (proved as in step 3), or a deeper check (boundary
+regression test that fails without the fix (proved as in step 4), or a deeper check (boundary
 assertion, type, CI check) when a test is the wrong tool. One test per failure class, not one
 per fix, extending an existing test before adding a file; the proposal names its maintenance
 cost. A test that has not failed in months and guards nothing current is a deletion candidate.

@@ -6,6 +6,7 @@ from fsutil import read
 from screen_common import NAV
 from screen_graph import _asset, _best, _join, _kind_of
 
+LOCALE = re.compile(r"^/(ar|ca|cs|da|de|el|en|es|fi|fr|he|hi|hu|id|it|ja|ko|nb|nl|no|pl|pt|ro|ru|sv|th|tr|uk|vi|zh)(-[A-Za-z]{2,4})?$")
 NOT_FOUND = re.compile(r"^(404|not found|page not found|no encontrado|pagina no encontrada|página no encontrada)$", re.I)
 
 
@@ -46,10 +47,13 @@ def flows(root, routes, findings):
 
 def redirected(route):
     """The browser ended on another screen (a login, most often): this one was never seen."""
-    def norm(path):
-        return re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?(?=/|$)", "", path).rstrip("/")  # /es/x is /x
-    final = (route.get("final_path") or "").split("?")[0]
-    return bool(final) and norm(final) != norm(route.get("path") or "/")
+    final = (route.get("final_path") or "").split("?")[0].rstrip("/")
+    path = (route.get("path") or "").rstrip("/")
+    if not route.get("final_path") or final == path:
+        return False
+    long, short = sorted((final, path), key=len, reverse=True)
+    prefix = long[:len(long) - len(short)] if long.endswith(short) else ""
+    return not LOCALE.match(prefix)  # /es/x is /x; /me/x is not
 
 
 def _status(route, findings, notes):

@@ -29,7 +29,7 @@ runs without anyone remembering it.
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
 Branch mode starts from `git diff --name-only "$(git merge-base <default> HEAD)"` plus
-`git ls-files -o --exclude-standard` (uncommitted and new files count), and that list is the whole
+`git ls-files -o --exclude-standard --full-name -- :/` (uncommitted and new files count), and that list is the whole
 world of the run: only those files are listed, read, scanned and named. Do not `ls` or `wc` the
 tree. Every path in the reply comes from that list; any other file goes unmentioned, not even
 to say it was skipped (audit mode covers it).

@@ -44,7 +44,7 @@ hooks_skip:                                     # conscious git-hook gaps (flowk
   heavier proofs; a green build is not proof that the feature works. `flowkit gate --full` (or
   `--proofs`) runs each one whose `when` glob matches a file changed on the branch or in the
   working tree; a proof without `when` always runs.
-- `loc_limit` (default 500) · `simplify` (default 500; `off` = only on request) ·
+- `loc_limit` (default 500) · `simplify` (default 500; `0` = every PR; `off` = only on request) ·
   `reviewer` (team repos) · `release_prefix` rules ·
   `branch_cleanup: delete | keep | ask` (default ask) · `deploy_check` (optional; Step 6 and
   deploy-doctor read it).

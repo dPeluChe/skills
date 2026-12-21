@@ -44,8 +44,8 @@ it; don't stack a second tweak on top. "Quick fix now, investigate later" is pro
 destroys the evidence.
 
 **Instrument escalation** (change instruments, not just hypotheses): start with the cheapest
-probe that can falsify the hypothesis: logs and grep → runtime probes (`curl`, `lsof`, env
-names only with `env | cut -d= -f1`, DB ping) → live measurement ONLY for UI-facing symptoms (browser via the Claude-in-Chrome
+probe that can falsify the hypothesis: logs and grep → runtime probes (`curl`, `lsof`, DB
+ping, env names only: `awk 'BEGIN{for(k in ENVIRON)print k}'`) → live measurement ONLY for UI-facing symptoms (browser via the Claude-in-Chrome
 extension, or Playwright with `channel: "chrome"` reusing the installed Chrome, no browser
 downloads). Never install heavy tooling without asking; prefer what the machine already has.
 If 3 readings with the same instrument taught nothing, the next probe must be a DIFFERENT

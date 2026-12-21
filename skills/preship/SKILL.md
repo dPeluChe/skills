@@ -177,8 +177,9 @@ the PR row reading "handed off to /ship". Steps 4-6 below are the self-driven pa
 ## Step 5: Merge governed by policy
 
 - `auto`: gates green + required proofs green → wait for the PR's CI (`gh pr checks <n> --watch`),
-  then merge and go to Step 6. Any gate, proof or CI check failed → behave as `ask`. A repo with
-  no CI checks says so in the evidence table.
+  then merge and go to Step 6. Any gate, proof or CI check failed → behave as `ask`. Right after
+  the PR opens it can say "no checks reported": with PR workflows in `.github/workflows/`, wait
+  and ask again; with none, say so in the evidence table.
 - Promotion branches (`stg`, `prod`, or any `release_prefix` target): merge commit or
   fast-forward, never squash; a squash leaves the branches with different histories and the
   next promotion conflicts on changes already shipped.

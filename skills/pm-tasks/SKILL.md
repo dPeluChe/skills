@@ -251,7 +251,8 @@ Three parts, each with its exact search patterns, exclusions and per-file-type a
 
 4. **Report.** Sections: code TODOs (untracked vs tracked tables), scattered task files (per-file counts + recommendation), markdown contamination (per-file classification + action), centralization offer, status line.
 5. **Ask user** before making any changes: show the full plan
-6. If confirmed, execute the confirmed plan with the per-file actions in `references/scan.md`
+6. If confirmed, execute the confirmed plan: untracked code TODOs go to TASK_TODO.md, files follow the
+   per-file actions in `references/scan.md`
 
 ---
 
