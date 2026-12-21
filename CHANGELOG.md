@@ -25,6 +25,7 @@ No hooks change: the pin stays `hooks-v0.4.6`.
 - seo-review reads a build script before running it and asks if it deploys. (#396)
 - The secret scans in deps-review and preship name the file and never print the secret; deploy-doctor lists env names, not values. (#396)
 - doctos keeps translated READMEs, agent instruction files and folders other skills write where they are. (#396)
+- humanize takes a deadline that only rushes the reader out of client emails and says so, so you can put a real cutoff back. (#396)
 - kickoff's resume fetches first, so it shows what others merged; standup records a session with work but no commits. (#396)
 
 ## [0.5.7] - 2026-12-19
