@@ -6,7 +6,7 @@
 - Closing a PR cycle → `/preship` (gates + evidence table), then the built-in `/ship` drives the PR.
 - Changes ship through a PR (unless this CLAUDE.md says otherwise), body per `/preship`.
 - Never `--no-verify` or `LEFTHOOK=0`: report the hook in the way.
-- This repo's lint/typecheck/build/test commands live in `.repokit.yml`, or in the `## preship config` block of CLAUDE.md.
+- This repo's check commands live in `.repokit.yml`, or the `## preship config` block of CLAUDE.md.
 - A skill or a hook failed or could be better → `repokit feedback [--skill <name>] "..."`, if installed.
 - Code: English, WHY-only comments (max ~3 lines, matching surrounding density), files within
   `loc_limit`, reuse before writing, never lower the bar to get green.
