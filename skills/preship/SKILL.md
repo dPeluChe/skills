@@ -43,8 +43,8 @@ The split: **preship decides whether the change is fit to ship; `/ship` drives t
   tree must hold only the intended files: `/ship` commits every uncommitted file, new ones
   included (public repo: committed work only, above).
 - **Before the merge, re-gate**: if the watch pushed commits, they skipped the hooks. Run
-  `flowkit gate` on the final head (or confirm the CI gate is green) before the user merges.
-  `flowkit hooks` stamps `.claude/skills/steward/SKILL.md` so the watch runs it before each push.
+  the repo's gate (Step 1) again on the final head, or confirm the CI gate is green, before the
+  user merges. `flowkit hooks` stamps `.claude/skills/steward/SKILL.md` so the watch runs it before each push.
 - **Self-driven (fallback)**: no built-in `/ship` (cloud session, other host, older CLI,
   disabled by policy) or the user asked preship to merge ("haz pr merge"). Preship runs Steps
   4-6 itself under the repo's `merge_policy`.
@@ -71,13 +71,17 @@ git branch --show-current              # on the branch I think I'm on?
   a branch, and Step 4 follows the same rule.
 - Use absolute paths or `cd <repo> && ...` in every command. One compound command = one cwd.
 
-## Config per repo (read from CLAUDE.md, fail loud on gaps)
+## Config per repo (fail loud on gaps)
 
-Read the repo's CLAUDE.md for a `## preship config` block (legacy heading `## ship config` is
-read the same way; flowkit stamps the new one). Schema and every key: `references/config.md`.
+Two places, read both. Schema and every key: `references/config.md`.
 
-- `lint` / `build` / `test` / `typecheck` have **no safe default**: if absent, detect from
-  manifest scripts and CONFIRM with the user once; never guess silently.
+- **`.repokit.yml`** at the root: its `checks:` ARE the repo's lint, typecheck, build, test and
+  proofs, already declared, so nothing to detect or confirm.
+- **`## preship config`** in CLAUDE.md (legacy heading `## ship config` is read the same way): the
+  commands of a repo without `.repokit.yml`, and what only preship uses (`merge_policy`,
+  `reviewer`...). When both name a command, `.repokit.yml` wins and the report says so.
+- `lint` / `build` / `test` / `typecheck` have **no safe default**: if neither place has them,
+  detect from manifest scripts and CONFIRM with the user once; never guess silently.
 - **A gate that passes without validating anything is a FALSE GREEN, worse than no gate.**
   When first wiring a repo's `typecheck:` (or any gate), confirm it FAILS on a real error in
   EACH area before trusting its green; a check you have never seen go red has not been
@@ -87,12 +91,20 @@ read the same way; flowkit stamps the new one). Schema and every key: `reference
 
 ## Step 1: Pre-gates (mechanical; any failure = stop with report)
 
-`flowkit gate --full` runs the secret scan over the branch's commits plus lint, typecheck, the
-`checks:` list, build, test and the matching `required_proofs` in one command, every step even
-after a red one; use it when flowkit is installed and read its lines into the evidence table
-(a `-` line is a step that did not apply, never a green). It does not run `floor-guard`,
-`loc-health` or the scan of uncommitted changes: a green gate still needs those three from the
-list below.
+**Repo with `.repokit.yml`:** run `repokit gate <base>` when repokit is installed. One command does
+the secret scan (commits and uncommitted files), the lowered bar, file size and every check, and
+goes on after a red one. Its lines are the evidence: `ok` is green, `BLOCKED` or `FAIL` stops,
+`note` never blocks but goes in the report, `skip` did not apply and is never a green. From the
+list below it leaves you warnings, skipped tests and "already red". Not installed: run each
+command of `checks:` yourself (one with `when` only if a changed file matches) plus the list
+below, and do not install it unasked.
+
+**Without `.repokit.yml`:** `flowkit gate --full` runs the secret scan over the branch's commits
+plus lint, typecheck, the `checks:` list, build, test and the matching `required_proofs` in one
+command, every step even after a red one; use it when flowkit is installed and read its lines
+into the evidence table (a `-` line is a step that did not apply, never a green). It does not run
+`floor-guard`, `loc-health` or the scan of uncommitted changes: a green gate still needs those
+three from the list below.
 
 1. **Lint**: repo's lint command, 0 errors AND 0 warnings; no new `eslint-disable` (or
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:
@@ -209,13 +221,13 @@ Close with a table, every row is a claim WITH its proof:
 |---|---|---|
 | Identity | `git remote get-url origin` | repo ✓ branch ✓ |
 | Lint | `<cmd>` | 0 errors / 0 warnings |
-| Floor-guard | `flowkit floor-guard` | exit 0 (or exit 2: did not run) |
+| Floor-guard | `flowkit floor-guard`, or `lowered-bar` in `repokit gate` | exit 0 / ok (or exit 2: did not run) |
 | Typecheck | `<cmd>` | exit 0 |
 | Checks | each `checks:` command | N/N exit 0 |
 | Build | `<cmd>` | exit 0 |
 | Tests | `<cmd>` | N pass · N skipped (skipped > 0 names what was missing) |
 | Proofs | `<smoke/e2e cmd>` | N/N pass |
-| LOC | `flowkit loc-health` | no changed file over `loc_limit` |
+| LOC | `flowkit loc-health`, or `file-size` in `repokit gate` | no changed file over `loc_limit` |
 | Secrets | diff scan | clean |
 | PR | n/a | #N · URL · merged SHA `abc123` (or OPEN, awaiting OK; or handed off to `/ship`) |
 | Tasks | n/a | moved: list (or none) |
@@ -231,6 +243,6 @@ micro-standup journal entry.
 - Never merges under `ask` without explicit OK; never closes PRs on its own initiative.
 - A failed gate produces a report, not a workaround. Secrets found = hard stop.
 - Preship orchestrates; git hooks catch most pushes but not ones made with hooks off (the
-  /ship watch). The layer that holds for every push is a required CI check (`flowkit ci`);
-  recommend it once per repo where merges matter. It reads the gate's config from the PR
-  base (docs/GUIDES/HOOKS.md in the skills repo).
+  /ship watch). The layer that holds for every push is a required CI check (`repokit gate`
+  in CI, or `flowkit ci`, which reads the gate's config from the PR base); recommend it once per
+  repo where merges matter.

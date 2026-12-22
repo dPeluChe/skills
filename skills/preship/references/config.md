@@ -1,5 +1,28 @@
 # Preship config: schema and key semantics
 
+## `.repokit.yml`: the commands
+
+When the repo has this file, its commands come from here and the block below keeps only the keys
+it has no place for: `merge_policy`, `reviewer`, `release_prefix`, `branch_cleanup`,
+`deploy_check`, `simplify`, `hooks_skip`.
+
+```yaml
+checks:                    # name: command, run with sh at the root of the repo
+  lint: npm run lint
+  test: npm test
+  smoke:
+    run: node scripts/api-smoke.mjs
+    when: "api/**"         # a required proof: only when a changed file matches
+push: [lint]               # what its git hook runs; preship runs every check, not only these
+limits: {file_lines: 500}  # the loc_limit
+```
+
+A command declared in both places: `.repokit.yml` wins; propose deleting the copy, because two
+lists drift apart. The keys of the block that it replaces: `lint`, `build`, `test`, `typecheck`,
+`checks`, `required_proofs`, `loc_limit`.
+
+## `## preship config`: the rest
+
 The repo's `CLAUDE.md` holds a `## preship config` block (legacy heading `## ship config` is
 read the same way). One schema, so every repo writes it the same way:
 
