@@ -1,0 +1,1 @@
+`coding-standards`, `kickoff` and `doctos` use repokit when it is installed: the rules of the gate on a branch, whether the lint reads every language, broken links and unused files. `doctos` also reports a `CLAUDE.md` or `AGENTS.md` over 200 lines and says what to move. Without repokit they work as before.

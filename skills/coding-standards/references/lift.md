@@ -7,7 +7,7 @@ this skill, two PRs, two review comments), move it up one level and no further t
 
 1. **Written**: a line in CLAUDE.md or FLOW. Read once per session, forgotten under pressure.
 2. **Reported**: this skill's catalog checks it and the report shows it.
-3. **Warned**: a pre-commit hook or a flowkit audit prints it on every commit. Never blocks.
+3. **Warned**: a pre-commit hook, repokit or a flowkit audit prints it on every commit. Never blocks.
 4. **Checked**: a lint rule, a test or a CI job fails when it breaks.
 5. **Impossible**: the structure prevents it (a type, a wrapper every handler goes through, a
    generated file nobody edits).
@@ -28,7 +28,11 @@ cost. A test that has not failed in months and guards nothing current is a delet
 1. Name the rule (catalog id or `REPO-n`) and the two or more breaks, with location.
 2. Propose the check with its level and where it lives: an ESLint rule in the repo config, a
    test under `tests/`, a script in `scripts/` wired to the preship config, a `required_proofs`
-   entry, a flowkit change (only for rules every repo shares).
+   entry; in a repo with `.repokit.yml`, an entry in its `checks:`, so its hook and
+   `repokit gate` run it. Only a rule every repo shares goes to the shared tool.
+   **The message says how to fix it, not only what broke**: an agent acts on what it reads
+   there. "File too long" sends it guessing; "712 lines, limit 500: split by responsibility
+   (types, data access, UI)" does not.
 3. Wait for confirmation, then add it on the current branch. Existing violations it reveals are
    fixed in the same change or listed as a task; the check does not ship with a blanket
    exception.

@@ -97,6 +97,7 @@ Every mismatch is a finding for `/doctos`: a doc that names the wrong auth libra
 Light checks (full audits belong to the specialized skills):
 
 - **Docs**: does `docs/README.md` exist? Loose .md files at root? Obvious naming chaos? → findings for `/doctos`
+- **Broken links and unused files**: with repokit installed, `repokit docs` (exit 1 = links that point at nothing) and `repokit orphans` (files nobody names) take seconds: report the count and the worst one, routed to `/doctos` (docs) or `/pm-tasks` (a file to decide on). An orphan is a candidate, never "delete this". Not installed: skip it, no mention
 - **Tasks**: does `docs/TASK_TODO.md` exist? When was it last touched vs last commit (a backlog older than the code is a stale backlog)? TODOs visible in the ingest digest? → findings for `/pm-tasks`
 
 Don't run the full doctos/pm-tasks logic: one signal per issue is enough to route it.

@@ -87,7 +87,8 @@ suppression (`eslint-disable`, `@ts-ignore`, `noqa`, `#[allow]`, `shellcheck dis
 `any` in TypeScript, no skipped, focused or deleted tests, no lost assertions, no lowered
 coverage or raised `max`/`limit`, no lint rule turned down, no `continue-on-error` or
 `--no-verify`.
-Check: `flowkit floor-guard` (exit 0 clean, 1 findings, 2 not run). In audit mode, also the
+Check: `flowkit floor-guard` (exit 0 clean, 1 findings, 2 not run), or `lowered-bar` in
+`repokit gate --rules`. In audit mode, also the
 tree as it is: `flowkit lint-health`, `grep -rn "\.skip(\|\.only(" ` in test folders.
 Not a finding: a scoped suppression with a reason (`-- why`); an exception in
 `.floor-guard-allow` with a date that has not passed.
