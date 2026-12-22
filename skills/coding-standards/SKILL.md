@@ -45,7 +45,8 @@ Read CLAUDE.md, AGENTS.md and the `## preship config` block (legacy `## ship con
 wins over the catalog: a repo that declares `loc_limit: 400` gets 400; a rule the repo waives
 under `## Coding standards waivers` (`- CS-05: reason (until YYYY-MM-DD)`) is skipped while the
 date holds, and an expired waiver is itself a finding. A waiver without a reason or a date is
-not a waiver. Repo rules the catalog does not have join the run as `REPO-n`.
+not a waiver. In `.repokit.yml`, `limits.file_lines` is the `loc_limit` and an `allow` entry (rule,
+files, `until`, `why`) is a waiver like those. Repo rules the catalog does not have join the run as `REPO-n`.
 
 ## Step 2: run the deterministic checks
 
@@ -56,13 +57,15 @@ clean.
 |---|---|---|
 | Size and comments | `flowkit loc-health` | CS-01, CS-02 (code lines vs `loc_limit`, comment-heavy files) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
+| Size, lowered bar, swallowed errors | `repokit gate --rules <default>` (branch mode, when repokit is installed; the two rows above are not needed then) | CS-01, CS-06, CS-08 on the diff, as far as its lines name them |
 | Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
+| Lint sees every language | `repokit doctor --lint` (audit mode, only with a `.repokit.yml`; it plants a broken file per language and removes it) | CS-06: a language no lint reads |
 | Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 (flags only; tool-harvest builds) |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust) | CS-19 |
 
 In branch mode, keep only output lines for files in the diff list; drop the rest unmentioned.
-Without flowkit, fall back to the manual check each rule in `references/rules.md` names
+Without flowkit or repokit, fall back to the manual check each rule in `references/rules.md` names
 (`wc -l` minus comment lines, `git diff` grep) and say the fallback was used. Exit 2 from
 floor-guard means the scan failed: report "not run", never "clean".
 
