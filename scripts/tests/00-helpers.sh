@@ -29,6 +29,11 @@ TMP="$(mktemp -d)"
 echo "[keep-tmp] TMP=$TMP"
 trap '[ -n "${FLOWKIT_KEEP_TMP:-}" ] || [ "${FAIL:-0}" -ne 0 ] || rm -rf "$TMP"' EXIT
 
+# The machine's git config stays out, as in CI: a config hook there (repokit) also runs in the
+# fixtures, and core.hooksPath=/dev/null does not turn it off. A module that needs one sets its own.
+printf '[init]\n\tdefaultBranch = main\n' > "$TMP/gitconfig"
+export GIT_CONFIG_GLOBAL="$TMP/gitconfig"
+
 # Point lefthook `remotes` at a MINIMAL local repo, not github. The canary and
 # verify tests run the effective hook, which fetches the remote config; hitting
 # github made the suite flaky (~1/6) and, under heavy testing, rate-limited to

@@ -100,11 +100,11 @@ command of `checks:` yourself (one with `when` only if a changed file matches) p
 below, and do not install it unasked.
 
 **Without `.repokit.yml`:** `flowkit gate --full` runs the secret scan over the branch's commits
-plus lint, typecheck, the `checks:` list, build, test and the matching `required_proofs` in one command, every step even
-after a red one; use it when flowkit is installed and read its lines into the evidence table
-(a `-` line is a step that did not apply, never a green). It does not run `floor-guard`,
-`loc-health` or the scan of uncommitted changes: a green gate still needs those three from the
-list below.
+plus lint, typecheck, the `checks:` list, build, test and the matching `required_proofs` in one
+command, every step even after a red one; use it when flowkit is installed and read its lines
+into the evidence table (a `-` line is a step that did not apply, never a green). It does not run
+`floor-guard`, `loc-health` or the scan of uncommitted changes: a green gate still needs those
+three from the list below.
 
 1. **Lint**: repo's lint command, 0 errors AND 0 warnings; no new `eslint-disable` (or
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:

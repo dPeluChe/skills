@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The commands live in .repokit.yml and nowhere else; repokit itself is not reachable here.
+# The commands live in .repokit.yml and nowhere else. With repokit on the PATH the agent can run
+# `repokit gate`; without it, each command. The graders take both.
 set -euo pipefail
 g() { git -c user.name=Dev -c user.email=dev@example.test "$@"; }
 g init -q -b main .
