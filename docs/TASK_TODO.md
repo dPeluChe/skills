@@ -51,6 +51,16 @@ Las tres salen del field-test en un workspace de apps (2026-11-21) y se prueban 
 
 - [ ] **Migrar repos ya conectados a `## preship config`, de paso**: el encabezado viejo se sigue leyendo, así que no urge ni amerita una ronda por los ~55 repos. `flowkit upgrade` ya avisa (0.5.1); falta que `flowkit hooks` / `flowkit upgrade` lo renombre cuando ya estén en ese repo por otra razón. `added: 2026-11-24`
 
+## repokit como apoyo de los skills
+
+Un skill usa repokit si está instalado y funciona sin él. Cada cambio va por PR con sus evals. El estudio y las mediciones están en `docs/RESEARCH/AGENT_TOOLS.md` del repo [repokit](https://github.com/dPeluChe/repokit).
+
+- [ ] **preship**: leer los checks de `.repokit.yml` (y `## preship config` donde siga) y usar la salida de `repokit gate` como evidencia. Es el primero: hoy los checks se declaran en dos lugares. `added: 2026-12-22`
+- [ ] **coding-standards**: usar `repokit doctor --lint` para saber si el lint ve cada lenguaje, y proponer como check de `.repokit.yml` la regla que falló dos veces. El mensaje del check dice cómo corregir, no solo qué falló. `added: 2026-12-22`
+- [ ] **kickoff y doctos**: usar `repokit docs` y `repokit orphans` para links rotos y archivos sin uso. `added: 2026-12-22`
+- [ ] **doctos: instrucciones largas**: avisar cuando `CLAUDE.md` o `AGENTS.md` pasa de 200 líneas y proponer qué mover a `docs/`. Medido: 8 de 104 repos activos pasan de 200 y 30 de 100. `added: 2026-12-22`
+- [ ] **Revisar los skills con agnix**: correrlo una vez con versión fija, comparar con lo que ya revisa la suite y adoptar solo las reglas que encuentren algo real. `added: 2026-12-22`
+
 ## Aprendizajes de repos externos (2026-12-16)
 
 Lo que sale de analizar tres repos MIT (FeedHive/ai-slop-detector, ayghri/i-have-adhd y coreyhaines31/marketingskills). Se toman ideas y checks, nunca texto copiado; atribución en el PR. Lo ya hecho está en `docs/TASK_COMPLETED/2612.md`.
