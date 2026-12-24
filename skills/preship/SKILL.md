@@ -210,8 +210,8 @@ platform says it is not done, the row reads "deploy_check: not verified, deploy 
 never a failure and never a sleep loop. When the platform says the deploy finished (or failed)
 and `deploy_check` still shows the old version or errors, the release failed: put that in the
 table and hand off to `/deploy-doctor` with the evidence table as its input, instead of trying
-fixes from here. When older branches or worktrees pile up, run `flowkit janitor` and show its
-table; deleting them stays the person's call, never a step of this skill.
+fixes from here. When older branches or worktrees pile up and repokit is installed, run
+`repokit janitor` and show its list; deleting them stays the person's call, never a step of this skill.
 
 ## Step 7: Evidence report (kills the "¿seguro?")
 
