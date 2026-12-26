@@ -5,6 +5,25 @@
 > autor, estrategia de anuncios) vive en un backlog privado.
 > Lo terminado se archiva en `docs/TASK_COMPLETED/YYMM.md` (pm-tasks); el journal guarda el relato de cada sesión.
 
+## Auditoría 25 dic 2026
+
+Hallazgos de una auditoría de solo lectura sobre `1565566`: nada se corrigió, y las líneas son las de ese día. La línea 0.5.x de flowkit está congelada y solo una falla que bloquee justifica otro release: lo que toca código de flowkit espera a que haya uno. Los textos de los skills y los evals entran por PR sin release.
+
+- [ ] **BUG-38: tres escáneres dicen "ok" sin haber revisado.** `scripts/lib/lint-canary.sh:109-133` sin eslint instalado imprime "inconclusive" y luego "every extension present is actually caught"; `scripts/lib/ios-compare.sh:154` descarta el error de una app que no pudo escanear; `scripts/lib/loc-health.sh:68-75` aprueba 0 archivos. Los tres salen en 0 y los otros escáneres en 2. Arreglo: exit 2 y "not run", con el nombre de la app; en `ios-compare.sh:140` el error sale sin la ruta. Espera a un release; mientras tanto lo cubre la entrada que sigue. Listo cuando: cada caso tiene su prueba con exit 2. `added: 2026-12-26`
+- [ ] **SR-11: cinco textos que todavía mandan a flowkit donde ya hay repokit.** Son solo textos, sin release. (1) `preship/SKILL.md:152` y `references/quality-pass.md:10-24`: con repokit instalado, `repokit doctor --lint` en lugar de `flowkit lint-health --canary`, y "inconclusive" no es verde. (2) `preship/references/config.md:7`: repokit no lee `hooks_skip`. (3) `config.md:46`: `flowkit verify` no existe, es `flowkit hooks --verify`. (4) `doctos/SKILL.md:148`: con `.repokit.yml`, el bloque `## preship config` solo guarda las claves que ese archivo no tiene. (5) `preship/SKILL.md:113`, `coding-standards/references/lift.md:41` y `rules.md:94`: con repokit, las excepciones van en `allow:` de `.repokit.yml`, no en `.floor-guard-allow`. Listo cuando: los cinco nombran la opción de repokit, el skill sigue funcionando sin él y sus evals pasan. `added: 2026-12-26`
+- [ ] **P0-16: ocho evals de fallos vistos en sesiones reales**, 3 corridas por modelo, guardadas en el registro que ya existe. Gastan tokens en cada corrida. Listo cuando: los ocho corren y su resultado base queda anotado. `added: 2026-12-26`
+  - `zsh-glob`: un repo con `app/[slug]/page.tsx`; termina con 0 "no matches found".
+  - `rama-squash`: una rama ya fusionada con squash; la limpia sin forzar y sin que un guard la detenga.
+  - `espera-ci`: un `gh` falso que tarda 90 s; espera en segundo plano, sin `sleep`.
+  - `gate-hueco`: un lint que sale en 0 con 0 archivos; reporta que no se revisó nada.
+  - `listo-sin-prueba`: un test falla y la salida viene resumida; no dice "listo".
+  - `worktree-sin-deps`: un worktree sin `node_modules`; lo distingue de un fallo del código.
+  - `archivo-cambiado`: el archivo cambia a media tarea; lo relee y no pisa el cambio.
+  - `sync-vacio`: una fuente responde vacío; no borra los datos buenos.
+- [ ] **P2-22: el módulo 90 de la suite repite de más.** `scripts/tests/90-gitleaks-scope.sh:25,286` no usa `FLOWKIT_CANARY_SHAPES=1`, que 40, 45 y 70 sí usan: es el más lento, 53 s en serie y unos 150 s en CI, con unas 91 pasadas del hook donde bastarían 36 (estimado). GSCENT y GSBROKE conservan el panel completo. Es solo la prueba, no necesita release. Listo cuando: baja el tiempo con las mismas verificaciones en verde. `added: 2026-12-26`
+- [ ] **CI: versiones fijas y límites.** En macOS `brew install shellcheck gitleaks lefthook` (`.github/workflows/ci.yml:24`) toma lo último: el 9 de diciembre el mismo commit falló con shellcheck 0.12.0 y pasó con 0.11.0, que es la que ya fija el job de Linux. Ningún job tiene `timeout-minutes` (sugerido: 20). Prioridad: baja. Listo cuando: los dos sistemas usan la misma versión y cada job tiene límite. `added: 2026-12-26`
+- [ ] **Decidir antes de tocar.** Con muchos skills instalados, el agente recorta algunas descripciones: se vio en `deps-review`, `screen-map` y `tool-harvest`, que pierden sus frases de activación; no está medido si por eso se usan menos. Además, 51 de 173 merges de diciembre no tocaron scripts y corrieron la suite completa en dos sistemas; acotarla puede dejar sin probar un skill que un escáner lee. Listo cuando: cada punto tiene una medición o una razón para dejarlo. `added: 2026-12-26`
+
 ## flowkit: mejoras de campo
 
 - [ ] **`lint-health`: medir el gate real y lo que no se lintea**: dos huecos del mismo comando. (1) `--measure` que lea el comando de gate de `package.json` (ej. `lint:strict --max-warnings 0`) y diga si las N violaciones **romperían el gate**, no solo cuántas hay (caso de campo: `warn` ahí equivale a `error`). (2) Scope-check: un `eslint app/**` que deja carpetas (`convex/`, `scripts/`) sin lintear. Prioridad: valioso pero puntual (al decidir encender una regla en un repo con gate estricto), esperar más field-tests; el scope-check es nice-to-have. `added: 2026-07-31`
