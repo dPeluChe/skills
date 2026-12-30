@@ -35,15 +35,19 @@ sub units { my $d = shift; my %u;
   }
   \%u }
 
+# docs/X.md and docs/GUIDES/X.md are one document; a README is the index of its own folder
+sub has { my ($u, $k) = @_; return 1 if $u->{$k}; my ($g, $n) = $k =~ m{^file docs/(GUIDES/)?([^/]+\.md)$} or return 0;
+  $n ne "README.md" && $u->{ "file docs/" . ($g ? "" : "GUIDES/") . $n } }
+
 my %au = map { $_ => units($_) } @apps;
 if ($bp) { my $bu = units($bp);
   for my $u (sort keys %$bu) {   # IOS-27 an app missing what the template carries
-    my @has = grep { $au{$_}{$u} } @apps; next if $u =~ /^file / && !@has;
-    out("IOS-27", $_, $bu->{$u}, "", "behind the blueprint: no $u", "the blueprint has it" . (@has ? "; so do " . join(", ", map { lbl($_) } @has) : ""), $u) for grep { !$au{$_}{$u} } @apps;
+    my @has = grep { has($au{$_}, $u) } @apps; next if $u =~ /^file / && !@has;
+    out("IOS-27", $_, $bu->{$u}, "", "behind the blueprint: no $u", "the blueprint has it" . (@has ? "; so do " . join(", ", map { lbl($_) } @has) : ""), $u) for grep { !has($au{$_}, $u) } @apps;
   }
   my %seen;                      # IOS-23 what two or more apps added and the template lacks
-  for my $ap (@apps) { for my $u (sort keys %{ $au{$ap} }) { next if $bu->{$u} || $seen{$u}++;
-    my @has = grep { $au{$_}{$u} } @apps; next if @has < 2;
+  for my $ap (@apps) { for my $u (sort keys %{ $au{$ap} }) { next if has($bu, $u) || has(\%seen, $u); $seen{$u} = 1;
+    my @has = grep { has($au{$_}, $u) } @apps; next if @has < 2;
     out("IOS-23", $bp, $au{$ap}{$u}, "", "blueprint lacks what " . scalar(@has) . " apps added: $u", "in " . join(", ", map { lbl($_) } @has), $u) } }
 }
 
@@ -85,21 +89,24 @@ for my $k (sort keys %dup) { my ($dir, $set) = split /\t/, $k; my @c = @{ $dup{$
 '
 
 # IOS-22: a convention the template states that nothing runs. name<TAB>rule regex<TAB>evidence
-# regex (searched in lefthook, workflows, Makefile, ci_scripts, the scripts they call, the flowkit
-# base hooks a remote pulls, build settings)<TAB>the ios-scan rule that checks it (-: none), which
-# counts as enforcement when a runner calls flowkit ios-scan
+# regex over what runs<TAB>the ios-scan rule that checks it (-: none). Build settings are evidence
+# only for "-": a project.yml that names an ATS key or a strings file declares it, checks nothing.
 _IOSC_ENF='unchecked Sendable	@unchecked Sendable	unchecked	IOS-01
 force unwrap and try!	force unwrap|try!	"NeverForce(Unwrap|Try)"[[:space:]]*:[[:space:]]*true	-
 strict concurrency	strict concurrency	SWIFT_STRICT_CONCURRENCY[^A-Za-z]+complete	-
 warnings are errors	warnings (are|as) errors	SWIFT_TREAT_WARNINGS_AS_ERRORS[^A-Za-z]+YES	-
 no fixed font sizes	font\(\.system\(size	font\\?\(\\?\.system	IOS-14
-strings translated	xcstrings	check-localizations|xcstrings|[^A-Za-z]l10n	IOS-16
+strings translated	(^|[^t])\.xcstrings|(^|[^.])xcstrings	check-localizations|xcstrings|[^A-Za-z]l10n	IOS-16
 file size limit	under [0-9]+ lines	wc -l|loc-health|loc-warning|file_length|max[_-]?lines	-
 views never import SwiftData	never import SwiftData	import SwiftData	-
+permission prompts translated	InfoPlist\.(xcstrings|strings)	InfoPlist|\*\.xcstrings	IOS-17
+privacy manifest shipped	PrivacyInfo\.xcprivacy	PrivacyInfo	IOS-07
+secrets in the Keychain	Keychain	UserDefaults	IOS-29
+App Transport Security on	App Transport Security|NSAllowsArbitraryLoads|(^|[^A-Za-z])ATS([^A-Za-z]|$)	NSAllowsArbitraryLoads	IOS-29
 conventional commits	[Cc]onventional commits	commit-msg|commitlint|[Cc]onventional	-'
 
 _iosc_conventions() { # $1 blueprint dir, $2 its label; emits IOS-22, prints the coverage line
-  local d="$1" conv="" f run="" name re ev id ln text n=0 ok=0 scan=0
+  local d="$1" conv="" f run="" cfg="" name re ev id ln text n=0 ok=0 scan=0
   for f in docs/CONVENTIONS.md AGENTS.md CLAUDE.md; do [[ -f "$d/$f" ]] && { conv="$f"; break; }; done
   if [[ -z "$conv" ]]; then echo "   conventions: none found in $2 (docs/CONVENTIONS.md, AGENTS.md, CLAUDE.md)"; return 0; fi
   for f in "$d/lefthook.yml" "$d/Makefile" "$d"/.github/workflows/*.yml "$d"/.github/workflows/*.yaml "$d"/ci_scripts/*.sh; do
@@ -108,19 +115,19 @@ _iosc_conventions() { # $1 blueprint dir, $2 its label; emits IOS-22, prints the
   for f in "$d"/scripts/*; do [[ -f "$f" && "$run" == *"${f##*/}"* ]] && run+="$(<"$f")"$'\n'; done
   [[ "$run" == *"hooks/lefthook-base.yml"* && -f "$SCRIPT_DIR/../hooks/lefthook-base.yml" ]] && run+="$(<"$SCRIPT_DIR/../hooks/lefthook-base.yml")"
   [[ "$run" == *"flowkit ios-scan"* ]] && scan=1
-  [[ -f "$d/project.yml" ]] && run+="$(<"$d/project.yml")"
-  if [[ -f "$d/.swift-format" && "$run" == *"swift-format lint"* ]]; then run+="$(<"$d/.swift-format")"; fi
+  [[ -f "$d/project.yml" ]] && cfg+="$(<"$d/project.yml")"
+  if [[ -f "$d/.swift-format" && "$run" == *"swift-format lint"* ]]; then cfg+="$(<"$d/.swift-format")"; fi
   while IFS=$'\t' read -r name re ev id; do
     text="$(grep -nE -m1 -- "$re" "$d/$conv" 2>/dev/null)" || continue
     n=$((n + 1)); ln="${text%%:*}"; text="${text#*:}"
-    if [[ "$run" =~ $ev ]] || { (( scan )) && [[ "$id" != - ]]; }; then ok=$((ok + 1)); continue; fi
+    if [[ "$run" =~ $ev ]] || { [[ "$id" == - ]] && [[ "$cfg" =~ $ev ]]; } || { (( scan )) && [[ "$id" != - ]]; }; then ok=$((ok + 1)); continue; fi
     _scan_emit IOS-22 "$2:$conv" "$ln" "convention not enforced: $name (no hook, CI step or build setting runs it)" "$text" "conv-$name"
   done <<<"$_IOSC_ENF"
   echo "   conventions: $2/$conv, $n rule(s) with a known check, $ok enforced"
 }
 
 run_ios_compare() { # [--blueprint <dir>] [--since <report.md>] <app-dir>...
-  local bp="" since="" d n=0
+  local bp="" since="" d top n=0
   local -a apps=()
   while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -137,7 +144,8 @@ run_ios_compare() { # [--blueprint <dir>] [--since <report.md>] <app-dir>...
   fi
   local -a dirs=() labels=()
   for d in ${bp:+"$bp"} "${apps[@]}"; do
-    d="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || { echo "x ios-compare: not a git repo: $d" >&2; return 2; }
+    top="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || { echo "x ios-compare: not a git repo: $d" >&2; return 2; }
+    d="$top"
     [[ " ${labels[*]-} " == *" ${d##*/} "* ]] && { echo "x ios-compare: two repos named ${d##*/}" >&2; return 2; }
     dirs+=("$d"); labels+=("${d##*/}")
   done
@@ -149,14 +157,23 @@ run_ios_compare() { # [--blueprint <dir>] [--since <report.md>] <app-dir>...
   _scan_init .ios-review/ignore.md '  %-15s %-58s %s | %s\n'
   (( isbp )) && _iosc_conventions "${dirs[0]}" "${labels[0]}"
 
-  local scans="" i out rule f ln label text basis grc=0
+  # a repo the scan could not read is left out: half its findings would show as fixed or missing
+  local scans="" i out rule f ln label text basis grc=0 src skipped=""
+  local -a ran=()
   for i in "${!dirs[@]}"; do
-    out="$(cd "${dirs[i]}" && run_ios_scan --tsv . 2>/dev/null)" || true
+    src=0; out="$(cd "${dirs[i]}" && run_ios_scan --tsv . 2>&1)" || src=$?
+    if (( src > 1 )); then
+      echo "x ios-compare: not run for ${labels[i]}: $(grep -v '^[FH]'$'\t' <<<"$out" | grep . | tail -1)"
+      skipped+="${skipped:+, }${labels[i]}"; (( isbp && i == 0 )) && return 2
+      continue
+    fi
+    ran+=("${dirs[i]}")
     while IFS= read -r ln; do
       [[ "$ln" == [FH]$'\t'* ]] && scans+="${labels[i]}"$'\t'"$ln"$'\n'
     done <<<"$out"
   done
-  out="$(IOSC_BP=$isbp IOSC_LINE="$_IOS_LINE_RULES" perl -e "$_IOSC_PL" -- "${dirs[@]}" <<<"$scans")" || grc=$?
+  if (( ${#ran[@]} < 2 )); then echo "x ios-compare: nothing compared, fewer than two repos could be scanned (not run: $skipped)"; return 2; fi
+  out="$(IOSC_BP=$isbp IOSC_LINE="$_IOS_LINE_RULES" perl -e "$_IOSC_PL" -- "${ran[@]}" <<<"$scans")" || grc=$?
   if (( grc > 0 )); then echo "x ios-compare: the comparison failed (perl exit $grc)"; return 2; fi
   while IFS=$'\t' read -r rule f ln label text basis; do
     [[ -z "$rule" ]] && continue
@@ -167,6 +184,7 @@ run_ios_compare() { # [--blueprint <dir>] [--since <report.md>] <app-dir>...
   echo "   not built: ios-compare reads tracked files and ios-scan results; nothing ran in Xcode"
   (( ignored > 0 )) && echo "   ignored: $ignored finding(s) listed in $ignore"
   [[ -n "$since" ]] && _ui_since "$since" "$marks" IOS "J-|D-" "$ignore"
+  if [[ -n "$skipped" ]]; then echo "x ios-compare: not run for $skipped; $hits candidate(s) from the rest"; return 2; fi
   if (( hits == 0 )); then echo "ok ios-compare: no candidates"; return 0; fi
   echo "x ios-compare: $hits candidate(s) in $(wc -w <<<"$cats" | tr -d ' ') rule(s); confirm each before reporting"
   return 1

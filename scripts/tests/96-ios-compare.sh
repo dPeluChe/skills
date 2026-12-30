@@ -97,3 +97,43 @@ if grep -q '4 rule(s) with a known check, 4 enforced' "$TMP/ix4.log" && ! grep -
 else
   nope "ios-compare: workflow enforcement missed from another cwd (see $TMP/ix4.log)"
 fi
+
+# docs/X.md vs docs/GUIDES/X.md, and the conventions with an ios-scan rule behind them
+for r in tpl one two; do ixrepo "$r" "$r"; done
+printf '# T\n' | tee "$IX/tpl/docs/GUIDES/TESTING.md" "$IX/one/docs/TESTING.md" "$IX/two/docs/TESTING.md" "$IX/one/docs/RELEASE.md" \
+  "$IX/two/docs/GUIDES/RELEASE.md" "$IX/tpl/docs/README.md" "$IX/one/docs/GUIDES/README.md" > "$IX/two/docs/GUIDES/README.md"
+# shellcheck disable=SC2016  # markdown, not shell
+printf '%s\n' '- Prompts live in `App/InfoPlist.xcstrings`.' '- Ship `PrivacyInfo.xcprivacy` in the bundle.' \
+  '- Tokens go in the Keychain, never in `UserDefaults`.' '- Keep ATS on.' '- WHATSAPP is a word, not a rule.' > "$IX/tpl/AGENTS.md"
+printf '      NSAllowsArbitraryLoads: false\n    sources: [App/InfoPlist.xcstrings, App/PrivacyInfo.xcprivacy]\n' >> "$IX/tpl/project.yml"
+for r in tpl one two; do git_t "$IX/$r" add -A; git_t "$IX/$r" commit -qm init; done
+"$FLOWKIT" ios-compare --blueprint "$IX/tpl" "$IX/one" "$IX/two" > "$TMP/ix5.log" 2>&1
+printf 'check:\n\tbash scripts/check.sh\n' > "$IX/tpl/Makefile"
+# shellcheck disable=SC2016  # the script's own variable
+printf '#!/bin/sh\npython3 l10n.py "*.xcstrings"\ntest -f "$APP/PrivacyInfo.xcprivacy"\n! grep -rn "UserDefaults.*oken" App\n! grep -rn NSAllowsArbitraryLoads App\n' > "$IX/tpl/scripts/check.sh"
+git_t "$IX/tpl" add -A; git_t "$IX/tpl" commit -qm checks
+"$FLOWKIT" ios-compare --blueprint "$IX/tpl" "$IX/one" "$IX/two" > "$TMP/ix6.log" 2>&1
+m="$(missing_ids "$TMP/ix5.log" 'IOS-22|tpl:AGENTS.md:1' 'IOS-22|tpl:AGENTS.md:2' 'IOS-22|tpl:AGENTS.md:3' 'IOS-22|tpl:AGENTS.md:4' \
+  'IOS-23|tpl:docs/RELEASE.md' 'IOS-23|tpl:docs/GUIDES/README.md')$(missing_lines "$TMP/ix5.log" '4 rule(s) with a known check, 0 enforced')"
+m="$m$(missing_lines "$TMP/ix6.log" '4 rule(s) with a known check, 4 enforced')"
+n="$(grep -c 'IOS-23-' "$TMP/ix5.log")"
+if [[ -z "$m" && "$n" -eq 2 ]] && ! grep -q 'TESTING.md' "$TMP/ix5.log"; then
+  ok "ios-compare: docs/X.md and docs/GUIDES/X.md are one document (README is not); prompts, privacy manifest, Keychain and ATS conventions are IOS-22 until a runner checks them, a key in project.yml is not a check"
+else
+  nope "ios-compare: docs folders or new conventions wrong ($n IOS-23 rows instead of 2, missing:$m, see $TMP/ix5.log $TMP/ix6.log)"
+fi
+
+# an app the scan cannot read is named, and the comparison is not a pass
+make_repo "$IX/web"; printf 'x\n' > "$IX/web/index.js"; git_t "$IX/web" add -A; git_t "$IX/web" commit -qm init
+"$FLOWKIT" ios-compare --blueprint "$IX/base" "$IX/alpha" "$IX/beta" "$IX/web" > "$TMP/ix7.log" 2>&1; rc=$?
+"$FLOWKIT" ios-compare "$IX/one" "$IX/web" > "$TMP/ix8.log" 2>&1; rc2=$?
+"$FLOWKIT" ios-compare --blueprint "$IX/web" "$IX/one" "$IX/two" > "$TMP/ix9.log" 2>&1; rc3=$?
+"$FLOWKIT" ios-compare "$IX/one" "$TMP/no-such-dir" > "$TMP/ix10.log" 2>&1
+m="$(missing_lines "$TMP/ix7.log" 'not run for web: -- ios-scan: no Swift sources' 'x ios-compare: not run for web; ' 'alpha:Sources/AlphaStore.swift ')"
+m="$m$(missing_lines "$TMP/ix8.log" 'nothing compared' 'not run: web')$(missing_lines "$TMP/ix9.log" 'not run for web')"
+m="$m$(missing_lines "$TMP/ix10.log" "not a git repo: $TMP/no-such-dir")"
+if [[ "$rc$rc2$rc3" == 222 && -z "$m" ]] && ! grep -qE '^ +IOS-.* web:' "$TMP/ix7.log"; then
+  ok "ios-compare: an app the scan could not read is 'not run' by name and exits 2, with the rest compared and no findings blamed on it; a path that is not a repo is printed"
+else
+  nope "ios-compare: an unscanned app passed (rc=$rc$rc2$rc3 instead of 222, missing:$m, see $TMP/ix7.log)"
+fi
