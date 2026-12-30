@@ -4,6 +4,26 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.9] - 2026-12-29
+
+No hooks change: the pin stays `hooks-v0.4.6`.
+
+### Skills
+
+- preship, coding-standards, kickoff and doctos use [repokit](https://github.com/dPeluChe/repokit) when it is installed: the checks in `.repokit.yml`, `repokit gate` as evidence, `repokit janitor` for old branches, broken links and unused files. Without it they work as before. (#398, #399, #400)
+- ios-review finds credentials written to `UserDefaults`, App Transport Security turned off for every domain and mocks that a Release build uses, and holds each extension to its own privacy manifest. It follows what a view runs on each render, so a read in a `.task` or a button action is no longer a finding. (#411)
+- ios-review reads two new guides when the app needs them: credentials and requests that fail, and camera, audio and models. (#411)
+- coding-standards looks for hidden uses (dynamic imports, scripts, CI, history) before it calls code dead, and reports a `catch` that returns an empty list or `false` as a swallowed error. (#410)
+- preship asks a new agent to compare the code before and after a refactor that is not trivial, and lists every difference for you to decide. (#410)
+- doctos reports two agent files that give opposite orders, and a `CLAUDE.md` or `AGENTS.md` over 200 lines with what to move. (#399, #410)
+
+### flowkit
+
+- `flowkit loc-health`, `flowkit lint-health --canary` and `flowkit ios-compare` exit 2 when they could not check something, and name it. They used to say ok. (#410, #411)
+- `flowkit ios-compare` takes `docs/X.md` and `docs/GUIDES/X.md` as one document and knows four more conventions. (#411)
+- `flowkit seo-live` no longer counts the `http` to `https` redirect before a change of host, and `flowkit seo-scan` accepts Tailwind's `absolute` on an image. (#410)
+- `flowkit janitor` could list a deploy branch such as `prod` as safe to delete: use `repokit janitor`. (#400)
+
 ## [0.5.8] - 2026-12-21
 
 No hooks change: the pin stays `hooks-v0.4.6`.
