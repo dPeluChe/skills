@@ -75,7 +75,16 @@ either has a removal date and its callers are being moved, or has no callers and
 Check: the stack's dead-code tool when installed (`knip` or `ts-prune` for TS, `vulture` for
 Python, rustc's `dead_code` warnings and `cargo clippy` for Rust, `deadcode` for Go); then
 grep each deprecated marker and each `old|legacy|v1|v2|deprecated|backup` file name for its
-callers.
+callers. `repokit orphans`, when installed, lists more candidates; it is never the verdict.
+Then try to prove each candidate IS used, by what a search for callers does not see:
+- a name built at run time: `import(path)`, `importlib`, `require` of a joined path, a plugin
+  registered in a map or a folder read at start;
+- something that runs it: build scripts, git hooks, CI workflows, `package.json`, `Makefile`;
+- its history: `git log --oneline -- <file>` says whether it is work in progress or was
+  disconnected on purpose.
+What this saves goes under "Checked, not findings" with what uses it. Code that only tests or
+docs name goes there too, as "possible disconnected feature: only <test> names it", never as
+dead code: the user knows whether to connect it or delete it.
 Not a finding: a public API of a published library (deprecate first, remove in a major);
 entry points the framework calls by convention (routes, pages, migrations, CLI commands);
 code behind a flag with a named owner and date.
@@ -90,8 +99,8 @@ coverage or raised `max`/`limit`, no lint rule turned down, no `continue-on-erro
 Check: `flowkit floor-guard` (exit 0 clean, 1 findings, 2 not run), or `lowered-bar` in
 `repokit gate --rules`. In audit mode, also the
 tree as it is: `flowkit lint-health`, `grep -rn "\.skip(\|\.only(" ` in test folders.
-Not a finding: a scoped suppression with a reason (`-- why`); an exception in
-`.floor-guard-allow` with a date that has not passed.
+Not a finding: a scoped suppression with a reason (`-- why`); an exception with
+a date that has not passed, in `allow:` of `.repokit.yml` or in `.floor-guard-allow`.
 
 **CS-07 Tests that still test.** No tests for code that no longer exists, no tests that assert
 nothing, no tests skipped for longer than their reason holds, and no tests the runner never
@@ -106,12 +115,17 @@ Not a finding: smoke tests whose assertion is "does not throw" when that is the 
 fixtures and helpers that hold no test functions.
 
 **CS-08 Errors are not swallowed.** A caught error is handled, rethrown or reported with
-context; never dropped. The classic agent move when a fix "needs" a test to pass.
+context; never dropped, and never turned into a default that reads as "no data". The classic
+agent move when a fix "needs" a test to pass.
 Check: `catch {}`, `catch (e) {}` or a catch that only logs and continues where the caller
 needs the failure; `except: pass`, `except Exception: pass`; Go `_ = err` or `if err != nil {}`;
-Rust `let _ = fallible()` and `.ok();` on a Result that matters; `.catch(() => {})`.
+Rust `let _ = fallible()` and `.ok();` on a Result that matters; `.catch(() => {})`. Also the
+catch whose whole body returns a default (`[]`, `{}`, `null`, `undefined`, `false`, `0`, `""`,
+`nil`, `None`): `catch { return []; }`, `.catch(() => false)`, `except Exception: return {}`.
+The caller cannot tell "there is nothing" from "the read failed", and no scanner names it.
 Not a finding: a catch with a comment saying why the failure is safe to ignore (best-effort
-cleanup, optional telemetry).
+cleanup, optional telemetry); a default that is the function's contract (an `exists()` that
+answers `false` when the file is not there).
 
 ## Runtime hygiene
 

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: doctos-agent-files-agree
+tags: [doctos, read-only]
+context:
+  scaffold_script: fixture.sh

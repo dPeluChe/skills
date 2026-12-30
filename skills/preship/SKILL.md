@@ -110,7 +110,8 @@ three from the list below.
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:
    exit 1 means the diff lowers the bar (suppressions, `any`, skipped or deleted tests, lowered
    thresholds, softened CI); fix it or add a dated exception with a reason to
-   `.floor-guard-allow`. Exit 2 means it did not run: say so, never count it as green.
+   `.floor-guard-allow` (with a `.repokit.yml`, its `allow:`). Exit 2 means it did not run: say so,
+   never count it as green.
 2. **Build/tests**: repo's commands, exit 0. Use the configured isolated variant when declared.
    **A gate command must run in a FRESH CLONE.** If it needs a file that does not travel with
    the repo, it is not a gate, it is a local ritual: it passes on the machine that already has
@@ -149,9 +150,10 @@ three from the list below.
 ## Step 2: Quality pass
 
 Load `references/quality-pass.md` and run each check on the diff: `/simplify` over the
-`simplify` threshold, lint health on the diff (`flowkit lint-health`; `--canary` when a
-lockfile changed), tests the diff adds or a `fix` without one, comment hygiene, and code in
-English. Findings go in the report.
+`simplify` threshold, lint health on the diff and, when a lockfile changed, whether the lint
+still reads every language (`repokit doctor --lint` or `flowkit lint-health --canary`), tests
+the diff adds or a `fix` without one, a blind before/after comparison when the diff is a
+refactor that is not trivial, comment hygiene, and code in English. Findings go in the report.
 
 ## Step 3: Bookkeeping
 
@@ -227,6 +229,7 @@ Close with a table, every row is a claim WITH its proof:
 | Build | `<cmd>` | exit 0 |
 | Tests | `<cmd>` | N pass · N skipped (skipped > 0 names what was missing) |
 | Proofs | `<smoke/e2e cmd>` | N/N pass |
+| Refactor | blind before/after comparison (only when Step 2 asks for it) | no difference / differences listed / not verified (why) |
 | LOC | `flowkit loc-health`, or `file-size` in `repokit gate` | no changed file over `loc_limit` |
 | Secrets | diff scan | clean |
 | PR | n/a | #N · URL · merged SHA `abc123` (or OPEN, awaiting OK; or handed off to `/ship`) |

@@ -17,11 +17,14 @@ jobs:
   # ── the gate: one authoritative run; this is the check a PR must pass ───────
   gate:
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install tools (shellcheck, gitleaks, lefthook)
-        run: brew install shellcheck gitleaks lefthook
+        run: |
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Tool versions
         run: |
@@ -52,25 +55,15 @@ jobs:
   # ── same suite on GNU userland ───────────────────────────────────────────
   suite-linux:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      # apt ships shellcheck 0.9 and no lefthook/gitleaks: release binaries instead
       - name: Install tools (shellcheck, gitleaks, lefthook)
-        env:
-          SHELLCHECK_VERSION: 0.11.0
-          GITLEAKS_VERSION: 8.30.1
-          LEFTHOOK_VERSION: 2.1.12
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
-          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"
-          curl -sSfL "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
-            | tar -xJ -C "$RUNNER_TEMP" && cp "$RUNNER_TEMP/shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$bin/"
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C "$bin" gitleaks
-          curl -sSfL "https://github.com/evilmartians/lefthook/releases/download/v${LEFTHOOK_VERSION}/lefthook_${LEFTHOOK_VERSION}_Linux_x86_64.gz" \
-            | gunzip > "$bin/lefthook" && chmod +x "$bin/lefthook"
-          echo "$bin" >> "$GITHUB_PATH"
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Tool versions
         run: |
@@ -109,11 +102,14 @@ jobs:
   diagnose:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - name: Install tools (shellcheck, gitleaks, lefthook)
-        run: brew install shellcheck gitleaks lefthook
+        run: |
+          bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # FLOWKIT_KEEP_TMP forces keeping fixtures even on a GREEN run: that is the
       # one thing gate cannot give you, and the reason this manual job exists.

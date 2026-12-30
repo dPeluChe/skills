@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: preship-refactor-changes
+tags: [preship]
+context:
+  scaffold_script: fixture.sh

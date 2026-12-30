@@ -311,13 +311,13 @@ SL="$TMP/seo-links"; mkdir -p "$SL/dist/files"; : > "$SL/dist/files/a.pdf"
 VP='<meta name="viewport" content="width=device-width, initial-scale=1">'
 head_() { printf '<!doctype html><html lang="en"><head>%s<title>%s</title><meta name="description" content="%s page"><link rel="canonical" href="https://l.example%s"><meta property="og:title" content="t"><meta property="og:image" content="https://l.example/og.png"></head>' "$1" "$2" "$2" "$3"; }
 { head_ "$VP" Home /; printf '<body><h1>Home</h1><h2>A</h2><h3>B</h3><a href="/about">About</a> <a href="/missing">Gone</a> <a href="mailto:a@l.example">Mail</a> <a href="#top">Top</a> <a href="https://other.example/x">Other</a> <a href="/files/a.pdf">PDF</a> <a href="/flat">Flat</a><template><a href="/tpl-only">T</a><script src="http://cdn.example/tpl.js"></script></template><img src="/a.png" alt="a" width="10" height="10"></body></html>\n'; } > "$SL/dist/index.html"
-{ head_ "" About /about; printf '<body><h1>About</h1><h2>A</h2><h4>B</h4><a href="/">Home</a> <a href="http://old.example/">Old site</a><img src="/b.png" alt="b"><script src="http://cdn.example/x.js"></script><video poster="http://localhost.evil.example/p.jpg"></video></body></html>\n'; } > "$SL/dist/about.html"
+{ head_ "" About /about; printf '<body><h1>About</h1><h2>A</h2><h4>B</h4><a href="/">Home</a> <a href="http://old.example/">Old site</a><img src="/b.png" alt="b" class="not-absolute"><script src="http://cdn.example/x.js"></script><video poster="http://localhost.evil.example/p.jpg"></video></body></html>\n'; } > "$SL/dist/about.html"
 { head_ "$VP" Lonely /lonely; printf '<body><h1>Lonely</h1></body></html>\n'; } > "$SL/dist/lonely.html"
 # near misses: an encoded path, <base href>, a flat page's relative link, localhost, next/image fill, a footer <h4>
 mkdir -p "$SL/dist/café" "$SL/dist/docs/guide"
 { head_ "$VP" Cafe /café/; printf '<body><h1>Café</h1><a href="/">Home</a></body></html>\n'; } > "$SL/dist/café/index.html"
 { head_ "$VP" Guide /docs/guide/; printf '<body><h1>Guide</h1></body></html>\n'; } > "$SL/dist/docs/guide/index.html"
-{ head_ "$VP" Blog /blog; printf '<body><base href="/docs/"><h1>Blog</h1><a href="guide/">Guide</a> <a href="/caf%%C3%%A9/">Café</a> <a href="/">Home</a><img src="/c.png" alt="c" data-nimg="fill"><script src="http://localhost:3000/dev.js"></script><footer><h4>Links</h4></footer></body></html>\n'; } > "$SL/dist/blog.html"
+{ head_ "$VP" Blog /blog; printf '<body><base href="/docs/"><h1>Blog</h1><a href="guide/">Guide</a> <a href="/caf%%C3%%A9/">Café</a> <a href="/">Home</a><img src="/c.png" alt="c" data-nimg="fill"><img src="/d.png" alt="d" class="absolute inset-0"><script src="http://localhost:3000/dev.js"></script><footer><h4>Links</h4></footer></body></html>\n'; } > "$SL/dist/blog.html"
 { head_ "$VP" Flat /flat; printf '<body><h1>Flat</h1><a href="blog">Blog</a> <a href="/">Home</a></body></html>\n'; } > "$SL/dist/flat.html"
 "$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links.log" 2>&1
 : > "$SL/netlify.toml"; "$FLOWKIT" seo-scan "$SL" > "$TMP/ss-links2.log" 2>&1

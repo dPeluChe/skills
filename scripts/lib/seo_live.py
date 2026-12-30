@@ -108,7 +108,10 @@ class Live(Report):
         elif (fu.scheme, fu.netloc) != (bu.scheme, bu.netloc):
             self.x("L-01", entry, "settles on %s, not on %s" % (final, self.base), "elsewhere")
         else:
-            if len(codes) > 1:
+            # HSTS asks for http to https on the same host first: that hop is not one to remove
+            first, second = urlsplit(hops[0][0]), urlsplit(hops[1][0] if codes else final)
+            upgrade = (first.scheme, second.scheme) == ("http", "https") and first.hostname == second.hostname
+            if len(codes) - upgrade > 1:
                 self.x("L-01", entry, "%d hops to %s (%s); one is enough" % (len(codes), final, " -> ".join(map(str, codes))), "hops")
             if set(codes) & {302, 307}:
                 self.x("L-01", entry, "temporary redirect (%s) to the canonical host; use 301 or 308"

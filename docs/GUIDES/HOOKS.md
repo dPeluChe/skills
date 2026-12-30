@@ -457,7 +457,7 @@ naive canary reads that error output as *"the linter ran"* and passes a broken g
 check exists: a green lint proves nothing if the linter never reached those files.
 
 ```bash
-flowkit lint-health --canary        # $PWD (or a path); advisory, exit 0, probes cleaned up
+flowkit lint-health --canary        # $PWD (or a path); advisory: exit 0, or 2 when it proved nothing
 ```
 
 **Where it fires.** Three surfaces, same doctrine, widening scope:
@@ -487,7 +487,7 @@ block (default 500). Two surfaces, both advisory (never block):
   not the concern, the file the diff is *growing* is. So splitting a big file is never nagged;
   growing one past the line is.
 - **`flowkit loc-health [path]`** repo-wide audit: every tracked file over the limit, largest
-  first. Skips what isn't code-to-split (lockfiles, generated, minified, maps, docs, long docs
+  first; exit 2 ("not run") when it read no code file. Skips what isn't code-to-split (lockfiles, generated, minified, maps, docs, long docs
   are doctos' concern, not a design smell).
 
 ```bash

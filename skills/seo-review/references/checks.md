@@ -33,7 +33,7 @@ own docs win over any blog when they disagree.
 | SEO-15 | internal links | an `<a href>` on the site's own host to a path not in the build (URL-decoded, after `<base href>`; on a project site the home canonical's base path, and a root-absolute link outside it is broken; a flat `x.html` page resolves as `/x` and `/x.html`; `<template>` content is inert and skipped) | pages no internal link points to (a meta refresh counts as a link, noindex pages too); a link not in the build when the build is a JS app or has host rewrites (`_redirects`, `vercel.json`, `netlify.toml`, `_routes.json`, `static.json`, in the build or the repo root) is not assessed | developers.google.com/search/docs/crawling-indexing/links-crawlable |
 | SEO-16 | mixed content | an https site whose page loads an image (`src`, `srcset`, video `poster`), script, stylesheet, icon, iframe or media over `http://` (`localhost` and `127.0.0.1` excepted) | not assessed when no page has a canonical URL | developer.mozilla.org/docs/Web/Security/Mixed_content |
 | SEO-17 | viewport | no `<meta name="viewport">` on an indexable page | | developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing |
-| SEO-18 | image size | an `<img>` without both `width` and `height`, an inline `aspect-ratio`, an `aspect-*` class, `position:absolute` or next/image `fill`: the layout shifts as it loads (CLS) | | web.dev/articles/optimize-cls |
+| SEO-18 | image size | an `<img>` without both `width` and `height`, an inline `aspect-ratio`, an `aspect-*` or `absolute` class, `position:absolute` or next/image `fill`: the layout shifts as it loads (CLS) | | web.dev/articles/optimize-cls |
 
 ## Severity by id
 

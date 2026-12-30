@@ -1,0 +1,1 @@
+../_fixtures/doctos-agents-agree.sh

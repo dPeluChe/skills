@@ -23,6 +23,29 @@ PY
 then ok "seo severity: SEVERITY in seo_checks.py matches checks.md § Severity by id and live.md's L- table"
 else nope "seo severity: table and docs disagree ($(cat "$TMP/sev.log"))"; fi
 
+# L-01 hops: http to https on the same host does not count, any other extra hop does
+if python3 -I - "$REPO_DIR" > "$TMP/hops.log" 2>&1 <<'PY'
+import argparse, sys
+sys.path.insert(0, sys.argv[1] + "/scripts/lib")
+from seo_live import Live
+A, S, W = "http://a.example/", "https://a.example/", "https://www.a.example/"
+cases = [([A, S, W], False), ([A, W], False), (["http://www.a.example/", W], False), ([S, W], False),
+         ([A, W, W + "es"], True), ([A, S, W, W + "es"], True), ([S, "https://b.example/", W], True)]
+bad = []
+for urls, want in cases:
+    live = Live("https://www.a.example", argparse.Namespace(redirect_from=[]), [])
+    live.chain = lambda entry, urls=urls: ([(u, 301) for u in urls[:-1]] + [(urls[-1], 200)], {}, "", None)
+    said = []
+    live.x = lambda rule, where, text, key: said.append(key)
+    live.redirects(urls[0])
+    if said != (["hops"] if want else []):
+        bad.append("%s said %s" % (" -> ".join(urls), said))
+print("; ".join(bad) or "all as expected")
+sys.exit(bool(bad))
+PY
+then ok "seo-live: L-01 leaves out the http to https hop on the same host and still names every other extra hop"
+else nope "seo-live: L-01 hops ($(cat "$TMP/hops.log"))"; fi
+
 seo_server() { # $1 mode; returns once the server listens; port and PID in $TMP/sl-$1.port, output in $TMP/sl-$1.err
   rm -f "$TMP/sl-$1.port"
   python3 -u -I "$REPO_DIR/scripts/tests/seo_live_server.py" "$1" "$TMP/sl-$1.port" > "$TMP/sl-$1.err" 2>&1 \

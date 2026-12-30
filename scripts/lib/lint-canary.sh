@@ -96,7 +96,7 @@ run_lint_canary() {
   local out
   out="$( cd "$target" && PATH="$target/node_modules/.bin:$PATH" sh -c "$lint_cmd" 2>&1 )" || true
 
-  local alert=0 bn fre block
+  local alert=0 unproven="" bn fre block
   while IFS='|' read -r ext canary sample; do
     [[ -n "$ext" ]] || continue
     bn="__flowkit_canary__.$ext"
@@ -113,7 +113,8 @@ run_lint_canary() {
         alert=1
         echo "  ! $ext: BLIND -- planted a violation next to a real .$ext file and the gate did NOT catch it. .$ext is not being linted (check the script's globs + the parser)."
       else
-        echo "  - $ext: inconclusive -- no rule the probe would trip is ON for this file"
+        unproven+=" .$ext"
+        echo "  - $ext: inconclusive -- eslint is not installed here, or no rule the probe would trip is ON for this file"
       fi
     elif printf '%s' "$block" | grep -qi "parsing error"; then
       alert=1
@@ -128,6 +129,10 @@ run_lint_canary() {
   if [[ "$alert" -eq 1 ]]; then
     echo "ALERT: the lint gate is GREEN but not catching planted violations in the flagged extension(s)."
     echo "  A green lint proves nothing if the linter never reached those files. Advisory -- never blocks."
+  elif [[ -n "$unproven" ]]; then
+    echo "lint-canary: not run for$unproven: the lint did not name the planted file, and this is not a pass."
+    echo "  Install the project's dependencies, run its lint once by hand, then run this again."
+    exit 2
   else
     echo "ok lint-canary: every extension present is actually caught by the lint gate"
   fi
