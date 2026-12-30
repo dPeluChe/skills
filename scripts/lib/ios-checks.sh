@@ -44,12 +44,12 @@ _IOS_VIEW_PL='
     $seg = "" if ($seg =~ tr/(//) <= ($seg =~ tr/)//) }
 '
 
-# IOS-29 in Swift. What the key ends in decides (accessToken, not maxTokens or hasPassword), since
-# most keys that name a token hold a count or a flag. A mock counts where Release code constructs
-# it: a declaration alone is often a library's public test support. IOS_TESTS: paths not shipped.
+# IOS-29 in Swift. The end of the key decides: most keys that name a token hold a count or a flag.
+# A mock counts where Release code constructs it: a bare declaration is often a library's public
+# test support. Files on STDIN, one pass, since a mock can be declared anywhere.
 # shellcheck disable=SC2016
 _IOS_SEC_PL='
-  BEGIN { $mk = qr/(?:Mock|Fake|Stub)[A-Z]\w*|[A-Z]\w*(?:Mock|Fake|Stub)/; $pv = qr/[pP]review|PREVIEW/;
+  BEGIN { chomp(@ARGV = <STDIN>); $mk = qr/(?:Mock|Fake|Stub)[A-Z]\w*|[A-Z]\w*(?:Mock|Fake|Stub)/; $pv = qr/[pP]review|PREVIEW/;
     $key = qr/"(?:[^"\\]|\\.)*"|[\w.]+/;
     $flag = qr/^(?:k )?(?:has|had|have|is|are|did|does|should|shows?|hide|uses?|needs?|requires?|remember|saves?|allow|enabled?|disabled?|skip|last|max|min|num|total) /;
     $cred = qr/\b(?:pass ?words?|passwd|pass ?code|pass ?phrase|pin ?code|secrets?|jwt|bearer|credentials?|mnemonic|(?:seed|recovery) phrase|(?:\w*api|private|secret|access|auth|encryption|signing) ?keys?|(?:access|auth|refresh|session|bearer|id) ?tokens|token|(?:session|auth) ?cookies?)$/;
@@ -134,7 +134,8 @@ _IOS_EXT_PL='
         if ($v =~ /^excludes:\s*(.*)$/) { $ex = $in; push @{ $src->{ex} }, grep { length } split /\s*,\s*/, $1 =~ s/[\[\]]//gr if $src; next }
         next if $v =~ /^(?!path:)\w+:/; $v =~ s/^-\s*//; $v =~ s/^\{?\s*path:\s*//; next if $v =~ /^\w+:/;
         for (split /\s*,\s*/, $v) { s/\}$//; push @{ $t->{src} }, $src = { p => norm($base, $_), ex => [] } if length } }
-      if ($k eq "dependencies") { push @{ $t->{pk} }, $1 if $v =~ /^-\s*package:\s*([\w-]+)/; $t->{pk}[-1] = $1 if $v =~ /^product:\s*([\w-]+)/ && @{ $t->{pk} } }
+      if ($k eq "dependencies") { push @{ $t->{pk} }, $1 if $v =~ /^-\s*\{?\s*package:\s*([\w-]+)/;
+        splice @{ $t->{pk} }, -1, 1, $1 =~ /[\w-]+/g if @{ $t->{pk} } && $v =~ /\bproducts?:\s*([^}]+)/ }
     } }
   sub pbx { my $f = shift; (my $base = $f) =~ s{(?:^|/)[^/]*\.xcodeproj/[^/]*$}{}; my $s = slurp($f); pos($s) = 0; my $v;
     my $sp = sub { $s =~ m{\G(?:\s+|/\*.*?\*/|//[^\n]*)*}gcs };
@@ -144,7 +145,7 @@ _IOS_EXT_PL='
     my $o = $v->()->{objects} || {}; my %up; for my $g (keys %$o) { $up{$_} = $g for @{ $o->{$g}{children} || [] } }
     my $path; $path = sub { my $x = $o->{ $_[0] } or return ""; my $p = $x->{path} // ""; my $tr = $x->{sourceTree} // "";
       $tr eq "<group>" && $up{ $_[0] } ? norm($path->($up{ $_[0] }), $p) : norm($base, $p) };
-    my $sdk = sub { join " ", map { $o->{$_}{buildSettings}{SDKROOT} // () } @{ ($o->{ $_[0] // "" } || {})->{buildConfigurations} || [] } };
+    my $sdk = sub { join " ", map { grep { defined } @{ $o->{$_}{buildSettings} }{"SDKROOT", "SUPPORTED_PLATFORMS"} } @{ ($o->{ $_[0] // "" } || {})->{buildConfigurations} || [] } };
     my ($proj) = grep { ($_->{isa} // "") eq "PBXProject" } values %$o;
     for my $id (sort keys %$o) { my $n = $o->{$id}; next if ($n->{isa} // "") ne "PBXNativeTarget";
       push @t, my $t = { name => $n->{name}, type => $n->{productType}, platform => $sdk->($n->{buildConfigurationList}) || $sdk->($proj->{buildConfigurationList}), src => [] };
@@ -160,7 +161,8 @@ _IOS_EXT_PL='
   for my $t (@t) { my @s = grep { length $_->{p} } @{ $t->{src} };
     my $has = sub { my $f = shift; grep { my $s = $_; under($f, $s->{p}) && !grep { substr($f, length($s->{p}) + 1) =~ glob_re($_) } $f eq $s->{p} ? () : @{ $s->{ex} } } @s };
     $t->{$_} = [grep { $has->($_) } @{ $in{$_} || [] }] for "W", "M";
-    my $is = ($t->{type} // "") =~ /extension/; next if $is && ($t->{platform} // "") =~ /^\W*mac\w*\W*$/i;
+    my $is = ($t->{type} // "") =~ /extension/; my @pf = grep { $_ ne "auto" } ($t->{platform} // "") =~ /\w+/g;
+    next if $is && @pf && !grep { !/^mac/i } @pf;
     push @ex, $t if $is; ($is ? \%ext : \%app)->{$_} = 1 for @{ $t->{W} }, @{ $t->{M} } }
   for my $t (@ex) { my @pk = grep { length } @{ $t->{pk} || [] };
     my $linked = sub { my ($k, $n) = @_; grep { m{(?:^|/)Sources/\Q$n\E/} } @{ $in{$k} || [] } };

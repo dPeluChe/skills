@@ -161,7 +161,8 @@ targets:
     platform: iOS
     sources: [Widget]
     dependencies:
-      - package: Kit
+      - package: KitRepo
+        product: Kit
   Upload:
     type: extensionkit-extension
     platform: iOS
@@ -199,7 +200,7 @@ else
   nope "ios-scan: IOS-07 per extension ($n hits instead of 3, then $n2 instead of 2, missing:$m$m2, see $TMP/ie1.log $TMP/ie2.log)"
 fi
 
-IJ="$TMP/ios-pbx"; make_repo "$IJ"; mkdir -p "$IJ/ios/App.xcodeproj" "$IJ/ios/App" "$IJ/ios/Share" "$IJ/ios/Live"
+IJ="$TMP/ios-pbx"; make_repo "$IJ"; mkdir -p "$IJ/ios/App.xcodeproj" "$IJ/ios/App" "$IJ/ios/Share" "$IJ/ios/Live" "$IJ/ios/Finder"
 cat > "$IJ/ios/App.xcodeproj/project.pbxproj" <<'PBX'
 // !$*UTF8*$!
 {
@@ -210,7 +211,7 @@ cat > "$IJ/ios/App.xcodeproj/project.pbxproj" <<'PBX'
 		AB = {isa = PBXFileReference; path = App.swift; sourceTree = "<group>"; };
 		SB = {isa = PBXFileReference; path = "Share.swift"; sourceTree = "<group>"; };
 		SQ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		G0 = {isa = PBXGroup; children = (GA, GS, GL, ); sourceTree = "<group>"; };
+		G0 = {isa = PBXGroup; children = (GA, GS, GL, GM, ); sourceTree = "<group>"; };
 		GA = {isa = PBXGroup; children = (AB, ); path = App; sourceTree = "<group>"; };
 		GS = {isa = PBXGroup; children = (SB, SQ, ); path = Share; sourceTree = "<group>"; };
 		GL = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (XL, ); path = Live; sourceTree = "<group>"; };
@@ -220,19 +221,24 @@ cat > "$IJ/ios/App.xcodeproj/project.pbxproj" <<'PBX'
 		PR = {isa = PBXResourcesBuildPhase; files = (SP, ); };
 		TA = {isa = PBXNativeTarget; name = App; buildPhases = (PA, ); productType = "com.apple.product-type.application"; };
 		TS = {isa = PBXNativeTarget; name = Share; buildPhases = (PS, PR, ); productType = "com.apple.product-type.app-extension"; };
+		TM = {isa = PBXNativeTarget; name = Finder; buildConfigurationList = CL; buildPhases = (); fileSystemSynchronizedGroups = (GM, ); productType = "com.apple.product-type.app-extension"; };
+		CL = {isa = XCConfigurationList; buildConfigurations = (CD, CR, ); };
+		CD = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = macosx; }; name = Debug; };
+		CR = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = macosx; }; name = Release; };
+		GM = {isa = PBXFileSystemSynchronizedRootGroup; path = Finder; sourceTree = "<group>"; };
 		TL = {isa = PBXNativeTarget; name = Live; buildPhases = (); fileSystemSynchronizedGroups = (GL, ); productType = "com.apple.product-type.app-extension"; };
 	};
 }
 PBX
 manifest "$IJ/ios/App/PrivacyInfo.xcprivacy" UserDefaults SystemBootTime
 manifest "$IJ/ios/Share/PrivacyInfo.xcprivacy" UserDefaults
-printf 'let on = UserDefaults.standard.bool(forKey: "on")\n' | tee "$IJ/ios/App/App.swift" "$IJ/ios/Share/Share.swift" > "$IJ/ios/Live/Live.swift"
+printf 'let on = UserDefaults.standard.bool(forKey: "on")\n' | tee "$IJ/ios/App/App.swift" "$IJ/ios/Share/Share.swift" "$IJ/ios/Finder/F.swift" > "$IJ/ios/Live/Live.swift"
 printf 'let up = ProcessInfo.processInfo.systemUptime\n' > "$IJ/ios/Live/Out.swift"
 git_t "$IJ" add -A; git_t "$IJ" commit -qm init
 "$FLOWKIT" ios-scan "$IJ" > "$TMP/ij1.log" 2>&1
 n="$(grep -c 'IOS-07-' "$TMP/ij1.log")"
 if [[ -z "$(missing_ids "$TMP/ij1.log" 'IOS-07|ios/Live/Live.swift:1')" && "$n" -eq 1 ]]; then
-  ok "ios-scan: IOS-07 reads extension targets from a .pbxproj, build phases and synchronized folders with their exceptions"
+  ok "ios-scan: IOS-07 reads extension targets from a .pbxproj, build phases and synchronized folders with their exceptions; a macOS one skipped"
 else
   nope "ios-scan: IOS-07 from a .pbxproj ($n hits instead of 1, see $TMP/ij1.log)"
 fi

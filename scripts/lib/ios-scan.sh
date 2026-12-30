@@ -236,7 +236,7 @@ run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per t
 
   # IOS-29 credentials in UserDefaults, test doubles in Release, App Transport Security off
   if (( ${#app[@]} > 0 )); then
-    grc=0; out="$(_ui_batch env "IOS_TESTS=$_IOS_TESTS" perl -ne "$_IOS_LINE_PL$_IOS_SEC_PL" :: "${app[@]}" ${doubles[@]+"${doubles[@]}"})" || grc=$?
+    grc=0; out="$(printf '%s\n' "${app[@]}" ${doubles[@]+"${doubles[@]}"} | IOS_TESTS="$_IOS_TESTS" perl -ne "$_IOS_LINE_PL$_IOS_SEC_PL")" || grc=$?
     if (( ${#plists[@]} > 0 )); then text="$(perl -e "$_IOS_ATS_PL" -- "${plists[@]}")" || grc=2; out+=$'\n'"$text"; fi
     if (( grc > 0 )); then broke+=" IOS-29"; else _ios_rows "$out"; fi
   fi
