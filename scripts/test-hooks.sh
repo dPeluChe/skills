@@ -43,6 +43,7 @@
 #   96-design-health.sh    DESIGN.md: frontmatter, section order, token/@ refs, color drift
 #   96-ios-scan.sh         ios-scan: IOS-01..13 planted vs safe twins, rule ids, --since, ignore
 #   96-ios-scan-checks.sh  ios-scan: IOS-14..21 a11y, l10n, CI and shims, rule ids, safe twins
+#   96-ios-scan-security.sh  ios-scan: IOS-29, IOS-07 per extension, IOS-12 render path
 #   96-ios-compare.sh      ios-compare: IOS-22..27 across apps, rule ids, blueprint, ignore
 #   96-screen-map.sh       screen-map: routes, edges, orphans, dead ends, cycles, 404s
 #   96-lint-health-hook.sh pre-commit lint-health-staged + default-branch nudge

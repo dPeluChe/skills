@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154  # globals come from install.sh
+# shellcheck disable=SC2154,SC2153  # globals come from install.sh and ios-checks.sh
 # ios-scan: layer 1 of ios-review. Reads tracked Swift, plists, package manifests, Makefiles and
 # workflows for the risks the catalog names (skills/ios-review/references/catalog.md), each hit
 # with a stable id (rule + file + hash of what matched). Ids in .ios-review/ignore.md are dropped.
@@ -12,12 +12,12 @@ _IOS_TESTS='(^|/)[^/]*(Tests?|Specs?|Mocks?|Fixtures?)/|(Tests?|Spec)\.swift$|(^
 # One pass over the app Swift for the rules that need context across lines:
 # IOS-01/02 @unchecked Sendable or nonisolated(unsafe) with no comment naming the guard, IOS-03 sleep inside a loop,
 # IOS-05 a store moved or deleted with no -wal/-shm anywhere in the file, IOS-06 print outside #if DEBUG,
-# IOS-12 costly object built per call inside a View type (body or a helper it calls; a stored or static property is built once),
+# IOS-12 costly object or file read in the render path of a View (ios-checks.sh),
 # IOS-14 a Text with a fixed point size on iOS (IOS_IS_IOS=1; AppKit files are macOS),
 # IOS-04 try? on a write (also a file opened for writing over two lines; a plain write in a resume-data func skipped),
 # IOS-13 a try? decode that falls back to empty: `?? []` on the line, or a guard's else returning it.
 # shellcheck disable=SC2016  # perl code, not shell
-_IOS_PL='
+_IOS_PL="$_IOS_LINE_PL$_IOS_VIEW_PL"'
   BEGIN { $safe = qr/\b(lock|locked|mutex|queue|serial|thread|main|confined|guarded|immutable|actor|once|isolat|safe|Sendable)/i;
     $wr = qr/try\?\s*(?:await\s+)?[^=]*[.\s](?:save|write[A-Za-z]*)\(/;
     $wun = qr/defer|[Cc]ache|[Tt]emp|[Ll]og[A-Z(.]|Log[A-Za-z]*\.swift:|Diagnostic/;
@@ -25,7 +25,6 @@ _IOS_PL='
     $wopen = qr/try\?\s*(?:await\s+)?(AVAudioFile|FileHandle)\(\s*(?:(forWriting(?:To)?|forUpdating)\s*:)?/;
     $dec = qr/try\?\s*(?:JSONDecoder|PropertyListDecoder)\(\)\.decode\([^?]*\?\?\s*(?:\[\]|\[:\]|""|nil)/;
     $empty = qr/^\s*return\s+(?:\[\]|\[:\]|""|\.init\(\)|[\w.]*\w\(\))\s*(?:\}|$)/;
-    $exp = qr/UIImage\(data:|NSImage\(data:|CIContext\(|(?:Date|Number|ISO8601Date|ByteCount|Measurement|DateComponents)Formatter\(\)|JSON(?:De|En)coder\(\)|Data\(contentsOf:/;
     %L = ("IOS-04", q{try? on a save or write (a failed write is dropped silently)},
       "IOS-13", qq{decode failure falls back to empty (the next save overwrites the user\x27s data)},
       "IOS-01", q{@unchecked Sendable with no comment naming what keeps it safe},
@@ -33,25 +32,20 @@ _IOS_PL='
       "IOS-03", q{sleep inside a loop (polling instead of awaiting the event)},
       "IOS-05", q{store moved or deleted without its -wal/-shm files},
       "IOS-06", q{print in a release build (use Logger with privacy levels)},
-      "IOS-12", q{costly object built per call inside a View (body or a helper it calls runs on every render)},
+      "IOS-12", q{costly object or file read in a View render (body or a helper it calls runs on every render)},
       "IOS-14", q{Text with a fixed point size (ignores Dynamic Type)}) }
   sub out { my ($r, $b, $n, $t) = @_; print "$r\t$ARGV\t", $n // $., "\t$L{$r}\t$b\t", $t // $l, "\n" }
-  sub kind { $_[0] =~ /!\s*DEBUG\b/ ? "R" : $_[0] =~ /\bDEBUG\b/ ? "D" : "N" }
-  if ($. == 1) { @if = (); $cmt = ""; $loop = -1; $bd = 0; $view = 0; $depth = 0; $once = -1; $st = 0; $wal = 0; $mv = 0; $mvt = ""; $mvs = 0; $prev = ""; $mac = 0; $fn = ""; $fnd = -1; $pw = undef; $g = 0; $gd = undef; $ge = 0 }
+  if ($. == 1) { @if = (); $cmt = ""; $loop = -1; $bd = 0; view_reset(); $st = 0; $wal = 0; $mv = 0; $mvt = ""; $mvs = 0; $prev = ""; $mac = 0; $fn = ""; $fnd = -1; $pw = undef; $g = 0; $gd = undef; $ge = 0 }
   $mac = 1 if /^\s*import\s+AppKit\b/;
   $l = $_; chomp $l; $c = ($l =~ m{^\s*(//|\*|/\*)});
-  ($code, $tail) = $l =~ m{^((?:[^"/]++|"(?:[^"\\]++|\\.)*+"|/(?!/))*+)//(.*)$} ? ($1, $2) : ($l, "");
+  ($code, $tail) = code($l);
   $st = 1 if $l =~ /ModelContainer|NSPersistentStore|\.sqlite|\.store"|SQLite/;
   $wal = 1 if $l =~ /-wal|-shm|"wal"|"shm"/;
   if ($l =~ /moveItem|removeItem|replaceItem/) {
     my $s = $l =~ /(?:moveItem|removeItem|replaceItem)[^)]*(?:[Ss]tore|sqlite)/ ? 1 : 0;
     ($mv, $mvt, $mvs) = ($., $l, $s) if !$mv || ($s && !$mvs);
   }
-  if ($l =~ /^\s*#if\b/) { push @if, kind($l) }
-  elsif ($l =~ /^\s*#else\b/ && @if) { $if[-1] = $if[-1] eq "D" ? "R" : $if[-1] eq "R" ? "D" : "N" }
-  elsif ($l =~ /^\s*#elseif\b/ && @if) { $if[-1] = kind($l) }
-  elsif ($l =~ /^\s*#endif\b/) { pop @if }
-  my $dbg = grep { $_ eq "D" } @if;
+  my $dbg = dbg($l);
   if (!$c) {
     out("IOS-14", "fixed-font") if $ENV{IOS_IS_IOS} && !$mac && !$dbg && $code =~ /\.font\(\.system\(size:\s*\d+(?:\.\d+)?\s*[,)]/
       && $code !~ /relativeTo/ && ($code =~ /\bText\(/ || $prev =~ /^\s*Text\(/);
@@ -91,16 +85,10 @@ _IOS_PL='
     out("IOS-03", $1) if $loop >= 0 && $code =~ /(Task\.sleep|(?<![\w.])u?sleep\()/ && $code !~ /\bfunc\b/;
     $bd += $open - $close; $fn = "" if $fn ne "" && $close && $bd <= $fnd;
     $loop = -1 if $loop >= 0 && $bd <= $loop && $code !~ /^\s*\}\s*while\b/;
-    if (!$view && $code =~ /\bstruct\s+\w+[^{]*:[^{]*\bView\b[^{]*\{/) { $view = 1; $depth = 0 }
-    if ($view) {
-      $once = $depth if $once < 0 && ($code =~ /\b(?:static|lazy)\b[^=]*=\s*\{/ || ($depth == 1 && $code =~ /\b(?:let|var)\b[^=]*=\s*\{/));
-      out("IOS-12", $1) if $depth >= 2 && $once < 0 && $code =~ /($exp)/ && $code !~ /\b(?:static|lazy)\b/;
-      $depth += () = $code =~ /\{/g; $depth -= () = $code =~ /\}/g; $view = 0 if $depth <= 0;
-      $once = -1 if $once >= 0 && $depth <= $once;
-    }
+    view($code, $l);
   }
   $cmt = $c ? "$cmt $l" : $l =~ /^\s*@/ ? $cmt : "";
-  if (eof) { out("IOS-05", "store-sidecars", $mv, $mvt) if $st && $mv && !$wal; close ARGV }
+  if (eof) { view_end(); out("IOS-05", "store-sidecars", $mv, $mvt) if $st && $mv && !$wal; close ARGV }
 '
 
 # required-reason API families: category<TAB>regex over app Swift
@@ -192,7 +180,14 @@ _IOS_PIN_PL='
 '
 
 # rules about the matched line itself: ios-compare reports drift between sibling copies only for these
-_IOS_LINE_RULES='IOS-01 IOS-02 IOS-03 IOS-04 IOS-05 IOS-06 IOS-09 IOS-12 IOS-13 IOS-14'
+_IOS_LINE_RULES='IOS-01 IOS-02 IOS-03 IOS-04 IOS-05 IOS-06 IOS-09 IOS-12 IOS-13 IOS-14 IOS-29'
+
+_ios_rows() { # $1 rule<TAB>file<TAB>line<TAB>label<TAB>id basis<TAB>text lines, no empty column
+  local rule f ln label basis text
+  while IFS=$'\t' read -r rule f ln label basis text; do
+    [[ -z "$rule" ]] || _scan_emit "$rule" "$f" "$ln" "$label" "$text" "$basis"
+  done <<<"$1"
+}
 
 run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per tracked file, H<TAB>id<TAB>file:line per hit
   local since="" root="" prefix="" tsv=0 a
@@ -200,14 +195,16 @@ run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per t
   for a in "$@"; do if [[ "$a" == --tsv ]]; then tsv=1; else args+=("$a"); fi; done
   _scan_args ios-scan ${args[@]+"${args[@]}"} || return 2
   # one listing of the tracked files under [path], sorted into what each rule reads
-  local -a all=() app=() cfg=() manifests=() pkgs=() plists=() xcs=() lproj=()
+  local -a all=() app=() doubles=() cfg=() manifests=() pkgs=() plists=() xcs=() lproj=()
   local f resolved=$'\n' is_app=0 is_ios=0 xver=""
   while IFS= read -r f; do
     [[ -f "$f" && ! "$f" =~ $_IOS_SKIP ]] || continue
     (( tsv )) && printf 'F\t%s\n' "$f"
     case "$f" in
       Package.swift|*/Package.swift) all+=("$f"); pkgs+=("$f") ;;
-      *.swift) all+=("$f"); [[ "$f" =~ $_IOS_TESTS ]] || app+=("$f") ;;
+      *.swift) all+=("$f")
+        if [[ ! "$f" =~ $_IOS_TESTS ]]; then app+=("$f")
+        elif [[ "$f" =~ (^|/)Mocks?/ ]]; then doubles+=("$f"); fi ;;
       Makefile|*/Makefile|*.mk|.github/workflows/*.yml|.github/workflows/*.yaml|scripts/*.sh|ci_scripts/*.sh) cfg+=("$f") ;;
       *PrivacyInfo.xcprivacy) manifests+=("$f") ;;
       *.xcstrings) [[ "$f" =~ $_IOS_TESTS ]] || xcs+=("$f") ;;
@@ -234,27 +231,42 @@ run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per t
     grc=0; out="$(_ui_batch env "IOS_IS_IOS=$is_ios" perl -ne "$_IOS_PL" :: "${app[@]}")" || grc=$?
     if (( grc > 0 )); then
       broke+=" IOS-01 IOS-02 IOS-03 IOS-04 IOS-05 IOS-06 IOS-12 IOS-13 IOS-14"
-    else
-      while IFS=$'\t' read -r rule f ln label basis text; do
-        [[ -z "$rule" ]] && continue
-        _scan_emit "$rule" "$f" "$ln" "$label" "$text" "$basis"
-      done <<<"$out"
-    fi
+    else _ios_rows "$out"; fi
   fi
 
-  # IOS-07 a required-reason API no PrivacyInfo.xcprivacy declares, IOS-11 a background mode no
+  # IOS-29 credentials in UserDefaults, test doubles in Release, App Transport Security off
+  if (( ${#app[@]} > 0 )); then
+    grc=0; out="$(_ui_batch env "IOS_TESTS=$_IOS_TESTS" perl -ne "$_IOS_LINE_PL$_IOS_SEC_PL" :: "${app[@]}" ${doubles[@]+"${doubles[@]}"})" || grc=$?
+    if (( ${#plists[@]} > 0 )); then text="$(perl -e "$_IOS_ATS_PL" -- "${plists[@]}")" || grc=2; out+=$'\n'"$text"; fi
+    if (( grc > 0 )); then broke+=" IOS-29"; else _ios_rows "$out"; fi
+  fi
+
+  # IOS-07 a required-reason API no PrivacyInfo.xcprivacy declares (each extension against its
+  # own manifest, the app without what only extensions compile), IOS-11 a background mode no
   # code uses, IOS-15 animations with no Reduce Motion read: one grep over the app Swift
   local -a kinds=() kre=() khit=() modes=() mre=() mused=()
   local kind mode api i all_re="|$_IOS_ANIM|$_IOS_REDUCE" decl mtext anim="" reduced=0
   while IFS=$'\t' read -r kind re; do kinds+=("$kind"); kre+=("$re"); khit+=(""); all_re+="|$re"; done <<<"$_IOS_REASONS"
   while IFS=$'\t' read -r mode api; do modes+=("$mode"); mre+=("$api"); mused+=(0); all_re+="|$api"; done <<<"$_IOS_BGMODES"
+  local only=$'\n' rows="" l
+  if (( ${#manifests[@]} > 0 && ${#app[@]} > 0 )) && grep -qs extension -- ${pkgs[@]+"${pkgs[@]}"} /dev/null; then
+    grc=0; out="$({ printf 'S\t%s\n' "${pkgs[@]}"; printf 'W\t%s\n' "${app[@]}"; printf 'M\t%s\n' "${manifests[@]}"; } \
+      | IOS_REASONS="$_IOS_REASONS" perl -e "$_IOS_EXT_PL")" || grc=$?
+    if (( grc > 0 )); then broke+=" IOS-07"; out=""; fi
+    while IFS= read -r l; do
+      if [[ "$l" == X$'\t'* ]]; then only+="${l#X?}"$'\n'; else rows+="$l"$'\n'; fi
+    done <<<"$out"
+    _scan_idf="(project)" _ios_rows "$rows"
+  fi
   if (( is_app && ${#manifests[@]} == 0 && ${#app[@]} > 0 )); then
     _scan_emit IOS-07 "(project)" "" "no PrivacyInfo.xcprivacy" "an app target with no privacy manifest (App Store requires one)" no-manifest
   fi
   if (( ${#app[@]} > 0 )); then
     while IFS=: read -r f ln text; do
       [[ -z "$f" ]] && continue
-      for i in "${!kre[@]}"; do [[ -z "${khit[i]}" && "$text" =~ ${kre[i]} ]] && khit[i]="$f:$ln:$text"; done
+      if [[ "$only" != *$'\n'"$f"$'\n'* ]]; then
+        for i in "${!kre[@]}"; do [[ -z "${khit[i]}" && "$text" =~ ${kre[i]} ]] && khit[i]="$f:$ln:$text"; done
+      fi
       for i in "${!mre[@]}"; do [[ "$text" =~ ${mre[i]} ]] && mused[i]=1; done
       [[ -z "$anim" && "$text" =~ $_IOS_ANIM ]] && anim="$f:$ln:$text"
       [[ "$text" =~ $_IOS_REDUCE ]] && reduced=1
@@ -266,7 +278,7 @@ run_ios_scan() { # [--tsv] [--since <report.md>] [path]; --tsv: F<TAB>file per t
   fi
   if (( ${#app[@]} > 0 && ${#manifests[@]} + ${#plists[@]} > 0 )); then
     if (( ${#manifests[@]} > 0 )); then
-      mtext="$(cat -- "${manifests[@]}")"
+      mtext=""; for f in "${manifests[@]}"; do [[ "$only" == *$'\n'"$f"$'\n'* ]] || mtext+="$(<"$f")"; done
       for i in "${!kinds[@]}"; do
         [[ -z "${khit[i]}" || "$mtext" == *"NSPrivacyAccessedAPICategory${kinds[i]}"* ]] && continue
         f="${khit[i]%%:*}"; ln="${khit[i]#*:}"; ln="${ln%%:*}"
