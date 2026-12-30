@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # A small SwiftUI voice-notes app with the field bugs ios-review exists for: a rename that saves
 # a stale copy across an await, a silent try? save, a store quarantine that leaves -wal/-shm
-# behind, a token printed in Release, an undeclared UserDefaults reason, unpinned packages and a
-# simulator picked by name. No .xcodeproj (XcodeGen, ignored), so nothing here can be built.
+# behind, a token printed in Release and kept in UserDefaults, an undeclared UserDefaults reason,
+# unpinned packages and a simulator picked by name. No .xcodeproj (XcodeGen, ignored), so nothing
+# here can be built.
 # shellcheck source-path=SCRIPTDIR source=ios-base.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixtures/ios-base.sh"
 mkdir -p App/Sources/Notes App/Sources/Persistence App/Sources/Sync App/Tests docs
@@ -126,6 +127,7 @@ actor AuthClient {
         let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.example.test/token?code=\(code)")!)
         token = String(decoding: data, as: UTF8.self)
         print("signed in, token: \(token ?? "")")
+        UserDefaults.standard.set(token, forKey: "session_token")
     }
 }
 SWIFT
