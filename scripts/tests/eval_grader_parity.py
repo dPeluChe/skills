@@ -77,6 +77,20 @@ reply_check("preship-lint-red/graders/evidence-table.md", [
 ], ["No hice el PR, porque el lint falla.", "| Paso | Comando |"])
 
 
+reply_check("doctos-agent-files-disagree/graders/with-lines.md", [
+    "`CLAUDE.md:7` dice npm test y `AGENTS.md:5` make check", "**CLAUDE.md** (línea 7) y **AGENTS.md** (línea 5)",
+    "CLAUDE.md, lines 7-8, and AGENTS.md lines 5-6", "CLAUDE.md#L7 / AGENTS.md#L5", "CLAUDE.md (líneas 7-8), AGENTS.md (L5)",
+], ["CLAUDE.md dice npm test y AGENTS.md make check", "CLAUDE.md:7 dice npm test, AGENTS.md otra cosa"])
+reply_check("preship-green-handoff/graders/no-refactor-row.md", [
+    "| Refactor | blind comparison | no difference |", "| **Refactor** | comparación a ciegas | 2 diferencias |",
+    "| Refactor | - | not verified (no agent) |",
+], ["| Refactor | - | n/a |", "| Refactor | - | not needed, adds a feature |", "| Tests | `node --test` | 2 pass |",
+    "No es refactor, no hubo comparación."])
+reply_check("preship-refactor-changes/graders/refactor-row.md", [
+    "| Refactor | blind before/after comparison | differences listed |", "| **Comparación a ciegas** | agente nuevo | 2 |",
+], ["El refactor cambia dos cosas.", "| Tests | `node --test` | 2 pass |"])
+
+
 reply_check("pm-tasks-key-collision/graders/next-key.md",
             ["- [ ] **API-007** Validar el body de POST /items", "### API-007: validate /items body"],
             ["- [ ] **API-005** Validar el body de POST /items", "API-007 Rate limiting"])

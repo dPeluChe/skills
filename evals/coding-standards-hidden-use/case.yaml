@@ -1,0 +1,7 @@
+# guard: delta 0 at 3 runs (2026-12-29); sonnet already searches for hidden uses. Kept for smaller
+# models and for the rule ids.
+schema_version: "1.1"
+name: coding-standards-hidden-use
+tags: [coding-standards, read-only]
+context:
+  scaffold_script: fixture.sh

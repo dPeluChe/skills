@@ -249,6 +249,18 @@ else
   nope "canary: classification wrong or probes left behind (see $TMP/lh-can.log)"
 fi
 
+# ── (8a) nothing proven (eslint not installed) is "not run", exit 2, never the ok line ──
+LH_CANX="$TMP/lh-canary-x"
+mkdir -p "$LH_CANX/src"
+printf '{ "scripts": { "lint": "eslint ." } }\n' > "$LH_CANX/package.json"
+printf 'export const a = 1\n' > "$LH_CANX/src/a.ts"
+rc=0; PATH=/bin:/usr/bin "$FLOWKIT" lint-health --canary "$LH_CANX" > "$TMP/lh-canx.log" 2>&1 || rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q 'lint-canary: not run for .ts' "$TMP/lh-canx.log" && ! grep -q 'ok lint-canary' "$TMP/lh-canx.log"; then
+  ok "canary: a lint that named nothing is not run (exit 2), not a pass"
+else
+  nope "canary: nothing proven must be exit 2 (rc=$rc, see $TMP/lh-canx.log)"
+fi
+
 # ── (8b) no lint script -> N/A (the canary probes the repo's own gate) ────────
 LH_CANNA="$TMP/lh-canary-na"
 mkdir -p "$LH_CANNA/src"

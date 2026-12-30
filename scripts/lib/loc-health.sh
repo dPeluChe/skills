@@ -36,7 +36,7 @@ run_loc_health() {
       -o -type f -print 2>/dev/null)
   fi
 
-  local over="" heavy="" code com
+  local over="" heavy="" code com read_n=0
   # a [[ =~ ]] match instead of a grep per file: forks were most of the run time
   shopt -s nocasematch
   for f in ${files[@]+"${files[@]}"}; do
@@ -44,12 +44,17 @@ run_loc_health() {
     [[ -f "$target/$f" ]] || continue
     read -r code com < <(fk_code_lines "$f" < "$target/$f" 2>/dev/null)
     [[ "$code" =~ ^[0-9]+$ && "$com" =~ ^[0-9]+$ ]] || continue
+    read_n=$((read_n + 1))
     [[ "$code" -gt "$limit" ]] && over+="$code	$f"$'\n'
     if [[ "$com" -ge "$FK_COMMENT_MIN" && $((com * 100)) -ge $((FK_COMMENT_RATIO * (code + com))) ]]; then
       heavy+="$com	$f"$'\n'
     fi
   done
   shopt -u nocasematch
+  if [[ "$read_n" -eq 0 ]]; then
+    echo "loc-health: not run: ${#files[@]} file(s) seen and none counts as code."
+    exit 2
+  fi
 
   local over_n heavy_n
   over_n="$(printf '%s' "$over" | grep -c . || true)"

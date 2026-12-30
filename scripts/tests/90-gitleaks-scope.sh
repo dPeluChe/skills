@@ -22,8 +22,9 @@ if command -v lefthook >/dev/null 2>&1 && command -v gitleaks >/dev/null 2>&1; t
   GS_GCFG="$TMP/gs-gitconfig"; : > "$GS_GCFG"
   git config --file "$GS_GCFG" core.excludesFile "$TMP/gs-global-ignore"
 
+  # one shape per verify; GS_SHAPES='' (empty) runs the whole panel, for the cases about the panel
   run_gs() { # isolated env, everything into $TMP; args = install.sh args
-    AGENTS_SKILLS_DIR="$TMP/gs-agents" CLAUDE_SKILLS_DIR="$TMP/gs-claude" \
+    FLOWKIT_CANARY_SHAPES="${GS_SHAPES-1}" AGENTS_SKILLS_DIR="$TMP/gs-agents" CLAUDE_SKILLS_DIR="$TMP/gs-claude" \
       GIT_CONFIG_GLOBAL="$GS_GCFG" bash "$INSTALL" "$@" \
       > "$TMP/out.log" 2> "$TMP/err.log" < /dev/null
   }
@@ -70,7 +71,7 @@ EOF
   # ── (2) central path: baseline + verify name the config, agent block nudges
   GSCENT="$TMP/gs-central"
   make_repo "$GSCENT"
-  if run_gs --repo "$GSCENT"; then
+  if GS_SHAPES='' run_gs --repo "$GSCENT"; then
     if grep -q "config: central hooks/.gitleaks.toml" "$TMP/out.log" \
        && grep -q "ok gitleaks config: central (hooks/.gitleaks.toml via lefthook remotes)" "$TMP/out.log"; then
       ok "central path: baseline and verify both name the central config"
@@ -118,8 +119,8 @@ EOF
   GSBROKE="$TMP/gs-broken-cfg"
   make_repo "$GSBROKE"
   printf 'title = "empty config -- no extend, no rules"\n' > "$GSBROKE/.gitleaks.toml"
-  run_gs --repo "$GSBROKE" || true
-  run_gs --repo "$GSBROKE" --verify || true
+  GS_SHAPES='' run_gs --repo "$GSBROKE" || true
+  GS_SHAPES='' run_gs --repo "$GSBROKE" --verify || true
   if grep -q "ok canary: panel of synthetic secrets" "$TMP/out.log" \
      && grep -q "postgres-uri: caught" "$TMP/out.log" && grep -q "dpat: caught" "$TMP/out.log" \
      && ! grep -q "UNSEEN" "$TMP/out.log"; then
@@ -244,7 +245,7 @@ EOF
 
   # ── (7) verify breakdown on a healthy repo (central config): commit-msg +
   # merged jobs + the WHOLE panel caught; canary leaves no trace in the repo
-  if run_gs --repo "$GSCENT" --verify \
+  if GS_SHAPES='' run_gs --repo "$GSCENT" --verify \
      && grep -q "ok commit-msg: effective hooksPath invokes lefthook" "$TMP/out.log" \
      && grep -q "ok jobs: pre-commit resolves" "$TMP/out.log" \
      && grep -q "ok canary: panel of synthetic secrets (one per central rule) ALL blocked by the effective pre-commit hook" "$TMP/out.log" \
@@ -283,7 +284,7 @@ EOF
   GSF_GCFG="$TMP/gs-fresh-gitconfig"; : > "$GSF_GCFG"
   git config --file "$GSF_GCFG" core.excludesFile "$TMP/gs-fresh-ignore"
   # < /dev/null: never block on the interactive team prompt (as run_gs does)
-  gsf_run() { AGENTS_SKILLS_DIR="$TMP/gsf-a" CLAUDE_SKILLS_DIR="$TMP/gsf-c" \
+  gsf_run() { FLOWKIT_CANARY_SHAPES=1 AGENTS_SKILLS_DIR="$TMP/gsf-a" CLAUDE_SKILLS_DIR="$TMP/gsf-c" \
     GIT_CONFIG_GLOBAL="$GSF_GCFG" bash "$INSTALL" "$@" < /dev/null; }
   gsf_run --repo "$GSFRESH" >/dev/null 2>&1
   if gsf_run --repo "$GSFRESH" --verify > "$TMP/gs-fresh.log" 2>&1 \

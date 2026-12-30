@@ -39,7 +39,7 @@ not a pass.
 
 | Id | Check | Finding when | Severity |
 |---|---|---|---|
-| L-01 | redirects | `http://`, apex or `www` takes more than one hop, or a 302/307, to the canonical host; plain `http` answers 200 with no redirect | weakens |
+| L-01 | redirects | `http://`, apex or `www` takes more than one hop, or a 302/307, to the canonical host (`http` to `https` on the same host, which HSTS asks for first, is not counted); plain `http` answers 200 with no redirect | weakens |
 | L-02 | status codes | an inner page is not 200, or a removed path answers 200 (soft 404, often the SPA fallback) | weakens |
 | L-03 | `X-Robots-Tag` | `noindex` on a production page, or missing where the site means it (preview, admin). In nginx a `location` with its own `add_header` (or reached through `try_files`) drops the outer ones; Lighthouse stays at 100 | blocks / weakens |
 | L-04 | other hosts | staging, a preview or platform subdomain, or an old domain serves the same build without `noindex` or a redirect | weakens |

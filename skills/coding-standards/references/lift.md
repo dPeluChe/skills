@@ -38,7 +38,7 @@ cost. A test that has not failed in months and guards nothing current is a delet
    exception.
 4. **Prove it can see**: plant one violation, run the check, show it fails; remove the plant,
    show it passes. A check that never failed has not been shown to work.
-5. Exceptions need an end date and a reason (`.floor-guard-allow` style). An exception without
+5. Exceptions need an end date and a reason (`allow:` in `.repokit.yml`, or a file like `.floor-guard-allow`). An exception without
    a date is a rule nobody decided.
 
 ## Examples

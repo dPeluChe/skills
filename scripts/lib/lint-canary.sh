@@ -89,14 +89,14 @@ run_lint_canary() {
       rm -f "$canary"
     fi
   done
-  if [[ -z "$planted" ]]; then echo "  could not plant probes. N/A"; exit 0; fi
+  if [[ -z "$planted" ]]; then echo "lint-canary: not run: could not write a probe next to the source files."; exit 2; fi
 
   # trap 1: run the repo's OWN command, with node_modules/.bin on PATH exactly as
   # npm would -- so `eslint`/`astro`/etc. resolve like they do in `npm run lint`.
   local out
   out="$( cd "$target" && PATH="$target/node_modules/.bin:$PATH" sh -c "$lint_cmd" 2>&1 )" || true
 
-  local alert=0 bn fre block
+  local alert=0 unproven="" bn fre block
   while IFS='|' read -r ext canary sample; do
     [[ -n "$ext" ]] || continue
     bn="__flowkit_canary__.$ext"
@@ -113,7 +113,8 @@ run_lint_canary() {
         alert=1
         echo "  ! $ext: BLIND -- planted a violation next to a real .$ext file and the gate did NOT catch it. .$ext is not being linted (check the script's globs + the parser)."
       else
-        echo "  - $ext: inconclusive -- no rule the probe would trip is ON for this file"
+        unproven+=" .$ext"
+        echo "  - $ext: inconclusive -- eslint is not installed here, or no rule the probe would trip is ON for this file"
       fi
     elif printf '%s' "$block" | grep -qi "parsing error"; then
       alert=1
@@ -128,6 +129,11 @@ run_lint_canary() {
   if [[ "$alert" -eq 1 ]]; then
     echo "ALERT: the lint gate is GREEN but not catching planted violations in the flagged extension(s)."
     echo "  A green lint proves nothing if the linter never reached those files. Advisory -- never blocks."
+    [[ -z "$unproven" ]] || echo "  Not proven either way:$unproven"
+  elif [[ -n "$unproven" ]]; then
+    echo "lint-canary: not run for$unproven: the lint did not name the planted file, and this is not a pass."
+    echo "  Install the project's dependencies and run this again. It only reads the output of ESLint."
+    exit 2
   else
     echo "ok lint-canary: every extension present is actually caught by the lint gate"
   fi

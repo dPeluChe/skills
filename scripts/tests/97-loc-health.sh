@@ -53,6 +53,17 @@ else
   nope "loc-health: clean repo should report ok (see $TMP/loc2.log)"
 fi
 
+# ── (2b) no code file read is "not run", exit 2 ───────────────────────────────
+LC2B="$TMP/loc-empty"
+make_repo "$LC2B"
+seq 9 > "$LC2B/package-lock.json"; git -C "$LC2B" add -A
+rc=0; "$FLOWKIT" loc-health "$LC2B" > "$TMP/loc2b.log" 2>&1 || rc=$?
+if [[ "$rc" -eq 2 ]] && grep -q 'loc-health: not run' "$TMP/loc2b.log" && ! grep -q 'ok loc-health' "$TMP/loc2b.log"; then
+  ok "loc-health: a repo with no code file is not run (exit 2), not a pass"
+else
+  nope "loc-health: no code file must be exit 2 (rc=$rc, see $TMP/loc2b.log)"
+fi
+
 # ── (3) denylist: a huge lockfile / generated file is NOT a design smell ──────
 LC3="$TMP/loc-skip"
 mkdir -p "$LC3/src" "$LC3/convex/_generated"

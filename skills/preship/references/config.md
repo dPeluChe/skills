@@ -4,7 +4,7 @@
 
 When the repo has this file, its commands come from here and the block below keeps only the keys
 it has no place for: `merge_policy`, `reviewer`, `release_prefix`, `branch_cleanup`,
-`deploy_check`, `simplify`, `hooks_skip`.
+`deploy_check`, `simplify`. `hooks_skip` is for flowkit's hooks only: repokit does not read it.
 
 ```yaml
 checks:                    # name: command, run with sh at the root of the repo
@@ -43,8 +43,8 @@ reviewer: <github-handle>                       # team repos only
 release_prefix: "STAGING RELEASE:|PROD RELEASE:" # only where applicable
 branch_cleanup: delete                          # delete | keep | ask
 deploy_check: curl -fsS https://app.example/version   # optional shell command: what runs
-hooks_skip:                                     # conscious git-hook gaps (flowkit verify
-  pre-push: "CI runs the same lint on every push"  # reports ok-skipped instead of failing)
+hooks_skip:                                     # conscious git-hook gaps, flowkit only: its
+  pre-push: "CI runs the same lint on every push"  # hooks --verify reports ok-skipped
 ```
 
 ## Keys
