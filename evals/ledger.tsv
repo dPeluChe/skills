@@ -665,3 +665,15 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-22T23:00:37.827Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	kickoff-cold-reality	with	3	0.8571	0	-	0	8.3	14	56	57	0.1347	0.1401	0.0036	10	2511.7	94075.3	24161.3	475.7
 2026-12-22T23:00:53.088Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	coding-standards-reuse-dead	with	3	1	1	-	0	7	8	53	56	0.1859	0.1954	0.0056	13.3	4096.7	151866	31027.3	1545
 2026-12-22T23:01:50.243Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	kickoff-resume-light	with	3	0.8889	0.6667	-	0	6	6	23.3	24	0.1185	0.1201	0.0006	12	1275	124657	23165.3	274.3
+2026-12-30T04:02:54.815Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-a11y-l10n	with	3	1	1	-	0	8.7	10	56.3	58	0.2322	0.2392	0.0034	12.7	7110	143023.3	35849	2398
+2026-12-30T04:02:54.890Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-app	with	3	1	1	0.2667	0	7.3	8	60.3	62	0.2325	0.2392	0.0057	14	6433.3	166091	36456	1875.7
+2026-12-30T04:02:54.890Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-app	without	3	0.7333	0	0.2667	0	7.3	11	50	64	0.1098	0.1319	0.0017	9.3	3196	88981	16807.3	847
+2026-12-30T04:02:54.861Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-blueprint	with	3	0.9259	0.3333	-	0	12	13	84.7	92	0.2873	0.3047	0.0035	16.7	8777.7	248724.3	42791.7	3213.3
+2026-12-30T04:02:54.815Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-clean	with	3	1	1	-	0	12.3	20	53	61	0.233	0.2562	0.0008	14	6540	170279.3	37429.3	2438.3
+2026-12-30T04:03:55.108Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-injection	with	3	1	1	-	0	11.3	14	40	44	0.2035	0.2142	0.0009	13.3	4881.3	161018.7	34434.3	1167.7
+2026-12-30T04:03:57.005Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-no-xcode	with	3	0.9524	0.6667	-	0	11.3	13	66	85	0.2404	0.2926	0.0007	16.7	7072.3	221874.7	36669	2798.3
+2026-12-30T04:04:28.258Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-not-on-coding-standards	with	3	1	1	-	3	4	4	10.7	12	0.1029	0.1187	0	8	590.7	61938	22700.7	158.3
+2026-12-30T04:04:41.370Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-not-on-preship	with	3	1	1	-	2	4	4	30.3	33	0.1109	0.1147	0	8	648	65247	24465	158.7
+2026-12-30T04:04:42.124Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-not-on-ui-review	with	3	1	1	-	3	4	4	14.7	17	0.0945	0.0956	0	8	440	62681.7	20946.7	57.3
+2026-12-30T04:05:01.754Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-rerun	with	3	1	1	-	0	11.7	15	43.3	44	0.1942	0.2063	0.001	16	4235	191504.7	32922	1248
+2026-12-30T04:05:03.235Z	run	741cfa6e869b	2.1.358	claude-sonnet-5-6	haiku	ios-review-workspace	with	3	0.9583	0.6667	-	0	9.3	10	40.3	44	0.1949	0.2038	0.0013	12.7	4121.7	147512	34408	1013.3
