@@ -25,7 +25,9 @@ the saved answer, then ask what each failure on the way does.
   saved?
 - Two requests get a 401 at once: do both refresh the token? A server that rotates refresh tokens
   then signs the user out. One stored refresh task that the others await, with no `await` between
-  checking it and storing it. A refresh that itself fails ends in sign-in, not in a loop.
+  checking it and storing it.
+- A refresh the server rejects ends in sign-in, not in a loop; one that fails with no network keeps
+  the session.
 - A retry has a limit, a growing delay with jitter, obeys `Retry-After` on a 429 and stops when the
   task is cancelled.
 - A write repeated after a timeout may have arrived the first time. An `Idempotency-Key` helps only
