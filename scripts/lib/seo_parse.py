@@ -75,7 +75,7 @@ class Page(HTMLParser):
             style, sized = a.get("style", "").replace(" ", ""), a.get("width") and a.get("height")
             # next/image fill and absolutely placed images take their box from the parent; absolute and aspect-* are Tailwind
             if not (sized or "aspect-ratio" in style or "position:absolute" in style or a.get("data-nimg") == "fill"
-                    or re.search(r"(^|\s)(aspect-|absolute(\s|$))", a.get("class", ""))):
+                    or re.search(r"(^|\s)(aspect-|!?absolute!?(\s|$))", a.get("class", ""))):
                 self.img_no_size.append(a.get("src", "")[:60])
         elif tag == "script" and a.get("type", "").lower() == "application/ld+json":
             self._ld, self._buf = True, []

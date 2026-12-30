@@ -22,9 +22,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install tools (shellcheck, gitleaks, lefthook)
-        run: |
-          bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        run: bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
 
       - name: Tool versions
         run: |
@@ -63,7 +61,6 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml
           bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Tool versions
         run: |
@@ -107,9 +104,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install tools (shellcheck, gitleaks, lefthook)
-        run: |
-          bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        run: bash scripts/ci-tools.sh "$RUNNER_TEMP/bin"
 
       # FLOWKIT_KEEP_TMP forces keeping fixtures even on a GREEN run: that is the
       # one thing gate cannot give you, and the reason this manual job exists.

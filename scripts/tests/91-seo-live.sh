@@ -30,7 +30,7 @@ sys.path.insert(0, sys.argv[1] + "/scripts/lib")
 from seo_live import Live
 A, S, W = "http://a.example/", "https://a.example/", "https://www.a.example/"
 cases = [([A, S, W], False), ([A, W], False), (["http://www.a.example/", W], False), ([S, W], False),
-         ([A, W, W + "es"], True), ([A, S, W, W + "es"], True), ([S, "https://b.example/", W], True)]
+         (["http://www.a.example/", W, W + "es"], True), ([A, W, W + "es"], True), ([A, S, W, W + "es"], True), ([S, "https://b.example/", W], True)]
 bad = []
 for urls, want in cases:
     live = Live("https://www.a.example", argparse.Namespace(redirect_from=[]), [])

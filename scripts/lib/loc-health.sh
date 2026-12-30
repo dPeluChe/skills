@@ -52,7 +52,7 @@ run_loc_health() {
   done
   shopt -u nocasematch
   if [[ "$read_n" -eq 0 ]]; then
-    echo "loc-health: not run: no tracked code file was read here (${#files[@]} file(s) seen, none of them code)."
+    echo "loc-health: not run: ${#files[@]} file(s) seen and none counts as code."
     exit 2
   fi
 

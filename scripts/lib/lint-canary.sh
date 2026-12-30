@@ -89,7 +89,7 @@ run_lint_canary() {
       rm -f "$canary"
     fi
   done
-  if [[ -z "$planted" ]]; then echo "  could not plant probes. N/A"; exit 0; fi
+  if [[ -z "$planted" ]]; then echo "lint-canary: not run: could not write a probe next to the source files."; exit 2; fi
 
   # trap 1: run the repo's OWN command, with node_modules/.bin on PATH exactly as
   # npm would -- so `eslint`/`astro`/etc. resolve like they do in `npm run lint`.
@@ -129,9 +129,10 @@ run_lint_canary() {
   if [[ "$alert" -eq 1 ]]; then
     echo "ALERT: the lint gate is GREEN but not catching planted violations in the flagged extension(s)."
     echo "  A green lint proves nothing if the linter never reached those files. Advisory -- never blocks."
+    [[ -z "$unproven" ]] || echo "  Not proven either way:$unproven"
   elif [[ -n "$unproven" ]]; then
     echo "lint-canary: not run for$unproven: the lint did not name the planted file, and this is not a pass."
-    echo "  Install the project's dependencies, run its lint once by hand, then run this again."
+    echo "  Install the project's dependencies and run this again. It only reads the output of ESLint."
     exit 2
   else
     echo "ok lint-canary: every extension present is actually caught by the lint gate"

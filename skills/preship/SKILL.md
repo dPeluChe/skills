@@ -10,7 +10,7 @@ description: >
   "cerremos los prs", "hagamos elmerge", "valida y haz el pr", "haz commit y pr". Request-only:
   fire only when the user asks to validate or close work as a PR, never just because work
   finished (offer standup). Not standup (it closes a session; preship closes one PR cycle).
-allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill
+allowed-tools: Read, Glob, Grep, Bash, Edit, Write, Skill, Agent
 ---
 
 # Preship: gates and evidence before the PR
@@ -110,7 +110,7 @@ three from the list below.
    equivalent) introduced by the diff. Run `flowkit floor-guard` when flowkit is installed:
    exit 1 means the diff lowers the bar (suppressions, `any`, skipped or deleted tests, lowered
    thresholds, softened CI); fix it or add a dated exception with a reason to
-   `.floor-guard-allow` (with a `.repokit.yml`, its `allow:`). Exit 2 means it did not run: say so,
+   `.floor-guard-allow` (for `lowered-bar` in `repokit gate`, to `allow:` in `.repokit.yml`). Exit 2 means it did not run: say so,
    never count it as green.
 2. **Build/tests**: repo's commands, exit 0. Use the configured isolated variant when declared.
    **A gate command must run in a FRESH CLONE.** If it needs a file that does not travel with
@@ -132,7 +132,7 @@ three from the list below.
    named in the PR and still blocks `merge_policy: auto` (Step 5 falls back to ask); it is
    never fixed by deleting, skipping or relaxing the gate.
 3. **LOC**: run `flowkit loc-health` when flowkit is installed (it reads `loc_limit` and lists
-   every file over it); otherwise `wc -l` the changed files.
+   every file over it); otherwise `wc -l` the changed files. Exit 2: no code file to measure, and the row says so.
    A file over `loc_limit` that IS part of the current work → do the split RIGHT THERE, same
    branch, same cycle, before creating the PR (the split is part of the work, not a separate
    PR). A legacy file over the limit that was barely touched or only detected in passing → do
@@ -217,7 +217,8 @@ fixes from here. When older branches or worktrees pile up and repokit is install
 
 ## Step 7: Evidence report (kills the "¿seguro?")
 
-Close with a table, every row is a claim WITH its proof:
+Close with this table, also when the report has more to say. Every row is a claim WITH its proof,
+so the Command column never drops:
 
 | Gate | Command | Result |
 |---|---|---|

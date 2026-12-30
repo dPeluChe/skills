@@ -8,10 +8,11 @@ on explicit request. Apply what it finds or record why not.
 **If this step changed any file, rerun Step 1**: the evidence table describes the code that ships.
 
 **Lint health on the diff (JS/TS/React repos).** With repokit, `lowered-bar` in `repokit gate`
-already names the new suppressions and the rules turned off: read its lines and skip this
-paragraph. Without it, run `flowkit lint-health` and read it against the DIFF, not the whole tree: a NEW blanket `eslint-disable` (no rule named), or a rule newly
-turned `off`/`0` in the eslint config, is a finding; that is a gate the diff just switched off
-(a false green). A **scoped, reasoned** disable the diff adds
+names the new suppressions and a rule whose level went down. It does not see a rule that the diff
+ADDS as `off` or `0`, the usual way to silence one of a preset: read the eslint config's diff for
+those. Then, or without repokit, run `flowkit lint-health` when installed and read it against the
+DIFF, not the whole tree: a NEW blanket `eslint-disable` (no rule named), or a rule newly turned
+`off`/`0`, is a finding; that is a gate the diff just switched off (a false green). A **scoped, reasoned** disable the diff adds
 (`/* eslint-disable <rule> -- why */`) is fine and never a finding. Pre-existing holes in
 untouched files are advisory only; do not block the PR on them (note them for a task if worth
 it). When a diff turns a rule off, `flowkit lint-health --measure '<rule>'` quantifies what that
@@ -22,9 +23,8 @@ now hides. The check never auto-fixes and never blocks a commit; it informs the 
 (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, …), a dependency bump may have silently
 shifted lint/typecheck coverage with no code change; an upgrade can unscope a preset and stop a
 whole extension from being linted. Both plant a violation per extension and confirm the
-gate still catches it (or surface a parse error). "Inconclusive" or exit 2 is "not run", never
-a green. A green lint proves nothing if a dep bump
-quietly stopped the linter from reaching those files.
+gate still catches it (or surface a parse error). An exit 2, "inconclusive", "NOT linted", "only
+the syntax" or "nothing to prove" is not a green for that extension.
 
 **Tests in the diff (always).** Two checks, both from field failures, not theory. (1) Every
 test the diff ADDS must fail when the thing it guards breaks: read the assertion, or flip the
@@ -38,15 +38,14 @@ what stops the same bug from shipping twice, and it tends to pay for itself with
 that should keep doing the same (the PR or the user calls it a refactor, or it reads as one) and
 is not trivial: it touches conditions, loops, error handling, ordering, rounding or defaults in
 more than one place. A rename, a file moved without edits, formatting, and a change meant to
-alter behavior do not need it. Existing tests can pass while a case nobody tests changed, and
-the session that wrote the change is a poor judge of it. So give a new subagent only the code
+alter behavior do not need it. Give a new subagent only the code
 before (`git show <base>:<file>`), the code after and their callers; not the commit message, the
 PR text or your conclusion. Ask it for every observable difference, function by function: inputs,
 outputs, errors, side effects, order, each with an input that shows it. Run the ones that can be
 run. List every difference in the report and let the person say which ones are meant: do not fix
-or commit them on your own, and the PR text names the ones that stay. The evidence table gets the
-result in its "Refactor" row; with no new agent available the row says "not verified" and why,
-never "same behavior".
+or commit them on your own, and the PR text names the ones that stay. Then close with the Step 7
+table as always, all three columns and its "Refactor" row; with no new agent available that row
+says "not verified" and why, never "same behavior".
 
 **Comment hygiene (always, regardless of the simplify threshold).** Scan the diff for comment
 blocks longer than ~3 lines that narrate the logic. Reduce each to a terse WHY reference; if
