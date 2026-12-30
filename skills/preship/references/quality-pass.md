@@ -43,7 +43,8 @@ the session that wrote the change is a poor judge of it. So give a new subagent 
 before (`git show <base>:<file>`), the code after and their callers; not the commit message, the
 PR text or your conclusion. Ask it for every observable difference, function by function: inputs,
 outputs, errors, side effects, order, each with an input that shows it. Run the ones that can be
-run. Every difference is either fixed or named in the PR as intended. The evidence table gets the
+run. List every difference in the report and let the person say which ones are meant: do not fix
+or commit them on your own, and the PR text names the ones that stay. The evidence table gets the
 result in its "Refactor" row; with no new agent available the row says "not verified" and why,
 never "same behavior".
 

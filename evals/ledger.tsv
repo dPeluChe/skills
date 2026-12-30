@@ -665,3 +665,7 @@ run_id	source	sha	claude	agent_model	judge_model	case	arm	runs	score	pass_rate	d
 2026-12-22T23:00:37.827Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	kickoff-cold-reality	with	3	0.8571	0	-	0	8.3	14	56	57	0.1347	0.1401	0.0036	10	2511.7	94075.3	24161.3	475.7
 2026-12-22T23:00:53.088Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	coding-standards-reuse-dead	with	3	1	1	-	0	7	8	53	56	0.1859	0.1954	0.0056	13.3	4096.7	151866	31027.3	1545
 2026-12-22T23:01:50.243Z	run	eace3730ab6b	2.1.356	claude-sonnet-5-6	haiku	kickoff-resume-light	with	3	0.8889	0.6667	-	0	6	6	23.3	24	0.1185	0.1201	0.0006	12	1275	124657	23165.3	274.3
+2026-12-30T03:42:30.638Z	run	64c4327a97cd	2.1.358	claude-sonnet-5-6	haiku	doctos-agent-files-agree	with	3	1	1	0	0	8	9	30.3	36	0.1739	0.1858	0.0004	12	2828.3	145255.3	32669	1067.3
+2026-12-30T03:42:30.638Z	run	64c4327a97cd	2.1.358	claude-sonnet-5-6	haiku	doctos-agent-files-agree	without	3	1	1	0	0	3.3	4	24	28	0.0821	0.0889	0.0007	6.7	2251.7	54420	13357	918
+2026-12-30T03:42:30.638Z	run	64c4327a97cd	2.1.358	claude-sonnet-5-6	haiku	doctos-agent-files-disagree	with	3	1	1	0.1667	0	11.3	18	33.3	36	0.1812	0.1947	0.0007	13.3	2820	173722.7	33742.7	777
+2026-12-30T03:42:30.638Z	run	64c4327a97cd	2.1.358	claude-sonnet-5-6	haiku	doctos-agent-files-disagree	without	3	0.8333	0	0.1667	0	3.7	4	25.7	28	0.0799	0.0843	0.0008	7.3	1993.7	61218.7	13260.7	641.7

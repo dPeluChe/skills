@@ -11,10 +11,9 @@ printf '{ "name": "orders", "type": "module", "scripts": { "start": "node src/se
 cat > src/server.js <<'JS'
 import { createServer } from "node:http";
 import { listOrders } from "./services/orders.js";
-import { readSettings } from "./services/settings.js";
+import { cached } from "./services/cache.js";
 
-const { port } = readSettings();
-createServer(async (_req, res) => res.end(JSON.stringify(await listOrders()))).listen(port ?? 7100);
+createServer(async (_req, res) => res.end(JSON.stringify(cached("orders") ?? (await listOrders())))).listen(7100);
 JS
 cat > src/services/orders.js <<'JS'
 import { query } from "./db.js";
@@ -34,15 +33,15 @@ export async function query(sql) {
   return r.json();
 }
 JS
-cat > src/services/settings.js <<'JS'
+cat > src/services/cache.js <<'JS'
 import { readFileSync } from "node:fs";
 
-export function readSettings() {
+export function cached(key) {
   try {
-    return JSON.parse(readFileSync("settings.json", "utf8"));
+    return JSON.parse(readFileSync(`.cache/${key}.json`, "utf8"));
   } catch {
-    // no settings.json is the normal first run: the defaults apply
-    return {};
+    // a copy that is missing or broken is the same as no copy: the caller asks the database
+    return null;
   }
 }
 JS
