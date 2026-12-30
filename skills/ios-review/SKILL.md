@@ -77,6 +77,12 @@ rest of the app against `references/judgment.md`: state that crosses an `await`,
 piece of state, cancellation, what happens when a write fails, accessibility and localization
 beyond what the scan reads, tests that would catch the risks above, the CI that runs them, and
 privacy and product choices. Each row it produces takes a `J-<slug>` id.
+
+| Read also | When the app |
+|---|---|
+| `references/network.md` | signs in, stores a token or key, or talks to a server |
+| `references/media.md` | records or imports photos, video or audio, or runs a model on the device |
+
 Rows that need a build or a device take a `D-<slug>` id and go under Not tested.
 
 ## Step 3: report

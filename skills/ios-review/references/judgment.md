@@ -3,6 +3,7 @@
 What a grep cannot see. Read the code paths that write user data first (save, record, import,
 delete, sync), then the ones that run in the background. Each finding takes a `J-<slug>` id
 that names the risk, not the file (`J-stale-save-after-await`), so a rerun can match it.
+Credentials and requests are in `network.md`; camera, audio and models in `media.md`.
 
 ## Contents
 
@@ -33,6 +34,9 @@ writes back what it read. Another call ran during the `await` and its change is 
 
 - Who owns each piece of mutable state: one actor, the main actor, or nobody? State owned by
   nobody and touched from tasks is a row.
+- State that threads share and cannot await (a capture or audio callback): `Mutex` from iOS 18,
+  `OSAllocatedUnfairLock` from iOS 16, in place of `@unchecked Sendable` over a loose lock. A correct
+  `NSLock` is a preference, not a row; any lock held across an `await` is a row.
 - `@Observable` models read whole in `body` re-render every view on any change; a list that
   reads the whole model is a candidate for narrower properties (measure before claiming).
 
@@ -41,6 +45,10 @@ writes back what it read. Another call ran during the `await` and its change is 
 - A stored `Task` that is never cancelled outlives its screen. A `Task {}` started in
   `onAppear` instead of `.task` keeps running after the view goes.
 - Loops and long work check `Task.isCancelled` or call `try Task.checkCancellation()`.
+- Cancelling a `Task` reaches only code that listens. `URLSession`'s async methods and
+  `AVAssetExportSession.export(to:as:)` do; a callback API inside a continuation (a `dataTask` with
+  a completion, `exportAsynchronously`) goes on until `withTaskCancellationHandler` cancels it.
+  That handler can run at once and on another thread: what if the operation does not exist yet?
 - A download or model load that can be cancelled leaves no partial file behind.
 
 ## When a write fails
@@ -61,7 +69,7 @@ failed and offers a retry.
 ## Background and lifecycle
 
 - Recording or exporting when the app goes to background: is the file closed and the segment
-  finished? Interruption (a call, Siri) handled?
+  finished? Interruption (a call, Siri) handled? The rest is in `media.md`.
 - A janitor or cleanup job that deletes files: can it delete one still being written or not
   yet imported?
 
@@ -87,6 +95,11 @@ failed and offers a retry.
 
 - Each data-loss risk above has a test that fails without its fix: interleaved calls, a corrupt
   file, a failed write, a restart, a migration from the previous schema.
+- Look for both kinds before saying there are none: Swift Testing (`@Test`, `#expect`, one test with
+  many `arguments:`) and XCTest, which UI tests still need.
+- Swift Testing runs tests in parallel in one process: does each SwiftData test build its own
+  in-memory container? A `static` one shares rows between tests. `.serialized` orders one suite, not
+  the others.
 - Modules with no tests at all are a row (one line, not per file); IOS-21 finds the packages.
 - Tests that wait with a fixed `sleep` or `Task.sleep` for async work instead of awaiting it, an
   expectation or a polling helper with a deadline, are flaky by design; UI tests wait for an

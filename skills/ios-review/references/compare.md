@@ -19,6 +19,8 @@ fix at a time. Each judgment row takes a `J-<slug>` id like the rest.
   and `Packages/TasksCore/...` compare as one file.
 - A candidate is a difference, not a defect. Read both sides before a row: the template copy and
   the app copy, or the two app copies.
+- Exit 2 with "not run for <app>": the scan could not read that app, and the rest was compared
+  without it. Say so in the report; an app left out is never "no differences".
 - Repos the owner did not name are out of scope. Never clone or fetch one.
 
 ## Direction of each difference

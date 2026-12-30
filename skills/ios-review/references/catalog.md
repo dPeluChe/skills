@@ -10,6 +10,7 @@ Swift, SwiftData and App Review rules move every year.
 - Concurrency (IOS-01, 02, 03)
 - Data loss (IOS-04, 05, 13)
 - Privacy and logs (IOS-06, 07)
+- Security (IOS-29)
 - Build reproducibility (IOS-08, 09, 10, 28)
 - Platform (IOS-11, 12)
 - Accessibility (IOS-14, 15)
@@ -48,7 +49,15 @@ reading the code around it.
 | Rule | What it flags | Confirm | Fix | Default |
 |---|---|---|---|---|
 | IOS-06 | `print`, `debugPrint`, `NSLog` or `dump` outside `#if DEBUG` in app code (tests, scripts, `main.swift` and `Package.swift` skipped) | What does it print? Tokens, keys, URLs with codes, user text or errors with user data reach the device console in Release | `Logger` with `privacy: .private` for anything user or secret, `#if DEBUG` for the rest | high when it prints secrets or user data; low otherwise |
-| IOS-07 | An app with no `PrivacyInfo.xcprivacy`, or a required-reason API family (UserDefaults, file timestamps, system boot time, disk space, active keyboards) used in app code and not declared in any manifest | Is the API in the app target (not a test or a tool)? A macOS app outside the App Store may not need a manifest: say so | Declare the category with the matching reason code in the target's manifest; an extension needs its own | high before a submission |
+| IOS-07 | An app with no `PrivacyInfo.xcprivacy`, or a required-reason API family (UserDefaults, file timestamps, system boot time, disk space, active keyboards) used in app code and not declared in the app's manifest. Each iOS extension target of `project.yml` or the `.xcodeproj` is held to its own: the API in its files, or in a local package it links whose types it uses (the row names the package) | Is the API in the app target (not a test or a tool)? For a package hit, does the extension call that code? For a binary or remote package, look for the manifest inside it. A macOS app outside the App Store may not need a manifest: say so | Declare the category with the matching reason code in the target's manifest. The app's manifest does not cover an extension: Apple asks for one in the bundle of each executable that uses the API ("Describing use of required reason API"); a package can carry its own | high before a submission |
+
+## Security (IOS-29)
+
+| Rule | What it flags | Confirm | Fix | Default |
+|---|---|---|---|---|
+| IOS-29 credential | A write to `UserDefaults` or an `@AppStorage` whose key (or, for a neutral key, the value) ends in a credential name: token, password, secret, API key, passcode; `session` only when the file names an access or refresh token. Reads, removals, flags, counts, device and push tokens and encrypted values skipped | Is it a real secret, or a name (`selectedAPIKey` holding which key is chosen)? `UserDefaults` is a plain file that goes into backups | Keychain (`network.md` § Credentials), and delete the old value after moving it | high |
+| IOS-29 transport | `NSAllowsArbitraryLoads` true in an `Info.plist` or `project.yml`. Skipped beside `NSAllowsLocalNetworking`, `…InWebContent` or `…ForMedia` (iOS 10 and later then ignore it) and for per-domain exceptions | Which host needs plain HTTP? | HTTPS, or one `NSExceptionDomains` entry with its reason | high; medium with a written reason |
+| IOS-29 double | A type named `Mock…`, `Fake…` or `Stub…` that app code outside `#if DEBUG`, previews and tests builds, one per type and file | How does a Release build reach it: a launch argument, a setting, a fallback? | `#if DEBUG` around the type and its use, or move it to the test target | medium; low behind a launch argument only |
 
 ## Build reproducibility (IOS-08, 09, 10, 28)
 
@@ -64,7 +73,7 @@ reading the code around it.
 | Rule | What it flags | Confirm | Fix | Default |
 |---|---|---|---|---|
 | IOS-11 | A `UIBackgroundModes` entry (audio, location, fetch, processing) with no code that uses it | App Review rejects a background mode the app does not use | Remove the mode, or point to the code that needs it | medium |
-| IOS-12 | `DateFormatter()`, `NumberFormatter()`, `JSONDecoder()`, `CIContext(`, `UIImage(data:` and similar built inside a SwiftUI `View` type, in `body` or a helper it calls (stored and `static` properties skipped) | Is the helper called from `body`? Then it runs on every render | A `static let` formatter, `Date.FormatStyle`, or decode once per data change and store the result | low; medium in lists |
+| IOS-12 | `DateFormatter()`, `NumberFormatter()`, `JSONDecoder()`, `CIContext(`, `UIImage(data:` and similar, and files read with `Data(contentsOf:)` or `UIImage(contentsOfFile:)`, in the render path of a SwiftUI `View`: `body`, `init`, a `some View` member, or a helper those call. Stored and `static` properties and closures that run later (`.task`, `.onAppear`, a `Button` action) skipped | How often does it render, and how big is the file? It runs on the main actor on every render | A `static let` formatter or `Date.FormatStyle`. For images, load in `.task(id:)` off the main actor and store the result: `preparingForDisplay()` at full size, a `CGImageSourceCreateThumbnailAtIndex` thumbnail for smaller, in an `NSCache` whose `totalCostLimit` works only if each insert passes its cost | low; medium in lists or for photos and video |
 
 ## Accessibility (IOS-14, 15)
 
@@ -95,8 +104,8 @@ Ids carry `repo:path`. Run it from the repo that keeps the report.
 
 | Rule | What it flags | Confirm | Fix | Default |
 |---|---|---|---|---|
-| IOS-22 | A template convention (`docs/CONVENTIONS.md`, else `AGENTS.md`, else `CLAUDE.md`) with a known check (unchecked Sendable, force unwrap, strict concurrency, warnings as errors, fixed fonts, translations, file size, SwiftData in views, conventional commits) that no hook, CI step, Makefile, called script, flowkit base hook or build setting runs | Does a check run somewhere the scan cannot see (branch protection, a remote job)? Name it | A hook or CI step, seen failing once on a planted violation | medium |
-| IOS-23 | A tooling unit (a tooling or docs file, a make target, a hook command, a make target CI runs) that two or more apps added and the template lacks | Is it app-specific (a model export script) or what every app needs? | Upstream it to the template | low; medium for CI, hooks and conventions |
+| IOS-22 | A template convention (`docs/CONVENTIONS.md`, else `AGENTS.md`, else `CLAUDE.md`) with a known check (unchecked Sendable, force unwrap, strict concurrency, warnings as errors, fixed fonts, translations, permission prompts, privacy manifest, Keychain, App Transport Security, file size, SwiftData in views, conventional commits) that no hook, CI step, Makefile, called script, flowkit base hook or build setting runs | Does a check run somewhere the scan cannot see (branch protection, a remote job)? Name it | A hook or CI step, seen failing once on a planted violation | medium |
+| IOS-23 | A tooling unit (a tooling or docs file, a make target, a hook command, a make target CI runs) that two or more apps added and the template lacks (the same document in `docs/` and in `docs/GUIDES/` counts as one, here and in IOS-27) | Is it app-specific (a model export script) or what every app needs? | Upstream it to the template | low; medium for CI, hooks and conventions |
 | IOS-24 | The same ios-scan finding (rule and path, app name normalized) open in the template and in apps | Same cause in each copy? | Fix the template first, then each app | the rule's default |
 | IOS-25 | Swift files of 15+ code lines identical across apps (app name normalized, comments and blank lines ignored) and not in the template, one finding per folder | Will they keep evolving together? | The template, or a shared package the apps depend on | low |
 | IOS-26 | A line-level ios-scan rule open in one app on a file a sibling still mostly shares (half its lines or more) where the sibling has no hit | Is the sibling's version a real fix or a removed feature? | Port the fix | the rule's default |
@@ -111,5 +120,9 @@ Ids carry `repo:path`. Run it from the repo that keeps the report.
   in it is a judgment row (`judgment.md` § Localization).
 - **Missing accessibility labels.** An icon button with no label needs the view tree; judged by
   hand or with the Accessibility Inspector on the Mac.
+- **A mock declared outside `#if DEBUG` that no app code builds.** A library's public test support
+  looks the same; dead code in Release is not a risk to the user.
+- **A credential in a file or a saved struct, retries, token refresh.** They need the whole request
+  path; judged with `network.md`.
 - **`sleep` in tests.** Unit tests wait on async work in many legitimate ways; flaky waits are a
   judgment row (`judgment.md` § Tests).
