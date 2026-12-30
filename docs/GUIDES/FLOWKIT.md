@@ -86,14 +86,16 @@ flowkit screen-map [--write] [--observe <url>] [path]  # routes and edges from t
                    # orphans, dead ends, cycles with no exit and broken targets. --observe
                    # uses the repo's Playwright. Writes docs/ux/screen-map/ only with --write.
                    # No browser pass prints verdict: incomplete (exit 0/1/2)
-flowkit ios-scan   # ios-review layer 1: concurrency, silent writes, store, privacy manifest,
-                   # package pinning, CI simulator and background-mode risks, Dynamic Type,
+flowkit ios-scan   # ios-review layer 1: concurrency, silent writes, store, privacy manifest
+                   # (app and each extension), credentials in UserDefaults, ATS off, mocks in
+                   # Release, package pinning, CI simulator and background-mode risks, Dynamic Type,
                    # Reduce Motion, string catalogs, CI that cannot fail, untested packages,
                    # stable ids, .ios-review/ignore.md, --since <report.md>; never builds
 flowkit ios-compare --blueprint <template> <app>...  # ios-review BLUEPRINT and WORKSPACE
                    # (no --blueprint: sibling apps): conventions nothing enforces, tooling the
                    # apps added or dropped, findings inherited or fixed in one app, Swift
-                   # files duplicated across apps; same ids, ignore file and --since
+                   # files duplicated across apps; same ids, ignore file and --since;
+                   # an app it cannot scan is named "not run" and exits 2
 flowkit design-health  # DESIGN.md still true: frontmatter, section order, token and @ refs,
                        # component text/background contrast; notes for colors no style file contains
 flowkit changelog  # release status: changelog.d/ fragments with the PR that added each (from
