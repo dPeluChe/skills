@@ -100,8 +100,8 @@ The report and drafts in `.project-review/` stay until the owner says otherwise.
 
 ## Summary to the owner
 
-End each cycle with a short summary, times in the owner's time zone (for example
-`America/Mexico_City` when the owner has not named another):
+End each cycle with a short summary, times in the owner's time zone (this
+machine's, when the owner has not named one):
 
 ```text
 ## Review summary: <workspace> (<date time, zone>)

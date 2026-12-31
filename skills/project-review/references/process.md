@@ -76,7 +76,7 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 |---|---|
 | `repokit status` | which checks the repo declares |
 | `repokit run [check...]` | run lint, typecheck, test now |
-| `repokit gate [base]` | whole-branch review: every rule and check, and whether a branch weakens one |
+| `repokit gate [base]` | a branch: every rule and check, and whether it weakens one. On the default branch there is nothing to compare |
 | `repokit docs` | links, paths and commands in docs that point at nothing |
 | `repokit orphans` | files nobody names, imports or loads (check before reporting one as dead) |
 | `repokit doctor --lint` | proves the lint really sees a planted error of each kind |
@@ -133,6 +133,7 @@ Never copy a candidate's severity; rate it yourself.
 Every finding and every "OK" carries one of three marks:
 
 - **Ran**: the reviewer executed it and saw the output (a test, a build, a probe in a sandbox).
+  A probe needs a control: the same case without the defect, which must give the other result.
 - **Read**: confirmed in source at the pinned SHA, not executed.
 - **Not verified**: deduced or reported by a tool you could not confirm.
 

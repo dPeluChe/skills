@@ -1,10 +1,11 @@
-# Platform sections: iOS and Swift, web and React, Go and Rust, visual and video
+# Platform sections: iOS and Swift, web and React, Go and Rust, CLIs, visual and video
 
 ## Contents
 
 - iOS and Swift
 - Web and React
 - Go and Rust backends
+- Command-line and developer tools
 - Visual and video work
 
 Add the section that matches each repo in the inventory. A repo on a platform with no section
@@ -76,6 +77,20 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - Build and release: `cargo clippy -D warnings` or `go vet` and `golangci-lint` in CI, `cargo audit`
   or `govulncheck`, pinned toolchain, base image pinned by digest, and a stop timeout that
   matches how the process handles termination.
+
+## Command-line and developer tools
+
+- Subprocesses: a child that outlives the tool or keeps its output open, what a TERM or Ctrl-C
+  leaves running, arguments from a repo or a file name that reach a shell.
+- What it changes on the machine: every file it writes outside its own folder, whether install
+  can run twice, what uninstall leaves behind, a backup that a second run overwrites.
+- Undo: follow the instructions it prints for bringing something back, also some time later.
+- Self-update: checksum or signature, a download cut halfway, who can publish a release, CI
+  actions pinned to a commit.
+- Text from an unread repo that reaches a terminal, a config or the context of an agent.
+- Exit codes and output: a failure that exits 0, a check that passes because it read no file.
+- False alarms: run it on real history of real repos. A check that blocks normal work gets
+  turned off, and that costs more than what it catches.
 
 ## Visual and video work
 

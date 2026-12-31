@@ -66,8 +66,7 @@ Issue: <draft slug or published link; for a security finding in a public repo, "
 <see below>
 
 ## 12. Issue reconciliation
-| Finding | Issue | Group |
-Every finding in section 6 appears here exactly once.
+<n> findings in <n> issues, <n> of them private. Without an issue: none | <id>: <why>
 ```
 
 Inventory template (section 2) and contracts compared (a table of pair, what was compared,
@@ -86,7 +85,7 @@ candidate's rating. Downgrade an overstated claim and say why in "Omitted".
 | P3 | Minor: cleanup, small inconsistency, a doc gap, an improvement | a file over the size limit; a stale doc link |
 
 A P0 or a security finding is reported to the owner in the session right away, privately, in
-addition to the report.
+addition to the report. A subagent puts it first in its final message.
 
 ## Work order
 

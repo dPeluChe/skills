@@ -98,16 +98,17 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    was verified by running versus reading, then everything not tested, then the work order
    (`references/report.md`). Save it as `.project-review/<YYMMDD>-<workspace-slug>-<NN>.md`
    (`NN` the next free number that day, from `01`) without asking, with the issue drafts beside
-   it as `<same name>-issues.md`. Keep the folder outside the clones (a clone's cleanup would
+   it as `<same name>-issues.md`, and the ones that must stay private in a file of their own,
+   `<same name>-issues-private.md`. Keep the folder outside the clones (a clone's cleanup would
    delete it), or preserve it before cleanup. Inside a working tree, never stage it and never
    edit the repo's `.gitignore` during a review: use `.git/info/exclude`. It may hold private
    detail. Never edit an earlier report.
 5. **Issues.** Every valid observation, minor ones included, is covered by an issue draft. This
-   overrides the "leave nitpicks out" wording in a contributing guide: group only observations
-   that share one fix, as a checklist that lists each one. Omit only verified false positives
-   and full duplicates; a partial duplicate gets the part that is left. Reconcile report against
-   drafts before finishing, add the group index, and publish only per the authorization above
-   (`references/issues.md`).
+   overrides the "leave nitpicks out" wording in a contributing guide: group observations that
+   share one fix, and the P3 ones of one area, as a checklist that lists each one. Omit only
+   verified false positives and full duplicates; a partial duplicate gets the part that is left.
+   Reconcile report against drafts before finishing, add the group index, and publish only per
+   the authorization above (`references/issues.md`).
 
 Close with the Status line from `references/report.md`.
 

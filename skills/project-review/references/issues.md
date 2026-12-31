@@ -29,15 +29,17 @@ overstate are downgraded, not dropped.
 One issue per problem. Group observations only when they share one fix (same file, same
 change), and then the issue holds a checklist where **each observation is its own line** with
 its own file:line, so none disappears into a summary. Observations that need different fixes
-stay separate even when they are small: a typo in a doc and a missing index are two issues.
+stay separate, except P3 ones: all the P3 of one repo and area go in one issue, one checklist
+line each. Twenty issues of one line bury the P1 that matters.
 Prefer an issue to a PR when the change needs an owner decision or conflicts with an open PR.
 A small PR only when the owner asked for one.
 
 ## Issue template
 
-Title: `<area or repo>: <problem>`. Language: the target repo's own issue language (match the
-last few issues); when it has none, Spanish with the headings below, the way this repo's
-contributing guide does. English headings in brackets.
+A target repo with its own issue format (`.github/ISSUE_TEMPLATE/`, a contributing guide) gets
+that format; this template is for the rest. Title: `<area or repo>: <problem>`. Language: the one
+the target repo's docs ask for, then the one its last issues use, then the owner's. Pick one language for the
+headings, never both.
 
 ```text
 ## Contexto (Context)
@@ -47,6 +49,7 @@ contributing guide does. English headings in brackets.
 - `<file:line>`: <what the code does, quoted or measured>
 - <for a grouped issue: one line per observation>
 Verificado: ejecutando | leyendo (Verified: ran | read)
+<a grouped P3 issue stops here: the checklist, one line of context and the labels>
 
 ## Impacto (Impact)
 <who is hurt, under what conditions, how bad>
@@ -90,7 +93,8 @@ report. Never create labels in a repo the owner did not name.
 | Cross-repo, security | any | the private workspace repo only |
 
 Security means: a vulnerability, an exposed or weak secret, an auth or authorization gap, an
-exploit path, anything that helps an attacker. When unsure, treat it as security.
+exploit path, anything that helps an attacker. When unsure, treat it as security, unless the
+project already documents a gap of that kind in public (a security tool that lists its limits).
 
 Leaks happen around the issue, not only inside it. A finding kept private must not appear in:
 
@@ -105,7 +109,8 @@ and a public one with the non-security part only.
 
 If no private destination exists, or access to it fails (no token, no permission): do not fall
 back to the public repo. Keep the draft in `.project-review/`, mark it "private, not filed", and
-tell the owner which findings are waiting and why. If `.project-review/` sits in a public
+tell the owner which findings are waiting and why, and that GitHub can hold them as a draft
+security advisory of that repo, which only its maintainers see. Opening one is their decision. If `.project-review/` sits in a public
 working tree and is not ignored, say so, do not stage it, and exclude it through
 `.git/info/exclude` (never by editing the repo's `.gitignore`) or move it outside the clone.
 
@@ -126,12 +131,13 @@ and SHAs); the private index lists them all.
 Before the final reply, put report and drafts side by side and prove nothing was lost:
 
 1. Every finding in report section 6 maps to exactly one issue (or one checklist line in a
-   grouped issue). Fill section 12 of the report.
+   grouped issue). Say the count in section 12 of the
+   report; no table, each finding already names its issue.
 2. Every checklist line in a grouped issue maps back to a finding.
 3. Every omission is in "Omitted" with a reason and an existing item or a code reference.
 4. Counts match: findings by priority in the report, in the index, and in the drafts.
-5. No private finding appears in a public draft (search the public drafts for the private
-   findings' file names and slugs).
+5. No public draft describes a private finding (search for its slug and for what fails; the
+   same file can have a finding of each kind, so its name alone is not a leak).
 
 If any check fails, fix the drafts, not the check.
 
