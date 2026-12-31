@@ -51,7 +51,8 @@ When publishing is authorized (an explicit request or a standing assignment):
 - Partially fixed: update the checklist (tick done lines) and leave the rest open.
 - Never close an issue the reviewer did not file, and never close one that needs the owner's
   decision. Security issues in the private repo follow the same rules.
-- A fix that changes the facts behind a finding: update the report's reconciliation table.
+- A fix that changes the facts behind a finding: say so in the follow-up report, with the
+  finding's id; the earlier report stays as it was.
 
 When publishing is not authorized, write the intended updates in the follow-up report.
 

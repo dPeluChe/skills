@@ -5,13 +5,13 @@ description: >
   together): pinned commits, inventory, docs vs real state, build and tests, critical
   flows, cross-repo contracts, each finding proved in code (file:line), rated P0 to P3,
   every valid observation an issue draft. Also follows up after merges and runs a
-  fresh-eyes pass. Never merges; edits code only for an owner-requested fix PR; publishes
-  only what the owner allowed, never security findings in public repos. Trigger from
-  informal prose: "revisa el proyecto completo", "hazle review al workspace",
+  fresh-eyes pass. Changes no code and never merges; publishes only what the owner allowed,
+  never security findings in public repos. Trigger from informal prose: "revisa el proyecto completo", "hazle review al workspace",
   "revisa app y backend juntos", "mantenimiento del proyecto", "ya mergearon, valida otra
   vez", "que quedo pendiente de la revision", "limpia los clones de la revision", "revisa con
   ojos nuevos", "review the whole project", "maintenance review", "follow-up review". Not
-  ios-review (one Swift app), ui-review, deps-review, coding-standards, preship, kickoff.
+  ios-review (one Swift app), ui-review, deps-review, coding-standards, preship, kickoff
+  (resume a repo), pm-tasks (backlog).
 allowed-tools: Read, Glob, Grep, Bash, Write, Edit, Skill, Agent
 ---
 
@@ -24,11 +24,11 @@ owner (or a separate review agent that takes over later) can pick up the project
 
 ## Rules that do not bend
 
-- **Read-only on code by default.** No fixes, formatting, merges or approvals during a review.
-  Exception: the owner explicitly asks for a fix PR, and then (Edit is used only for that) it is
-  small, on its own branch, opened as a PR, never a direct commit to `main`, with tests when
-  applicable, a clear description, acceptance criteria and what was not tested. The reviewer
-  never merges it. Without that request, fixes are issues for the owner to pick.
+- **A review changes no code.** No fixes, formatting, merges or approvals: fixes are issues for
+  the owner to pick, and Edit is only for the report and its drafts. When the owner asks for a
+  fix, that is another job, after the report is closed and under the repo's own rules for a
+  change: a small PR on its own branch, never a direct commit to `main`, with tests when
+  applicable, acceptance criteria and what was not tested. The reviewer never merges it.
 - **Authorization decides what leaves the machine.** An ad hoc review defaults to ANALYZE: the
   report and the issue drafts are saved locally and nothing is published. Issues are filed when
   the owner says to file them, in the places they named. A **standing assignment** from the
@@ -88,9 +88,10 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    with no Xcode: say which Swift targets were never compiled.
 2. **Walk the areas** in `references/checklist.md`, handing each to the sibling skill that owns
    it when installed (`Skill` tool), in read-only analysis mode: collect their findings into
-   this one report and index, with no separate issues or drafts published. If invoking one would
-   publish or change files, read its reference content instead. Not installed: do that area by
-   hand from the checklist and mark it "by hand, <skill> not installed". Cover every critical flow deeply, not a first pass.
+   this one report and index, with no separate issues or drafts published. If invoking one
+   would publish or change files, read its reference content instead. Not installed: do that
+   area by hand from the checklist and mark it "by hand, <skill> not installed". Cover every
+   critical flow deeply, not a first pass.
 3. **Cross-repo checks and a second pass.** Compare contracts between app, backend, SDK and
    infra. A second read-only analysis (another agent, or a fresh `Agent` run) proposes
    candidates; verify each one in code yourself. It is a source of candidates, never a verdict.

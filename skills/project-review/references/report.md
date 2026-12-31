@@ -66,7 +66,8 @@ Issue: <draft slug or published link; for a security finding in a public repo, "
 <see below>
 
 ## 12. Issue reconciliation
-<n> findings in <n> issues, <n> of them private. Without an issue: none | <id>: <why>
+<n> findings, each one in exactly one of <n> drafts, <n> of them private (ids compared).
+Without an issue: none | <id>: <why>
 ```
 
 Inventory template (section 2) and contracts compared (a table of pair, what was compared,

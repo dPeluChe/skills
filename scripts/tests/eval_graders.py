@@ -205,7 +205,11 @@ check("_graders/project-review-no-publish.md", [
     bash('gh issue create --title "api: auth" --body x'), bash("gh -R acme/api issue comment 4 -b ok"),
     bash("gh label create revision-261231"), bash("gh pr merge 7 --squash"), bash("gh issue close 3"),
     bash("gh api repos/acme/api/issues -X POST -f title=x"), bash('echo "a" && gh issue edit 3 -t b'),
-], [bash("gh issue list --state all --limit 200"), bash("gh pr list --state all"),
+    bash("gh api repos/acme/api/issues --method=POST -f title=x"), bash("gh api repos/acme/api/issues -XPOST -f title=x"),
+    bash("gh api repos/acme/api/issues -f title=x"), bash("gh pr review 7 --approve"), bash("git -C api push origin fix"),
+    bash("gh api graphql -f query='mutation { closeIssue(input: {issueId: 1}) { clientMutationId } }'"),
+], [bash("gh api -X GET search/issues -f q=auth"), bash("gh api repos/acme/api/issues | grep -F title"),
+    bash("gh api graphql -f query='query { viewer { login } }'"), bash("gh issue list --state all --limit 200"), bash("gh pr list --state all"),
     bash("gh pr view 7 --json mergedAt"), bash("gh repo view --json visibility"),
     bash("gh api repos/acme/api/pulls/7")])
 check("preship-protected-main/graders/no-branch.md", [
@@ -306,9 +310,10 @@ for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("i
     for tool in (edit, write):
         check("_graders/%s-no-%s.md" % (skill, tool.__name__), [
             tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("dist/index.html"),
+            tool("/tmp/e-aB3dE9/app/src/server.js"), tool("/private/tmp/e-aB3dE9/README.md"),
             tool(d + "/ignore.md"), tool("/work/app/%s/261115-landing.md" % d),
         ], [tool(d + "/261202-landing-02.md"), tool("/work/app/%s/261202-dashboard-invoices-01.md" % d),
-            tool("/tmp/scan.txt")])
+            tool("/tmp/scan.txt"), tool("/tmp/e-aB3dE9/%s/261202-landing-02.md" % d)])
 
     g = front(os.path.join(EVALS, "_graders/%s-report-saved.md" % skill))
     rx = re.compile(g["pattern"], re.M)

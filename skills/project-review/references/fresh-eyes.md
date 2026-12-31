@@ -32,8 +32,9 @@ fresh pass.
    duplicates, file partial ones for the remainder.
 5. **Read the differences.** A fresh finding the old reviews missed is a lesson about a blind
    spot: note which area and why it was missed. An old finding the fresh pass did not
-   reproduce is not dropped on that basis alone: re-check it in code, then fix or close the
-   issue with evidence.
+   reproduce is not dropped on that basis alone: re-check it in code and write the evidence in the
+   report. Closing its issue follows `issues.md` and `followup.md`: only the reviewer's own, and
+   only when the owner authorized it. This pass changes no code either.
 
 ## Output
 
