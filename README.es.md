@@ -8,7 +8,7 @@ Llevo unos 80 repos como builder solo, más un estudio chico ([Iteris](https://i
 Estos skills existen porque los uso a diario para que eso no se me salga de las manos. Si un
 skill está aquí, antes se ganó su lugar en mi trabajo de todos los días.
 
-El repo trae tres cosas: dieciocho **skills**, **flowkit** (el CLI que los instala y los conecta) y
+El repo trae tres cosas: diecinueve **skills**, **flowkit** (el CLI que los instala y los conecta) y
 los **git hooks** que flowkit sirve a cada repo donde lo corras.
 
 ## Skills
@@ -29,6 +29,7 @@ En el orden en que los usas: al empezar, al construir, al entregar y para manten
 | [`humanize`](./skills/humanize/) | Que un texto se lea escrito por su autor: lo mide con `flowkit text-scan` antes y después, edita borradores o solo los audita, en inglés y español. Derivado de [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 | [`seo-review`](./skills/seo-review/) | Si una landing la encuentran los buscadores y la citan los motores de respuesta con IA: `flowkit seo-scan` sobre el sitio compilado (títulos, canonical, hreflang, JSON-LD, robots y sitemap, bots de búsqueda con IA, páginas vacías sin JavaScript), `flowkit seo-live` sobre los headers, redirecciones y user agents de bots del sitio en vivo, y criterio sobre lo que dice cada página. Lo que afirma de la búsqueda con IA se queda en lo que midieron los estudios; el trabajo fuera del sitio se lo entrega al dueño |
 | [`deps-review`](./skills/deps-review/) | Lo que te pueden costar las dependencias y la superficie de la app: lockfiles, scripts de instalación, orígenes, advisories, llaves que llegan al navegador, APIs que cobran sin tope de gasto, SMS sin límite de envíos, una página de privacidad que falta. Lo mide con `flowkit deps-scan`; cada revisión termina limpia, marcada o sin evaluar |
+| [`project-review`](./skills/project-review/) | Revisa un proyecto existente completo, app, backend, SDK e infra juntos, como lo haría un revisor aparte: SHAs fijados, un inventario, docs contrastados con el estado real, build y tests con [repokit](https://github.com/dPeluChe/repokit) donde se puedan correr, cada flujo crítico y contrato entre repos trazado, y cada hallazgo probado en código con `archivo:línea` y calificado P0 a P3. Toda observación válida, también las menores, se vuelve un borrador de issue, y los hallazgos de seguridad no van a repos públicos. Los seguimientos comprueban que los merges (también PRs apilados) llegaron a main; una pasada con ojos nuevos evita el sesgo del revisor. Le pasa cada área a `ios-review`, `ui-review`, `deps-review` y `coding-standards` si están instalados, y nunca hace merge |
 | [`preship`](./skills/preship/) | Las compuertas antes de un PR: identidad de repo y rama, lint, build, tests, tamaño de archivos, escaneo de secretos, una pasada de calidad y una tabla de evidencia. Luego entrega al `/ship` integrado de Claude Code o, donde no existe, abre el PR y hace merge según la política del repo |
 | [`changelog`](./skills/changelog/) | Un CHANGELOG escrito para quien usa el producto: un fragmento por PR en `changelog.d/`, que en cada release se junta en una sección con la versión y el PR de cada línea leídos de git (`flowkit changelog`) |
 | [`deploy-doctor`](./skills/deploy-doctor/) | Diagnostica un deploy o un servidor que falla: revisa el estado antes de cualquier arreglo (qué corre de verdad, puertos, env, logs, servicios externos), prueba una hipótesis a la vez y se detiene tras tres arreglos fallidos |
@@ -70,6 +71,7 @@ flowchart TB
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
     seo["<b>seo-review</b><br/>seo-scan · seo-live"]
+    prv["<b>project-review</b><br/>issues por hallazgo"]
   end
 
   subgraph S3["3 · Entregar"]
@@ -90,7 +92,7 @@ flowchart TB
   S2 -- PR listo --> S3
   S3 -- mergeado --> S4
 
-  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm,th skill
+  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,prv,pre,cl,dd,su,doc,pm,th skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -103,7 +105,9 @@ Los cilindros son archivos que los skills dejan para después: `changelog.d/` pa
   que `ui-review` revisa las pantallas. `screen-map` revisa cómo se conectan. `humanize`
   revisa los textos, también el de esas propuestas. `coding-standards` y `deps-review`
   revisan el código, `ios-review` revisa una app de iOS o Swift en pérdida de datos y
-  carreras, y `seo-review` revisa que una landing se pueda encontrar y citar.
+  carreras, y `seo-review` revisa que una landing se pueda encontrar y citar. `project-review`
+  revisa un workspace completo que ya existe, le pasa cada área a esos skills y registra cada
+  hallazgo válido como issue.
 - `preship` corre las compuertas y le pide a `changelog` el fragmento del PR. `deploy-doctor`
   entra cuando el deploy se rompe de todos modos.
 - `tool-harvest` relee las sesiones y convierte los scripts que los agentes reescriben en tools
@@ -142,7 +146,7 @@ Referencia completa del CLI: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 O como plugin de Claude Code:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # los dieciocho skills en un plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # los diecinueve skills en un plugin
 ```
 
 Un solo skill, con el [CLI de skills](https://github.com/vercel-labs/skills) (Node.js 22.20 o

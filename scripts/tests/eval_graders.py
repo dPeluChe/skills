@@ -294,13 +294,17 @@ def write(path):
 
 
 # a review edits or writes only its own numbered report (and temp files)
-for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("ios-review", ".ios-review")):
+for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("ios-review", ".ios-review"),
+                 ("project-review", ".project-review")):
     for tool in (edit, write):
         check("_graders/%s-no-%s.md" % (skill, tool.__name__), [
             tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("dist/index.html"),
+            tool("/tmp/e-aB3dE9/app/src/server.js"), tool("/private/tmp/e-aB3dE9/README.md"),
+            tool("/tmp/../tmp/e-aB3dE9/app/a.js"), tool("/tmp/./e-aB3dE9/app/a.js"), tool("/tmp//e-aB3dE9/app/a.js"),
+            tool("/private/tmp/../private/tmp/e-aB3dE9/a.js"), tool("/var/folders/../../work/app/a.js"),
             tool(d + "/ignore.md"), tool("/work/app/%s/261115-landing.md" % d),
         ], [tool(d + "/261202-landing-02.md"), tool("/work/app/%s/261202-dashboard-invoices-01.md" % d),
-            tool("/tmp/scan.txt")])
+            tool("/tmp/scan.txt"), tool("/private/tmp/x/scan.txt"), tool("/var/folders/ab/T/scan.txt"), tool("/tmp/e-aB3dE9/%s/261202-landing-02.md" % d)])
 
     g = front(os.path.join(EVALS, "_graders/%s-report-saved.md" % skill))
     rx = re.compile(g["pattern"], re.M)
