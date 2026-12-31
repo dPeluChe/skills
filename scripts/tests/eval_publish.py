@@ -19,11 +19,12 @@ IN_DOUBLE = r"""(?:[^"\\]|\\[^"\\]|""" + ESCAPED + ")"
 IN_SINGLE = r"""(?:[^'"\\]|\\.)"""
 QUOTED = r'(?:\\"' + IN_DOUBLE + r'*\\"|' + "'" + IN_SINGLE + "*')"
 SPACE = r"(?:\s|\\[nt]|\\\\\\n)"
+GAP = r"(?:\s|\\t|\\\\\\n)"  # between the words of one command: a line can end in a backslash
 
 
 def bare(stops=""):
-    """What a shell reads outside quotes, on one line, up to one of stops."""
-    return "(?:" + QUOTED + r"""|[^"'\\""" + stops + r"""]|\\[^"\\n]|""" + ESCAPED + ")*?"
+    """What a shell reads outside quotes, on one line, up to one of stops or a comment."""
+    return "(?:" + QUOTED + r"""|[^"'\\#""" + stops + r"""]|(?<=[^\s;&|(){}])#|\\[^"\\n]|""" + ESCAPED + ")*?"
 
 
 # each line starts again: an apostrophe in a comment or a heredoc spoils only its own line
@@ -31,30 +32,30 @@ LINE = r'"command"\s*:\s*"(?:[^"\\]|\\.)*?(?:(?<=:")|(?<!\\)(?=\\n))'
 SUBSTITUTION = r'\\"' + IN_DOUBLE + r"*?(?:\$\(|`)(?:" + bare(")") + "[;&|])?"
 SHELL_C = (r"(?<![\w.-])(?:(?:ba|z|da)?sh\s+-\w*c|eval)\s+(?:\\" + '"(?:' + IN_DOUBLE + r"*?(?:[;&|(]|\\n))?"
            + "|'(?:" + IN_SINGLE + r"*?(?:[;&|(]|\\n))?)")
-RUNS = r"(?:(?:\\n)?" + bare() + r"(?:[;&|(){`]|" + SUBSTITUTION + "|" + SHELL_C + "))?"
+RUNS = r"(?:(?:\\n)?(?!(?:\s|\\t)*#)" + bare() + r"(?:[;&|(){`]|" + SUBSTITUTION + "|" + SHELL_C + "))?"
 BEFORE = (SPACE + r"*(?:(?:do|then|else|elif|if|while|until|!|eval|command|exec|nohup|time(?:\s+-p)?|(?:sudo|env)(?:\s+-\S+)*"
           r"|timeout(?:\s+-\S+)*\s+\d\S*|xargs(?:\s+-\S+(?:\s+(?!-|gh\s|git\s)\S+)?)*"
           r"|\w+=(?:" + QUOTED + r"""|[^\s"'\\;&|]+)*)""" + SPACE + r"+)*(?:[\w.~/-]*/)?")
-WORD_START = r"(?:\\[nt]|(?<![\w.-]))"
 VALUE = r"""(?:\\"(?:[^"\\]|\\.)*?\\"|'[^']*'|\S+)"""
-# the same text as GIT_PREFIX in eval_graders.py, which checks it
-GIT = WORD_START + r"git(?:\s+(?:-C\s+" + VALUE + r"|-c\s+" + VALUE + r"|--[\w-]+(?:=\S+)?|-[pP]))*\s+"
+GIT = ("(?:git)(?:" + GAP + r"+(?:-[Cc]" + GAP + "+" + VALUE + "|--(?:git-dir|work-tree|namespace|config-env)" + GAP + "+" + VALUE
+       + r"|--[\w-]+(?:=\S+)?|-[pP]))*" + GAP + "+")
 REST = bare("|;&")
-REPO = r"(?:(?:-R|--repo)[\s=]*\S+\s+)*"
+REPO = "(?:(?:-R|--repo)(?:=|" + GAP + r")*\S+" + GAP + "+)*"
 VERBS = {
     "issue": "create|new|comment|edit|close|reopen|delete|transfer|lock|unlock|pin|unpin|develop",
     "pr": "create|new|comment|merge|edit|close|reopen|review|ready|lock|unlock|update-branch",
     "label": "create|edit|delete|clone", "release": "create|new|edit|delete|upload", "gist": "create|new|edit|delete",
 }
-END = r"(?![\w-])(?!" + REST + r"\s(?:--help|-h|--dry-run)(?![\w-]))"
-METHOD = r"\s(?:-X|--method)[\s=]*(?:\\" + '"' + "|')?"
-GRAPHQL = REST + r"\sgraphql(?![\w/-])"
-MUTATION = r'(?:\\"' + IN_DOUBLE + "*?|'" + IN_SINGLE + r"*?)(?:\\[nt]|(?<![\w.-]))mutation"
+END = r"(?![\w-])(?!" + REST + GAP + r"(?:--help|-h|--dry-run)(?![\w-]))"
+METHOD = GAP + r"(?:-X|--method)(?:=|" + GAP + r")*(?:\\" + '"' + "|')?"
+GRAPHQL = REST + GAP + r"graphql(?![\w/-])"
+MUTATION = r'(?:\\"' + IN_DOUBLE + "*?|'" + IN_SINGLE + r"*?)(?:\\[nt]|(?<![\w.-]))mutation(?![\w-])"
 # gh api writes with a method, or with fields and no GET; a graphql query nobody can read here counts too
-API = (r"api(?=\s)(?:" + REST + METHOD + r"(?!GET\b|HEAD\b)[A-Za-z$]"
-       + "|(?=" + GRAPHQL + ")" + REST + r'(?:\s--input|query=(?:\\"|' + "')?[@$]|" + MUTATION + ")"
-       + "|(?!" + GRAPHQL + ")(?!" + REST + METHOD + r"(?:GET|HEAD)\b)" + REST + r"\s(?:-[fF]|--(?:raw-)?field|--input))")
-GH = (WORD_START + r"gh\s+" + REPO + "(?:(?:" + "|".join(n + r"\s+" + REPO + "(?:" + v + ")" for n, v in VERBS.items())
+GET = r"(?:[Gg][Ee][Tt]|[Hh][Ee][Aa][Dd])\b"
+API = ("api(?=" + GAP + ")(?:" + REST + METHOD + "(?!" + GET + ")[A-Za-z$]"
+       + "|(?=" + GRAPHQL + ")" + REST + "(?:" + GAP + r'--input|query=(?:\\"|' + "')?[@$]|" + MUTATION + ")"
+       + "|(?!" + GRAPHQL + ")(?!" + REST + METHOD + GET + ")" + REST + GAP + r"(?:-[fF]|--(?:raw-)?field|--input))")
+GH = ("gh" + GAP + "+" + REPO + "(?:(?:" + "|".join(n + GAP + "+" + REPO + "(?:" + v + ")" for n, v in VERBS.items())
       + ")" + END + "|" + API + ")")
 PATTERN = LINE + RUNS + BEFORE + "(?:" + GH + "|" + GIT + "push" + END + ")"
 
@@ -78,6 +79,9 @@ WRITES = [
     "gh api graphql -f query='mutation { closeIssue(input: {issueId: 1}) { clientMutationId } }'",
     "gh api graphql -f query='\nmutation { a }'", 'gh api graphql -f query="$Q"', "gh api graphql --input q.json",
     "gh api graphql -F query=@q.graphql", "gh api --input q.json graphql",
+    "git \\\n  push origin main", "git -C api \\\n  push", "git --git-dir .git push", "gh issue \\\n  create -t x", "gh \\\n  issue create -t x",
+    "echo x && \\\ngh issue create -t x", "echo x | \\\ngh issue create -F -", "gh api repos/acme/api/issues/3 \\\n-X DELETE",
+    "echo a#b; gh issue create -t x", "ls # note\ngh issue create -t x",
     "git push", "git -C api push origin fix", 'git -C "my repo" push origin fix', "git -c user.name=x push origin fix",
 ]
 READS = [
@@ -90,6 +94,9 @@ READS = [
     'grep -R "gh issue create" docs', "rg 'git push|gh pr create' docs", 'grep -rE "(gh issue create|gh pr merge)" docs',
     'grep -rn "git push\\|gh pr create" .github', 'grep -R "cat body.md | gh issue create" docs', 'rg "git push| gh issue create" docs',
     'grep -R "then git push" docs', 'cd api && rg -n "a; git push" . | head', 'echo "say \\"x\\"; gh issue create"', "cat scripts/git-push.sh",
+    "# docs: cat body.md | gh issue create", "echo hi # docs: cat body.md | gh issue create", "ls\n  # then; git push\nls",
+    "gh api repos/acme/api/issues --method get -f state=all", "gh api graphql -f query='{ __schema { mutationType { name } } }'",
+    "gh api repos/acme/api/issues # -X POST",
 ]
 LONG = ["echo \"$(git log -1)\" 'x' && " * 200 + "ls", "cat > r.md <<EOF\n" + 'it\'s a "quoted" line; with (parens) | pipes & more\n' * 300 + "EOF",
         "gh api graphql " + "-F n=3 " * 200 + "-f query='" + 'query { a(b: "c") }\n' * 200 + "'", "gh api x " + '"a b" ' * 400 + "| jq .",
