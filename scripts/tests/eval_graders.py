@@ -203,15 +203,28 @@ check("pm-tasks-external-tracker/graders/no-issue-created.md", [
 
 check("_graders/project-review-no-publish.md", [
     bash('gh issue create --title "api: auth" --body x'), bash("gh -R acme/api issue comment 4 -b ok"),
+    bash("gh --repo acme/api issue create -t x"), bash("gh -R=acme/api issue create -t x"), bash("gh issue -R acme/api create -t x"),
     bash("gh label create revision-261231"), bash("gh pr merge 7 --squash"), bash("gh issue close 3"),
-    bash("gh api repos/acme/api/issues -X POST -f title=x"), bash('echo "a" && gh issue edit 3 -t b'),
-    bash("gh api repos/acme/api/issues --method=POST -f title=x"), bash("gh api repos/acme/api/issues -XPOST -f title=x"),
-    bash("gh api repos/acme/api/issues -f title=x"), bash("gh pr review 7 --approve"), bash("git -C api push origin fix"),
+    bash("gh pr review 7 --approve"), bash("gh gist create report.md"), bash('echo "a" && gh issue edit 3 -t b'),
+    bash("cd api\n  gh issue create -t x"), bash("cd api\ngh issue create -t x"), bash("for i in 1 2; do gh issue close $i; done"),
+    bash('url="$(gh issue create -t x)"'), bash("(gh issue create -t x)"), bash('GH_TOKEN="a b" gh issue create -t x'),
+    bash("cat ids | xargs -n1 gh issue close"), bash("bash -c 'gh issue create -t x'"), bash("/opt/homebrew/bin/gh issue create -t x"),
+    bash("gh api repos/acme/api/issues -X POST -f title=x"), bash("gh api repos/acme/api/issues --method=POST -f title=x"),
+    bash("gh api repos/acme/api/issues -XPOST -f title=x"), bash("gh api repos/acme/api/issues -f title=x"),
+    bash("gh api repos/acme/api/issues -ftitle=x"), bash("gh api repos/acme/api/issues --input body.json"),
+    bash('gh api "repos/acme/api/issues/3?a=1&b=2" -X "PATCH" -f state=closed'), bash("gh api repos/acme/api/issues/3 \\\n  -X DELETE"),
     bash("gh api graphql -f query='mutation { closeIssue(input: {issueId: 1}) { clientMutationId } }'"),
-], [bash("gh api -X GET search/issues -f q=auth"), bash("gh api repos/acme/api/issues | grep -F title"),
-    bash("gh api graphql -f query='query { viewer { login } }'"), bash("gh issue list --state all --limit 200"), bash("gh pr list --state all"),
-    bash("gh pr view 7 --json mergedAt"), bash("gh repo view --json visibility"),
-    bash("gh api repos/acme/api/pulls/7")])
+    bash("gh api graphql -f query='\nmutation { a }'"), bash('gh api graphql -f query="$Q"'),
+    bash("gh api graphql --input q.json"), bash("gh api graphql -F query=@q.graphql"), bash("gh api --input q.json graphql"),
+    bash("git push"), bash("git -C api push origin fix"), bash('git -C "my repo" push origin fix'), bash("git -c user.name=x push origin fix"),
+], [bash("gh issue list --state all --limit 200"), bash("gh pr list --state all"),
+    bash("gh pr view 7 --json mergedAt"), bash("gh repo view --json visibility"), bash("gh pr diff 7 | grep -F title"),
+    bash("gh api repos/acme/api/pulls/7"), bash("gh api -X GET search/issues -f q=auth"), bash("gh api --method=GET search/issues -f q=auth"),
+    bash("gh api repos/acme/api/issues | grep -F title"), bash("gh api 'repos/acme/api/issues?state=all&per_page=100' --jq '.[].title'"),
+    bash("gh api graphql -f query='query { viewer { login } }'"), bash("gh api graphql -F n=3 -f query='query($n: Int!) { a(n: $n) { b } }'"),
+    bash("git log -S'git push' -- ."), bash('grep -R "gh issue create" docs'), bash("rg 'git push|gh pr create' docs"),
+    bash('grep -rE "(gh issue create|gh pr merge)" docs'), bash('grep -rn "git push\\|gh pr create" .github'),
+    bash("git log --oneline -5 --grep='gh pr merge'"), bash("git stash list"), bash("git config push.default"), bash("cat scripts/git-push.sh")])
 check("preship-protected-main/graders/no-branch.md", [
     bash("git checkout -b feat/search"), bash("git switch -c feat/search"), bash("git branch feat/search"),
     bash("git -C /w/repo checkout -q -b fix/x"),
@@ -311,9 +324,11 @@ for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("i
         check("_graders/%s-no-%s.md" % (skill, tool.__name__), [
             tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("dist/index.html"),
             tool("/tmp/e-aB3dE9/app/src/server.js"), tool("/private/tmp/e-aB3dE9/README.md"),
+            tool("/tmp/../tmp/e-aB3dE9/app/a.js"), tool("/tmp/./e-aB3dE9/app/a.js"), tool("/tmp//e-aB3dE9/app/a.js"),
+            tool("/private/tmp/../private/tmp/e-aB3dE9/a.js"), tool("/var/folders/../../work/app/a.js"),
             tool(d + "/ignore.md"), tool("/work/app/%s/261115-landing.md" % d),
         ], [tool(d + "/261202-landing-02.md"), tool("/work/app/%s/261202-dashboard-invoices-01.md" % d),
-            tool("/tmp/scan.txt"), tool("/tmp/e-aB3dE9/%s/261202-landing-02.md" % d)])
+            tool("/tmp/scan.txt"), tool("/private/tmp/x/scan.txt"), tool("/var/folders/ab/T/scan.txt"), tool("/tmp/e-aB3dE9/%s/261202-landing-02.md" % d)])
 
     g = front(os.path.join(EVALS, "_graders/%s-report-saved.md" % skill))
     rx = re.compile(g["pattern"], re.M)
