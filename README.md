@@ -106,7 +106,7 @@ Cylinders are files the skills leave for later: `changelog.d/` for the release, 
   the prose, including that proposal copy. `coding-standards` and `deps-review` check the
   code, `ios-review` checks an iOS or Swift app for data loss and races, and `seo-review`
   checks that a landing can be found and quoted. `project-review` reviews a whole existing
-  workspace, hands each area to those skills, and files every valid finding as an issue.
+  workspace, hands each area to those skills, and drafts an issue for every valid finding.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
 - `tool-harvest` reads the sessions back and turns the scripts agents keep rewriting into tools
