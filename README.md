@@ -8,7 +8,7 @@ I run ~80 repos as a solo builder plus a small studio ([Iteris](https://iteris.t
 skills exist because I use them every day to keep that manageable. If a skill is here, it
 earned its place in my actual workflow first.
 
-The repo ships three things: eighteen **skills**, **flowkit** (the CLI that installs and wires
+The repo ships three things: nineteen **skills**, **flowkit** (the CLI that installs and wires
 them), and the **git hooks** flowkit serves to every repo you point it at.
 
 ## Skills
@@ -29,6 +29,7 @@ Ordered by when you reach for them: starting, building, shipping, and keeping th
 | [`humanize`](./skills/humanize/) | Prose that reads as written by its author: measured with `flowkit text-scan` before and after, edits drafts or only audits them, English and Spanish. Derived from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT) |
 | [`seo-review`](./skills/seo-review/) | Whether a landing can be found by search engines and quoted by AI answer engines: `flowkit seo-scan` on the built site (titles, canonical, hreflang, JSON-LD, robots and sitemap, AI search bots, empty JS shells), `flowkit seo-live` on the live site's headers, redirects and bot user agents, and judgment on what each page says. Keeps AI-search claims to what studies measured; hands off-site work to the owner |
 | [`deps-review`](./skills/deps-review/) | What dependencies and the app surface can cost you: lockfiles, install scripts, sources, advisories, keys shipped to the browser, billed APIs with no spend cap, SMS with no rate limit, a missing privacy page. Measured with `flowkit deps-scan`; every check ends clean, flagged or not assessed |
+| [`project-review`](./skills/project-review/) | Reviews a whole existing project, app, backend, SDK and infra together, as a separate reviewer would: pinned SHAs, an inventory, docs checked against the real state, build and tests through [repokit](https://github.com/dPeluChe/repokit) where they can run, every critical flow and cross-repo contract traced, each finding proved in code with `file:line` and rated P0 to P3. Every valid observation, minor ones included, becomes an issue draft, with security findings kept out of public repos. Follow-ups check that merges (stacked PRs too) reached main; a fresh-eyes pass guards against reviewer bias. Hands each area to `ios-review`, `ui-review`, `deps-review` and `coding-standards` when installed, and never merges |
 | [`preship`](./skills/preship/) | The gates before a PR: repo and branch identity, lint, build, tests, file size, secret scan, a quality pass and an evidence table. Then hands off to Claude Code's built-in `/ship`, or opens the PR and merges per repo policy where that is not available |
 | [`changelog`](./skills/changelog/) | A CHANGELOG written for the people who use the product: one fragment per PR in `changelog.d/`, folded into one section per release with the version and each line's PR read from git (`flowkit changelog`) |
 | [`deploy-doctor`](./skills/deploy-doctor/) | Diagnoses a deploy or server that fails: a state checklist before any fix (what actually runs, ports, env, logs, outside services), one hypothesis at a time, and a stop after three failed fixes |
@@ -70,6 +71,7 @@ flowchart TB
     deps["<b>deps-review</b><br/>deps-scan"]
     hum["<b>humanize</b><br/>text-scan"]
     seo["<b>seo-review</b><br/>seo-scan · seo-live"]
+    prv["<b>project-review</b><br/>issues per finding"]
   end
 
   subgraph S3["3 · Ship"]
@@ -90,7 +92,7 @@ flowchart TB
   S2 -- PR ready --> S3
   S3 -- merged --> S4
 
-  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,pre,cl,dd,su,doc,pm,th skill
+  class grill,kickoff,design,prop,ui,sm,ios,cs,deps,hum,seo,prv,pre,cl,dd,su,doc,pm,th skill
   class FRAG,JOURNAL file
   class ship ext
 ```
@@ -103,7 +105,8 @@ Cylinders are files the skills leave for later: `changelog.d/` for the release, 
   checks screens against. `screen-map` checks how those screens connect. `humanize` checks
   the prose, including that proposal copy. `coding-standards` and `deps-review` check the
   code, `ios-review` checks an iOS or Swift app for data loss and races, and `seo-review`
-  checks that a landing can be found and quoted.
+  checks that a landing can be found and quoted. `project-review` reviews a whole existing
+  workspace, hands each area to those skills, and files every valid finding as an issue.
 - `preship` runs the gates and asks `changelog` for the PR's fragment. `deploy-doctor` is for
   when the deploy breaks anyway.
 - `tool-harvest` reads the sessions back and turns the scripts agents keep rewriting into tools
@@ -142,7 +145,7 @@ Full CLI reference: [docs/GUIDES/FLOWKIT.md](./docs/GUIDES/FLOWKIT.md).
 As a Claude Code plugin instead:
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all eighteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all nineteen skills, one plugin
 ```
 
 Only one skill, with the [skills CLI](https://github.com/vercel-labs/skills) (Node.js 22.20 or

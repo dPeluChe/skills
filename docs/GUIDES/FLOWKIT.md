@@ -124,7 +124,7 @@ Versioning: PRs never edit VERSION; user-facing changes add a changelog.d/ fragm
 ### Claude Code (plugin)
 
 ```bash
-/plugin install dpeluche --marketplace dPeluChe/skills   # all eighteen skills, one plugin
+/plugin install dpeluche --marketplace dPeluChe/skills   # all nineteen skills, one plugin
 ```
 
 ### Manual (make / scripts, alternative)

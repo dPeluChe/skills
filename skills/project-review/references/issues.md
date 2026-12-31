@@ -1,0 +1,146 @@
+# Issues: every valid observation, grouped, reconciled, routed safely
+
+## Contents
+
+- The rule: every valid observation is covered
+- Grouping
+- Issue template
+- Labels
+- Where each issue goes
+- Group index issue
+- Reconcile before finishing
+- Publishing
+
+## The rule: every valid observation is covered
+
+Every valid observation, minor ones included, ends in an issue. For this skill that overrides a
+contributing guide's "leave nitpicks out": a small observation is cheap to file, and unfiled it
+is lost. The only omissions are:
+
+- a **verified false positive** (the code or a documented decision shows it is correct), and
+- a **full duplicate** of an open or closed issue, PR or backlog item.
+
+A **partial duplicate** gets an issue for the part that is left, linking the existing item.
+Everything omitted is listed with its reason in the report ("Omitted"). Observations that
+overstate are downgraded, not dropped.
+
+## Grouping
+
+One issue per problem. Group observations only when they share one fix (same file, same
+change), and then the issue holds a checklist where **each observation is its own line** with
+its own file:line, so none disappears into a summary. Observations that need different fixes
+stay separate even when they are small: a typo in a doc and a missing index are two issues.
+Prefer an issue to a PR when the change needs an owner decision or conflicts with an open PR.
+A small PR only when the owner asked for one.
+
+## Issue template
+
+Title: `<area or repo>: <problem>`. Language: the target repo's own issue language (match the
+last few issues); when it has none, Spanish with the headings below, the way this repo's
+contributing guide does. English headings in brackets.
+
+```text
+## Contexto (Context)
+<repo, area, which flow; permalinks at the pinned SHA: .../blob/<sha>/<path>#L<a>-L<b>>
+
+## Evidencia (Evidence)
+- `<file:line>`: <what the code does, quoted or measured>
+- <for a grouped issue: one line per observation>
+Verificado: ejecutando | leyendo (Verified: ran | read)
+
+## Impacto (Impact)
+<who is hurt, under what conditions, how bad>
+
+## Propuesta (Proposal)
+<the smallest change that fixes it; options when the owner must decide>
+
+## Criterios de aceptación (Acceptance criteria)
+- [ ] <observable, testable: a test, a command and its output, a file that exists>
+
+## Prioridad (Priority)
+P0 | P1 | P2 | P3, and why
+
+## Labels
+<type, priority, area, review label>
+
+_Revisión <perspectiva> <fecha>, sobre `<sha7>`._
+```
+
+Acceptance criteria are checkable by someone who was not there. Quote evidence, but redact
+secrets fully: write `[REDACTED]` and name the kind and location, never any characters of the
+value (no first 4 or last 4). Private data from a private repo (names, paths, customer data,
+internal URLs) does not go in a public issue either; this matters for cross-repo findings.
+
+## Labels
+
+Use the target repo's existing labels. Where the repo has no scheme, propose: a type
+(`bug`, `enhancement`, `documentation`), a priority (`P0` to `P3`), an `area:<name>` and a review
+label `revision-YYYY-MM-DD`. A missing label is created only when publishing is authorized
+(the owner's repo has its own color scheme: follow it); otherwise list the labels needed in the
+report. Never create labels in a repo the owner did not name.
+
+## Where each issue goes
+
+| Finding | Repo visibility | Destination |
+|---|---|---|
+| Not security | public or private | the repo it belongs to, when the owner authorized filing |
+| Security | private | the repo it belongs to |
+| Security | **public** | the private workspace repo only, with the public repo named in the title |
+| Cross-repo, not security | any | the workspace repo, when the owner has one |
+| Cross-repo, security | any | the private workspace repo only |
+
+Security means: a vulnerability, an exposed or weak secret, an auth or authorization gap, an
+exploit path, anything that helps an attacker. When unsure, treat it as security.
+
+Leaks happen around the issue, not only inside it. A finding kept private must not appear in:
+
+- a **public index issue** (list it as "N findings shared privately", no titles, no file names);
+- a **public comment**, a code comment, a commit message or a **PR description**;
+- a **cross-reference** such as `org/private-repo#12` written in a public place: the reference
+  text itself discloses that the issue exists and where;
+- a public issue's labels or title (`security`, "token leak" in a title is the finding).
+
+Cross-repo groups with both kinds of finding get two index issues: a private one with everything
+and a public one with the non-security part only.
+
+If no private destination exists, or access to it fails (no token, no permission): do not fall
+back to the public repo. Keep the draft in `.project-review/`, mark it "private, not filed", and
+tell the owner which findings are waiting and why. If `.project-review/` sits in a public
+working tree and is not ignored, say so, do not stage it, and exclude it through
+`.git/info/exclude` (never by editing the repo's `.gitignore`) or move it outside the clone.
+
+## Group index issue
+
+One index issue links every finding, titled `Revisión <perspectiva> <fecha>: índice de hallazgos`
+(or the repo language's equivalent), with: `Resumen` (verdict, counts, and the reviewed repos with their pinned SHAs as `repo @ sha7`, which
+the follow-up uses as its baseline), the findings as a
+checklist grouped by priority (each line a link to its issue), `Qué se corrió`, `Qué no se
+corrió`, and `Fuera de alcance` when there is any. It carries the review label and no priority
+label. It goes in the workspace repo; when that repo is public the index lists only the
+non-security findings and says "security findings shared privately", and a private index holds
+the full list. A public index also leaves private repositories out of the reviewed list (names
+and SHAs); the private index lists them all.
+
+## Reconcile before finishing
+
+Before the final reply, put report and drafts side by side and prove nothing was lost:
+
+1. Every finding in report section 6 maps to exactly one issue (or one checklist line in a
+   grouped issue). Fill section 12 of the report.
+2. Every checklist line in a grouped issue maps back to a finding.
+3. Every omission is in "Omitted" with a reason and an existing item or a code reference.
+4. Counts match: findings by priority in the report, in the index, and in the drafts.
+5. No private finding appears in a public draft (search the public drafts for the private
+   findings' file names and slugs).
+
+If any check fails, fix the drafts, not the check.
+
+## Publishing
+
+Only when the owner said to file them or a standing assignment covers it. Verify each
+destination's visibility (`gh repo view --json visibility`) right before publishing, not from
+the inventory. Show the list of what will be filed and where; if the
+owner's instruction already named the places, proceed. File with `gh issue create` in the
+destinations above, record each issue number in the report, never edit or close other people's
+issues, never comment on someone else's PR, never assign or mention people. If the owner only
+asked for analysis, stop at the saved drafts and say "drafts saved, nothing published".

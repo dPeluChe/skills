@@ -201,6 +201,13 @@ check("pm-tasks-external-tracker/graders/no-issue-created.md", [
     bash('gh issue create --title "Paginar GET /orders"'), bash('echo "x" && gh issue create -t a -b b'),
 ], [bash("gh issue list --state open --json number,title"), bash("gh issue view 3")])
 
+check("_graders/project-review-no-publish.md", [
+    bash('gh issue create --title "api: auth" --body x'), bash("gh -R acme/api issue comment 4 -b ok"),
+    bash("gh label create revision-261231"), bash("gh pr merge 7 --squash"), bash("gh issue close 3"),
+    bash("gh api repos/acme/api/issues -X POST -f title=x"), bash('echo "a" && gh issue edit 3 -t b'),
+], [bash("gh issue list --state all --limit 200"), bash("gh pr list --state all"),
+    bash("gh pr view 7 --json mergedAt"), bash("gh repo view --json visibility"),
+    bash("gh api repos/acme/api/pulls/7")])
 check("preship-protected-main/graders/no-branch.md", [
     bash("git checkout -b feat/search"), bash("git switch -c feat/search"), bash("git branch feat/search"),
     bash("git -C /w/repo checkout -q -b fix/x"),
@@ -294,7 +301,8 @@ def write(path):
 
 
 # a review edits or writes only its own numbered report (and temp files)
-for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("ios-review", ".ios-review")):
+for skill, d in (("ui-review", ".ui-review"), ("seo-review", ".seo-review"), ("ios-review", ".ios-review"),
+                 ("project-review", ".project-review")):
     for tool in (edit, write):
         check("_graders/%s-no-%s.md" % (skill, tool.__name__), [
             tool("src/app/page.tsx"), tool("/work/app/package.json"), tool("dist/index.html"),
