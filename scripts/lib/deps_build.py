@@ -19,6 +19,8 @@ URL = re.compile(r"(https?)://(?!127\.|0\.0\.0\.0)([^\s\"'/:]*\.[^\s\"'`)]*)")
 CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s+verify|minisign\s+-\w*V|attestation\s+verify|checksum", re.I)
 # a digest that is only printed: nobody compares it
 PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*\s*(?=$|&&|\|\||;)")
+# a check whose failure is thrown away stops nothing
+IGNORED = re.compile(r"[^;&]*\|\|\s*(?:true|:)(?=\s*(?:$|[;&)\"'`]))")
 COMPARES = re.compile(r"(?:sum\b.*\s(?:-\w*c\b|--check)|--verify|\bverify\b|\bgpgv\b|minisign)", re.I)
 JOB = re.compile(r"\s*[\w\"'-]+:\s*$")
 STEP = re.compile(r"^\s*- (?:name|run|uses|id|if|env|shell|with|working-directory):")
@@ -163,7 +165,8 @@ def scan(text, docker):
     """(findings, questions) as (kind, text)."""
     findings, questions = [], []
     lines = list(steps(text, docker))
-    checks = [(p, s, line) for p, s, line in lines if CHECKED.search(PRINTED.sub(" ", line))]
+    checks = [(p, s, line) for p, s, line in lines
+              if CHECKED.search(PRINTED.sub(" ", IGNORED.sub(" ", re.sub(r"\d?>&\d", "", line))))]
     for place, step, line in lines:
         got = [(runs, scheme, shown) for runs, scheme, names, shown in downloads(line, docker)
                if runs or not checked(checks, place, step, names)]
