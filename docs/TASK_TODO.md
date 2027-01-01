@@ -82,3 +82,4 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 ## Deuda técnica (no bloqueante)
 
 - [ ] **Seguimiento de rendimiento (#264)**: quedan el canario en paralelo (riesgo de choque en `index.lock`), ajustes al flujo de evals y las paradas largas intermitentes de la suite, que no se reprodujeron. `added: 2026-12-10`
+- [ ] **Quitar el nombre viejo `FLOW_CLAUDE.md`** (era #365): el enlace en el hub (`FLOW_LEGACY` en `scripts/lib/chain.sh`), el cambio de nombre al instalar hooks (`FLOW_IMPORT_OLD` en `stamp.sh`), el aviso "old name" de `lifecycle.sh` y sus casos en `scripts/tests/10-chain.sh` y `70-field-feedback.sh`. El 1 ene 2027 lo importan todavía 47 carpetas locales, y un import que no existe no da error: el agente de esos repos se quedaría sin reglas sin que nadie lo note. Listo cuando: ningún repo local lo importe; sale junto con flowkit. `added: 2027-01-01`
