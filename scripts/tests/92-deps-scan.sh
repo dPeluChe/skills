@@ -65,6 +65,16 @@ if [[ "$rc" -eq 1 && -z "$m" ]] && ! grep -qE 'D1|is not read|phase' "$TMP/ds6.l
   ok "deps-scan: pnpm-lock.yaml is read: install scripts from requiresBuild or the allow list, a tarball source, and version 9 without a list is not assessed"
 else nope "deps-scan: pnpm (rc=$rc, missing:$m, see $TMP/ds6.log)"; fi
 
+DO="$TMP/deps-pnpm-opt"; mkdir -p "$DO/app"
+printf '{"name":"root","private":true}\n' > "$DO/package.json"
+printf '{"name":"app","optionalDependencies":{"keytar":"7.9.0"}}\n' > "$DO/app/package.json"
+printf "lockfileVersion: '6.0'\n\npackages:\n\n  /keytar@7.9.0:\n    resolution: {integrity: sha512-x}\n    requiresBuild: true\n    optional: true\n" > "$DO/pnpm-lock.yaml"
+"$FLOWKIT" deps-scan "$DO" > "$TMP/ds12.log" 2>&1
+if grep -q 'not assessed: D2 install scripts: 1 optional package(s) in pnpm-lock.yaml may run code at install (keytar)' "$TMP/ds12.log" \
+   && ! grep -q 'install scripts: none' "$TMP/ds12.log"; then
+  ok "deps-scan: a root with no dependencies still has its lockfile read, and an optional package that may build is not called none"
+else nope "deps-scan: pnpm workspace root or optional builds (see $TMP/ds12.log)"; fi
+
 DK="$TMP/deps-docker"; mkdir -p "$DK"
 printf '{"name":"d","dependencies":{"left-pad":"1.3.0"}}\n' > "$DK/package.json"
 printf 'FROM node:22\nCOPY package.json pnpm-lock.yaml ./\nRUN pnpm install --frozen-lockfile\n' > "$DK/Dockerfile"
@@ -72,8 +82,16 @@ printf 'FROM node:22\nCOPY package.json pnpm-lock.yaml ./\nRUN pnpm install --fr
 if [[ "$rc" -eq 0 ]] && grep -q '? D1 no lockfile in this tree .*Dockerfile uses pnpm-lock.yaml' "$TMP/ds7.log" && ! grep -q 'x D1' "$TMP/ds7.log"; then
   ok "deps-scan: no lockfile, but the Dockerfile installs from one: a question about a partial copy, not a finding"
 else nope "deps-scan: partial copy (rc=$rc, see $TMP/ds7.log)"; fi
+DU="$TMP/deps-uses"; mkdir -p "$DU/note/.github/workflows" "$DU/two/.github/workflows" "$DU/two/locked" "$DU/two/loose"
+cp "$DK/package.json" "$DU/note/"; printf '# the old CI ran: npm ci\non: push\n' > "$DU/note/.github/workflows/ci.yml"
+cp "$DK/package.json" "$DU/two/locked/"; cp "$DK/package.json" "$DU/two/loose/"; printf '{"packages":{}}\n' > "$DU/two/locked/package-lock.json"
+printf 'run: cd locked && npm ci\n' > "$DU/two/.github/workflows/ci.yml"
+"$FLOWKIT" deps-scan "$DU/note" > "$TMP/ds13.log" 2>&1; "$FLOWKIT" deps-scan "$DU/two" > "$TMP/ds14.log" 2>&1
+if grep -qE 'x D1 no lockfile +package.json' "$TMP/ds13.log" && grep -qE 'x D1 no lockfile +loose/package.json' "$TMP/ds14.log"; then
+  ok "deps-scan: a comment, or a build file about another package's lockfile, does not excuse a missing one"
+else nope "deps-scan: lockfile evidence (see $TMP/ds13.log $TMP/ds14.log)"; fi
 
-DW="$TMP/deps-cargo"; mkdir -p "$DW"/{crates/a,crates/deep/b,tools/gen,lib,wasm,stray} "$TMP/deps-crate"
+DW="$TMP/deps-cargo"; mkdir -p "$DW"/{crates/solo,crates/a,crates/deep/b,tools/gen,lib,wasm,stray} "$TMP/deps-crate"
 cat > "$DW/Cargo.toml" <<'TOML'
 [workspace]
 members = [
@@ -81,17 +99,17 @@ members = [
     "crates/*", # the product
     'tools/gen',
 ]
-exclude = ["wasm"]
+exclude = ["wasm", "crates/solo"]
 TOML
 touch "$DW/Cargo.lock"
-for c in crates/a crates/deep/b tools/gen lib wasm stray; do printf '[package]\nname = "x"\n' > "$DW/$c/Cargo.toml"; done
+for c in crates/solo crates/a crates/deep/b tools/gen lib wasm stray; do printf '[package]\nname = "x"\n' > "$DW/$c/Cargo.toml"; done
 printf '[dependencies]\nlib = { path = "../../lib" }\n' >> "$DW/crates/a/Cargo.toml"
 printf '[package]\nname = "b"\nworkspace = "../../.."\n' > "$DW/crates/deep/b/Cargo.toml"
 printf '[package]\nname = "alone"\n' > "$TMP/deps-crate/Cargo.toml"
 "$FLOWKIT" deps-scan "$DW" > "$TMP/ds8.log" 2>&1; rc=$?
 "$FLOWKIT" deps-scan "$TMP/deps-crate" > "$TMP/ds9.log" 2>&1; rc2=$?
 got="$(grep -oE 'D1 no lockfile +[^:]+' "$TMP/ds8.log" | awk '{print $NF}' | sort | tr '\n' ' ')"
-if [[ "$rc" -eq 1 && "$got" == "stray/Cargo.toml wasm/Cargo.toml " && "$rc2" -eq 1 ]] && grep -q 'D1 no lockfile' "$TMP/ds9.log"; then
+if [[ "$rc" -eq 1 && "$got" == "crates/solo/Cargo.toml stray/Cargo.toml wasm/Cargo.toml " && "$rc2" -eq 1 ]] && grep -q 'D1 no lockfile' "$TMP/ds9.log"; then
   ok "deps-scan: the workspace Cargo.lock covers members by glob, by name, by path dependency and by package.workspace; an excluded, a stray and a lone crate still need their own"
 else nope "deps-scan: cargo workspace (rc=$rc/$rc2, got: $got, see $TMP/ds8.log $TMP/ds9.log)"; fi
 
@@ -99,7 +117,7 @@ rm "$DW/Cargo.lock"; "$FLOWKIT" deps-scan "$DW" > "$TMP/ds10.log" 2>&1
 DG="$TMP/deps-go"; mkdir -p "$DG/bare" "$DG/real"
 printf 'module a\n\ngo 1.26\n' > "$DG/bare/go.mod"; printf 'module b\n\nrequire example.com/x v1.0.0\n' > "$DG/real/go.mod"
 "$FLOWKIT" deps-scan "$DG" > "$TMP/ds11.log" 2>&1
-if [[ "$(grep -c 'D1 no lockfile' "$TMP/ds10.log")" -eq 3 ]] && grep -qE 'D1 no lockfile +Cargo.toml' "$TMP/ds10.log" \
+if [[ "$(grep -c 'D1 no lockfile' "$TMP/ds10.log")" -eq 4 ]] && grep -qE 'D1 no lockfile +Cargo.toml' "$TMP/ds10.log" \
    && [[ "$(grep -c 'D1 no lockfile' "$TMP/ds11.log")" -eq 1 ]] && grep -qE 'D1 no lockfile +real/go.mod' "$TMP/ds11.log"; then
   ok "deps-scan: a workspace with no Cargo.lock is one finding, at its root; a Go module that requires nothing needs no go.sum"
 else nope "deps-scan: workspace root or bare go.mod (see $TMP/ds10.log $TMP/ds11.log)"; fi

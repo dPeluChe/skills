@@ -24,7 +24,7 @@ runs without anyone remembering it.
 
 | Mode | When | Scope | Writes |
 |---|---|---|---|
-| **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes |
+| **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes (`repokit doctor --lint` adds probe files and takes them out) |
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 

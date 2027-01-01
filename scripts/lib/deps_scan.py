@@ -93,11 +93,13 @@ class Scan:
         self.ui = set()         # project dirs whose runtime dependencies include a UI framework
         self.unread = []        # lockfiles found and not read: the scan is incomplete
         self.lock_uses = []     # (build file, the lockfile or flag it names)
+        self.lock_dirs = set()  # folders with an npm, pnpm, yarn or bun lockfile
+        self.locks_read = set()
 
     def rel(self, p):
         return os.path.relpath(p, self.root)
 
-    def npm(self, pj, lock_dirs):
+    def npm(self, pj):
         d = os.path.dirname(pj)
         try:
             pkg = json.loads(read(pj) or "{}")
@@ -117,21 +119,21 @@ class Scan:
                 foreign.append(("D3 non-registry source", here, "%s -> %s" % (n, s[:70])))
             elif s in ("*", "latest", "x", ""):
                 self.findings.append(("D4 floating version", here, "%s: \"%s\" resolves to whatever is newest" % (n, s)))
-        lock_dir = next((x for x in self._up(d) if x in lock_dirs), None)
+        lock_dir = next((x for x in self._up(d) if x in self.lock_dirs), None)
         lock = lock_dir and next((os.path.join(lock_dir, l) for l in NPM_LOCKS_READ if os.path.isfile(os.path.join(lock_dir, l))), None)
         if not lock:
             self.findings.extend(foreign)
-            if not lock_dir:
-                self.no_lock(here)
-            elif not os.path.isfile(os.path.join(lock_dir, PNPM_LOCK)):
+        if not lock_dir:
+            self.no_lock(here, d)
+        elif lock_dir not in self.locks_read:   # once, whichever package of the workspace comes first
+            self.locks_read.add(lock_dir)
+            if lock:
+                self.npm_lock(lock)
+            elif os.path.isfile(os.path.join(lock_dir, PNPM_LOCK)):
+                self.pnpm_lock(os.path.join(lock_dir, PNPM_LOCK))
+            else:
                 unread = next(l for l in NPM_LOCKS_UNREAD if os.path.isfile(os.path.join(lock_dir, l)))
                 self.not_read(os.path.join(lock_dir, unread), "only package-lock.json and pnpm-lock.yaml are")
-            elif lock_dir == d:
-                self.pnpm_lock(os.path.join(d, PNPM_LOCK), pkg)
-            return
-        if lock_dir != d:
-            return              # workspace member: the root lockfile is read once, from its own package.json
-        self.npm_lock(lock)
 
     def _up(self, d):
         while d.startswith(self.root):
@@ -140,9 +142,11 @@ class Scan:
                 return
             d = os.path.dirname(d)
 
-    def no_lock(self, here):
-        if self.lock_uses:
-            self.questions.append(("D1 no lockfile in this tree", here, "%s uses %s: is this a partial copy of the repo, or is the lockfile not committed?" % self.lock_uses[0]))
+    def no_lock(self, here, d):
+        # with a lockfile somewhere in the tree, a build file elsewhere may be about that one
+        uses = [u for u in self.lock_uses if not self.lock_dirs or os.path.dirname(os.path.join(self.root, u[0])) == d]
+        if uses:
+            self.questions.append(("D1 no lockfile in this tree", here, "%s uses %s: is this a partial copy of the repo, or is the lockfile not committed?" % uses[0]))
         else:
             self.findings.append(("D1 no lockfile", here, "installs resolve fresh versions on every machine and CI run"))
 
@@ -154,20 +158,29 @@ class Scan:
         self.findings.append(("D3 resolved outside the npm registry", self.rel(lock),
                               "%s <- %s (integrity pinned by the lockfile; who controls that URL?)" % (name, url[:70])))
 
-    def install_scripts(self, lock, ids, name_of):
+    def install_scripts(self, lock, ids, name_of, maybe=()):
         """D2 for packages known to run code at install: native builds on the list are not asked about."""
         ok = self.pk.get("install-ok", set())
-        known = sorted({i for i in ids if name_of(i) in ok or name_of(i).split("/")[0] + "/*" in ok})
+        listed = lambda n: n in ok or n.split("/")[0] + "/*" in ok  # noqa: E731
+        known = sorted({i for i in ids if listed(name_of(i))})
+        maybe = sorted(n for n in maybe if not listed(n))
+        if maybe:
+            self.gaps.append("D2 install scripts: %d optional package(s) in %s may run code at install (%s); pnpm marks them without opening them"
+                             % (len(maybe), self.rel(lock), ", ".join(maybe[:12])))
         asked = sorted(set(ids) - set(known))
         if asked:
             self.questions.append(("D2 install scripts", self.rel(lock), "%d package(s) run code at install (%s): does the build need them, or does it work with --ignore-scripts?"
                                    % (len(asked), ", ".join(asked[:12]))))
-        if known or not asked:
+        if known or not (asked or maybe):
             what = "%d known native build(s) not asked" % len(known) if asked else "only known native builds (%s)" % ", ".join(known[:6]) if known else "none"
             self.oks.append("D2 install scripts: %s in %s" % (what, self.rel(lock)))
 
-    def pnpm_lock(self, lock, pkg):
-        version, foreign, builds = locks.pnpm_lock(read(lock, 50_000_000))
+    def pnpm_lock(self, lock):
+        try:
+            pkg = json.loads(read(os.path.join(os.path.dirname(lock), "package.json")) or "{}")
+        except ValueError:
+            pkg = {}
+        version, foreign, builds, maybe = locks.pnpm_lock(read(lock, 50_000_000))
         if not version:
             self.not_read(lock, "no lockfileVersion, or too large"); return
         for key, url in foreign:
@@ -179,7 +192,7 @@ class Scan:
         elif allowed is not None:
             self.install_scripts(lock, allowed, str)
         elif float(version.split(".")[0]) < 9:
-            self.install_scripts(lock, builds, str)
+            self.install_scripts(lock, builds, str, maybe)
         else:
             self.gaps.append("D2 install scripts: %s (version %s) does not record them and no allowBuilds or onlyBuiltDependencies says which may run; `pnpm ignored-builds` lists them" % (self.rel(lock), version))
 
@@ -288,13 +301,13 @@ def main():
         by_name.setdefault(os.path.basename(p), []).append(p)
     s = Scan(root, pk)
 
-    lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + (PNPM_LOCK,) + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
+    s.lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + (PNPM_LOCK,) + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
     for p in files:
-        use = BUILD_FILE.search(s.rel(p)) and LOCK_USE.search(read(p))
+        use = BUILD_FILE.search(s.rel(p)) and LOCK_USE.search(re.sub(r"(?m)(^|\s)#.*$", "", read(p)))
         if use:
             s.lock_uses.append((s.rel(p), use.group(1)))
     for pj in by_name.get("package.json", []):
-        s.npm(pj, lock_dirs)
+        s.npm(pj)
     for name in by_name:
         is_req = bool(re.match(r"requirements.*\.txt$", name))
         if is_req or name == "pyproject.toml":

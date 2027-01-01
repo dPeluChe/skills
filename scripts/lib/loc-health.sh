@@ -22,7 +22,8 @@ _loc_limit() { # $1 = repo root; prints the numeric limit (default 500)
 
 _loc_not_source() { # $1 = root, $2 = file; 0 when no person wrote it: binary, or marked as generated
   env LC_ALL=C grep -qI '' "$1/$2" 2>/dev/null || return 0
-  head -5 "$1/$2" | env LC_ALL=C grep -qiE '@generated|auto(matically |-| )?generated (by|from|file)|code generated .*do not edit' && return 0
+  # the mark opens the line or is about "this file": a script that says it writes generated files is source
+  head -5 "$1/$2" | env LC_ALL=C grep -qiE '(^[^a-z@]*|this file (is|was|has been) ([a-z]+ )*)(@generated|auto(matically |-| )?generated( (by|from|file)([^a-z]|$)|[.]))|code generated .*do not edit' && return 0
   git -C "$1" check-attr linguist-generated linguist-vendored -- "$2" 2>/dev/null | grep -qE ': (set|true)$'
 }
 

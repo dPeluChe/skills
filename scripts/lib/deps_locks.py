@@ -9,10 +9,12 @@ REGISTRY = "https://registry.npmjs.org/"
 
 
 def pnpm_lock(text):
-    """(lockfile version, [(package key, resolved url or repo)] outside the npm registry, {packages that build})"""
+    """(version, [(package key, resolved url or repo)] outside the npm registry, {packages that build}, {optional ones that may})
+
+    pnpm marks an optional package it never opened as building, so the last set is a maybe."""
     m = re.search(r"^lockfileVersion:\s*['\"]?([\d.]+)", text, re.M)
     version = m.group(1) if m else ""
-    section, key, foreign, builds = "", "", [], set()
+    section, key, foreign, builds, optional = "", "", [], set(), set()
     for line in text.splitlines():
         top = SECTION.match(line)
         if top:
@@ -29,11 +31,11 @@ def pnpm_lock(text):
         if re.match(r"^    requiresBuild:\s*true", line):
             builds.add(pnpm_name(key))
         elif re.match(r"^    optional:\s*true", line):
-            builds.discard(pnpm_name(key))  # pnpm marks a platform package it never opened as building
+            optional.add(pnpm_name(key))
         where = re.match(r"^    resolution:.*\b(?:tarball|repo):\s*['\"]?([^\s,'\"}]+)", line)
         if where and not where.group(1).startswith((REGISTRY, "file:")):
             foreign.append((key, where.group(1)))
-    return version, foreign, builds
+    return version, foreign, builds - optional, builds & optional
 
 
 def pnpm_name(key):
@@ -113,10 +115,13 @@ def cargo_root(manifest, manifests):
 
 def _is_member(d, root, conf, manifests):
     rel = os.path.relpath(d, root)
-    if any(_matches(rel, p) for p in _strings(conf, "members")):
-        return True
-    if any(rel == os.path.normpath(p) or rel.startswith(os.path.normpath(p) + os.sep) for p in _strings(conf, "exclude")):
+    members = _strings(conf, "members")
+    under = lambda p: (rel + os.sep).startswith(os.path.normpath(p) + os.sep)  # noqa: E731
+    # Cargo: exclude wins over a glob, and a member named by its path wins over exclude
+    if any(under(p) for p in _strings(conf, "exclude")) and not any(under(p) for p in members):
         return False
+    if any(_matches(rel, p) for p in members):
+        return True
     # a path dependency inside the root is a member without being listed
     for other, text in manifests.items():
         if other.startswith(root + os.sep):
