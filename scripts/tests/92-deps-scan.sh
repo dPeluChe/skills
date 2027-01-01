@@ -159,12 +159,15 @@ jobs:
       - run: curl -LsSf https://example.com/uv.sh | env UV_DIR=/usr/local/bin sh
       - run: curl -fsSL https://example.com/k.sh | K_DIR=/usr bash
       - run: curl -fsS https://example.com/health
+      - run: >-
+          curl -fsSL https://example.com/folded.sh
+          | bash
       - run: curl -s -o /dev/null https://example.com/
       - run: curl -fsS http://localhost:3000/a.tgz -o a.tgz
 YML
 printf 'fastapi==1.0\n' > "$DD/requirements.txt"
 "$FLOWKIT" deps-scan "$DD" > "$TMP/ds-sums.log" 2>&1
-if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 2 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
+if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 3 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
    && grep -q 'key.asc' "$TMP/ds-sums.log" && grep -q 'quoted.tgz' "$TMP/ds-sums.log"; then
   ok "deps-scan: a checksum counts for its own step or for the file it names, plain HTTP is a download too, a health check is not"
 else nope "deps-scan: checksums by step (see $TMP/ds-sums.log)"; fi
@@ -189,6 +192,11 @@ x|RUN npm ci || (rm -rf node_modules && npm install)
 ?|RUN & "$env:WINDIR/System32/curl.exe" --output a.zip https://example.com/a.zip
 ?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nEOF\nRUN sha256sum -c sums.txt
 -|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c sums.txt\nEOF
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c - <<< "abc123  a.tgz"\nRUN curl -fsSLO https://example.com/b.tgz
+x|RUN curl -fsSL https://example.com/i.sh |\n  bash
+x|RUN python3 -c "$(curl -fsSL https://example.com/get.py)"
+-|RUN ./deploy.sh "$(curl -s https://api.example.com/version)"
+-|RUN npm ci || npm --prefix web ci
 -|RUN set -eux; \\\n  curl -fsSLO https://example.com/a.tgz; \\\n  # verify what came\n  sha256sum -c SHA256SUMS
 -|ADD https://example.com/tool-amd64 /usr/local/bin/tool\nRUN echo "abc  /usr/local/bin/tool" | sha256sum -c -
 -|RUN curl -fsSLO --retry 3 https://example.com/a.tgz\nRUN echo "abc  a.tgz" | sha256sum -c -
