@@ -120,11 +120,32 @@ cat > "$UC/src/gone.css" <<'CSS'
 .d:focus { outline: none; box-shadow:  0 0 0 2px #111; }
 .e:focus { outline: none; border-color: #111; }
 CSS
+cat > "$UC/src/ring.css" <<'CSS'
+.rem { outline: none; }
+.rem:focus-visible { outline: 0.125rem solid #111; }
+.under:focus { outline: none; border-width: 0 0 2px; }
+.mouse:focus:not(:focus-visible) { outline: none; }
+.mouse:focus-visible { outline: 2px solid #111; }
+.util:focus { @apply outline-none ring-2 ring-blue-500; }
+.zero:focus { outline: none; border: 0px; }
+.round:focus { outline: none; border-radius: 4px; }
+.nothing:focus { @apply outline-none ring-0; }
+CSS
+cat > "$UC/src/Ring.tsx" <<'TSX'
+const A = styled.input`&:focus { outline: none; box-shadow: 0 0 0 2px #111; }`;
+export const R = () => <>
+  <input aria-label="a" className="border-0 outline-none focus:ring-0" />
+  <input aria-label="b" className="focus:outline-none focus:shadow-none focus:border-transparent" />
+  <input aria-label="c" className="outline-none focus:ring-0 focus:border-neutral-900" />
+  <input aria-label="d" className="outline-none focus:ring-2" />
+  <input aria-label="e" className="outline-none focus:border-teal-600" /></>;
+TSX
 git_t "$UC" add -A; git_t "$UC" commit -qm init
 "$FLOWKIT" ui-scan "$UC" > "$TMP/uc.log" 2>&1
 m="$(missing_ids "$TMP/uc.log" 'UI-11|src/focus.css:3' 'UI-11|src/focus.css:4' 'UI-11|src/focus.css:6' 'UI-11|src/focus.css:10' 'UI-30|src/focus.css:12' \
-  'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3' 'UI-53|src/names.css:1' 'UI-11|src/gone.css:1' 'UI-11|src/gone.css:2' 'UI-11|src/gone.css:3')"
-if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 7 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 4 ]] \
+  'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3' 'UI-53|src/names.css:1' 'UI-11|src/gone.css:1' 'UI-11|src/gone.css:2' 'UI-11|src/gone.css:3' \
+  'UI-11|src/ring.css:7' 'UI-11|src/ring.css:8' 'UI-11|src/ring.css:9' 'UI-11|src/Ring.tsx:3' 'UI-11|src/Ring.tsx:4')"
+if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 12 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 4 ]] \
    && grep 'upper.css' "$TMP/uc.log" | grep -q 'dark theme'; then
   ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; a shadow or a border taken out with the outline is no focus style; themes by case, compound selector, named color and weight"
 else nope "ui-scan: cascade (missing:$m, see $TMP/uc.log)"; fi
