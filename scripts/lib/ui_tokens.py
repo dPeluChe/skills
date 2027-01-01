@@ -15,15 +15,19 @@ from fsutil import read  # noqa: E402
 RULE = re.compile(r"([^{};]+)\{([^{}]*)\}")
 VAR = re.compile(r"(?:^|[;\s])(--[\w-]+)\s*:\s*([^;]+)")
 DARK = re.compile(r"\.dark\b|(?:theme|mode|scheme)[\w-]*[~|^$*]?=\s*[\"']?[\w-]*dark", re.I)
-LIGHT = re.compile(r"^(?::root|:host|html|@theme(?:\s+\w+)?|\.light|\[data-(?:theme|mode)=[\"']?light[\"']?\])$", re.I)
+LIGHT = re.compile(r"^(?:(?::root|html)(?::not\([^)]*dark[^)]*\))?|:host|@theme(?:\s+\w+)?"
+                   r"|(?::root|html)?(?:\.light|\[data-(?:theme|mode|color-scheme)=[\"']?light[\"']?\]))$", re.I)
+NAMED = {"white": "#fff", "black": "#000", "silver": "#c0c0c0", "gray": "#808080", "grey": "#808080", "red": "#f00",
+         "maroon": "#800000", "yellow": "#ff0", "olive": "#808000", "lime": "#0f0", "green": "#008000", "aqua": "#0ff",
+         "teal": "#008080", "blue": "#00f", "navy": "#000080", "fuchsia": "#f0f", "purple": "#800080", "orange": "#ffa500"}
 BARE = re.compile(r"^[\d.]+(?:deg)?\s+[\d.]+%\s+[\d.]+%(?:\s*/\s*[\d.]+%?)?$")
 
 
 def blocks(text):
-    """(theme, name, value, line) per variable; a :root inside prefers-color-scheme: dark is the dark theme."""
+    """(theme, name, value, line, weight of its selector) per variable; a :root inside prefers-color-scheme: dark is the dark theme."""
     text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
     media = []
-    for m in re.finditer(r"@media[^{]*prefers-color-scheme:\s*dark[^{]*\{", text):
+    for m in re.finditer(r"@media[^{]*prefers-color-scheme:\s*dark[^{]*\{", text, re.I):
         depth, i = 1, m.end()
         while i < len(text) and depth:
             depth += {"{": 1, "}": -1}.get(text[i], 0)
@@ -41,7 +45,8 @@ def blocks(text):
             continue
         for v in VAR.finditer(m.group(2)):
             at = m.start(2) + v.start(1)
-            yield theme, v.group(1)[2:], v.group(2).strip(), text.count("\n", 0, at) + 1
+            weight = max(len(re.findall(r"[.\[]|(?<!:):(?!:|not\()", s)) for s in sels)
+            yield theme, v.group(1)[2:], v.group(2).strip(), text.count("\n", 0, at) + 1, weight
 
 
 def resolve(name, theme, depth=0):
@@ -53,7 +58,7 @@ def resolve(name, theme, depth=0):
     ref = re.fullmatch(r"(?:hsl\(\s*)?var\(\s*--([\w-]+)\s*\)\s*\)?", value)
     if ref:
         return resolve(ref.group(1), theme, depth + 1)
-    return color("hsl(%s)" % value if BARE.match(value) else value)
+    return color("hsl(%s)" % value if BARE.match(value) else NAMED.get(value.lower(), value))
 
 
 def pairs(theme):
@@ -72,8 +77,10 @@ def pairs(theme):
 def main(files):
     for f in files:
         themes = {}
-        for theme, name, value, line in blocks(read(f)):
-            themes.setdefault(theme, {})[name] = (value, line, theme)
+        for theme, name, value, line, weight in blocks(read(f)):
+            rows = themes.setdefault(theme, {})
+            if name not in rows or rows[name][3] <= weight:     # the cascade: weight first, then order
+                rows[name] = (value, line, theme, weight)
         light = themes.get("light", {})
         for which in sorted(themes, reverse=True):
             theme = dict(light, **themes[which])

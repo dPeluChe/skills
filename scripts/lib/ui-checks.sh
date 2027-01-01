@@ -4,7 +4,8 @@
 # sets of "file:line" that clear a hit (a focus style further down, a scroller that takes focus)
 # and rows shaped like _ui_media's ("file<TAB>line<TAB>id<TAB>label<TAB>basis<TAB>text").
 
-# css_rules(text, cb): cb(selector, body, offset of body) per rule, nesting resolved (`&`).
+# css_rules(text, cb): cb(selector, body, offset of body, condition) per rule, nesting resolved (`&`);
+# the condition is the @media, @supports and @container around it, empty for none.
 # In a component file only what is inside <style> counts.
 _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
     if ($file !~ /\.(css|scss)$/) { my $k = ""; my $p = 0;
@@ -18,44 +19,54 @@ _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
         if ($c eq "{") { $seg =~ s/^\s+|\s+$//g; $seg =~ s/\s+/ /g; my ($par) = grep { $_ !~ /^@/ } map { $_->[0] } reverse @st;
           if ($seg !~ /^@/ && defined $par) { $seg = join ", ", map { my $x = $_; $x =~ /&/ ? $x =~ s/&/$par/gr : "$par $x" } split /\s*,\s*/, $seg }
           push @st, [$seg, "", $i + 1] }
-        else { $st[-1][1] .= $seg . ";" if @st; if ($c eq "}" && @st) { my $r = pop @st; $cb->(@$r) if $r->[0] !~ /^@/ } }
+        else { $st[-1][1] .= $seg . ";" if @st; if ($c eq "}" && @st) { my $r = pop @st;
+          $cb->(@$r, join "|", map { lc $_->[0] } grep { $_->[0] =~ /^@(media|supports|container)\b/i && $_->[0] !~ /^@media (all|screen)$/i } @st) if $r->[0] !~ /^@/ } }
         $from = $i + 1 } } }
   sub line_of { 1 + (substr($_[0], 0, $_[1]) =~ tr/\n//) }'
 
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
   perl -0777 -ne "$_UI_PL_CSS"'
-    next unless /outline/i; my $f = $_; my (@gone, %has, $global);
-    my $vis = qr/(?:^|;)\s*(?:outline(?:-(?:color|style|width))?\s*:\s*(?!none|0\b)|box-shadow\s*:\s*(?!none)|border(?:-[a-z]+)*\s*:\s*(?!none|0\b)|background(?:-color)?\s*:|text-decoration\s*:\s*(?!none))/i;
-    css_rules($f, $ARGV, sub { my ($sel, $body, $at) = @_;
+    next unless /outline/i; my $f = $_; my (@gone, %has);
+    my $line = qr/(?:^|;)\s*outline(?:-(?:color|style|width))?\s*:\s*(?!none|0\b)[^;]*/i;
+    my $other = qr/(?:^|;)\s*(?:box-shadow\s*:\s*(?!none)|border(?:-[a-z]+)*\s*:\s*(?!none|0\b)|background(?:-color)?\s*:|text-decoration\s*:\s*(?!none))/i;
+    my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
+      $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
+    css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
       for my $one (split /\s*,\s*/, $sel) {
-        (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//;
-        if ($one =~ /:focus/ && $body =~ $vis) { $base =~ /^\*?$/ ? ($global = 1) : ($has{$base} = 1) }
-        push @gone, [$one, $base, $at, $body] if $body =~ /(?:^|;)\s*outline\s*:\s*(none|0)\b/i } });
+        (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";
+        my ($ring, $alt) = ($body =~ $line ? $& : "", scalar($body =~ $other));
+        push @{ $has{$base} }, [$at, $when, $alt, scalar($ring =~ /!important/i), $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
+        push @gone, [$one, $base, $at, $when, $1, $weight->($one)] if $body =~ /(?:^|;)\s*outline\s*:\s*(?:none|0)\b([^;]*)/i } });
     my %open; my %lines;
-    for my $g (@gone) { my ($one, $base, $at, $body) = @$g;
-      # a bare :focus-visible rule wins over a type or one-class selector, not over a stronger one
-      my $ok = $has{$base} || ($global && $one !~ /:focus|#/ && (() = $one =~ /[.\[]/g) < 2);
+    for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w) = @$g;
+      # a focus style clears it when it always applies where the outline goes, and the cascade lets it win;
+      # one that is not an outline (a shadow, a border) is not touched by outline: none
+      my $ok = grep { my ($hat, $hwhen, $alt, $himp, $hw) = @$_;
+        index($when, $hwhen) == 0 && ($alt || ($imp =~ /important/i ? $himp : $himp || $hw > $w || ($hw == $w && $hat > $at)))
+      } @{ $has{$base} // [] }, $base eq "" ? () : @{ $has{""} // [] };
       while (substr($f, $at, 4000) =~ /outline\s*:\s*(?:none|0)\b/gi) { my $l = line_of($f, $at + $-[0]); $lines{$l} = 1; $open{$l} = 1 unless $ok; last } }
     print "$ARGV:$_\n" for grep { !$open{$_} } sort { $a <=> $b } keys %lines;' "$@"
 }
 
-_ui_css_scrollers() { # files -> "file:line<TAB>ok|unknown" per overflow-x rule in CSS, by the elements that use its class
+_ui_css_scrollers() { # files -> "file:line<TAB>ok|unknown" per overflow-x rule in CSS, by the elements that use its classes
   perl -0777 -e "$_UI_PL_TAGS$_UI_PL_CSS"'
-    my (%rule, %use); my @files = @ARGV; my %text;
+    my (@rule, %want, %use); my @files = @ARGV; my %text;
     for my $p (@files) { open my $h, "<", $p or next; local $/; $text{$p} = <$h>; }
     for my $p (@files) { next unless ($text{$p} // "") =~ /overflow-x/i;
       css_rules($text{$p}, $p, sub { my ($sel, $body, $at) = @_; return unless $body =~ /overflow-x\s*:\s*(auto|scroll)/i;
-        my ($cls) = map { /\.([\w-]+)[^.\s]*$/ ? $1 : () } split /\s*,\s*/, $sel;
+        my @cls = map { /\.([\w-]+)[^.\s]*$/ ? $1 : "" } split /\s*,\s*/, $sel; $want{$_} = 1 for grep { $_ ne "" } @cls;
         my $off = substr($text{$p}, $at, 4000) =~ /overflow-x\s*:/i ? $-[0] : 0;
-        push @{ $rule{$cls // ""} }, $p . ":" . line_of($text{$p}, $at + $off) }) }
-    exit 0 unless %rule;
-    my $want = join "|", map { quotemeta } grep { $_ ne "" } keys %rule;
+        push @rule, [$p . ":" . line_of($text{$p}, $at + $off), @cls] }) }
+    exit 0 unless @rule;
+    my $want = join "|", map { quotemeta } keys %want;
     for my $p (@files) { next if $want eq "" || ($text{$p} // "") !~ /(?<![\w-])(?:$want)(?![\w-])/;
       each_tag($text{$p}, sub { my ($s, $tag) = @_; my %in; return unless $tag =~ /class/;
         $in{$1} = 1 while $tag =~ /(?<![\w-])($want)(?![\w-])/g;
         for (keys %in) { $use{$_}[0]++; $use{$_}[1]++ if $tag =~ /tab-?index\s*=\s*["\x27{]*\s*0/i } }) }
-    for my $c (keys %rule) { my ($n, $good) = @{ $use{$c} // [0, 0] }; $good //= 0;
-      next if $n && $good < $n; print "$_\t" . ($n ? "ok" : "unknown") . "\n" for @{ $rule{$c} } }' "$@"
+    # one class of the list with an element that takes no focus is a trap, whatever the others do
+    for my $r (@rule) { my ($at, @cls) = @$r; my ($trap, $unknown) = (0, 0);
+      for (@cls) { my ($n, $good) = @{ $use{$_} // [] }; if (!$n) { $unknown++ } elsif (($good // 0) < $n) { $trap++ } }
+      print "$at\t" . ($unknown ? "unknown" : "ok") . "\n" unless $trap }' "$@"
 }
 
 _ui_actions() { # files -> "file:line" of a generic label that sits in a button or a link

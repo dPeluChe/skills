@@ -85,3 +85,38 @@ UG="$TMP/ui-nogit"; mkdir -p "$UG/src"; cp "$UK/src/Labels.tsx" "$UG/src/"
 if [[ "$rc1" -eq 2 && "$rc2" -eq 1 ]] && grep -q -- '--no-git' "$TMP/ug1.log" && grep -q 'UI-16' "$TMP/ug2.log"; then
   ok "ui-scan: --no-git reads a folder that is not a repo, and the error without it names the flag"
 else nope "ui-scan: --no-git (rc=$rc1/$rc2, see $TMP/ug1.log $TMP/ug2.log)"; fi
+
+UC="$TMP/ui-cascade"; make_repo "$UC"; mkdir -p "$UC/src"
+cat > "$UC/src/focus.css" <<'CSS'
+.early { outline: none; }
+:focus-visible { outline: 2px solid #111; }
+.late { outline: none; }
+a.strong { outline: none; }
+@media (min-width: 1024px) { .desktop:focus-visible { outline: 2px solid #111; } }
+.desktop { outline: none; }
+.shadow:focus { outline: none; }
+.shadow:focus-visible { box-shadow: 0 0 0 2px #111; }
+.undone:focus-visible { outline: 2px solid #111; }
+.undone:focus { outline: none; }
+@media (min-width: 1024px) { .both { outline: none; } .both:focus { outline: 2px solid #111; } }
+.ok-scroll, .bad-scroll { overflow-x: auto; }
+CSS
+printf 'export const S = () => <><div className="ok-scroll" tabIndex={0}>a</div><div className="bad-scroll">b</div></>;\n' > "$UC/src/S.tsx"
+cat > "$UC/src/upper.css" <<'CSS'
+:root { --background: #ffffff; --foreground: #111111; }
+@media (PREFERS-COLOR-SCHEME: DARK) { :root { --background: #000000; --foreground: #333333; } }
+CSS
+echo ':root[data-theme=light] { --background: white; --foreground: #777777; }' > "$UC/src/light.css"
+cat > "$UC/src/weight.css" <<'CSS'
+:root { --background: #ffffff; --foreground: #111111; }
+:root[data-theme=dark] { --background: #ffffff; }
+.dark { --foreground: #777777; --background: #000000; }
+CSS
+git_t "$UC" add -A; git_t "$UC" commit -qm init
+"$FLOWKIT" ui-scan "$UC" > "$TMP/uc.log" 2>&1
+m="$(missing_ids "$TMP/uc.log" 'UI-11|src/focus.css:3' 'UI-11|src/focus.css:4' 'UI-11|src/focus.css:6' 'UI-11|src/focus.css:10' 'UI-30|src/focus.css:12' \
+  'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3')"
+if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 4 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 3 ]] \
+   && grep 'upper.css' "$TMP/uc.log" | grep -q 'dark theme'; then
+  ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; themes by case, compound selector, named color and weight"
+else nope "ui-scan: cascade (missing:$m, see $TMP/uc.log)"; fi
