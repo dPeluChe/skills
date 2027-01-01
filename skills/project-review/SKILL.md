@@ -25,7 +25,8 @@ owner (or a separate review agent that takes over later) can pick up the project
 ## Rules that do not bend
 
 - **A review changes no code.** No fixes, formatting, merges or approvals: fixes are issues for
-  the owner to pick, and Edit is only for the report and its drafts. When the owner asks for a
+  the owner to pick, and Edit is only for the report and its drafts, or to plant defects in the
+  throwaway copies of `references/validators.md`. When the owner asks for a
   fix, that is another job, after the report is closed and under the repo's own rules for a
   change: a small PR on its own branch, never a direct commit to `main`, with tests when
   applicable, acceptance criteria and what was not tested. The reviewer never merges it.
@@ -87,6 +88,7 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
 | `references/issues.md` | Step 5: issue template, grouping, reconciliation, private routing, publishing |
 | `references/followup.md` | FOLLOW-UP: re-validation, closing issues, cadence, cleanup, owner summary |
 | `references/fresh-eyes.md` | FRESH-EYES, or the periodic bias guard |
+| `references/validators.md` | The project checks other projects: a linter, a gate, a scanner, a set of hooks |
 
 ## The steps
 
@@ -119,7 +121,8 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    detail. Never edit an earlier report.
    **A folder or file names given in the request win** over these defaults: nothing is created
    in `.project-review/`, and the report says which path it used. When one single report is
-   asked for, what must stay private still goes in a file of its own, and the owner is told.
+   asked for, it holds the findings with their proposal and acceptance criteria and there are no
+   `-issues` files; what must stay private still goes in a file of its own, and the owner is told.
    A report that holds a security finding of a public repo is itself private.
 5. **Issues.** Every valid observation, minor ones included, is covered by an issue draft. This
    overrides the "leave nitpicks out" wording in a contributing guide: group observations that

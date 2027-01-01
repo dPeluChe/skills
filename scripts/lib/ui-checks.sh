@@ -36,8 +36,8 @@ _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule w
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
     # a template of styled-components is not read, but a rule on one line shows its whole focus style
     if ($ARGV !~ /\.(css|scss)$/) { my $n = 0;
-      for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$\{[^{}]*\}/x/g;
-        while ($l =~ /:focus[^{}]*\{([^{}]*)\}/g) { my $b = "$1;"; if ($b =~ $gone && ($b =~ $other || $b =~ $line)) { print "$ARGV:$n\n"; last } } } }
+      for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$(\{(?:[^{}]|(?1))*\})/x/g;
+        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $b =~ $other || $b =~ $line)) { print "$ARGV:$n\n"; last } } } }
     css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
       for my $one (split /\s*,\s*/, $sel) {
         (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";

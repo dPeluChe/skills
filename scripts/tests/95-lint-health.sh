@@ -395,6 +395,8 @@ v1 only '{"overrides":[{"ignore":["tests"],"linter":{"rules":{"suspicious":"off"
 v1 bad '{"files":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
 v1 slash '{"files":{"ignore":["**/src/"]}}' ''
 v1 slashed '{"files":{"ignore":["src/"]}}' 'outside 3;'
+mkdir -p "$L1/dotted/lib/src"; touch "$L1/dotted/lib/src/d.js"
+v1 dotted '{"files":{"ignore":["./src/"]}}' 'outside 3;'
 v1 folders '{"files":{"include":["src/**/"]}}' 'outside 1;'
 v1 inside '{"files":{"include":["sr*/"]}}' 'outside 4;'
 v1 format '{"formatter":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'

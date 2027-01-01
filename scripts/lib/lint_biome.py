@@ -99,9 +99,9 @@ def broken_v1(glob):
 
 def glob_v1(glob):
     """A Biome 1 glob as a function, checked with 1.9.4: at any depth, `*` and `?` cross folders, braces and `\\` are
-    plain text, capitals do not matter. Only one with no wildcard takes the files of a folder: with one, a slash at
-    the end is part of the name, and no file has it."""
-    out, end = "", "" if re.search(r"[*?\[]", glob) and not glob.endswith("**/") else "|/$"
+    plain text, capitals do not matter. Only one with no wildcard takes the files of a folder, in `plain`: in the
+    rest, a slash at the end is part of the name, and no file has it."""
+    out, end = "", "|/$" if glob.endswith("**/") else ""
     for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"/(\./)*/*", "/", re.sub(r"^\./" + end, "", glob))):
         if len(tok) > 2 and tok[0] == "[":
             no = tok[1] == "!"

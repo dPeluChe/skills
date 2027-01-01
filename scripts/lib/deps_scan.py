@@ -13,6 +13,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deps_build as builds  # noqa: E402
 import deps_locks as locks  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 
@@ -24,6 +25,7 @@ NPM_LOCKS_UNREAD = ("yarn.lock", "bun.lockb", "bun.lock")
 # a build file that names one of these installs from a lockfile, so its absence here is odd
 LOCK_USE = re.compile(r"(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?\b|npm ci\b|--frozen-lockfile|--immutable\b)")
 BUILD_FILE = re.compile(r"(^|/)([^/]*Dockerfile[^/]*|Containerfile|\.github/workflows/[^/]+\.ya?ml)$")
+PY_DEV = {"pytest", "black", "flake8", "isort", "mypy", "ruff", "pylint", "tox", "pre-commit", "coverage"}
 PY_LOCKS = ("uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock")
 UI_DEPS = {"react", "next", "vue", "nuxt", "svelte", "@sveltejs/kit", "astro", "solid-js", "@angular/core", "expo", "react-native"}
 SOURCE_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".html", ".css", ".py")
@@ -216,6 +218,12 @@ class Scan:
                 self.foreign_source(lock, name, res)
         self.install_scripts(lock, scripts, lambda i: i.rsplit("@", 1)[0])
 
+    def build_file(self, p, text):
+        """D7 and D1 in a Dockerfile, or in a workflow step by step."""
+        findings, questions = builds.scan(text, not p.endswith((".yml", ".yaml")))
+        self.findings += [(kind, self.rel(p), txt) for kind, txt in findings]
+        self.questions += [(kind, self.rel(p), txt) for kind, txt in questions]
+
     def python(self, p, is_req):
         text = read(p)
         names = py_deps(text) if is_req else py_deps("\n".join(re.findall(r"dependencies\s*=\s*\[(.*?)\]", text, re.S)))
@@ -223,6 +231,9 @@ class Scan:
             return False
         d = os.path.dirname(p)
         self.apps.setdefault(d, set()).update(names)
+        dev = sorted(names & PY_DEV)
+        if dev and os.path.basename(p) == "requirements.txt":
+            self.questions.append(("D8 dev tools with the runtime ones", self.rel(p), "%s: does production install this file?" % ", ".join(dev)))
         if is_req and not any(os.path.isfile(os.path.join(d, l)) for l in PY_LOCKS):
             loose = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith(("#", "-")) and "==" not in ln]
             if loose:
@@ -304,7 +315,11 @@ def main():
 
     s.lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + (PNPM_LOCK,) + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
     for p in files:
-        use = BUILD_FILE.search(s.rel(p)) and LOCK_USE.search(re.sub(r"(?m)(^|\s)#.*$", "", read(p)))
+        if not BUILD_FILE.search(s.rel(p)):
+            continue
+        text = read(p)
+        s.build_file(p, text)
+        use = LOCK_USE.search(re.sub(r"(?m)(^|\s)#.*$", "", text))
         if use:
             s.lock_uses.append((s.rel(p), use.group(1)))
     for pj in by_name.get("package.json", []):

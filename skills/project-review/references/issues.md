@@ -40,8 +40,10 @@ A small PR only when the owner asked for one.
 
 A target repo with its own issue format (`.github/ISSUE_TEMPLATE/`, a contributing guide) gets
 that format; this template is for the rest. Title: `<area or repo>: <problem>`. Language: the one
-the target repo's docs ask for, then the one its last issues use, then the owner's. Docs in one
-language and code in another: the issue follows the docs, and identifiers stay as they are. The headings
+the target repo's docs ask for, then the one its last issues use, then the owner's. The report's
+language does not decide it: a report in Spanish can have drafts in English. When a repo's issues mix
+languages, the one most of them use; no issues and no docs that settle it, ask once for all the repos.
+Docs in one language and code in another: the issue follows the docs, and identifiers stay as they are. The headings
 are in that language too. In Spanish: Contexto, Evidencia, Impacto, Propuesta, Criterios de
 aceptación, Prioridad.
 

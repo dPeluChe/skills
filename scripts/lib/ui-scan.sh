@@ -65,7 +65,7 @@ _ui_files() { # [subfolder] UI sources, minus generated, vendored and test files
   # A subfolder limits the scan to it and adds its untracked files: a proposal under docs/designs/ is
   # reviewed before anyone commits it. public/ scripts are usually generated or vendored.
   local -a globs=('*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' '*.html' '*.css' '*.scss' '*.mdx')
-  local data='(^|/)(__)?fixtures?(__)?/|(^|/)(testdata|__snapshots__)/|(^|/)target/(debug|release|doc|package)/'
+  local data="$FK_DATA_DIRS|(^|/)__snapshots__/"
   (( ${fixtures:-0} )) && data='^$'
   { _ui_ls "${globs[@]}" | _ui_under "${1:-}"
     if [[ $# -gt 0 ]]; then

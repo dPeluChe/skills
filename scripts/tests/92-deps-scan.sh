@@ -122,6 +122,94 @@ if [[ "$(grep -c 'D1 no lockfile' "$TMP/ds10.log")" -eq 4 ]] && grep -qE 'D1 no 
   ok "deps-scan: a workspace with no Cargo.lock is one finding, at its root; a Go module that requires nothing needs no go.sum"
 else nope "deps-scan: workspace root or bare go.mod (see $TMP/ds10.log $TMP/ds11.log)"; fi
 
+# ── what a build file downloads (D7), a lockfile made optional (D1), dev tools in requirements.txt (D8) ──
+DD="$TMP/deps-build"; mkdir -p "$DD/.github/workflows"
+cat > "$DD/Dockerfile" <<'DOCKER'
+FROM python:3.13
+RUN curl -fsSL https://example.com/install.sh | bash
+RUN curl -fsSL -o /tmp/a.tgz https://example.com/a.tgz \
+  && echo "abc  /tmp/a.tgz" | sha256sum -c -
+RUN wget https://example.com/b.tgz
+RUN bun install --frozen-lockfile || bun install
+RUN npm ci || npm ci --ignore-scripts
+# RUN curl https://example.com/old.sh | sh
+HEALTHCHECK CMD curl -f http://localhost:8080/health || exit 1
+DOCKER
+printf 'jobs:\n  a:\n    steps:\n      - run: |\n          curl -fsSLO https://example.com/c.tgz\n          sha256sum -c c.sum\n' > "$DD/.github/workflows/ci.yml"
+printf 'fastapi==1.0\npytest==9.0\nblack==26.1\n' > "$DD/requirements.txt"; printf 'mypy==2.0\n' > "$DD/requirements-dev.txt"
+"$FLOWKIT" deps-scan "$DD" > "$TMP/ds15.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 && "$(grep -c ' D7 ' "$TMP/ds15.log")" -eq 2 && "$(grep -c 'D1 lockfile made optional' "$TMP/ds15.log")" -eq 1 ]] \
+   && grep -q 'x D7 download run as it comes .*install.sh | bash' "$TMP/ds15.log" && grep -q '? D7 download with no checksum .*b.tgz' "$TMP/ds15.log" \
+   && grep -q '? D8 dev tools with the runtime ones .*requirements.txt: black, pytest' "$TMP/ds15.log" && ! grep -q 'mypy' "$TMP/ds15.log"; then
+  ok "deps-scan: a download piped to a shell or with no checksum, a lockfile made optional and dev tools in requirements.txt"
+else nope "deps-scan: build files (rc=$rc, see $TMP/ds15.log)"; fi
+
+DD="$TMP/deps-sums"; mkdir -p "$DD/.github/workflows"
+cat > "$DD/.github/workflows/ci.yml" <<'YML'
+jobs:
+  a:
+    steps:
+      - run: curl -fsSLO https://example.com/alone.tgz
+      - run: sha256sum -c checksums/other-tool.sha256
+      - run: curl -fsSLO https://example.com/named.tgz
+      - run: echo "abc  named.tgz" | sha256sum -c -
+      - run: curl -fsSLO http://example.com/plain.tgz
+      - run: curl -fsSL https://example.com/key.asc | gpg --dearmor -o /tmp/key.gpg
+      - run: curl -fsSL "https://example.com/get?a=1&b=2" -o quoted.tgz
+      - run: curl -LsSf https://example.com/uv.sh | env UV_DIR=/usr/local/bin sh
+      - run: curl -fsSL https://example.com/k.sh | K_DIR=/usr bash
+      - run: curl -fsS https://example.com/health
+      - run: >-
+          curl -fsSL https://example.com/folded.sh
+          | bash
+      - run: curl -s -o /dev/null https://example.com/
+      - run: curl -fsS http://localhost:3000/a.tgz -o a.tgz
+YML
+printf 'fastapi==1.0\n' > "$DD/requirements.txt"
+"$FLOWKIT" deps-scan "$DD" > "$TMP/ds-sums.log" 2>&1
+if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 3 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
+   && grep -q 'key.asc' "$TMP/ds-sums.log" && grep -q 'quoted.tgz' "$TMP/ds-sums.log"; then
+  ok "deps-scan: a checksum counts for its own step or for the file it names, plain HTTP is a download too, a health check is not"
+else nope "deps-scan: checksums by step (see $TMP/ds-sums.log)"; fi
+
+# one Dockerfile per line of the table: what the scan must say (x, ? or -) and the instruction (\n is a new line)
+DD="$TMP/deps-forms"; mkdir -p "$DD"; printf 'fastapi==1.0\n' > "$DD/requirements.txt"; wrong=""
+while IFS='|' read -r want form; do
+  printf 'FROM a\n%b\n' "$form" > "$DD/Dockerfile"
+  out="$("$FLOWKIT" deps-scan "$DD" 2>&1)"; got="-"
+  case "$out" in *"x D7 "*|*"x D1 lockfile made"*) got="x" ;; *"? D7 "*) got="?" ;; esac
+  [[ "$got" == "$want" ]] || wrong="$wrong [$want got $got: $form]"
+done <<'FORMS'
+x|RUN bash <(curl -s https://example.com/bash)
+x|RUN bash -c "$(curl -fsSL https://example.com/install.sh)"
+x|RUN curl -sS https://example.com/installer | php -- --install-dir=/usr/bin
+x|RUN curl -fsSL "https://example.com/i?os=linux&arch=amd64" | bash
+x|RUN curl -fsSL https://example.com/i.sh 2>&1 | sudo -u app /usr/bin/env bash
+x|RUN curl -fsSL https://example.com/i.sh \\\n  # as root\n  | bash
+x|RUN npm ci || (rm -rf node_modules && npm install)
+x|RUN sh -c "npm ci || npm install"
+x|RUN npm ci 2>&1 || npm install
+-|RUN npm ci || npm cache verify
+?|RUN wget -q -O - https://example.com/a.tgz | tar xz\nRUN echo "abc  /tmp/b.tgz" | sha256sum -c -
+?|RUN & "$env:WINDIR/System32/curl.exe" --output a.zip https://example.com/a.zip
+?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nEOF\nRUN sha256sum -c sums.txt
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c sums.txt\nEOF
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c - <<< "abc123  a.tgz"\nRUN curl -fsSLO https://example.com/b.tgz
+x|RUN curl -fsSL https://example.com/i.sh |\n  bash
+x|RUN python3 -c "$(curl -fsSL https://example.com/get.py)"
+-|RUN ./deploy.sh "$(curl -s https://api.example.com/version)"
+-|RUN npm ci || npm --prefix web ci
+-|RUN set -eux; \\\n  curl -fsSLO https://example.com/a.tgz; \\\n  # verify what came\n  sha256sum -c SHA256SUMS
+-|ADD https://example.com/tool-amd64 /usr/local/bin/tool\nRUN echo "abc  /usr/local/bin/tool" | sha256sum -c -
+-|RUN curl -fsSLO --retry 3 https://example.com/a.tgz\nRUN echo "abc  a.tgz" | sha256sum -c -
+-|RUN code=$(curl -s -o r.json -w "%{http_code}" -X POST https://api.example.com/v1/deploys)
+-|RUN V=$(wget -qO- https://api.example.com/releases | grep tag_name)
+-|RUN curl -s https://api.example.com/r | python3 parse.py
+-|HEALTHCHECK CMD wget -q https://app.example.com/health
+FORMS
+if [[ -z "$wrong" ]]; then ok "deps-scan: a download run through <(), \$() or an interpreter, comments and heredocs inside a step, and what a call to an API keeps"
+else nope "deps-scan: download forms:$wrong"; fi
+
 # ── a package inside another's folder has a lockfile only when that one covers it ──
 DI="$TMP/deps-nested"; mkdir -p "$DI"/{npm/packages/a,npm/examples/basic,pnpm/apps/web,pnpm/examples/x,yarn/packages/a,yarn/packages/old,yarn/tools/gen}
 for d in npm npm/packages/a npm/examples/basic pnpm pnpm/apps/web pnpm/examples/x yarn yarn/packages/a yarn/packages/old yarn/tools/gen; do
