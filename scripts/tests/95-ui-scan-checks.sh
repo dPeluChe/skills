@@ -138,14 +138,23 @@ export const R = () => <>
   <input aria-label="b" className="focus:outline-none focus:shadow-none focus:border-transparent" />
   <input aria-label="c" className="outline-none focus:ring-0 focus:border-neutral-900" />
   <input aria-label="d" className="outline-none focus:ring-2" />
-  <input aria-label="e" className="outline-none focus:border-teal-600" /></>;
+  <input aria-label="e" className="outline-none focus:border-teal-600" />
+  <input aria-label="f" className="outline-none focus:ring-tremor-brand focus:border-none" />
+  <input aria-label="g" className="outline-none focus:border-nord-8" />
+  <input aria-label="h" className={`outline-none focus:ring-${color}-500`} /></>;
+const B = styled.input`&:focus { outline: none; border-color: ${c}; }`;
+const C = styled.button`
+  &:focus {
+    outline: none;
+  }
+`;
 TSX
 git_t "$UC" add -A; git_t "$UC" commit -qm init
 "$FLOWKIT" ui-scan "$UC" > "$TMP/uc.log" 2>&1
 m="$(missing_ids "$TMP/uc.log" 'UI-11|src/focus.css:3' 'UI-11|src/focus.css:4' 'UI-11|src/focus.css:6' 'UI-11|src/focus.css:10' 'UI-30|src/focus.css:12' \
   'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3' 'UI-53|src/names.css:1' 'UI-11|src/gone.css:1' 'UI-11|src/gone.css:2' 'UI-11|src/gone.css:3' \
-  'UI-11|src/ring.css:7' 'UI-11|src/ring.css:8' 'UI-11|src/ring.css:9' 'UI-11|src/Ring.tsx:3' 'UI-11|src/Ring.tsx:4')"
-if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 12 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 4 ]] \
+  'UI-11|src/ring.css:7' 'UI-11|src/ring.css:8' 'UI-11|src/ring.css:9' 'UI-11|src/Ring.tsx:3' 'UI-11|src/Ring.tsx:4' 'UI-11|src/Ring.tsx:14')"
+if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 13 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 4 ]] \
    && grep 'upper.css' "$TMP/uc.log" | grep -q 'dark theme'; then
   ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; a shadow or a border taken out with the outline is no focus style; themes by case, compound selector, named color and weight"
 else nope "ui-scan: cascade (missing:$m, see $TMP/uc.log)"; fi
