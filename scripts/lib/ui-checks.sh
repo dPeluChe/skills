@@ -24,33 +24,57 @@ _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
         $from = $i + 1 } } }
   sub line_of { 1 + (substr($_[0], 0, $_[1]) =~ tr/\n//) }'
 
+# paints(property, value): whether it shows anything. A transparent or alpha zero color, a zero size and none do not.
+# focus_look(body): what a rule leaves for the focus: its outline ("none", "shown" or "") with !important, and another style
+_UI_PL_PAINT='sub paints { my ($p, $v) = @_; $v =~ s/!\s*important//i; $v =~ s/^\s+|\s+$//g; return 0 if $v eq "";
+    my $n = qr/0*\.?0+%?/; my $fn = qr/\b(?:rgb|hsl)a?|\b(?:hwb|(?:ok)?(?:lab|lch)|color)/i; my $arg = qr/(?:[^(),\/]|\([^()]*\))+/;
+    for my $one ($p eq "box-shadow" ? split(/,(?![^(]*\))/, $v) : $v) {
+      my $clear = $one =~ s/\btransparent\b|$fn\((?:[^()]|\([^()]*\))*\/\s*$n\s*\)|$fn\((?:$arg,|$arg,$arg,$arg,)\s*$n\s*\)|#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)\b//gi;
+      if ($p =~ /^background/) { return 1 if $one =~ s/\bnone\b//gir =~ /\S/; next }
+      next if $one =~ /(?<![\w-])(?:none|hidden)(?![\w-])/i && $one !~ /\(/;
+      my $sizes = () = $one =~ /(?<![\w#.(-])-?[\d.]+(?:[a-z]+|%)?(?![\w(])/gi; my $some = $one =~ /(?<![\w#-])-?(?:\d*\.)?0*[1-9]/;
+      next if $sizes && !$some && $one !~ /\b(?:var|calc|min|max|clamp)\(/i;
+      next if $clear && $one =~ /^(?:\s|,|-?[\d.]+(?:[a-z]+|%)?(?![\w(])|\b(?:inset|solid|dashed|dotted|double|auto|groove|ridge|outset|thin|medium|thick|underline)\b)*$/i;
+      return 1 }
+    0 }
+  sub focus_look { my ($body) = @_; my (%last, %imp); my $alt = 0;
+    while ($body =~ /(?:^|;)\s*([\w-]+)\s*:([^;]*)/g) { my ($p, $v) = (lc $1, $2); my $i = $v =~ /!\s*important/i ? 1 : 0;
+      next if !$i && ($imp{$p} || $p =~ /^outline-(?:color|style|width)$/ && $imp{outline}); $last{$p} = $v; $imp{$p} = $i;
+      if ($p eq "outline") { $imp{"outline-$_"} && !$i or delete $last{"outline-$_"} for qw(color style width) } }
+    for my $p (keys %last) { $alt = 1 if $p =~ /^(?:box-shadow|border(?:-(?!radius)[a-z]+)*|background(?:-color)?|text-decoration)$/ && $p !~ /radius/ && paints($p, $last{$p}) }
+    $alt = 1 if $body =~ /\@apply\b[^;]*?(?<![\w:-])(?:ring|border|shadow|bg|underline)(?!-(?:0|none|transparent)\b)\b/i;
+    my @long = grep { defined $last{"outline-$_"} } qw(color style width); my $line = $last{outline};
+    $line =~ s/\btransparent\b//i if defined $line && defined $last{"outline-color"}; # each longhand left here comes after the shorthand
+    my $o = defined $line ? ((paints("outline", $line) || defined $last{"outline-style"}) && !(grep { !paints("outline", $last{"outline-$_"}) } @long) ? "shown" : "none") : (grep { defined $last{"outline-$_"} && paints("outline", $last{"outline-$_"}) } qw(color style width)) ? "shown" : "";
+    ($o, $imp{outline} // (grep { $imp{"outline-$_"} } qw(color style width)) ? 1 : 0, $alt) }'
+
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
-  perl -0777 -ne "$_UI_PL_CSS"'
+  perl -0777 -ne "$_UI_PL_CSS$_UI_PL_PAINT"'
     next unless /outline/i; my $f = $_; my (@gone, %has);
     # zero is the whole width: 0.125rem and the 0 of "0 0 2px" are not
     my $no = qr/(?:none|transparent)\b|0(?:px|r?em)?(?=\s*(?:[;!}]|$)|\s+[a-z])/i;
-    my $line = qr/(?:^|;)\s*outline(?:-(?:color|style|width))?\s*:\s*+(?!$no)[^;]*/i;
-    my $other = qr/(?:^|;)\s*(?:(?:box-shadow|border(?:-(?!radius)[a-z]+)*|background(?:-color)?|text-decoration)\s*:\s*+(?!$no)|\@apply\b[^;]*?(?<![\w:-])(?:ring|border|shadow|bg|underline)(?!-(?:0|none|transparent)\b)\b)/i;
     my $gone = qr/outline\s*:\s*(?:$no)|(?<![\w:-])outline-none\b/i;
     my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
     # a template of styled-components is not read, but a rule on one line shows its whole focus style
     if ($ARGV !~ /\.(css|scss)$/) { my $n = 0;
       for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$(\{(?:[^{}]|(?1))*\})/x/g;
-        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $b =~ $other || $b =~ $line)) { print "$ARGV:$n\n"; last } } } }
+        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); my ($o, undef, $alt) = focus_look($b);
+          if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $alt || $o eq "shown")) { print "$ARGV:$n\n"; last } } } }
     css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
+      my ($o, $oimp, $alt) = focus_look($body); my $ring = $o eq "shown";
       for my $one (split /\s*,\s*/, $sel) {
         (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";
-        my ($ring, $alt) = ($body =~ $line ? $& : "", scalar($body =~ $other));
-        push @{ $has{$base} }, [$at, $when, $alt, scalar($ring =~ /!important/i), $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
-        push @gone, [$one, $base, $at, $when, $1, $weight->($one)] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } });
+        push @{ $has{$base} }, [$at, $when, $alt, $oimp, $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
+        push @gone, [$one, $base, $at, $when, $1, $weight->($one), $ring] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } });
     my %open; my %lines;
-    for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w) = @$g;
+    for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w, $ring) = @$g;
       # a focus style clears it when it always applies where the outline goes, and the cascade lets it win;
       # one that is not an outline (a shadow, a border) is not touched by outline: none
       my $ok = grep { my ($hat, $hwhen, $alt, $himp, $hw) = @$_;
         index($when, $hwhen) == 0 && ($alt || ($imp =~ /important/i ? $himp : $himp || $hw > $w || ($hw == $w && $hat > $at)))
       } @{ $has{$base} // [] }, $base eq "" ? () : @{ $has{""} // [] };
+      $ok = 1 if $ring; # a later outline of the same rule
       $ok = 1 if $one =~ /:not\(\s*:focus-visible\s*\)/; # only for the mouse: the keyboard keeps its ring
       while (substr($f, $at, 4000) =~ /$gone/g) { my $l = line_of($f, $at + $-[0]); $lines{$l} = 1; $open{$l} = 1 unless $ok; last } }
     print "$ARGV:$_\n" for grep { !$open{$_} } sort { $a <=> $b } keys %lines;' "$@"
@@ -94,7 +118,19 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
     for my $i (0 .. $#lines) { my $t = $lines[$i];
       while ($t =~ m{(?:biome-ignore(?:-all|-start)?\s+(lint/a11y(?:/\w+)?)|eslint-disable(?:-next-line|-line)?\s[^*]*?(jsx-a11y/[\w-]+)|svelte-ignore\s+(a11y[\w-]+))}g) {
         my $r = $1 // $2 // $3; $row->($i + 1, "UI-52", "accessibility lint rule silenced", $r, $t) } }
-    my $keys = $f =~ /onKey(Down|Up)|\@key(down|up)|on:key(down|up)|addEventListener\(\s*["\x27]key(down|up)|KeyboardSensor|[Rr]ovingFocus|useRoving/;
+    my $arrows = $f =~ /["\x27`]Arrow(?:Left|Right|Up|Down)["\x27`]|\bArrow(?:Left|Right|Up|Down)\s*:|keydown\.(?:left|right|up|down)|keyCode\s*={2,3}\s*(?:3[7-9]|40)|KeyboardSensor|[Rr]ovingFocus|useRoving/;
+    # the handlers of an element: one that reads the key here, with no arrow in the file, is about something else
+    # (Escape closes); one from another file can do anything. For a drag, Enter or the space bar will do.
+    my $moves = sub { my ($s, $tag, $any) = @_; return 1 if $arrows; my ($n) = $tag =~ /^<([\w.]+)/; my $all = $tag;
+      if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
+      my @h; push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
+      push @h, $1 while $f =~ /addEventListener\(\s*["\x27]key(?:down|up)["\x27]\s*,\s*(\w+)/g;
+      for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 =~ s/\n(?:export|const|let|var|function)\b.*//sr }
+        if ($h =~ /\b(?:key|code|keyCode|which)\b/) { return 1 if $any && $h =~ /Enter|Space|["\x27] ["\x27]/; next }
+        # with no key read, only a handler that gives the event to somebody else can move anything
+        return 1 unless $h =~ /\(\s*(\w*)[^()]*\)\s*(?::[^={]*)?=>|\b(\w+)\s*=>|^\s*\(\s*(\w*)[^()]*\)/; my $e = $1 // $2 // $3; my $do = substr($h, $+[0]);
+        return 1 if $e ne "" && $do =~ /[(,]\s*$e\s*[,)]/ }
+      0 };
     each_tag($f, sub { my ($s, $tag) = @_; my $l = sub { 1 + (substr($f, 0, $s + $_[0]) =~ tr/\n//) };
       # hidden at rest, and holding more than an icon: a dimmed control or a bare tint is not lost content
       if ($tag =~ m{(group|peer)-hover(?:/[\w-]+)?:(block|flex|grid|inline(?:-\w+)?|visible|opacity-100)(?![\w-])}) { my ($k, $at, $to) = ($&, $-[0], $2);
@@ -104,13 +140,27 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
         (my $in = $end < 0 ? "x" : substr($f, $from, $end - $from)) =~ s{\{/\*.*?\*/\}|<!--.*?-->|<svg\b.*?</svg>|<\w*(Icon|Spinner)\b[^>]*/>|<(span|i)\b[^>]*></\2>}{}gs;
         return if $in =~ /^\s*$/;
         $row->($l->($at), "UI-48", "shown only on hover", $k, $tag) unless $tag =~ m{(group|peer)-focus(-within|-visible)?(/[\w-]+)?:|(^|[\s"\x27`])focus(-within|-visible)?:|aria-hidden} }
-      if ($tag =~ /role\s*=\s*["\x27{]*\s*(tablist|radiogroup)\b/i && !$keys) { $row->($l->($-[0]), "UI-50", "custom $1 without arrow keys", lc $1, $tag) }
-      if ($tag =~ /\sdraggable(?!\s*=\s*(\{\s*false|["\x27]false))(?=[\s=>\/])/ && $tag !~ /^<(img|a|Image)\b/ && !$keys) { $row->($l->($-[0] + 1), "UI-51", "drag with no keyboard way", "draggable", $tag) }
+      if ($tag =~ /role\s*=\s*["\x27{]*\s*(tablist|radiogroup)\b/i) { my ($at, $k) = ($-[0], $1); $row->($l->($at), "UI-50", "custom $k without arrow keys", lc $k, $tag) unless $moves->($s, $tag) }
+      if ($tag =~ /\sdraggable(?!\s*=\s*(\{\s*false|["\x27]false))(?=[\s=>\/])/ && $tag !~ /^<(img|a|Image)\b/) { my $at = $-[0]; $row->($l->($at + 1), "UI-51", "drag with no keyboard way", "draggable", $tag) unless $moves->($s, $tag, 1) }
     }) if $f =~ /-hover|tablist|radiogroup|draggable/' "$@"
 }
 
+_ui_titled() { # files -> the ones that set a title; metadata with only a description or icons does not
+  perl -0777 -ne '
+    s{<svg\b.*?</svg>|/\*.*?\*/|(?<![:"\x27`])//[^\n]*}{}gs; s/["\x27]title["\x27]\s*:/title:/g; my $top = sub { my $o = $_[0]; $o =~ s/(["\x27`])(?:\\.|(?!\1).)*\1/""/gs; $o =~ s/^\{|\}$//g; 1 while $o =~ s/\{[^{}]*\}//g; $o =~ /(?<![\w.])title\b|\.\.\./ };
+    my $ok = /document\.title|<title[>{ ]/ || /export\s*\{[^}]*\b(?:metadata|generateMetadata)\b/;
+    if (!$ok && /\bgenerateMetadata\b\s*(?:=\s*(?:async\s*)?)?(.*)/s) { my $g = $1; my $n = 0;
+      # only what it returns: an object needs its own title, and anything else may bring one
+      if ($g =~ /^(\((?:[^()]|(?1))*\)|\w+)\s*(?::[^{=]*)?(?:=>\s*)?(\(\s*)?(\{(?:[^{}]|(?3))*\})/) { my ($arrow, $b) = ($2, $3);
+        if ($arrow) { $n = 1; $ok = 1 if $top->($b) }
+        else { while ($b =~ /\breturn\b\s*(?:(\{(?:[^{}]|(?1))*\})|(\S))/g) { $n++; $ok = 1 if defined $2 || $top->($1) } } }
+      $ok = 1 unless $n }
+    while (!$ok && /\bmetadata\b[^=\n;(]*=(?!=)\s*(?:(\{(?:[^{}]|(?1))*\})|(\S))/g) { $ok = 1 if defined $2 || $top->($1) }
+    print "$ARGV\n" if $ok' "$@"
+}
+
 _ui_untitled_routes() { # page files of a Next.js app folder that end up with the root layout's title
-  local f d i top titled own re='generateMetadata|metadata\b.*=|document\.title|<title[>{ ]'
+  local f d i top titled own
   local -a pages=() tops=() sib=() heads=()
   for f in "$@"; do
     [[ "$f" =~ ^(.*/)?app/(.+/)?page\.(tsx|jsx|js|ts)$ ]] || continue
@@ -120,9 +170,9 @@ _ui_untitled_routes() { # page files of a Next.js app folder that end up with th
     while [[ "$d" == "$top"/* ]]; do heads+=("$d"/layout.* "$d"/head.*); d="${d%/*}"; done
   done
   (( ${#pages[@]} )) || return 0
-  # two greps for all of it: folders whose page or its neighbors set a title, and titled layouts
-  own=$'\n'"$({ _ui_batch grep -lsE "$re|redirect\(" :: "${sib[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
-  titled=$'\n'"$({ _ui_batch grep -lsE "$re" :: "${heads[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
+  # one pass for each: folders whose page or its neighbors set a title, and titled layouts
+  own=$'\n'"$({ _ui_batch grep -lsE 'redirect\(' :: "${sib[@]}" || true; _ui_batch _ui_titled :: "${sib[@]}" 2>/dev/null || true; } | sed 's|/[^/]*$||')"$'\n'
+  titled=$'\n'"$({ _ui_batch _ui_titled :: "${heads[@]}" 2>/dev/null || true; } | sed 's|/[^/]*$||')"$'\n'
   for (( i = 0; i < ${#pages[@]}; i++ )); do
     d="${pages[i]%/*}"; [[ "$own" == *$'\n'"$d"$'\n'* ]] && continue
     while [[ "$d" == "${tops[i]}"/* && "$titled" != *$'\n'"$d"$'\n'* ]]; do d="${d%/*}"; done

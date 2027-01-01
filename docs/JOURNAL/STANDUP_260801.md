@@ -1,12 +1,12 @@
 # Standup — skills · 31 jul – 1 ago 2026 (ciclo de field-tests)
 
-**TL;DR**: Tres field-tests reales (tennispro, blueprint-landings, un review de regresión) se volvieron features/fixes/guías de flowkit. **0.1.21 → 0.1.32**, 8 PRs, cada cambio con test y verde en bash 5.x + 3.2. El hallazgo mayor no fue técnico: el loop field-test → implementación atrapa dos clases de bug — pero solo con **sesiones separadas**, y su costo (relay manual) cae en Antonio.
+**TL;DR**: Tres field-tests reales (app de reservas, blueprint-landings, un review de regresión) se volvieron features/fixes/guías de flowkit. **0.1.21 → 0.1.32**, 8 PRs, cada cambio con test y verde en bash 5.x + 3.2. El hallazgo mayor no fue técnico: el loop field-test → implementación atrapa dos clases de bug — pero solo con **sesiones separadas**, y su costo (relay manual) cae en Antonio.
 
 ## Shipped (por field-test)
 
-**tennispro (dev que auditó lint-health):**
+**app de reservas (dev que auditó lint-health):**
 - **`--measure` honesto** (`84e979c`, 0.1.21): bajo flat config el `--rule` no medía reglas de plugin (verde falso) → ahora extiende la config real desde `/tmp`; + fix del `printf|head|grep` que mentía bajo `pipefail` (SIGPIPE).
-- **lint-health scope-aware** (`1a78b20`, 0.1.22, #58): usaba text-read y marcaba un override `files:` scopeado como "off repo-wide". Ahora `eslint --print-config` es la fuente autoritativa. Su hallazgo destapó que **mi handoff de newbase también estaba inflado** (6 off → 4 reales).
+- **lint-health scope-aware** (`1a78b20`, 0.1.22, #58): usaba text-read y marcaba un override `files:` scopeado como "off repo-wide". Ahora `eslint --print-config` es la fuente autoritativa. Su hallazgo destapó que **mi handoff de plantilla web también estaba inflado** (6 off → 4 reales).
 - **typecheck framework-aware** (`bcd4faf`, 0.1.27, #64): el ship config sugería `tsc --noEmit` en repos Astro — el falso verde exacto que /ship advierte. Ahora `astro check`/`vue-tsc`/`svelte-check` por deps.
 
 **blueprint-landings (dev nuevo, repo Astro):**
@@ -29,7 +29,7 @@ El loop atrapó **dos clases de bug**: el que revisa desde el repo real ve lo qu
 ## Impact
 - Docs de flowkit (código + README) al día con cada PR. `../CLAUDE.md` del workspace no hardcodea versión (bien).
 - Memoria: doctrina del loop-de-sesiones-separadas + su costo añadida a [[dpeluche-dev-workflow]].
-- `docs/TASK_TODO.md` (skills, público) tiene el backlog vivo: `--measure` gate-sim (pendiente, del dev de tennispro) + deuda técnica.
+- `docs/TASK_TODO.md` (skills, público) tiene el backlog vivo: `--measure` gate-sim (pendiente, del dev de app de reservas) + deuda técnica.
 
 **Routed**: — (sin docs stale ni tareas completadas que archivar detectadas en el diff).
 

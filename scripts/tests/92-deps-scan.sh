@@ -38,6 +38,9 @@ else nope "deps-scan: an unread lockfile closes as ok (see $TMP/ds3b.log)"; fi
 DN="$TMP/deps-none"; mkdir -p "$DN"
 "$FLOWKIT" deps-scan "$DN" > /dev/null 2>&1; rc=$?
 if [[ "$rc" -eq 2 ]]; then ok "deps-scan: nothing to scan exits 2"; else nope "deps-scan: empty dir exit $rc, want 2"; fi
+printf 'FROM a\nRUN curl https://example.com/i.sh | sh\n' > "$DN/Dockerfile"
+"$FLOWKIT" deps-scan "$DN" > "$TMP/ds-only.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 ]] && grep -q 'x D7' "$TMP/ds-only.log"; then ok "deps-scan: a repo with only a Dockerfile is read"; else nope "deps-scan: only a Dockerfile (rc=$rc, see $TMP/ds-only.log)"; fi
 
 DF="$TMP/deps-fp"; mkdir -p "$DF/lib/src/api" "$DF/lib/src/__tests__" "$DF/py"
 printf '{ "name": "ui-lib", "peerDependencies": { "react": ">=18" }, "dependencies": { "clsx": "2.1.1" } }\n' > "$DF/lib/package.json"
@@ -164,11 +167,15 @@ jobs:
           | bash
       - run: curl -s -o /dev/null https://example.com/
       - run: curl -fsS http://localhost:3000/a.tgz -o a.tgz
+      - run: curl -fsSLO https://example.com/elsewhere.tgz
+  b:
+    steps:
+      - run: echo "abc  elsewhere.tgz" | sha256sum -c -
 YML
 printf 'fastapi==1.0\n' > "$DD/requirements.txt"
 "$FLOWKIT" deps-scan "$DD" > "$TMP/ds-sums.log" 2>&1
-if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 3 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
-   && grep -q 'key.asc' "$TMP/ds-sums.log" && grep -q 'quoted.tgz' "$TMP/ds-sums.log"; then
+if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 5 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 3 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
+   && grep -q 'key.asc' "$TMP/ds-sums.log" && grep -q 'quoted.tgz' "$TMP/ds-sums.log" && grep -q 'elsewhere.tgz' "$TMP/ds-sums.log"; then
   ok "deps-scan: a checksum counts for its own step or for the file it names, plain HTTP is a download too, a health check is not"
 else nope "deps-scan: checksums by step (see $TMP/ds-sums.log)"; fi
 
@@ -205,6 +212,46 @@ x|RUN python3 -c "$(curl -fsSL https://example.com/get.py)"
 -|RUN code=$(curl -s -o r.json -w "%{http_code}" -X POST https://api.example.com/v1/deploys)
 -|RUN V=$(wget -qO- https://api.example.com/releases | grep tag_name)
 -|RUN curl -s https://api.example.com/r | python3 parse.py
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum a.tgz
+?|RUN curl -fsSLO https://example.com/a.tgz\nRUN shasum -a 256 a.tgz
+-|RUN curl -fsSLO https://example.com/a.tgz && [ "$(sha256sum a.tgz | cut -c1-64)" = abc ]
+-|RUN curl -fsSLO https://example.com/a.tgz && echo "abc  a.tgz" > s && sha256sum --check s
+?|RUN echo "abc  a.tgz" | sha256sum -c -\nRUN curl -fsSLO https://example.com/a.tgz
+-|RUN echo "abc  a.tgz" > a.sha256\nRUN curl -fsSLO https://example.com/a.tgz\nRUN sha256sum -c a.sha256
+?|RUN curl -fsSLO https://example.com/a.tgz\nFROM b\nRUN echo "abc  a.tgz" | sha256sum -c -
+x|RUN curl -fsSL https://example.com/i.sh?a=1\\&b=2 | bash
+?|RUN curl -fsSLO https://example.com/a.tgz && (echo "abc  a.tgz" | sha256sum -c - || true)
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c s 2>&1 || true
+-|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c s || exit 1
+-|RUN rm old || true; curl -fsSLO https://example.com/a.tgz && sha256sum -c s
+?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz\nRUN sha256sum a.tgz > a.sha
+-|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz > a.sha && diff a.sha good.sha256
+?|RUN sha256sum -c a.tgz.sha256 && curl -fsSL https://example.com/a.tgz -o a.tgz
+?|RUN <<EOF\nsha256sum -c s\ncurl -fsSLO https://example.com/a.tgz\nEOF
+-|RUN ok() { echo "$1" | sha256sum -c -; } && curl -fsSLO https://example.com/a.tgz && ok "abc  a.tgz"
+-|RUN SHA256=abc; curl -fsSLO https://example.com/a.tgz; echo "$SHA256  a.tgz" | sha256sum -c -
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || echo bad checksum
+-|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || { echo bad checksum; exit 1; }
+-|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || (echo bad && exit 1)
+?|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
+-|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256
+-|RUN set -ex; curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
+-|SHELL ["/bin/bash", "-eo", "pipefail", "-c"]\nRUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
+-|RUN curl -fsSLO https://example.com/a.tgz; if ! sha256sum -c a.sha256; then exit 1; fi; echo done
+-|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256 || exit 1; echo done
+?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz\nRUN sha256sum a.tgz | tee a.sha256
+?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz | awk '{print $1}' > a.sum
+-|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz | grep -q abc
+?|SHELL ["/bin/bash", "-eo", "pipefail", "-c"]\nRUN echo one\nFROM b\nRUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
+?|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done\nSHELL ["/bin/bash", "-ec"]
+?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\nset -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\n#!/bin/bash -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN bash -ex <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256 || exit 1\necho done\nEOF
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nif ! sha256sum -c a.sha256; then\nexit 1\nfi\necho done\nEOF
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || echo bad || exit 1
+-|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || echo bad && exit 1
 -|HEALTHCHECK CMD wget -q https://app.example.com/health
 FORMS
 if [[ -z "$wrong" ]]; then ok "deps-scan: a download run through <(), \$() or an interpreter, comments and heredocs inside a step, and what a call to an API keeps"

@@ -23,7 +23,7 @@
 #   60-flowkit.sh          flowkit CLI dispatch, symlink resolution, about, version
 #   70-field-feedback.sh   --verify, unhook, team portability, stack templates,
 #                          baseline context, published-site guard
-#   80-brow2-feedback.sh   hooks never block by accident, git-guard assignment
+#   80-never-block.sh   hooks never block by accident, git-guard assignment
 #                          semantics, unhook without lefthook, about orphan hint
 #   90-gitleaks-scope.sh   repo-local .gitleaks.toml adds to the central rules;
 #                          verify measures efficacy (0-jobs inert gate, canary,

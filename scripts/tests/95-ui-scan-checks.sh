@@ -160,3 +160,133 @@ if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 13 && "$(grep -cE '
    && grep 'upper.css' "$TMP/uc.log" | grep -q 'dark theme'; then
   ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; a shadow or a border taken out with the outline is no focus style; themes by case, compound selector, named color and weight"
 else nope "ui-scan: cascade (missing:$m, see $TMP/uc.log)"; fi
+
+# one rule per line; the ones with BAD in the comment leave no focus that anyone can see
+UP="$TMP/ui-paint"; make_repo "$UP"; mkdir -p "$UP/src"; echo '{"dependencies":{"react":"19.0.0"}}' > "$UP/package.json"
+cat > "$UP/src/a.css" <<'CSS'
+.a:focus { outline: none; box-shadow: 0 0 0 2px transparent; } /* BAD */
+.b:focus { outline: none; border: 2px solid transparent; } /* BAD */
+.b2:focus { outline: none; box-shadow: 0 0 0 0 red; } /* BAD */
+.c:focus { outline: none; outline: 2px solid red; }
+.d:focus { outline: none; box-shadow: 0 0 0 2px rgba(0,0,0,0); } /* BAD */
+.e:focus { outline: none; box-shadow: 0 0 0 2px #ff000000; } /* BAD */
+.f:focus { outline: none; box-shadow: 0 0 0 2px rgb(0 0 0 / 0%); } /* BAD */
+.g:focus { outline: none; box-shadow: 0 0 0 2px red; }
+.h:focus { outline: 2px solid red; outline: none; } /* BAD */
+.i:focus { outline: none; outline-offset: 2px; outline: 1px solid blue; }
+.j:focus { outline: none; box-shadow: 0 0 0 2px rgb(0,0,0); }
+.k:focus { outline: none; box-shadow: 0 0 0 2px #000; }
+.l:focus { outline: none; box-shadow: 0 0 0 2px #112200; }
+.m:focus { outline: none; box-shadow: 0 0 0 2px rgba(var(--c), 0); } /* BAD */
+.n:focus { outline: none; box-shadow: 0 0 0 2px rgba(var(--c), 0.3); }
+.o:focus { outline: none; box-shadow: var(--ring); }
+.p:focus { outline: none; box-shadow: 0 0 0 var(--w) red; }
+.q:focus { outline: none; box-shadow: 0 0 0 2px transparent, 0 0 0 4px rgb(0 0 0 / 50%); }
+.r:focus { outline: none; border-color: transparent; } /* BAD */
+.s:focus { outline: none; border-color: transparent transparent red; }
+.t:focus { outline: none; border-width: 0 0 2px; }
+.u:focus { outline: none; border-width: 0 var(--w) 2px; }
+.v:focus { outline: none; background: none; } /* BAD */
+.w:focus { outline: none; background: linear-gradient(transparent, red); }
+.x:focus { outline: none; background-color: hsl(0, 0%, 0%); }
+.y:focus { outline: none; background: url(a.png) 0 0; }
+.z:focus { outline: none !important; outline: 2px solid red; } /* BAD */
+.aa:focus { outline: none; border-radius: 4px; border-top-left-radius: 2px; } /* BAD */
+.ab:focus { outline: none; box-shadow: 0 0 0 0.125rem blue; }
+.ac:focus { outline: none; box-shadow: 0 0 0 .1em blue; }
+.ad:focus { outline: none; box-shadow: none !important; box-shadow: 0 0 0 2px red; } /* BAD */
+.ae { outline: none; } /* BAD */
+.ae:focus { outline: 2px solid transparent; }
+.af { outline: none; }
+.af:focus { outline: 2px solid red; }
+.ag:focus { outline: none; text-decoration: underline; }
+.ah:focus { outline: none; text-decoration: underline transparent; } /* BAD */
+.ai:focus { outline: none; box-shadow: inset 0 -2px var(--accent); }
+.aj:focus { outline: none; border: 1px solid color-mix(in srgb, red 50%, transparent); }
+.ak:focus { outline: none; border-bottom: 2px solid rgb(0 0 0/0.5); }
+.al:focus { outline: none; outline-color: red; outline-style: solid; }
+.am:focus { outline: none; box-shadow: 0 0 0 2px oklch(0.7 0.1 200 / 0); } /* BAD */
+.an:focus { outline: none; box-shadow: 0 0 0 2px oklch(0.7 0.1 0); }
+.ao:focus { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring)); }
+.ap:focus { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4); }
+.aq:focus { outline: none; box-shadow: 0 0 0 1px theme(colors.red.500); }
+.ar:focus { outline: none; outline: 2px solid red; outline-color: transparent; } /* BAD */
+.as:focus { outline: none; outline: 2px solid red; outline-style: none; } /* BAD */
+.at:focus { outline: none; outline: 2px solid red; outline-width: 0; } /* BAD */
+.au:focus { outline: none; outline: 2px solid transparent; outline-color: red; }
+.av:focus { outline: none; outline: 2px solid red !important; outline-color: transparent; }
+.aw:focus { outline: none; outline-color: transparent; outline: 2px solid red; }
+.ax:focus { outline: none; outline: 2px solid; outline-color: var(--ring); outline-offset: 0; }
+.ay:focus { outline: none; outline-style: solid; outline-color: transparent; } /* BAD */
+CSS
+git_t "$UP" add -A; git_t "$UP" commit -qm init
+"$FLOWKIT" ui-scan "$UP" > "$TMP/up.log" 2>&1
+got="$(grep -oE 'UI-11-[0-9a-f]+ +src/a.css:[0-9]+' "$TMP/up.log" | sed 's/.*://' | sort -n | tr '\n' ' ')"
+want="$(grep -n BAD "$UP/src/a.css" | cut -d: -f1 | tr '\n' ' ')"
+if [[ -n "$want" && "$got" == "$want" ]]; then
+  ok "ui-scan: a focus style counts only if it paints something: not transparent, alpha zero, zero size or overridden in its own rule"
+else nope "ui-scan: focus styles that paint nothing (got $got want $want, see $TMP/up.log)"; fi
+
+# a folder per case: the page (or its layout) and whether the route keeps the title of the root layout
+UR="$TMP/ui-routes"; make_repo "$UR"; mkdir -p "$UR/app"; echo '{"dependencies":{"next":"15.0.0"}}' > "$UR/package.json"
+echo 'export const metadata = { title: "Root" }' > "$UR/app/layout.tsx"; want=""
+while IFS='|' read -r say name code; do
+  mkdir -p "$UR/app/$name"; printf '%b\nexport default function P() { return null }\n' "$code" > "$UR/app/$name/page.tsx"
+  [[ "$say" == bad ]] && want="$want $name/page.tsx"
+done <<'PAGES'
+bad|a-none|
+bad|b-description|export const metadata = { description: "the title of this" }
+bad|c-graph|export const metadata: Metadata = {\n  openGraph: { title: "Shared" },\n}
+bad|d-function|export async function generateMetadata() {\n  return { description: "x" }\n}
+bad|e-arrow|export const generateMetadata = async ({ params }) => ({ twitter: { title: "x" } })
+bad|e-logo|const L = () => <svg viewBox="0 0 1 1"><title>Logo</title></svg>
+bad|e-returned|export async function generateMetadata() {\n  return { openGraph: { title: "Shared" }, description: "x" } // the title\n}
+ok|e-typed|export async function generateMetadata({ params }: P): Promise<Metadata> {\n  const p = await get(params)\n  if (!p) return {}\n  return { title: p.name, openGraph: { title: p.name } }\n}
+ok|e-value|export async function generateMetadata() {\n  const meta = await seo()\n  return meta\n}
+ok|f-title|export const metadata: Metadata = {\n  description: "x",\n  title: { absolute: "F" },\n}
+ok|g-spread|export const metadata = { ...base, description: "x" }
+ok|h-call|export const metadata = seo("H")
+ok|i-function|export function generateMetadata({ params }) {\n  const title = find(params)\n  return { title }\n}
+ok|j-built|export const generateMetadata = (p) => buildSeo(p)
+ok|k-again|export { metadata } from "./seo"
+ok|l-tag|const T = () => <title>L</title>
+PAGES
+mkdir -p "$UR/app/m/n"; echo 'export const metadata = { icons: "/i.png" }' > "$UR/app/m/layout.tsx"; echo 'export default () => null' > "$UR/app/m/n/page.tsx"; want="$want m/n/page.tsx"
+mkdir -p "$UR/app/o/p"; echo 'export const metadata = { title: "O" }' > "$UR/app/o/layout.tsx"; echo 'export default () => null' > "$UR/app/o/p/page.tsx"
+git_t "$UR" add -A; git_t "$UR" commit -qm init
+"$FLOWKIT" ui-scan "$UR" > "$TMP/ur.log" 2>&1
+routes="$(wc -w <<< "$want" | tr -d ' ')" # the row cuts a long list, so the names come from the function
+# shellcheck disable=SC1091
+got="$(cd "$UR" && source "$REPO_DIR/scripts/lib/util.sh" && source "$REPO_DIR/scripts/lib/ui-checks.sh" && source "$REPO_DIR/scripts/lib/ui-scan.sh" \
+  && git ls-files | grep page | tr '\n' '\0' | { f=(); while IFS= read -r -d '' p; do f+=("$p"); done; _ui_untitled_routes "${f[@]}"; } | sed 's/^app/ /;s|^ /| |' | tr -d '\n')"
+if [[ "$got" == "$want" ]] && grep -q "$routes route(s) share" "$TMP/ur.log"; then
+  ok "ui-scan: metadata with only a description, a shared card or icons gives a route no title"
+else nope "ui-scan: routes with no title (got $got want$want, see $TMP/ur.log)"; fi
+
+# a file per case; the ones named bad have tabs, or a drag, that the keyboard cannot move
+UT="$TMP/ui-keys"; make_repo "$UT"; mkdir -p "$UT/src"; echo '{"dependencies":{"react":"19.0.0"}}' > "$UT/package.json"; n=0
+while IFS='|' read -r say code; do n=$((n + 1)); printf '%b\n' "$code" > "$UT/src/$say$n.tsx"; done <<'KEYS'
+bad|const close = (e) => { if (e.key === "Escape") shut() }\nexport const T = () => <div onKeyDown={close}><div role="tablist"><button role="tab">a</button></div></div>
+bad|export const T = () => <><input onKeyDown={(e) => { if (e.key === "Enter") send() }} /><div role="tablist"><div><button>a</button></div></div></>
+bad|useEffect(() => { const k = (e) => { if (e.key === "Escape") shut() }; addEventListener("keydown", k) })\nexport const T = () => <div role="radiogroup">a</div>
+bad|const close = (e) => { if (e.key === "Escape") shut() }\nexport const T = () => <ul onKeyDown={close}><li draggable onDragStart={go}>a</li></ul>
+bad|export const T = () => <li draggable onKeyDown={(e) => { if (e.key === "Escape") stop() }}>a</li>
+ok|export const T = () => <div role="tablist" onKeyDown={move}>a</div>
+ok|const go = (e) => { if (e.key === "ArrowRight") next() }\nexport const T = () => <div role="tablist" onKeyDown={go}>a</div>
+ok|const go = (e) => step(e)\nexport const T = () => <div role="tablist"><div><button role="tab" onKeyDown={go}>a</button></div></div>
+ok|export const T = () => <li draggable><button onKeyDown={(e) => { if (e.key === "Enter") lift() }}>move</button></li>
+bad|import { ArrowRight } from "icons"\nexport const T = () => <div role="tablist"><ArrowRight />a</div>
+ok|export const T = () => <div role="tablist" onKeyDown={(e) => { const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; go(to) }}>a</div>
+bad|const close = () => shut()\nexport const T = () => <div role="tablist" onKeyDown={close}><button role="tab">a</button></div>
+bad|export const T = () => <div role="tablist" onKeyDown={(e) => { e.preventDefault(); shut() }}>a</div>
+ok|export const T = () => <div role="tablist" onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => step(e, 1)}>a</div>
+ok|export const T = (p) => <div role="tablist" onKeyDown={p.onKeyDown}>a</div>
+ok|function go(e) {\n  step(e)\n}\nexport const T = () => <div role="tablist" onKeyDown={go}>a</div>
+ok|const s = useSensors(useSensor(KeyboardSensor))\nexport const T = () => <li draggable>a</li>
+KEYS
+git_t "$UT" add -A; git_t "$UT" commit -qm init
+"$FLOWKIT" ui-scan "$UT" > "$TMP/ut.log" 2>&1
+got="$(grep -E 'UI-5[01]-' "$TMP/ut.log" | grep -oE 'src/[a-z]+[0-9]+' | sort | tr '\n' ' ')"
+if [[ "$got" == "src/bad1 src/bad10 src/bad12 src/bad13 src/bad2 src/bad3 src/bad4 src/bad5 " ]]; then
+  ok "ui-scan: a key handler about something else (Escape, a form) does not clear tabs or a drag"
+else nope "ui-scan: keys for tabs and drags (got $got, see $TMP/ut.log)"; fi

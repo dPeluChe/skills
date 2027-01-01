@@ -3,7 +3,7 @@
 **TL;DR**: de 6 skills sueltas a un sistema completo con CLI, hooks en 4 capas
 y ciclo de field-feedback funcionando: 8 skills, flowkit 0.1.0→0.1.7 (7
 releases en 2 días), 146 tests, 25 PRs (#11-#35), 3 field-tests externos
-absorbidos (workspace 5 repos, trs, browv2).
+absorbidos (workspace 5 repos, trs, una app web).
 
 ## Shipped
 
@@ -27,8 +27,8 @@ absorbidos (workspace 5 repos, trs, browv2).
 ## Evidencia
 
 Suite 146/146 · shellcheck 0 · `flowkit 0.1.7 (c83b97a)` ·
-verify PASS end-to-end con canario · instalado: workspace-dpeluche (5),
-trs (--team + delegación pre-commit + skip declarado), browv2 (--team ×2
+verify PASS end-to-end con canario · instalado: el workspace (5),
+trs (--team + delegación pre-commit + skip declarado), una app web (--team ×2
 checkouts, PR #29 con `merge_policy: ask`).
 
 ## Lo aprendido (doctrina, pagada con incidentes reales)
@@ -44,5 +44,5 @@ autores 6+ veces antes que a nadie — la única prueba real de que funciona.
 ## Next
 
 - Feedback de uso de Antonio (ronda de repos, consumo real).
-- browv2: revisión de sus 3 PRs (su hilo) · trs: #123 (suyo).
+- una app web: revisión de sus 3 PRs (su hilo) · trs: #123 (suyo).
 - Radar: CI backstop (gitleaks action) en repos de equipo.

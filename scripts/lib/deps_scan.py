@@ -97,6 +97,7 @@ class Scan:
         self.lock_uses = []     # (build file, the lockfile or flag it names)
         self.lock_dirs = set()  # folders with an npm, pnpm, yarn or bun lockfile
         self.locks_read = set()
+        self.builds = False     # a Dockerfile or a workflow was read
 
     def rel(self, p):
         return os.path.relpath(p, self.root)
@@ -221,6 +222,7 @@ class Scan:
     def build_file(self, p, text):
         """D7 and D1 in a Dockerfile, or in a workflow step by step."""
         findings, questions = builds.scan(text, not p.endswith((".yml", ".yaml")))
+        self.builds = True
         self.findings += [(kind, self.rel(p), txt) for kind, txt in findings]
         self.questions += [(kind, self.rel(p), txt) for kind, txt in questions]
 
@@ -353,8 +355,8 @@ def main():
     if s.apps and not s.ui:
         s.oks.append("A3 privacy page: n/a, no project here depends on a UI framework")
 
-    if not s.apps and not others and not any(f.endswith(SOURCE_EXT) for f in files):
-        print("-- deps-scan (%s): no manifests and no source files; nothing to scan" % root)
+    if not s.apps and not others and not s.builds and not any(f.endswith(SOURCE_EXT) for f in files):
+        print("-- deps-scan (%s): no manifests, build files or source files; nothing to scan" % root)
         return 2
     print("-- deps-scan (%s, %d project(s))" % (root, len(s.apps) + len(others)))
     for kind, w, txt in s.findings:
