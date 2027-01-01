@@ -1,7 +1,10 @@
-"""Lockfile readers for deps_scan: pnpm-lock.yaml, and which Cargo.lock covers a crate."""
+"""Lockfile readers for deps_scan: pnpm-lock.yaml, and which lockfile covers a package or a crate."""
 import fnmatch
+import json
 import os
 import re
+
+from fsutil import read
 
 PNPM_KEY = re.compile(r"^  (\S.*?):\s*(?:\{\})?$")
 SECTION = re.compile(r"^(\w+):")
@@ -70,6 +73,33 @@ def pnpm_allowed(pkg, workspace):
         elif key == "allowBuilds" and re.search(r":\s*true$", body):
             names.add(body.rsplit(":", 1)[0].strip("'\" "))
     return names if declared else None
+
+
+def npm_covers(lock, rel):
+    """Whether the lockfile of a folder is also the one of the package at rel under it: a workspace member or a link.
+
+    lock is the folder, rel the path with `/`. A lockfile that says who it covers decides; for the rest, `workspaces`."""
+    def text(name):
+        return read(os.path.join(lock, name), 50_000_000)
+
+    def parsed(name):
+        try:
+            return json.loads(text(name) or "{}")
+        except ValueError:
+            return {}
+    for name in ("package-lock.json", "npm-shrinkwrap.json"):
+        packages = parsed(name).get("packages")
+        if isinstance(packages, dict):
+            return rel in packages
+    pnpm = text("pnpm-lock.yaml")
+    if pnpm:
+        part = re.search(r"^importers:\s*$(.*?)(?=^\S|\Z)", pnpm, re.M | re.S)
+        return bool(part and re.search(r"(?m)^  ['\"]?(?:\./)?%s['\"]?:" % re.escape(rel), part.group(1)))
+    spaces = parsed("package.json").get("workspaces")
+    spaces = spaces.get("packages") if isinstance(spaces, dict) else spaces
+    spaces = [str(s) for s in spaces] if isinstance(spaces, list) else []
+    return any(_matches(rel, s) for s in spaces if not s.startswith("!")) and \
+        not any(_matches(rel, s[1:]) for s in spaces if s.startswith("!"))
 
 
 def toml(text):

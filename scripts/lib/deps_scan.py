@@ -119,7 +119,8 @@ class Scan:
                 foreign.append(("D3 non-registry source", here, "%s -> %s" % (n, s[:70])))
             elif s in ("*", "latest", "x", ""):
                 self.findings.append(("D4 floating version", here, "%s: \"%s\" resolves to whatever is newest" % (n, s)))
-        lock_dir = next((x for x in self._up(d) if x in self.lock_dirs), None)
+        lock_dir = next((x for x in self._up(d) if x in self.lock_dirs
+                         and (x == d or locks.npm_covers(x, os.path.relpath(d, x).replace(os.sep, "/")))), None)
         lock = lock_dir and next((os.path.join(lock_dir, l) for l in NPM_LOCKS_READ if os.path.isfile(os.path.join(lock_dir, l))), None)
         if not lock:
             self.findings.extend(foreign)
