@@ -24,33 +24,55 @@ _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
         $from = $i + 1 } } }
   sub line_of { 1 + (substr($_[0], 0, $_[1]) =~ tr/\n//) }'
 
+# paints(property, value): whether it shows anything. A transparent or alpha zero color, a zero size and none do not.
+# focus_look(body): what a rule leaves for the focus: its outline ("none", "shown" or "") with !important, and another style
+_UI_PL_PAINT='sub paints { my ($p, $v) = @_; $v =~ s/!\s*important//i; $v =~ s/^\s+|\s+$//g; return 0 if $v eq "";
+    my $n = qr/0*\.?0+%?/; my $fn = qr/\b(?:rgb|hsl)a?|\b(?:hwb|(?:ok)?(?:lab|lch)|color)/i; my $arg = qr/(?:[^(),\/]|\([^()]*\))+/;
+    for my $one ($p eq "box-shadow" ? split(/,(?![^(]*\))/, $v) : $v) {
+      my $clear = $one =~ s/\btransparent\b|$fn\((?:[^()]|\([^()]*\))*\/\s*$n\s*\)|$fn\((?:$arg,|$arg,$arg,$arg,)\s*$n\s*\)|#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)\b//gi;
+      if ($p =~ /^background/) { return 1 if $one =~ s/\bnone\b//gir =~ /\S/; next }
+      next if $one =~ /(?<![\w-])(?:none|hidden)(?![\w-])/i && $one !~ /\(/;
+      my $sizes = () = $one =~ /(?<![\w#.(-])-?[\d.]+(?:[a-z]+|%)?(?![\w(])/gi; my $some = $one =~ /(?<![\w#-])-?(?:\d*\.)?0*[1-9]/;
+      next if $sizes && !$some && $one !~ /\b(?:var|calc|min|max|clamp)\(/i;
+      next if $clear && $one =~ /^(?:\s|,|-?[\d.]+(?:[a-z]+|%)?(?![\w(])|\b(?:inset|solid|dashed|dotted|double|auto|groove|ridge|outset|thin|medium|thick|underline)\b)*$/i;
+      return 1 }
+    0 }
+  sub focus_look { my ($body) = @_; my (%last, %imp); my $alt = 0;
+    while ($body =~ /(?:^|;)\s*([\w-]+)\s*:([^;]*)/g) { my ($p, $v) = (lc $1, $2); my $i = $v =~ /!\s*important/i ? 1 : 0;
+      next if $imp{$p} && !$i; $last{$p} = $v; $imp{$p} = $i;
+      if ($p eq "outline") { $imp{"outline-$_"} && !$i or delete $last{"outline-$_"} for qw(color style width) } }
+    for my $p (keys %last) { $alt = 1 if $p =~ /^(?:box-shadow|border(?:-(?!radius)[a-z]+)*|background(?:-color)?|text-decoration)$/ && $p !~ /radius/ && paints($p, $last{$p}) }
+    $alt = 1 if $body =~ /\@apply\b[^;]*?(?<![\w:-])(?:ring|border|shadow|bg|underline)(?!-(?:0|none|transparent)\b)\b/i;
+    my $o = defined $last{outline} ? (paints("outline", $last{outline}) || (defined $last{"outline-style"} && !$imp{outline} && paints("outline", $last{"outline-style"})) ? "shown" : "none") : (grep { defined $last{"outline-$_"} && paints("outline", $last{"outline-$_"}) } qw(color style width)) ? "shown" : "";
+    ($o, $imp{outline} // (grep { $imp{"outline-$_"} } qw(color style width)) ? 1 : 0, $alt) }'
+
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
-  perl -0777 -ne "$_UI_PL_CSS"'
+  perl -0777 -ne "$_UI_PL_CSS$_UI_PL_PAINT"'
     next unless /outline/i; my $f = $_; my (@gone, %has);
     # zero is the whole width: 0.125rem and the 0 of "0 0 2px" are not
     my $no = qr/(?:none|transparent)\b|0(?:px|r?em)?(?=\s*(?:[;!}]|$)|\s+[a-z])/i;
-    my $line = qr/(?:^|;)\s*outline(?:-(?:color|style|width))?\s*:\s*+(?!$no)[^;]*/i;
-    my $other = qr/(?:^|;)\s*(?:(?:box-shadow|border(?:-(?!radius)[a-z]+)*|background(?:-color)?|text-decoration)\s*:\s*+(?!$no)|\@apply\b[^;]*?(?<![\w:-])(?:ring|border|shadow|bg|underline)(?!-(?:0|none|transparent)\b)\b)/i;
     my $gone = qr/outline\s*:\s*(?:$no)|(?<![\w:-])outline-none\b/i;
     my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
     # a template of styled-components is not read, but a rule on one line shows its whole focus style
     if ($ARGV !~ /\.(css|scss)$/) { my $n = 0;
       for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$(\{(?:[^{}]|(?1))*\})/x/g;
-        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $b =~ $other || $b =~ $line)) { print "$ARGV:$n\n"; last } } } }
+        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); my ($o, undef, $alt) = focus_look($b);
+          if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $alt || $o eq "shown")) { print "$ARGV:$n\n"; last } } } }
     css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
+      my ($o, $oimp, $alt) = focus_look($body); my $ring = $o eq "shown";
       for my $one (split /\s*,\s*/, $sel) {
         (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";
-        my ($ring, $alt) = ($body =~ $line ? $& : "", scalar($body =~ $other));
-        push @{ $has{$base} }, [$at, $when, $alt, scalar($ring =~ /!important/i), $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
-        push @gone, [$one, $base, $at, $when, $1, $weight->($one)] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } });
+        push @{ $has{$base} }, [$at, $when, $alt, $oimp, $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
+        push @gone, [$one, $base, $at, $when, $1, $weight->($one), $ring] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } });
     my %open; my %lines;
-    for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w) = @$g;
+    for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w, $ring) = @$g;
       # a focus style clears it when it always applies where the outline goes, and the cascade lets it win;
       # one that is not an outline (a shadow, a border) is not touched by outline: none
       my $ok = grep { my ($hat, $hwhen, $alt, $himp, $hw) = @$_;
         index($when, $hwhen) == 0 && ($alt || ($imp =~ /important/i ? $himp : $himp || $hw > $w || ($hw == $w && $hat > $at)))
       } @{ $has{$base} // [] }, $base eq "" ? () : @{ $has{""} // [] };
+      $ok = 1 if $ring; # a later outline of the same rule
       $ok = 1 if $one =~ /:not\(\s*:focus-visible\s*\)/; # only for the mouse: the keyboard keeps its ring
       while (substr($f, $at, 4000) =~ /$gone/g) { my $l = line_of($f, $at + $-[0]); $lines{$l} = 1; $open{$l} = 1 unless $ok; last } }
     print "$ARGV:$_\n" for grep { !$open{$_} } sort { $a <=> $b } keys %lines;' "$@"
