@@ -17,11 +17,12 @@ TOOL = re.compile(r"(?<![\w.-])(curl|wget)(?:\.exe)?[\"']?(?=\s)")
 # a name with no dot is this machine or a service of the same compose
 URL = re.compile(r"(https?)://(?!127\.|0\.0\.0\.0)([^\s\"'/:]*\.[^\s\"'`)]*)")
 CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s+verify|minisign\s+-\w*V|attestation\s+verify|checksum", re.I)
-# a digest that is only printed: nobody compares it
-PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*\s*(?=$|&&|\|\||;)")
+# a digest that is only printed or written to a file: nobody compares it
+PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*(?:\s*>>?\s*[^\s|;&]+)?\s*(?=$|&&|\|\||;)")
 # a check whose failure is thrown away stops nothing
 IGNORED = re.compile(r"[^;&]*\|\|\s*(?:true|:)(?=\s*(?:$|[;&)\"'`]))")
 COMPARES = re.compile(r"(?:sum\b.*\s(?:-\w*c\b|--check)|--verify|\bverify\b|\bgpgv\b|minisign)", re.I)
+FUNCTION = re.compile(r"\b[\w-]+\s*\(\)\s*\{")
 JOB = re.compile(r"\s*[\w\"'-]+:\s*$")
 STEP = re.compile(r"^\s*- (?:name|run|uses|id|if|env|shell|with|working-directory):")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*[\"']?([A-Za-z_]\w*)")
@@ -79,7 +80,7 @@ def kept_as(tool, words):
 
 
 def downloads(line, docker):
-    """(runs, scheme, names the file can have, text) of what a line brings and keeps."""
+    """(runs, scheme, names the file can have, where it starts, text) of what a line brings and keeps."""
     if docker and re.match(r"\s*HEALTHCHECK\b", line, re.I):
         return
     add = re.match(r"\s*(?:ONBUILD\s+)?ADD\s+(.*)", line, re.I) if docker else None
@@ -88,7 +89,7 @@ def downloads(line, docker):
         for w in words[:-1]:
             m = URL.match(w)
             if m:
-                yield False, m.group(1), [n for n in (base(m.group(2)), os.path.basename(words[-1])) if n.strip(".")], line
+                yield False, m.group(1), [n for n in (base(m.group(2)), os.path.basename(words[-1])) if n.strip(".")], 0, line
     masked, start = mask(line), 0
     for end in [m.start() for m in re.finditer(r"\|\||[;&]", masked)] + [len(masked)]:
         stages, at = masked[start:end].split("|"), start
@@ -102,7 +103,7 @@ def downloads(line, docker):
                 words = [w.strip("\"'") for w in re.sub(r"[)`]+\s*[\"']?\s*$", "", stage[m.end():]).split()]
                 name = kept_as(m.group(1), words)
                 if runs or name is not None or (rest and TAKES.match(rest[0])):
-                    yield runs, url.group(1), [base(name or url.group(2)) or url.group(2)], line[at:end]
+                    yield runs, url.group(1), [base(name or url.group(2)) or url.group(2)], start, line[at:end]
             at += len(stage) + 1
         start = end + 1
 
@@ -153,23 +154,31 @@ def steps(text, docker):
         yield place, step, line
 
 
-def checked(checks, place, step, names):
-    """Whether what a step downloads is compared: in the step itself, or by name in its own job or stage, where the
-    comparison comes after the download."""
-    named = [s for p, s, c in checks if p == place and any(re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(n), c) for n in names)]
-    return any(s == step for _, s, _ in checks) or any(s > step for s in named) or bool(named) and any(
-        p == place and s > step and COMPARES.search(c) for p, s, c in checks)
+def checks_in(lines):
+    """(place, step, where, line) of the lines that compare something; where is the last place in the text that does."""
+    blank = lambda m: " " * len(m.group(0))
+    for i, (place, step, line) in enumerate(lines):
+        left = PRINTED.sub(blank, IGNORED.sub(blank, re.sub(r"\d?>&\d", blank, line)))
+        found = [m.start() for m in CHECKED.finditer(left)]
+        if found: # a function is written before what it checks
+            yield place, step, (len(lines) if FUNCTION.search(line) else i, found[-1]), line
+
+
+def checked(checks, place, step, at, names):
+    """Whether what a step downloads is compared after it arrives: in the step itself, or by name in its own job or stage."""
+    named = [s for p, s, _, c in checks if p == place and any(re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(n), c) for n in names)]
+    return any(s == step and w >= at for _, s, w, _ in checks) or any(s > step for s in named) or bool(named) and any(
+        p == place and s > step and COMPARES.search(c) for p, s, _, c in checks)
 
 
 def scan(text, docker):
     """(findings, questions) as (kind, text)."""
     findings, questions = [], []
     lines = list(steps(text, docker))
-    checks = [(p, s, line) for p, s, line in lines
-              if CHECKED.search(PRINTED.sub(" ", IGNORED.sub(" ", re.sub(r"\d?>&\d", "", line))))]
-    for place, step, line in lines:
-        got = [(runs, scheme, shown) for runs, scheme, names, shown in downloads(line, docker)
-               if runs or not checked(checks, place, step, names)]
+    checks = list(checks_in(lines))
+    for i, (place, step, line) in enumerate(lines):
+        got = [(runs, scheme, shown) for runs, scheme, names, at, shown in downloads(line, docker)
+               if runs or not checked(checks, place, step, (i, at), names)]
         if got:
             runs, scheme, shown = max(got, key=lambda g: g[0])
             shown = " ".join(shown.split())[:90]

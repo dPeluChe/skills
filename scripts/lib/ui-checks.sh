@@ -39,11 +39,13 @@ _UI_PL_PAINT='sub paints { my ($p, $v) = @_; $v =~ s/!\s*important//i; $v =~ s/^
     0 }
   sub focus_look { my ($body) = @_; my (%last, %imp); my $alt = 0;
     while ($body =~ /(?:^|;)\s*([\w-]+)\s*:([^;]*)/g) { my ($p, $v) = (lc $1, $2); my $i = $v =~ /!\s*important/i ? 1 : 0;
-      next if $imp{$p} && !$i; $last{$p} = $v; $imp{$p} = $i;
+      next if !$i && ($imp{$p} || $p =~ /^outline-(?:color|style|width)$/ && $imp{outline}); $last{$p} = $v; $imp{$p} = $i;
       if ($p eq "outline") { $imp{"outline-$_"} && !$i or delete $last{"outline-$_"} for qw(color style width) } }
     for my $p (keys %last) { $alt = 1 if $p =~ /^(?:box-shadow|border(?:-(?!radius)[a-z]+)*|background(?:-color)?|text-decoration)$/ && $p !~ /radius/ && paints($p, $last{$p}) }
     $alt = 1 if $body =~ /\@apply\b[^;]*?(?<![\w:-])(?:ring|border|shadow|bg|underline)(?!-(?:0|none|transparent)\b)\b/i;
-    my $o = defined $last{outline} ? (paints("outline", $last{outline}) || (defined $last{"outline-style"} && !$imp{outline} && paints("outline", $last{"outline-style"})) ? "shown" : "none") : (grep { defined $last{"outline-$_"} && paints("outline", $last{"outline-$_"}) } qw(color style width)) ? "shown" : "";
+    my @long = grep { defined $last{"outline-$_"} } qw(color style width); my $line = $last{outline};
+    $line =~ s/\btransparent\b//i if defined $line && defined $last{"outline-color"}; # each longhand left here comes after the shorthand
+    my $o = defined $line ? ((paints("outline", $line) || defined $last{"outline-style"}) && !(grep { !paints("outline", $last{"outline-$_"}) } @long) ? "shown" : "none") : (grep { defined $last{"outline-$_"} && paints("outline", $last{"outline-$_"}) } qw(color style width)) ? "shown" : "";
     ($o, $imp{outline} // (grep { $imp{"outline-$_"} } qw(color style width)) ? 1 : 0, $alt) }'
 
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
@@ -123,8 +125,11 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
       if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
       my @h; push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
       push @h, $1 while $f =~ /addEventListener\(\s*["\x27]key(?:down|up)["\x27]\s*,\s*(\w+)/g;
-      for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 }
-        return 1 if $h !~ /\b(?:key|code|keyCode|which)\b/ || $any && $h =~ /Enter|Space|["\x27] ["\x27]/ }
+      for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 =~ s/\n(?:export|const|let|var|function)\b.*//sr }
+        if ($h =~ /\b(?:key|code|keyCode|which)\b/) { return 1 if $any && $h =~ /Enter|Space|["\x27] ["\x27]/; next }
+        # with no key read, only a handler that gives the event to somebody else can move anything
+        return 1 unless $h =~ /\(\s*(\w*)[^()]*\)\s*(?::[^={]*)?=>|\b(\w+)\s*=>|^\s*\(\s*(\w*)[^()]*\)/; my $e = $1 // $2 // $3; my $do = substr($h, $+[0]);
+        return 1 if $e ne "" && $do =~ /[(,]\s*$e\s*[,)]/ }
       0 };
     each_tag($f, sub { my ($s, $tag) = @_; my $l = sub { 1 + (substr($f, 0, $s + $_[0]) =~ tr/\n//) };
       # hidden at rest, and holding more than an icon: a dimmed control or a bare tint is not lost content
@@ -142,9 +147,14 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
 
 _ui_titled() { # files -> the ones that set a title; metadata with only a description or icons does not
   perl -0777 -ne '
-    s{<svg\b.*?</svg>}{}gs; my $top = sub { my $o = $_[0]; $o =~ s/(["\x27`])(?:\\.|(?!\1).)*\1/""/gs; $o =~ s/^\{|\}$//g; 1 while $o =~ s/\{[^{}]*\}//g; $o =~ /(?<![\w.])title\b|\.\.\./ };
+    s{<svg\b.*?</svg>|/\*.*?\*/|(?<![:"\x27`])//[^\n]*}{}gs; s/["\x27]title["\x27]\s*:/title:/g; my $top = sub { my $o = $_[0]; $o =~ s/(["\x27`])(?:\\.|(?!\1).)*\1/""/gs; $o =~ s/^\{|\}$//g; 1 while $o =~ s/\{[^{}]*\}//g; $o =~ /(?<![\w.])title\b|\.\.\./ };
     my $ok = /document\.title|<title[>{ ]/ || /export\s*\{[^}]*\b(?:metadata|generateMetadata)\b/;
-    $ok ||= 1 if /\bgenerateMetadata\b(.*)/s && ($1 =~ /\btitle\b|\.\.\./ || $1 !~ /return\s*\{|=>\s*\(\s*\{/);
+    if (!$ok && /\bgenerateMetadata\b\s*(?:=\s*(?:async\s*)?)?(.*)/s) { my $g = $1; my $n = 0;
+      # only what it returns: an object needs its own title, and anything else may bring one
+      if ($g =~ /^(\((?:[^()]|(?1))*\)|\w+)\s*(?::[^{=]*)?(?:=>\s*)?(\(\s*)?(\{(?:[^{}]|(?3))*\})/) { my ($arrow, $b) = ($2, $3);
+        if ($arrow) { $n = 1; $ok = 1 if $top->($b) }
+        else { while ($b =~ /\breturn\b\s*(?:(\{(?:[^{}]|(?1))*\})|(\S))/g) { $n++; $ok = 1 if defined $2 || $top->($1) } } }
+      $ok = 1 unless $n }
     while (!$ok && /\bmetadata\b[^=\n;(]*=(?!=)\s*(?:(\{(?:[^{}]|(?1))*\})|(\S))/g) { $ok = 1 if defined $2 || $top->($1) }
     print "$ARGV\n" if $ok' "$@"
 }

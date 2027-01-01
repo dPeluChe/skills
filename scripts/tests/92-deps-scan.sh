@@ -224,6 +224,12 @@ x|RUN curl -fsSL https://example.com/i.sh?a=1\\&b=2 | bash
 ?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c s 2>&1 || true
 -|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c s || exit 1
 -|RUN rm old || true; curl -fsSLO https://example.com/a.tgz && sha256sum -c s
+?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz\nRUN sha256sum a.tgz > a.sha
+-|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz > a.sha && diff a.sha good.sha256
+?|RUN sha256sum -c a.tgz.sha256 && curl -fsSL https://example.com/a.tgz -o a.tgz
+?|RUN <<EOF\nsha256sum -c s\ncurl -fsSLO https://example.com/a.tgz\nEOF
+-|RUN ok() { echo "$1" | sha256sum -c -; } && curl -fsSLO https://example.com/a.tgz && ok "abc  a.tgz"
+-|RUN SHA256=abc; curl -fsSLO https://example.com/a.tgz; echo "$SHA256  a.tgz" | sha256sum -c -
 -|HEALTHCHECK CMD wget -q https://app.example.com/health
 FORMS
 if [[ -z "$wrong" ]]; then ok "deps-scan: a download run through <(), \$() or an interpreter, comments and heredocs inside a step, and what a call to an API keeps"

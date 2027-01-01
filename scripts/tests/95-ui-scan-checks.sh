@@ -210,6 +210,14 @@ cat > "$UP/src/a.css" <<'CSS'
 .ao:focus { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring)); }
 .ap:focus { outline: none; box-shadow: 0 0 0 2px hsl(var(--ring) / 0.4); }
 .aq:focus { outline: none; box-shadow: 0 0 0 1px theme(colors.red.500); }
+.ar:focus { outline: none; outline: 2px solid red; outline-color: transparent; } /* BAD */
+.as:focus { outline: none; outline: 2px solid red; outline-style: none; } /* BAD */
+.at:focus { outline: none; outline: 2px solid red; outline-width: 0; } /* BAD */
+.au:focus { outline: none; outline: 2px solid transparent; outline-color: red; }
+.av:focus { outline: none; outline: 2px solid red !important; outline-color: transparent; }
+.aw:focus { outline: none; outline-color: transparent; outline: 2px solid red; }
+.ax:focus { outline: none; outline: 2px solid; outline-color: var(--ring); outline-offset: 0; }
+.ay:focus { outline: none; outline-style: solid; outline-color: transparent; } /* BAD */
 CSS
 git_t "$UP" add -A; git_t "$UP" commit -qm init
 "$FLOWKIT" ui-scan "$UP" > "$TMP/up.log" 2>&1
@@ -230,7 +238,11 @@ bad|a-none|
 bad|b-description|export const metadata = { description: "the title of this" }
 bad|c-graph|export const metadata: Metadata = {\n  openGraph: { title: "Shared" },\n}
 bad|d-function|export async function generateMetadata() {\n  return { description: "x" }\n}
+bad|e-arrow|export const generateMetadata = async ({ params }) => ({ twitter: { title: "x" } })
 bad|e-logo|const L = () => <svg viewBox="0 0 1 1"><title>Logo</title></svg>
+bad|e-returned|export async function generateMetadata() {\n  return { openGraph: { title: "Shared" }, description: "x" } // the title\n}
+ok|e-typed|export async function generateMetadata({ params }: P): Promise<Metadata> {\n  const p = await get(params)\n  if (!p) return {}\n  return { title: p.name, openGraph: { title: p.name } }\n}
+ok|e-value|export async function generateMetadata() {\n  const meta = await seo()\n  return meta\n}
 ok|f-title|export const metadata: Metadata = {\n  description: "x",\n  title: { absolute: "F" },\n}
 ok|g-spread|export const metadata = { ...base, description: "x" }
 ok|h-call|export const metadata = seo("H")
@@ -265,11 +277,16 @@ ok|const go = (e) => step(e)\nexport const T = () => <div role="tablist"><div><b
 ok|export const T = () => <li draggable><button onKeyDown={(e) => { if (e.key === "Enter") lift() }}>move</button></li>
 bad|import { ArrowRight } from "icons"\nexport const T = () => <div role="tablist"><ArrowRight />a</div>
 ok|export const T = () => <div role="tablist" onKeyDown={(e) => { const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; go(to) }}>a</div>
+bad|const close = () => shut()\nexport const T = () => <div role="tablist" onKeyDown={close}><button role="tab">a</button></div>
+bad|export const T = () => <div role="tablist" onKeyDown={(e) => { e.preventDefault(); shut() }}>a</div>
+ok|export const T = () => <div role="tablist" onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => step(e, 1)}>a</div>
+ok|export const T = (p) => <div role="tablist" onKeyDown={p.onKeyDown}>a</div>
+ok|function go(e) {\n  step(e)\n}\nexport const T = () => <div role="tablist" onKeyDown={go}>a</div>
 ok|const s = useSensors(useSensor(KeyboardSensor))\nexport const T = () => <li draggable>a</li>
 KEYS
 git_t "$UT" add -A; git_t "$UT" commit -qm init
 "$FLOWKIT" ui-scan "$UT" > "$TMP/ut.log" 2>&1
 got="$(grep -E 'UI-5[01]-' "$TMP/ut.log" | grep -oE 'src/[a-z]+[0-9]+' | sort | tr '\n' ' ')"
-if [[ "$got" == "src/bad1 src/bad10 src/bad2 src/bad3 src/bad4 src/bad5 " ]]; then
+if [[ "$got" == "src/bad1 src/bad10 src/bad12 src/bad13 src/bad2 src/bad3 src/bad4 src/bad5 " ]]; then
   ok "ui-scan: a key handler about something else (Escape, a form) does not clear tabs or a drag"
 else nope "ui-scan: keys for tabs and drags (got $got, see $TMP/ut.log)"; fi
