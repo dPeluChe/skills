@@ -67,7 +67,7 @@ clean.
 
 With repokit 0.2.12 or later, `repokit size 400` is the whole-tree size check and flowkit's is the
 fallback. They do not match line by line: `repokit gate` looks only at what the branch made longer.
-**The repo's own lint goes first** (`make lint`, `npm run lint`, `repokit run lint`). A linter run by
+**The repo's own lint goes first** (`repokit run lint`, `npm run lint`, the lint target of its Makefile). A linter run by
 hand with its default options reports rules the repo never chose, such as `E501` at 79 columns.
 
 In branch mode, keep only output lines for files in the diff list; drop the rest unmentioned.
