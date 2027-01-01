@@ -17,6 +17,10 @@ TOOL = re.compile(r"(?<![\w.-])(curl|wget)(?:\.exe)?[\"']?(?=\s)")
 # a name with no dot is this machine or a service of the same compose
 URL = re.compile(r"(https?)://(?!127\.|0\.0\.0\.0)([^\s\"'/:]*\.[^\s\"'`)]*)")
 CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s+verify|minisign\s+-\w*V|attestation\s+verify|checksum", re.I)
+# a digest that is only printed: nobody compares it
+PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*\s*(?=$|&&|\|\||;)")
+COMPARES = re.compile(r"(?:sum\b.*\s(?:-\w*c\b|--check)|--verify|\bverify\b|\bgpgv\b|minisign)", re.I)
+JOB = re.compile(r"\s*[\w\"'-]+:\s*$")
 STEP = re.compile(r"^\s*- (?:name|run|uses|id|if|env|shell|with|working-directory):")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*[\"']?([A-Za-z_]\w*)")
 BLOCK = re.compile(r"^(\s*(?:-\s+)*)[\w.-]+:\s*([|>])[-+\d]*\s*$")
@@ -30,6 +34,7 @@ SENDS = re.compile(r"^--(?:data\S*|json|form\S*|post-\S+|body-\S+|head|spider|up
 def mask(line):
     """Same length, with the | ; & that separate nothing (a URL, a quoted text, 2>&1) out of the way."""
     hide = lambda m: re.sub(r"[|;&]", "_", m.group(0))
+    line = re.sub(r"\\[|;&]", "__", line)
     line = re.sub(r"([\"'])https?://[^\"'\s]*\1", hide, line)
     line = re.sub(r"\"[^\"]*\"|'[^']*'", lambda m: m.group(0) if re.search(r"curl|wget", m.group(0)) else hide(m), line)
     line = re.sub(r"\d?>&\d", lambda m: " " * len(m.group(0)), line)
@@ -122,32 +127,46 @@ def whole(lines, docker):
 
 
 def steps(text, docker):
-    """(step, line): an instruction or its heredoc in a Dockerfile, a step in a workflow."""
+    """(place, step, line): an instruction or its heredoc in a stage of a Dockerfile, a step in a job of a workflow."""
     text = re.sub(r"(?m)^[ \t]*#.*(?:\n|\Z)", "", text)
     text = re.sub(r"\\[ \t]*\n", " ", re.sub(r"(?m)\s#.*$", "", text))
     lines = whole(text.splitlines(), docker)
-    step, until = 0, None
+    place, step, until, jobs = 0, 0, None, None
     for i, line in enumerate(lines):
         if until:
             until = None if line.strip() == until else until
         elif docker:
             step += 1
+            place += bool(re.match(r"\s*FROM\s", line, re.I))
             opened = HEREDOC.search(line)
             until = opened.group(1) if opened and opened.group(1) in map(str.strip, lines[i + 1:]) else None
         else:
             step += bool(STEP.match(line))
-        yield step, line
+            indent = len(line) - len(line.lstrip())
+            if line.strip() and indent == 0:
+                jobs = -1 if re.match(r"jobs:\s*$", line) else None
+            elif line.strip() and jobs is not None and JOB.match(line):
+                jobs = indent if jobs < 0 else jobs
+                place += indent == jobs
+        yield place, step, line
+
+
+def checked(checks, place, step, names):
+    """Whether what a step downloads is compared: in the step itself, or by name in its own job or stage, where the
+    comparison comes after the download."""
+    named = [s for p, s, c in checks if p == place and any(re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(n), c) for n in names)]
+    return any(s == step for _, s, _ in checks) or any(s > step for s in named) or bool(named) and any(
+        p == place and s > step and COMPARES.search(c) for p, s, c in checks)
 
 
 def scan(text, docker):
     """(findings, questions) as (kind, text)."""
     findings, questions = [], []
     lines = list(steps(text, docker))
-    checks = [(s, line) for s, line in lines if CHECKED.search(line)]
-    for step, line in lines:
-        # in its own step any check counts; in another one it has to name this file
+    checks = [(p, s, line) for p, s, line in lines if CHECKED.search(PRINTED.sub(" ", line))]
+    for place, step, line in lines:
         got = [(runs, scheme, shown) for runs, scheme, names, shown in downloads(line, docker)
-               if runs or not any(s == step or re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(n), c) for s, c in checks for n in names)]
+               if runs or not checked(checks, place, step, names)]
         if got:
             runs, scheme, shown = max(got, key=lambda g: g[0])
             shown = " ".join(shown.split())[:90]
