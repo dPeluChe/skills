@@ -65,6 +65,11 @@ clean.
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust); `repokit orphans` for candidates | CS-19 |
 
+With repokit 0.2.12 or later, `repokit size 400` is the whole-tree size check and flowkit's is the
+fallback. They do not match line by line: `repokit gate` looks only at what the branch made longer.
+**The repo's own lint goes first** (`make lint`, `npm run lint`, `repokit run lint`). A linter run by
+hand with its default options reports rules the repo never chose, such as `E501` at 79 columns.
+
 In branch mode, keep only output lines for files in the diff list; drop the rest unmentioned.
 Without flowkit or repokit, use the table in `references/rules.md` § Without the tools, and say which
 fallback ran; a check with none is "not assessed (no repokit)". Exit 2 from

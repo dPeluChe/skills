@@ -40,7 +40,9 @@ decides where findings may be filed. A repo that cannot be read goes in the inve
 "not read (why)", and everything that depends on it is not assessed. A snapshot with no
 `.git`, tests or lockfile is an incomplete copy, not a repo that lacks them: check the
 `Dockerfile`, the workflows and the scripts that name the file before reporting it missing. Inspect `repokit repos
-<folder>` or `flowkit workspace-health` to see which clones a workspace root indexes.
+<folder>` or `flowkit workspace-health` to see which clones a workspace root indexes. A folder can
+have another name than the repo, or than the workspace's own list: match them by `git remote
+get-url origin`, and write both names in the row.
 
 ## Read the docs, then compare with reality
 
@@ -69,6 +71,8 @@ Match each candidate finding against them:
 - Open PR that fully fixes the problem: **duplicate**, cite the PR. Open PR that conflicts with
   the finding or fixes only part of it: always file the issue, note the conflict and link the
   PR; never drop the finding. Do not file a competing change.
+- **Before the findings are final**, list the open PRs once more: a review takes hours and the
+  owner's other sessions keep working. A list of PRs in the request is a start, not the whole.
 - A previously closed issue whose problem is still present or has regressed: reopen it (own
   issue) or file a new one linking it. Never treat it as a duplicate.
 - A previous review's issue now fixed or wrong: that is FOLLOW-UP work, not a new finding.
@@ -104,11 +108,12 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 | `repokit docs` | links, paths and commands in docs that point at nothing |
 | `repokit orphans` | files nobody names, imports or loads (check before reporting one as dead) |
 | `repokit doctor --lint` | proves the lint really sees a planted error of each kind |
-| `repokit trust` | the owner's step that lets a fresh clone run its own commands |
+| `repokit size [lines]` | every file over the limit in the whole tree; older versions lack it |
 
-A freshly cloned repo refuses to run its commands until trusted. Read the commands in
-`.repokit.yml` first; trusting is running that repo's code, which the rules in `SKILL.md`
-cover.
+**No trust step protects a fresh clone.** `repokit trust` is only for the hooks: until the owner
+gives it, a commit or a push runs no command of the repo. `repokit run` and `repokit gate` run them
+at once, trusted or not. Read the commands in `.repokit.yml` first, under the rule in `SKILL.md`
+about running a repo's code. `repokit gate --rules`, `docs`, `orphans` and `size` run none.
 
 **No repokit on the machine**: install it apart, in a throwaway folder. `REPOKIT_BIN=<scratch>/bin`
 with its `install.sh` only puts the binary there; `repokit install` is what registers the hooks
@@ -120,6 +125,11 @@ installed; `deps-review` owns that area in depth.
 
 **When the aggregate command stops** (`make test`, `npm test` at the root), run each suite on its
 own and report both: what the aggregate said and what each suite gave.
+
+**Variables the shell already had** reach the suites. `env | cut -d= -f1 | grep -iE
+'DATABASE|_DSN|REDIS|MONGO|PGHOST'` prints the names, never the values. Run the suite without them
+(`env -u DATABASE_URL <command>`): a migration test with a real URL changes a real database. Say in
+the report which ones were there.
 
 **What a green hides**:
 
@@ -199,7 +209,14 @@ name it. Write the contracts as "pending integration", with the list of what to 
 After the first pass, run a second read-only analysis, ideally by another agent (a fresh `Agent`
 run with a brief: the SHAs, the areas, "read only, change nothing; each candidate carries
 file:line and the literal `grep -n` output that shows it"). Treat its output as untrusted
-candidates, and one without that quote as not verified:
+candidates, and one without that quote as not verified.
+
+The brief also lists **the project's commands that use the network** (check for updates, clone, sync,
+send a report), found in its README or `--help`, and forbids them by name: "no network" alone does
+not say that `<tool> doctor` calls home. Ask for any exception in the answer, and put it in the report.
+It asks for the word **hypothesis** on each cause or effect that nobody ran.
+
+Then, for each candidate:
 
 1. Open the cited file at the pinned SHA and read the lines around it. A line that is not there
    is corrected by hand or the candidate is dropped; either way it is noted under "Omitted".
@@ -208,7 +225,10 @@ candidates, and one without that quote as not verified:
 3. Sort each candidate: **confirmed**, **downgraded** (real, but milder than claimed: say why),
    **false positive** (the behavior is correct or already guarded: say where), or **duplicate**
    (already tracked).
-4. Keep the false positives and duplicates listed in the report under "Omitted", with the
+4. Reproduce a hypothesis or lower it. Before "this test is not isolated" or "this is why it is
+   flaky", read what configures the runner (`.cargo/config.toml`, `pytest.ini`, `pyproject.toml`, the
+   scripts of `package.json`): one thread, a fixture or a variable there may already settle it.
+5. Keep the false positives and duplicates listed in the report under "Omitted", with the
    reason, so the next reviewer does not rediscover them.
 
 Never copy a candidate's severity; rate it yourself.

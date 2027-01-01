@@ -255,6 +255,7 @@ Nothing here installs anything. Say in the report which one ran.
 | `repokit orphans` | CS-19 by hand: each file's name searched in the repo, hidden uses included | not assessed (no repokit) |
 | `repokit docs` | `flowkit docs-health` | not assessed (no repokit) |
 | `jscpd` (CS-04) | `rg -n` for the name stem and the signature, then read both bodies | |
+| `vulture` (CS-19, Python) | `ruff check --select F401,F811,F841` if ruff is installed; for each `def` and `class`, `rg -w <name>` with one result is a candidate. Read decorators, `__all__`, `getattr` and the entry points before saying dead | |
 | `knip`, `ts-prune` (CS-19) | `npx --no-install tsc --noEmit --noUnusedLocals --noUnusedParameters` for what a file does not use; `rg -w <export>` for what nobody imports | |
 
 ```bash

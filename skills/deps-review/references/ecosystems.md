@@ -60,3 +60,7 @@ however fresh the versions look.
 A Dockerfile, a workflow or a setup script can bring in a tool no lockfile names. Read them for
 `curl | sh`, `wget`, `git clone`, `ADD https://`, `go install x@latest`, `npx <tool>` and actions
 pinned to a tag. Each one needs a version or commit and a checksum; a base image needs a digest.
+
+`flowkit deps-scan` marks three of them in a Dockerfile or a workflow: a download piped to a shell, a
+download with no checksum, and an install that falls back to a loose one (`npm ci || npm install`),
+which makes the lockfile optional exactly when it does not match. The rest is by hand.

@@ -121,3 +121,25 @@ if [[ "$(grep -c 'D1 no lockfile' "$TMP/ds10.log")" -eq 4 ]] && grep -qE 'D1 no 
    && [[ "$(grep -c 'D1 no lockfile' "$TMP/ds11.log")" -eq 1 ]] && grep -qE 'D1 no lockfile +real/go.mod' "$TMP/ds11.log"; then
   ok "deps-scan: a workspace with no Cargo.lock is one finding, at its root; a Go module that requires nothing needs no go.sum"
 else nope "deps-scan: workspace root or bare go.mod (see $TMP/ds10.log $TMP/ds11.log)"; fi
+
+# ── what a build file downloads (D7), a lockfile made optional (D1), dev tools in requirements.txt (D8) ──
+DD="$TMP/deps-build"; mkdir -p "$DD/.github/workflows"
+cat > "$DD/Dockerfile" <<'DOCKER'
+FROM python:3.13
+RUN curl -fsSL https://example.com/install.sh | bash
+RUN curl -fsSL -o /tmp/a.tgz https://example.com/a.tgz \
+  && echo "abc  /tmp/a.tgz" | sha256sum -c -
+RUN wget https://example.com/b.tgz
+RUN bun install --frozen-lockfile || bun install
+RUN npm ci || npm ci --ignore-scripts
+# RUN curl https://example.com/old.sh | sh
+HEALTHCHECK CMD curl -f http://localhost:8080/health || exit 1
+DOCKER
+printf 'jobs:\n  a:\n    steps:\n      - run: |\n          curl -fsSLO https://example.com/c.tgz\n          sha256sum -c c.sum\n' > "$DD/.github/workflows/ci.yml"
+printf 'fastapi==1.0\npytest==9.0\nblack==26.1\n' > "$DD/requirements.txt"; printf 'mypy==2.0\n' > "$DD/requirements-dev.txt"
+"$FLOWKIT" deps-scan "$DD" > "$TMP/ds15.log" 2>&1; rc=$?
+if [[ "$rc" -eq 1 && "$(grep -c ' D7 ' "$TMP/ds15.log")" -eq 2 && "$(grep -c 'D1 lockfile made optional' "$TMP/ds15.log")" -eq 1 ]] \
+   && grep -q 'x D7 download run as it comes .*install.sh | bash' "$TMP/ds15.log" && grep -q '? D7 download with no checksum .*b.tgz' "$TMP/ds15.log" \
+   && grep -q '? D8 dev tools with the runtime ones .*requirements.txt: black, pytest' "$TMP/ds15.log" && ! grep -q 'mypy' "$TMP/ds15.log"; then
+  ok "deps-scan: a download piped to a shell or with no checksum, a lockfile made optional and dev tools in requirements.txt"
+else nope "deps-scan: build files (rc=$rc, see $TMP/ds15.log)"; fi

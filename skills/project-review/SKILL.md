@@ -119,7 +119,8 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    detail. Never edit an earlier report.
    **A folder or file names given in the request win** over these defaults: nothing is created
    in `.project-review/`, and the report says which path it used. When one single report is
-   asked for, what must stay private still goes in a file of its own, and the owner is told.
+   asked for, it holds the findings with their proposal and acceptance criteria and there are no
+   `-issues` files; what must stay private still goes in a file of its own, and the owner is told.
    A report that holds a security finding of a public repo is itself private.
 5. **Issues.** Every valid observation, minor ones included, is covered by an issue draft. This
    overrides the "leave nitpicks out" wording in a contributing guide: group observations that

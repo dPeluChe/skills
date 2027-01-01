@@ -46,6 +46,7 @@ Dependency rows (D) are hygiene with a lower immediate price and a long tail:
 | D4 | Floating versions (`*`, `latest`, unpinned requirements) | Pinned, or resolved by a lockfile |
 | D5 | Known advisories | Measured by an advisory scanner, with its coverage |
 | D6 | Known compromised versions | Matched by canary against recorded attacks |
+| D8 | Test or lint tools in the `requirements.txt` that the image installs | They are in a file of their own (`requirements-dev.txt`): each one is more to patch in production |
 | D7 *owner* | A tool an image, a workflow or a script downloads by URL, tag or commit, outside any lockfile | Version or commit pinned, checksum verified, base image by digest |
 
 Install scripts that are known native builds (D2 reports them as ok, not as a question):

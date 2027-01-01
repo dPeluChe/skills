@@ -9,7 +9,7 @@ FK_COMMENT_MIN=40     # comment lines before the ratio matters (a short header i
 FK_COMMENT_RATIO=40   # percent of non-blank lines that are comments
 
 # data, fixtures and build output: long is fine there, nobody splits them (CS-01)
-_LOC_DATA='(^|/)(__)?fixtures?(__)?/|(^|/)testdata/|(^|/)target/(debug|release|doc|package)/|(^|/)migrations/.*\.sql$|(openapi|swagger)[^/]*\.ya?ml$|(^|/)go\.(work\.)?sum$|\.(json|jsonl|ndjson|geojson|csv|tsv|icns|avif|heic|otf|wasm|sqlite|db)$'
+_LOC_DATA="$FK_DATA_DIRS"'|(^|/)migrations/.*\.sql$|(openapi|swagger)[^/]*\.ya?ml$|(^|/)go\.(work\.)?sum$|\.(json|jsonl|ndjson|geojson|csv|tsv|icns|avif|heic|otf|wasm|sqlite|db)$'
 
 _loc_limit() { # $1 = repo root; prints the numeric limit (default 500)
   local raw

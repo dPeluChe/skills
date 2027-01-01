@@ -24,6 +24,11 @@ NPM_LOCKS_UNREAD = ("yarn.lock", "bun.lockb", "bun.lock")
 # a build file that names one of these installs from a lockfile, so its absence here is odd
 LOCK_USE = re.compile(r"(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?\b|npm ci\b|--frozen-lockfile|--immutable\b)")
 BUILD_FILE = re.compile(r"(^|/)([^/]*Dockerfile[^/]*|Containerfile|\.github/workflows/[^/]+\.ya?ml)$")
+PIPED = re.compile(r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:/bin/)?(?:ba|z|da)?sh\b")
+DOWNLOAD = re.compile(r"\b(?:curl|wget)\b[^|;&]*https://")
+CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpg\b|cosign|minisign|checksum", re.I)
+LOOSE_INSTALL = re.compile(r"(?:\bnpm ci\b|--frozen-lockfile|--immutable)[^|;&]*\|\|\s*(?:npm|pnpm|yarn|bun)\b(?!\s+ci\b)(?![^|;&]*(?:--frozen-lockfile|--immutable))")
+PY_DEV = {"pytest", "black", "flake8", "isort", "mypy", "ruff", "pylint", "tox", "pre-commit", "coverage"}
 PY_LOCKS = ("uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock")
 UI_DEPS = {"react", "next", "vue", "nuxt", "svelte", "@sveltejs/kit", "astro", "solid-js", "@angular/core", "expo", "react-native"}
 SOURCE_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".html", ".css", ".py")
@@ -215,6 +220,19 @@ class Scan:
                 self.foreign_source(lock, name, res)
         self.install_scripts(lock, scripts, lambda i: i.rsplit("@", 1)[0])
 
+    def build_file(self, p, text):
+        """D7 in a Dockerfile, command by command, or in a workflow, where the checksum can be lines away."""
+        here = self.rel(p)
+        lines = re.sub(r"\\\n", " ", text).splitlines()
+        docker = not p.endswith((".yml", ".yaml"))
+        for ln in lines:
+            if PIPED.search(ln):
+                self.findings.append(("D7 download run as it comes", here, "%s: whoever controls that URL runs code in the build" % " ".join(ln.split())[:90]))
+            elif DOWNLOAD.search(ln) and not CHECKED.search(ln if docker else text):
+                self.questions.append(("D7 download with no checksum", here, "%s: is it pinned to a version, and who checks what arrives?" % " ".join(ln.split())[:90]))
+            if LOOSE_INSTALL.search(ln):
+                self.findings.append(("D1 lockfile made optional", here, "%s: when the lockfile does not match, it installs what is newest" % " ".join(ln.split())[:90]))
+
     def python(self, p, is_req):
         text = read(p)
         names = py_deps(text) if is_req else py_deps("\n".join(re.findall(r"dependencies\s*=\s*\[(.*?)\]", text, re.S)))
@@ -222,6 +240,9 @@ class Scan:
             return False
         d = os.path.dirname(p)
         self.apps.setdefault(d, set()).update(names)
+        dev = sorted(names & PY_DEV)
+        if dev and os.path.basename(p) == "requirements.txt":
+            self.questions.append(("D8 dev tools with the runtime ones", self.rel(p), "%s: does production install this file?" % ", ".join(dev)))
         if is_req and not any(os.path.isfile(os.path.join(d, l)) for l in PY_LOCKS):
             loose = [ln.strip() for ln in text.splitlines() if ln.strip() and not ln.strip().startswith(("#", "-")) and "==" not in ln]
             if loose:
@@ -303,7 +324,11 @@ def main():
 
     s.lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + (PNPM_LOCK,) + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
     for p in files:
-        use = BUILD_FILE.search(s.rel(p)) and LOCK_USE.search(re.sub(r"(?m)(^|\s)#.*$", "", read(p)))
+        if not BUILD_FILE.search(s.rel(p)):
+            continue
+        text = re.sub(r"(?m)(^|\s)#.*$", "", read(p))
+        s.build_file(p, text)
+        use = LOCK_USE.search(text)
         if use:
             s.lock_uses.append((s.rel(p), use.group(1)))
     for pj in by_name.get("package.json", []):

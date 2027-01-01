@@ -19,6 +19,9 @@ flowkit_version() { # prints "flowkit <VERSION> (<short sha>)"
   printf 'flowkit %s (%s)\n' "$v" "$sha"
 }
 
+# a fixture or a build output is nobody's source: loc-health and ui-scan leave it out
+FK_DATA_DIRS='(^|/)(__)?fixtures?(__)?/|(^|/)testdata/|(^|/)target/(debug|release|doc|package)/'
+
 REMOTE_URL="${REMOTE_URL:-https://github.com/dPeluChe/skills}"
 # offline fallback for hooks-v* tags (the remote is asked first); the suite points it at its offline remote
 HOOKS_TAG_SRC="${HOOKS_TAG_SRC:-$REPO_DIR}"

@@ -11,6 +11,7 @@
 - Observability and logs
 - Tests and CI
 - Workflows and Compose files
+- Web delivery
 - Dependencies and supply chain
 - Docs
 - The owner's code rules
@@ -32,11 +33,16 @@ The sibling's depth is lost in that case; say so rather than implying equal cove
 | Screens and how they connect | `screen-map` | trace navigation in code, list orphans and dead ends |
 | Landing, search and AI-search hygiene | `seo-review` | title, canonical, robots, sitemap, rendered content |
 | Dependencies, secrets in bundles, cost traps | `deps-review` | lockfiles, pins, install scripts, advisories, key exposure |
-| File size, reuse, dead code, swallowed errors, env, logs | `coding-standards` | the owner's rules below; `flowkit loc-health`, `repokit orphans` |
-| Docs structure and staleness | `doctos` | the Docs list below; `flowkit docs-health`, `repokit docs` |
+| File size, reuse, dead code, swallowed errors, env, logs | `coding-standards` | the owner's rules below; `repokit size`, `repokit gate --rules`, `repokit orphans` (without repokit: `flowkit loc-health`) |
+| Docs structure and staleness | `doctos` | the Docs list below; `repokit docs` (without repokit: `flowkit docs-health`) |
 | Backlog health and stale tasks | `pm-tasks` | read the backlog, check each open item against git |
 | Where the project stands | `kickoff` | the inventory and docs-versus-reality steps in `process.md` |
 | Security of one diff or PR | the built-in `security-review` | the Security list below |
+
+Where both tools are installed, repokit decides, and the report names the one that ran: they do not
+measure the same. `repokit gate` looks at what a branch made worse, `repokit size` and `flowkit
+loc-health` at the whole tree. `flowkit docs-health` reads links inside code blocks that `repokit
+docs` leaves out, and also looks at where each doc is. Neither installed: the lists below.
 
 Platform detail beyond these rows is in `platforms.md`.
 
@@ -68,8 +74,16 @@ Platform detail beyond these rows is in `platforms.md`.
   outside is an injection path. Look for the function that builds it: outside text goes in a
   labeled block that says it is data, inside a fence longer than any run of backticks in it, cut
   to a size. Instructions come only from the product's own template.
-- **Transport and headers**: CORS scope, cookie flags, CSP and security headers, TLS to the
-  database and cache.
+- **Transport and headers**: no CORS `*` on what needs a session, cookie flags, TLS to the database and
+  cache. A server of pages sends `Content-Security-Policy` with `frame-ancestors` (or
+  `X-Frame-Options`), `X-Content-Type-Options: nosniff`, `Referrer-Policy` and, on HTTPS, HSTS: look in
+  the proxy's config (`nginx.conf`) and in the code, since one can drop what the other sets. Nothing
+  that changes state answers to `GET`, `/logout` included.
+- **Checks that fail open**: what does each gate return when the field it reads is null, missing or of
+  another type, or when the service it asks is down? A check that answers "not blocked" on missing
+  data lets everyone in. Look for a test of that case.
+- **Example values that work**: an `.env.example` with `change-me` where the service starts and
+  accepts it. The start has to refuse it, or the line is commented out.
 
 A security finding's file, line and exploit path stay in the private destination (`issues.md`).
 
@@ -136,6 +150,21 @@ Read each one; no scan covers all of this.
   empty token.
 - **Compose, in production**: a `healthcheck` where another service waits for it, memory and process
   limits, and an image by version or digest, not `:latest`.
+- **A container that runs code from others** (a sandbox, a runner, an agent): `--cap-drop=ALL`,
+  `--security-opt no-new-privileges`, `--pids-limit`, and `--memory` with the same `--memory-swap`, or
+  the limit is not one. `--privileged` and the Docker socket only from a written list. Its network does
+  not reach private ranges nor the cloud metadata address, `169.254.169.254`. Each repo has its own
+  package cache: a shared one lets one repo write what another installs.
+
+## Web delivery
+
+What sits between the code and the browser, which no sibling skill owns:
+
+- The proxy's headers (Security, above) and its cache rules: `index.html` is not cached for long,
+  files with a hash in the name are.
+- The `Dockerfile`: base image by digest, and no `npx <tool>` that downloads at build time.
+- **Chunk sizes, when a build is already there**: `find dist -name '*.js' -size +500k`, and what is in
+  the big ones. No build there: not assessed, or build it under the rule in `SKILL.md`.
 
 ## Dependencies and supply chain
 
@@ -156,7 +185,7 @@ tools in runtime dependencies, license terms that conflict with how the project 
 Apply them to every repo, and quote the rule in a finding:
 
 - Files stay under 400 to 500 code lines; split by responsibility before a file crosses.
-  `flowkit loc-health` measures it. A broad file split is a large change: schedule it last.
+  `repokit size` or `flowkit loc-health` measures it. A broad file split is a large change: schedule it last.
 - Reusable components and functions, no duplicated code: search for a second copy before
   accepting a new one; `repokit orphans` and a grep for near-identical blocks.
 - Optimized renders with no unnecessary re-renders, checked in the code of each screen.
