@@ -218,3 +218,58 @@ want="$(grep -n BAD "$UP/src/a.css" | cut -d: -f1 | tr '\n' ' ')"
 if [[ -n "$want" && "$got" == "$want" ]]; then
   ok "ui-scan: a focus style counts only if it paints something: not transparent, alpha zero, zero size or overridden in its own rule"
 else nope "ui-scan: focus styles that paint nothing (got $got want $want, see $TMP/up.log)"; fi
+
+# a folder per case: the page (or its layout) and whether the route keeps the title of the root layout
+UR="$TMP/ui-routes"; make_repo "$UR"; mkdir -p "$UR/app"; echo '{"dependencies":{"next":"15.0.0"}}' > "$UR/package.json"
+echo 'export const metadata = { title: "Root" }' > "$UR/app/layout.tsx"; want=""
+while IFS='|' read -r say name code; do
+  mkdir -p "$UR/app/$name"; printf '%b\nexport default function P() { return null }\n' "$code" > "$UR/app/$name/page.tsx"
+  [[ "$say" == bad ]] && want="$want $name/page.tsx"
+done <<'PAGES'
+bad|a-none|
+bad|b-description|export const metadata = { description: "the title of this" }
+bad|c-graph|export const metadata: Metadata = {\n  openGraph: { title: "Shared" },\n}
+bad|d-function|export async function generateMetadata() {\n  return { description: "x" }\n}
+bad|e-logo|const L = () => <svg viewBox="0 0 1 1"><title>Logo</title></svg>
+ok|f-title|export const metadata: Metadata = {\n  description: "x",\n  title: { absolute: "F" },\n}
+ok|g-spread|export const metadata = { ...base, description: "x" }
+ok|h-call|export const metadata = seo("H")
+ok|i-function|export function generateMetadata({ params }) {\n  const title = find(params)\n  return { title }\n}
+ok|j-built|export const generateMetadata = (p) => buildSeo(p)
+ok|k-again|export { metadata } from "./seo"
+ok|l-tag|const T = () => <title>L</title>
+PAGES
+mkdir -p "$UR/app/m/n"; echo 'export const metadata = { icons: "/i.png" }' > "$UR/app/m/layout.tsx"; echo 'export default () => null' > "$UR/app/m/n/page.tsx"; want="$want m/n/page.tsx"
+mkdir -p "$UR/app/o/p"; echo 'export const metadata = { title: "O" }' > "$UR/app/o/layout.tsx"; echo 'export default () => null' > "$UR/app/o/p/page.tsx"
+git_t "$UR" add -A; git_t "$UR" commit -qm init
+"$FLOWKIT" ui-scan "$UR" > "$TMP/ur.log" 2>&1
+routes="$(wc -w <<< "$want" | tr -d ' ')" # the row cuts a long list, so the names come from the function
+# shellcheck disable=SC1091
+got="$(cd "$UR" && source "$REPO_DIR/scripts/lib/util.sh" && source "$REPO_DIR/scripts/lib/ui-checks.sh" && source "$REPO_DIR/scripts/lib/ui-scan.sh" \
+  && git ls-files | grep page | tr '\n' '\0' | { f=(); while IFS= read -r -d '' p; do f+=("$p"); done; _ui_untitled_routes "${f[@]}"; } | sed 's/^app/ /;s|^ /| |' | tr -d '\n')"
+if [[ "$got" == "$want" ]] && grep -q "$routes route(s) share" "$TMP/ur.log"; then
+  ok "ui-scan: metadata with only a description, a shared card or icons gives a route no title"
+else nope "ui-scan: routes with no title (got $got want$want, see $TMP/ur.log)"; fi
+
+# a file per case; the ones named bad have tabs, or a drag, that the keyboard cannot move
+UT="$TMP/ui-keys"; make_repo "$UT"; mkdir -p "$UT/src"; echo '{"dependencies":{"react":"19.0.0"}}' > "$UT/package.json"; n=0
+while IFS='|' read -r say code; do n=$((n + 1)); printf '%b\n' "$code" > "$UT/src/$say$n.tsx"; done <<'KEYS'
+bad|const close = (e) => { if (e.key === "Escape") shut() }\nexport const T = () => <div onKeyDown={close}><div role="tablist"><button role="tab">a</button></div></div>
+bad|export const T = () => <><input onKeyDown={(e) => { if (e.key === "Enter") send() }} /><div role="tablist"><div><button>a</button></div></div></>
+bad|useEffect(() => { const k = (e) => { if (e.key === "Escape") shut() }; addEventListener("keydown", k) })\nexport const T = () => <div role="radiogroup">a</div>
+bad|const close = (e) => { if (e.key === "Escape") shut() }\nexport const T = () => <ul onKeyDown={close}><li draggable onDragStart={go}>a</li></ul>
+bad|export const T = () => <li draggable onKeyDown={(e) => { if (e.key === "Escape") stop() }}>a</li>
+ok|export const T = () => <div role="tablist" onKeyDown={move}>a</div>
+ok|const go = (e) => { if (e.key === "ArrowRight") next() }\nexport const T = () => <div role="tablist" onKeyDown={go}>a</div>
+ok|const go = (e) => step(e)\nexport const T = () => <div role="tablist"><div><button role="tab" onKeyDown={go}>a</button></div></div>
+ok|export const T = () => <li draggable><button onKeyDown={(e) => { if (e.key === "Enter") lift() }}>move</button></li>
+bad|import { ArrowRight } from "icons"\nexport const T = () => <div role="tablist"><ArrowRight />a</div>
+ok|export const T = () => <div role="tablist" onKeyDown={(e) => { const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; go(to) }}>a</div>
+ok|const s = useSensors(useSensor(KeyboardSensor))\nexport const T = () => <li draggable>a</li>
+KEYS
+git_t "$UT" add -A; git_t "$UT" commit -qm init
+"$FLOWKIT" ui-scan "$UT" > "$TMP/ut.log" 2>&1
+got="$(grep -E 'UI-5[01]-' "$TMP/ut.log" | grep -oE 'src/[a-z]+[0-9]+' | sort | tr '\n' ' ')"
+if [[ "$got" == "src/bad1 src/bad10 src/bad2 src/bad3 src/bad4 src/bad5 " ]]; then
+  ok "ui-scan: a key handler about something else (Escape, a form) does not clear tabs or a drag"
+else nope "ui-scan: keys for tabs and drags (got $got, see $TMP/ut.log)"; fi

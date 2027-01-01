@@ -116,7 +116,16 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
     for my $i (0 .. $#lines) { my $t = $lines[$i];
       while ($t =~ m{(?:biome-ignore(?:-all|-start)?\s+(lint/a11y(?:/\w+)?)|eslint-disable(?:-next-line|-line)?\s[^*]*?(jsx-a11y/[\w-]+)|svelte-ignore\s+(a11y[\w-]+))}g) {
         my $r = $1 // $2 // $3; $row->($i + 1, "UI-52", "accessibility lint rule silenced", $r, $t) } }
-    my $keys = $f =~ /onKey(Down|Up)|\@key(down|up)|on:key(down|up)|addEventListener\(\s*["\x27]key(down|up)|KeyboardSensor|[Rr]ovingFocus|useRoving/;
+    my $arrows = $f =~ /["\x27`]Arrow(?:Left|Right|Up|Down)["\x27`]|\bArrow(?:Left|Right|Up|Down)\s*:|keydown\.(?:left|right|up|down)|keyCode\s*={2,3}\s*(?:3[7-9]|40)|KeyboardSensor|[Rr]ovingFocus|useRoving/;
+    # the handlers of an element: one that reads the key here, with no arrow in the file, is about something else
+    # (Escape closes); one from another file can do anything. For a drag, Enter or the space bar will do.
+    my $moves = sub { my ($s, $tag, $any) = @_; return 1 if $arrows; my ($n) = $tag =~ /^<([\w.]+)/; my $all = $tag;
+      if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
+      my @h; push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
+      push @h, $1 while $f =~ /addEventListener\(\s*["\x27]key(?:down|up)["\x27]\s*,\s*(\w+)/g;
+      for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 }
+        return 1 if $h !~ /\b(?:key|code|keyCode|which)\b/ || $any && $h =~ /Enter|Space|["\x27] ["\x27]/ }
+      0 };
     each_tag($f, sub { my ($s, $tag) = @_; my $l = sub { 1 + (substr($f, 0, $s + $_[0]) =~ tr/\n//) };
       # hidden at rest, and holding more than an icon: a dimmed control or a bare tint is not lost content
       if ($tag =~ m{(group|peer)-hover(?:/[\w-]+)?:(block|flex|grid|inline(?:-\w+)?|visible|opacity-100)(?![\w-])}) { my ($k, $at, $to) = ($&, $-[0], $2);
@@ -126,13 +135,22 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
         (my $in = $end < 0 ? "x" : substr($f, $from, $end - $from)) =~ s{\{/\*.*?\*/\}|<!--.*?-->|<svg\b.*?</svg>|<\w*(Icon|Spinner)\b[^>]*/>|<(span|i)\b[^>]*></\2>}{}gs;
         return if $in =~ /^\s*$/;
         $row->($l->($at), "UI-48", "shown only on hover", $k, $tag) unless $tag =~ m{(group|peer)-focus(-within|-visible)?(/[\w-]+)?:|(^|[\s"\x27`])focus(-within|-visible)?:|aria-hidden} }
-      if ($tag =~ /role\s*=\s*["\x27{]*\s*(tablist|radiogroup)\b/i && !$keys) { $row->($l->($-[0]), "UI-50", "custom $1 without arrow keys", lc $1, $tag) }
-      if ($tag =~ /\sdraggable(?!\s*=\s*(\{\s*false|["\x27]false))(?=[\s=>\/])/ && $tag !~ /^<(img|a|Image)\b/ && !$keys) { $row->($l->($-[0] + 1), "UI-51", "drag with no keyboard way", "draggable", $tag) }
+      if ($tag =~ /role\s*=\s*["\x27{]*\s*(tablist|radiogroup)\b/i) { my ($at, $k) = ($-[0], $1); $row->($l->($at), "UI-50", "custom $k without arrow keys", lc $k, $tag) unless $moves->($s, $tag) }
+      if ($tag =~ /\sdraggable(?!\s*=\s*(\{\s*false|["\x27]false))(?=[\s=>\/])/ && $tag !~ /^<(img|a|Image)\b/) { my $at = $-[0]; $row->($l->($at + 1), "UI-51", "drag with no keyboard way", "draggable", $tag) unless $moves->($s, $tag, 1) }
     }) if $f =~ /-hover|tablist|radiogroup|draggable/' "$@"
 }
 
+_ui_titled() { # files -> the ones that set a title; metadata with only a description or icons does not
+  perl -0777 -ne '
+    s{<svg\b.*?</svg>}{}gs; my $top = sub { my $o = $_[0]; $o =~ s/(["\x27`])(?:\\.|(?!\1).)*\1/""/gs; $o =~ s/^\{|\}$//g; 1 while $o =~ s/\{[^{}]*\}//g; $o =~ /(?<![\w.])title\b|\.\.\./ };
+    my $ok = /document\.title|<title[>{ ]/ || /export\s*\{[^}]*\b(?:metadata|generateMetadata)\b/;
+    $ok ||= 1 if /\bgenerateMetadata\b(.*)/s && ($1 =~ /\btitle\b|\.\.\./ || $1 !~ /return\s*\{|=>\s*\(\s*\{/);
+    while (!$ok && /\bmetadata\b[^=\n;(]*=(?!=)\s*(?:(\{(?:[^{}]|(?1))*\})|(\S))/g) { $ok = 1 if defined $2 || $top->($1) }
+    print "$ARGV\n" if $ok' "$@"
+}
+
 _ui_untitled_routes() { # page files of a Next.js app folder that end up with the root layout's title
-  local f d i top titled own re='generateMetadata|metadata\b.*=|document\.title|<title[>{ ]'
+  local f d i top titled own
   local -a pages=() tops=() sib=() heads=()
   for f in "$@"; do
     [[ "$f" =~ ^(.*/)?app/(.+/)?page\.(tsx|jsx|js|ts)$ ]] || continue
@@ -142,9 +160,9 @@ _ui_untitled_routes() { # page files of a Next.js app folder that end up with th
     while [[ "$d" == "$top"/* ]]; do heads+=("$d"/layout.* "$d"/head.*); d="${d%/*}"; done
   done
   (( ${#pages[@]} )) || return 0
-  # two greps for all of it: folders whose page or its neighbors set a title, and titled layouts
-  own=$'\n'"$({ _ui_batch grep -lsE "$re|redirect\(" :: "${sib[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
-  titled=$'\n'"$({ _ui_batch grep -lsE "$re" :: "${heads[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
+  # one pass for each: folders whose page or its neighbors set a title, and titled layouts
+  own=$'\n'"$({ _ui_batch grep -lsE 'redirect\(' :: "${sib[@]}" || true; _ui_batch _ui_titled :: "${sib[@]}" 2>/dev/null || true; } | sed 's|/[^/]*$||')"$'\n'
+  titled=$'\n'"$({ _ui_batch _ui_titled :: "${heads[@]}" 2>/dev/null || true; } | sed 's|/[^/]*$||')"$'\n'
   for (( i = 0; i < ${#pages[@]}; i++ )); do
     d="${pages[i]%/*}"; [[ "$own" == *$'\n'"$d"$'\n'* ]] && continue
     while [[ "$d" == "${tops[i]}"/* && "$titled" != *$'\n'"$d"$'\n'* ]]; do d="${d%/*}"; done
