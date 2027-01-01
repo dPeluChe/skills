@@ -245,6 +245,8 @@ x|RUN curl -fsSL https://example.com/i.sh?a=1\\&b=2 | bash
 ?|SHELL ["/bin/bash", "-eo", "pipefail", "-c"]\nRUN echo one\nFROM b\nRUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
 ?|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done\nSHELL ["/bin/bash", "-ec"]
 ?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\n\n  \necho done\nEOF
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\n\nEOF\nRUN ls
 -|RUN <<EOF\nset -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
 -|RUN <<EOF\n#!/bin/bash -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
 -|RUN bash -ex <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
