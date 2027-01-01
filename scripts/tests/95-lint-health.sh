@@ -382,6 +382,19 @@ else
   nope "lint-health: Biome scope (missing:$m, see $TMP/ls-*.log)"
 fi
 
+# ── Biome 1 globs, as 1.9.4 reads them: braces are text, [ab] is a class, files.ignore takes folders, a bad glob lints nothing ──
+L1="$TMP/lh-biome1"; m1=""
+v1() { mkdir -p "$L1/$1"/{src/deep,tests}; touch "$L1/$1"/{src/a.js,src/b.js,src/deep/c.js,tests/t.js}; printf '%s\n' "$2" > "$L1/$1/biome.json"
+  got="$(python3 -I "$REPO_DIR/scripts/lib/lint_biome.py" "$L1/$1" | grep -E '^(outside|note|off)' | cut -f1,2 | tr '\t\n' ' ;')"; [[ "$got" == "$3" ]] || m1+=" $1=$got"; }
+v1 brace '{"files":{"include":["{src,tests}/**"]}}' 'outside 4;'
+v1 class '{"files":{"include":["src/[ab].js"]}}' 'outside 2;'
+v1 cross '{"linter":{"include":["src/*.js"]}}' 'outside 1;'
+v1 folder '{"files":{"ignore":["**/src"]}}' 'outside 3;'
+v1 files '{"linter":{"ignore":["**/src"]}}' ''
+v1 only '{"overrides":[{"ignore":["tests"],"linter":{"rules":{"suspicious":"off"}}}]}' ''
+v1 bad '{"files":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
+if [[ -z "$m1" ]]; then ok "lint-health: Biome 1 globs are read as Biome 1 does, not as Biome 2"; else nope "lint-health: Biome 1 globs (got:$m1)"; fi
+
 # ── Biome: overrides counted together, an exclusion after a catch-all, a folder named alone, lists that take nothing ──
 LU="$TMP/lh-biome-union"; for d in both but bare none back star prune group neg; do mkdir -p "$LU/$d/src/deep" "$LU/$d/tests"; touch "$LU/$d/src/a.js" "$LU/$d/src/deep/b.js" "$LU/$d/tests/t.js"; done
 nodbg() { printf '{"includes":%s,"linter":{"rules":{"suspicious":{"noDebugger":"%s"}}}}' "$1" "${2:-off}"; }
