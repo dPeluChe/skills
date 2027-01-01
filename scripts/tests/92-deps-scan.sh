@@ -68,7 +68,7 @@ else nope "deps-scan: pnpm (rc=$rc, missing:$m, see $TMP/ds6.log)"; fi
 DO="$TMP/deps-pnpm-opt"; mkdir -p "$DO/app"
 printf '{"name":"root","private":true}\n' > "$DO/package.json"
 printf '{"name":"app","optionalDependencies":{"keytar":"7.9.0"}}\n' > "$DO/app/package.json"
-printf "lockfileVersion: '6.0'\n\npackages:\n\n  /keytar@7.9.0:\n    resolution: {integrity: sha512-x}\n    requiresBuild: true\n    optional: true\n" > "$DO/pnpm-lock.yaml"
+printf "lockfileVersion: '6.0'\n\nimporters:\n\n  .: {}\n\n  app:\n    optionalDependencies:\n      keytar: 7.9.0\n\npackages:\n\n  /keytar@7.9.0:\n    resolution: {integrity: sha512-x}\n    requiresBuild: true\n    optional: true\n" > "$DO/pnpm-lock.yaml"
 "$FLOWKIT" deps-scan "$DO" > "$TMP/ds12.log" 2>&1
 if grep -q 'not assessed: D2 install scripts: 1 optional package(s) in pnpm-lock.yaml may run code at install (keytar)' "$TMP/ds12.log" \
    && ! grep -q 'install scripts: none' "$TMP/ds12.log"; then
@@ -143,3 +143,16 @@ if [[ "$rc" -eq 1 && "$(grep -c ' D7 ' "$TMP/ds15.log")" -eq 2 && "$(grep -c 'D1
    && grep -q '? D8 dev tools with the runtime ones .*requirements.txt: black, pytest' "$TMP/ds15.log" && ! grep -q 'mypy' "$TMP/ds15.log"; then
   ok "deps-scan: a download piped to a shell or with no checksum, a lockfile made optional and dev tools in requirements.txt"
 else nope "deps-scan: build files (rc=$rc, see $TMP/ds15.log)"; fi
+
+# ── a package inside another's folder has a lockfile only when that one covers it ──
+DI="$TMP/deps-nested"; mkdir -p "$DI"/{npm/packages/a,npm/examples/basic,pnpm/apps/web,pnpm/examples/x,yarn/packages/a,yarn/packages/old,yarn/tools/gen}
+for d in npm npm/packages/a npm/examples/basic pnpm pnpm/apps/web pnpm/examples/x yarn yarn/packages/a yarn/packages/old yarn/tools/gen; do
+  printf '{"name":"x","dependencies":{"left-pad":"1.3.0"}}\n' > "$DI/$d/package.json"; done
+printf '{"lockfileVersion":3,"packages":{"":{},"packages/a":{"version":"1.0.0"},"node_modules/a":{"resolved":"packages/a","link":true}}}\n' > "$DI/npm/package-lock.json"
+printf "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies: {}\n\n  apps/web:\n    dependencies: {}\n\npackages:\n\n  left-pad@1.3.0:\n    resolution: {integrity: sha512-x}\n" > "$DI/pnpm/pnpm-lock.yaml"
+printf '{"name":"y","workspaces":{"packages":["packages/*","!packages/old"]},"dependencies":{"left-pad":"1.3.0"}}\n' > "$DI/yarn/package.json"; touch "$DI/yarn/yarn.lock"
+"$FLOWKIT" deps-scan "$DI" > "$TMP/ds16.log" 2>&1
+got="$(grep -oE 'D1 no lockfile +[^:]+' "$TMP/ds16.log" | awk '{print $NF}' | sort | tr '\n' ' ')"
+if [[ "$got" == "npm/examples/basic/package.json pnpm/examples/x/package.json yarn/packages/old/package.json yarn/tools/gen/package.json " ]]; then
+  ok "deps-scan: a parent lockfile covers workspace members (npm, pnpm, yarn), not an example or a tool that it does not name"
+else nope "deps-scan: nested packages (got: $got, see $TMP/ds16.log)"; fi

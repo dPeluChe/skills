@@ -71,28 +71,29 @@ def globs_out(conf):
                 yield str(g)
 
 
-def glob_re(glob, anywhere):
-    """A Biome glob as a regex; a folder takes what is in it. Biome 1 matches at any depth."""
+def glob_re(glob, v1=False, folders=True):
+    """A Biome glob as a regex. Biome 1 matches at any depth and its `*` crosses folders; with `folders`, one
+    named alone takes what is in it: true for `files`, not for the lists of a tool or an override in Biome 2."""
     out, depth, g = "", 0, re.sub(r"^!*(\./)?", "", glob).rstrip("/")
     for tok in re.findall(r"\*\*/|\*\*|.", g):
         depth += (tok == "{") - (tok == "}")
-        out += {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]", "{": "(?:", "}": ")"}.get(tok) or \
+        out += {"**/": "(?:.*/)?", "**": ".*", "*": ".*" if v1 else "[^/]*", "?": "[^/]", "{": "(?:", "}": ")"}.get(tok) or \
             ("|" if tok == "," and depth else re.escape(tok))
     try:
-        return re.compile("^%s%s(?:/.*)?$" % ("(?:.*/)?" if anywhere else "", out))
+        return re.compile("^%s%s%s$" % ("(?:.*/)?" if v1 else "", out, "(?:/.*)?" if folders else ""))
     except re.error:
         return re.compile(r"(?!)")
 
 
-def scope(part):
+def scope(part, folders=False):
     """Function that says whether one block (files, linter, an override) takes a path."""
     part = part if isinstance(part, dict) else {}
-    ordered = [(not str(g).startswith("!"), glob_re(str(g), False)) for g in part.get("includes") or []]
+    ordered = [(not str(g).startswith("!"), glob_re(str(g), folders=folders)) for g in part.get("includes") or []]
     take = [glob_re(str(g), True) for g in part.get("include") or []]
     leave = [glob_re(str(g), True) for g in part.get("ignore") or []]
 
     def takes(path):
-        on = not any(positive for positive, _ in ordered)
+        on = not isinstance(part.get("includes"), list)  # an empty list, or one that only excludes, takes nothing
         for positive, rx in ordered:    # the last one that matches decides
             if rx.match(path):
                 on = positive
@@ -100,11 +101,27 @@ def scope(part):
     return takes
 
 
-def every(over, sources):
-    """Whether an override reaches the whole repo: no list, a catch-all in it, or every source file there is."""
-    globs = [str(g) for k in ("includes", "include") for g in over.get(k) or []]
-    takes = scope(over)
-    return not globs or bool({"**", "**/*", "./**"} & set(globs)) or bool(sources) and all(takes(p) for p in sources)
+def rules_on(linter):
+    """Names that one linter block sets to anything but off."""
+    rules = linter.get("rules") if isinstance(linter, dict) else None
+    for group, body in (rules if isinstance(rules, dict) else {}).items():
+        for rule, v in (body if isinstance(body, dict) else {}).items():
+            if rule != "recommended" and level(v) not in ("off", None):
+                yield group + "/" + rule
+
+
+def overrides_off(overrides, sources):
+    """{rule: True when no source file keeps it, counting all the overrides together}"""
+    left = {}   # rule -> files where it is off
+    for over in overrides:
+        if isinstance(over, dict):
+            takes = scope(over)
+            here = {p for p in sources if takes(p)}
+            for rule in rules_off(over.get("linter")):
+                left.setdefault(rule, set()).update(here)
+            for rule in rules_on(over.get("linter")):   # a later override wins
+                left.get(rule, set()).difference_update(here)
+    return {rule: bool(sources) and len(off) == len(sources) for rule, off in left.items()}
 
 
 def main(root):
@@ -124,15 +141,13 @@ def main(root):
             continue
         for rule in rules_off(conf.get("linter")):
             print("off\t%s\t%s" % (rule, name))
-        for over in conf.get("overrides") or []:
-            if isinstance(over, dict):
-                kind = "off" if every(over, sources) else "scoped"
-                for rule in rules_off(over.get("linter")):
-                    print("%s\t%s\t%s" % (kind, rule, name))
         for g in globs_out(conf):
             print("ignored\t%s\t%s" % (g, name))
-        reads = [scope(conf.get("files")), scope(conf.get("linter"))]
+        reads = [scope(conf.get("files"), True), scope(conf.get("linter"))]
         left = [p for p in sources if not all(takes(p) for takes in reads)]
+        linted = sorted(set(sources) - set(left))
+        for rule, all_of_it in overrides_off(conf.get("overrides") or [], linted or sources).items():
+            print("%s\t%s\t%s" % ("off" if all_of_it else "scoped", rule, name))
         if left:
             where = collections.Counter(p.split("/")[0] + "/" if "/" in p else p for p in left)
             print("outside\t%d\t%d: %s" % (len(left), len(sources), ", ".join("%s (%d)" % w if w[1] > 1 else w[0] for w in where.most_common(6))))
