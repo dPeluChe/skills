@@ -383,7 +383,7 @@ else
 fi
 
 # ── Biome: overrides counted together, an exclusion after a catch-all, a folder named alone, lists that take nothing ──
-LU="$TMP/lh-biome-union"; for d in both but bare none back star; do mkdir -p "$LU/$d/src/deep" "$LU/$d/tests"; touch "$LU/$d/src/a.js" "$LU/$d/src/deep/b.js" "$LU/$d/tests/t.js"; done
+LU="$TMP/lh-biome-union"; for d in both but bare none back star prune group neg; do mkdir -p "$LU/$d/src/deep" "$LU/$d/tests"; touch "$LU/$d/src/a.js" "$LU/$d/src/deep/b.js" "$LU/$d/tests/t.js"; done
 nodbg() { printf '{"includes":%s,"linter":{"rules":{"suspicious":{"noDebugger":"%s"}}}}' "$1" "${2:-off}"; }
 printf '{"overrides":[%s,%s]}\n' "$(nodbg '["src/**"]')" "$(nodbg '["tests/**"]')" > "$LU/both/biome.json"
 printf '{"overrides":[%s]}\n' "$(nodbg '["**","!tests/**"]')" > "$LU/but/biome.json"
@@ -391,9 +391,12 @@ printf '{"linter":{"includes":["src","tests/**"]},"overrides":[%s]}\n' "$(nodbg 
 printf '{"files":{"includes":["!tests/**"]}}\n' > "$LU/none/biome.json"
 printf '{"overrides":[%s,%s]}\n' "$(nodbg '["**"]')" "$(nodbg '["src/**"]' error)" > "$LU/back/biome.json"
 printf '{"files":{"include":["src/*.js","tests"]}}\n' > "$LU/star/biome.json"
+printf '{"linter":{"includes":["**","!src/deep","src/deep/**","!tests","tests/**/x/**"]}}\n' > "$LU/prune/biome.json"
+printf '{"overrides":[%s,{"includes":["**"],"linter":{"rules":{"suspicious":"error"}}}]}\n' "$(nodbg '["**"]')" > "$LU/group/biome.json"
+printf '{"files":{"includes":["**","!tests/"]},"overrides":[%s]}\n' "$(nodbg '["**","!src"]')" > "$LU/neg/biome.json"
 lub() { python3 -I "$REPO_DIR/scripts/lib/lint_biome.py" "$LU/$1" | grep -E '^(off|scoped|outside)' | tr '\t\n' ' ;'; }
-got="$(for d in both but bare none back star; do printf '%s=%s ' "$d" "$(lub "$d")"; done)"
-want="both=off suspicious/noDebugger biome.json; but=scoped suspicious/noDebugger biome.json; bare=scoped suspicious/noDebugger biome.json;outside 2 3: src/ (2); none=outside 3 3: src/ (2), tests/; back=scoped suspicious/noDebugger biome.json; star= "
+got="$(for d in both but bare none back star prune group neg; do printf '%s=%s ' "$d" "$(lub "$d")"; done)"
+want="both=off suspicious/noDebugger biome.json; but=scoped suspicious/noDebugger biome.json; bare=scoped suspicious/noDebugger biome.json;outside 2 3: src/ (2); none=outside 3 3: src/ (2), tests/; back=scoped suspicious/noDebugger biome.json; star= prune=outside 2 3: tests/, src/; group= neg=off suspicious/noDebugger biome.json; "
 if [[ "$got" == "$want" ]]; then
-  ok "lint-health: Biome overrides counted together, a later one that turns it on, an exclusion after **, a bare folder and lists that take nothing"
+  ok "lint-health: Biome overrides counted together, a later one that turns it on, a group that does, excluded folders, a bare folder and lists that take nothing (as Biome 2.5 does)"
 else nope "lint-health: Biome scopes together (got: $got)"; fi
