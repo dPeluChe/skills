@@ -148,6 +148,8 @@ const C = styled.button`
     outline: none;
   }
 `;
+const D = styled.input`&:focus { outline: none; box-shadow: 0 0 0 2px ${({ theme }) => theme.ring}; }`;
+const E = styled.button`&:focus:not(:focus-visible) { outline: none; }`;
 TSX
 git_t "$UC" add -A; git_t "$UC" commit -qm init
 "$FLOWKIT" ui-scan "$UC" > "$TMP/uc.log" 2>&1

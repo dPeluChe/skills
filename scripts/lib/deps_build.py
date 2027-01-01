@@ -10,7 +10,7 @@ SHELLS = r"(?:ba|z|da|a|k)?sh"
 WRAPPED = r"(?:sudo\s+(?:-[ugh]\s+\S+\s+|-\S+\s+|\w+=\S*\s+)*)?(?:(?:/usr)?(?:/bin/)?env\s+(?:-\S+\s+)*)?(?:\w+=\S*\s+)*(?:/\S*/)?"
 OTHERS = r"(?:php|perl|ruby|python[\d.]*|node)"
 # an interpreter runs what arrives unless it was given its own code or a script of its own
-RUNS = re.compile(r"\s*%s(?:%s\b|%s\b(?!(?:\s+-\w+)*\s+(?:-\w*[cmepnr]|[^\s\-;&|)\"'<>`])))" % (WRAPPED, SHELLS, OTHERS))
+RUNS = re.compile(r"\s*%s(?:%s\b|%s\b(?!(?:\s+-d\s+\S+|\s+-(?!d\s)\w+)*\s+(?:-\w*[cmepnr]|[^\s\-;&|)\"'<>`])))" % (WRAPPED, SHELLS, OTHERS))
 RUNS_INSIDE = re.compile(r"(?:(?<![\w.-])(?:%s|%s|source|eval)(?:\s+-\S+)*|(?:^|\s)\.)\s+(?:<\s*)?(?:<\(|[\"']?(?:\$\(|`))\s*(?:/\S*/)?$" % (SHELLS, OTHERS))
 TAKES = re.compile(r"\s*%s(?:(?:bsdtar|tar|zstd|unzip|gunzip|bunzip2|xz|gpg|tee|dpkg|rpm)\b|apt-key\s+add\b|cat\s*>|\(\s*cd\b)" % WRAPPED)
 TOOL = re.compile(r"(?<![\w.-])(curl|wget)(?:\.exe)?[\"']?(?=\s)")
@@ -156,6 +156,6 @@ def scan(text, docker):
                 findings.append(("D7 download run as it comes", "%s: whoever controls that URL runs code in the build" % shown))
             else:
                 questions.append(("D7 download with no checksum", "%s: %s" % (shown, over)))
-        if LOOSE_INSTALL.search(mask(line)):
+        if LOOSE_INSTALL.search(re.sub(r"\d?>&\d", "", line)):
             findings.append(("D1 lockfile made optional", "%s: when the lockfile does not match, it installs what is newest" % " ".join(line.split())[:90]))
     return findings, questions

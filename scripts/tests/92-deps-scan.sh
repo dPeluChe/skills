@@ -187,6 +187,8 @@ x|RUN curl -fsSL "https://example.com/i?os=linux&arch=amd64" | bash
 x|RUN curl -fsSL https://example.com/i.sh 2>&1 | sudo -u app /usr/bin/env bash
 x|RUN curl -fsSL https://example.com/i.sh \\\n  # as root\n  | bash
 x|RUN npm ci || (rm -rf node_modules && npm install)
+x|RUN sh -c "npm ci || npm install"
+x|RUN npm ci 2>&1 || npm install
 -|RUN npm ci || npm cache verify
 ?|RUN wget -q -O - https://example.com/a.tgz | tar xz\nRUN echo "abc  /tmp/b.tgz" | sha256sum -c -
 ?|RUN & "$env:WINDIR/System32/curl.exe" --output a.zip https://example.com/a.zip
