@@ -85,8 +85,10 @@ first in PATH: an agent's launcher called `cc`, a system `cargo` older than the 
   command's PATH. Never the global PATH or a dotfile. Write the adjustment in the report.
 - **Exit 127, or "command not found", is a missing tool**: "not run (why)", never a failure of
   the project.
-- **A clone with no dependencies**: `git archive <sha> | tar -x -C <scratch>` gives a tree without
-  touching the owner's; install there with `--ignore-scripts`. Tests that import `electron`
+- **A clone with no dependencies**: `git clone -q --no-checkout <repo> <scratch>/<name>`, then there
+  `git fetch -q origin <sha> && git checkout -q --detach FETCH_HEAD`: the whole commit, and the owner's
+  folder is not touched. Not `git archive`: it leaves out what `export-ignore` names, often the
+  tests. Install there with `--ignore-scripts`. Tests that import `electron`
   then need `node node_modules/electron/install.js`, which runs a dependency's code: read it
   first, under the rule in `SKILL.md`.
 
@@ -138,15 +140,17 @@ One row per repo in the table of `report.md`, section 2:
   target that exists (`repokit repos <folder>`, `repokit status`)?
 - **CI runners**: list every workflow and job with its `runs-on`, and open the last runs. When the
   workspace's `AGENTS.md` or `CLAUDE.md` names its own runners, a job elsewhere is a finding,
-  except pull requests from public forks (they never run on private machines), a platform
-  those runners lack (macOS, Windows, ARM), and npm publishing with provenance. No CI at all is
-  a different finding from CI that was not moved.
+  except pull requests from public forks, a platform those runners lack (macOS, Windows, ARM),
+  and npm publishing with provenance. No CI at all is a different finding from CI that was not moved.
+  A public repo whose `pull_request` jobs reach a self-hosted runner is a security finding: a fork
+  can run its code there. GitHub allows it when the repo has its own runner or its group takes
+  public repos, so read both settings.
 - **Telemetry**: when the workspace names a telemetry or error service, tell a repo that reports to
   it from one that only reads its data. For the first: started before the code it watches,
   configured from the environment, an event seen to arrive, a service that is down does not
   break the app, one SDK version across repos. Use the service's own doctor command when it has
   one. Not used at all is a suggestion, not a finding.
-- **Protected branches**: `gh api repos/<o>/<r>/rulesets` and the detail of each (who may bypass,
+- **Protected branches**: `gh api --paginate repos/<o>/<r>/rulesets` and the detail of each (who may bypass,
   required checks, merge methods) before writing "unprotected". The older
   `branches/<b>/protection` answers 404 when the protection lives in a ruleset.
 

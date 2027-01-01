@@ -83,9 +83,10 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - Build and release: `cargo clippy -D warnings` or `go vet` and `golangci-lint` in CI, `cargo audit`
   or `govulncheck`, pinned toolchain, base image pinned by digest, and a stop timeout that
   matches how the process handles termination.
-- Cancellation in async Rust: when a client leaves or a timeout fires, the handler stops at its
-  next `.await`. Work after a commit (an event, a cache update) is lost: run it in a spawned
-  task or an outbox.
+- Cancellation in async Rust: a future that is dropped stops at its `.await`. `tokio::time::timeout`
+  and `select!` drop it, and so do some servers when the client leaves (check the framework and
+  its version). Work after a commit (an event, a cache update) is then lost: run it in a
+  spawned task or an outbox.
 - Body limits on each router, anonymous routes first. User text inside `LIKE` or `ILIKE` with `%`
   and `_` escaped.
 - Durability: after writing a temp file and renaming it, sync the file before and the folder
@@ -119,8 +120,9 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 ## Convex backends
 
 - `.collect()` on a table that grows reaches the read limit: use an index, and `take` or pagination.
-- A shared secret passed as an argument of a public function shows in logs and the dashboard:
-  make it an internal function, or check identity.
+- A shared secret as an argument of a public function is the only lock on it, and every caller has to
+  hold it: make it an internal function, or check identity. It reaches the logs when the function
+  logs it, returns it or puts it in an error.
 - Files in `_storage` have a row that says who owns them, a quota per tenant, and go when it does.
 
 ## Content loaders
