@@ -99,9 +99,10 @@ def broken_v1(glob):
 
 def glob_v1(glob):
     """A Biome 1 glob as a function, checked with 1.9.4: at any depth, `*` and `?` cross folders, braces and `\\` are
-    plain text, capitals do not matter. Only one with no wildcard takes the files of a folder."""
-    out = ""
-    for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"/(\./)*/*", "/", re.sub(r"^\./|/$", "", glob))):
+    plain text, capitals do not matter. Only one with no wildcard takes the files of a folder: with one, a slash at
+    the end is part of the name, and no file has it."""
+    out, end = "", "" if re.search(r"[*?\[]", glob) and not glob.endswith("**/") else "|/$"
+    for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"/(\./)*/*", "/", re.sub(r"^\./" + end, "", glob))):
         if len(tok) > 2 and tok[0] == "[":
             no = tok[1] == "!"
             out += "[%s%s]" % ("^" if no else "", re.sub(r"([\\\[\]^])", r"\\\1", tok[1 + no:-1]))
@@ -190,11 +191,15 @@ def main(root):
         for g in globs_out(conf):
             print("ignored\t%s\t%s" % (g, name))
         reads = [scope(conf.get(where), where) for where in ("files", "linter")]
-        broken = [g for part in [conf.get("files"), conf.get("linter")] + (conf.get("overrides") or []) if isinstance(part, dict)
+        blocks = [conf.get(k) for k in ("files", "linter", "formatter", "organizeImports")]
+        broken = [g for part in blocks + (conf.get("overrides") or []) if isinstance(part, dict)
                   for g in (part.get("include") or []) + (part.get("ignore") or []) if broken_v1(str(g))]
         for g in broken:
             print("note\t%s has a pattern that Biome 1 does not accept, and then it lints nothing: %s" % (name, g))
         left = [p for p in sources if broken or not all(takes(p) for takes in reads)]
+        js = conf.get("javascript") if isinstance(conf.get("javascript"), dict) else {}
+        if isinstance(js.get("linter"), dict) and js["linter"].get("enabled") is False:
+            print("off\tlinter for JavaScript and TypeScript\t%s" % name)
         for kind, rule in what_is_off(conf, sorted(set(sources) - set(left)) or sources):
             print("%s\t%s\t%s" % (kind, rule, name))
         if left:

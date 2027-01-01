@@ -393,6 +393,12 @@ v1 folder '{"files":{"ignore":["**/src"]}}' 'outside 3;'
 v1 files '{"linter":{"ignore":["**/src"]}}' ''
 v1 only '{"overrides":[{"ignore":["tests"],"linter":{"rules":{"suspicious":"off"}}}]}' ''
 v1 bad '{"files":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
+v1 slash '{"files":{"ignore":["**/src/"]}}' ''
+v1 slashed '{"files":{"ignore":["src/"]}}' 'outside 3;'
+v1 folders '{"files":{"include":["src/**/"]}}' 'outside 1;'
+v1 inside '{"files":{"include":["sr*/"]}}' 'outside 4;'
+v1 format '{"formatter":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
+v1 js '{"javascript":{"linter":{"enabled":false}}}' 'off linter for JavaScript and TypeScript;'
 if [[ -z "$m1" ]]; then ok "lint-health: Biome 1 globs are read as Biome 1 does, not as Biome 2"; else nope "lint-health: Biome 1 globs (got:$m1)"; fi
 
 # ── Biome: overrides counted together, an exclusion after a catch-all, a folder named alone, lists that take nothing ──
