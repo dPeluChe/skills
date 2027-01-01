@@ -21,7 +21,7 @@ UI-07	hype words	\b(supercharge|seamless(ly)?|revolutioni[sz]e|reimagine[d]?|wor
 UI-08	filler copy	lorem ipsum|placeholder text|sample content|feature (one|two|three)\b|your (company|name) here
 UI-09	placeholder assets	unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder|placekitten	^[[:space:]]*(//|\*|/\*|\{/\*|<!--)|hostname:|remotePatterns|domains:
 UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[:space:]]*\}\}
-UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:((after|before):)?(ring|border|outline-[1-9]|shadow|bg-|underline)
+UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none\b|0(px|r?em)?([[:space:]]*([;,!}"'`]|$)|[[:space:]]+[a-z]))	focus(-visible|-within)?:((after|before):)?((ring|border|shadow|underline)([^-a-z0-9]|$)|(ring|border|shadow|bg)-([[(1-9a-mo-su-z]|n[^o]|t[^r])|outline-[1-9])
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
 UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor([^-a-z]|$)|cursor-blink
