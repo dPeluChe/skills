@@ -4,6 +4,30 @@ What changes for the people who install these skills, flowkit and the hooks. New
 Releases are tagged `vX.Y.Z`; hook pins use their own `hooks-vX.Y.Z` tags
 ([docs/GUIDES/RELEASE.md](./docs/GUIDES/RELEASE.md)).
 
+## [0.5.10] - 2027-01-01
+
+No hooks change: the pin stays `hooks-v0.4.6`.
+
+### Skills
+
+- New skill, project-review: reviews a whole project, app, backend, SDK and infra together. Commits are pinned, docs are checked against the code, every finding is proved with file and line, and each one becomes an issue draft. Security findings stay out of public repos. (#413)
+- project-review checks the toolchain before it blames the project, counts skipped tests, compares the contract between two repos, and has a recipe to review a linter, a gate or a scanner by planting known defects. (#440, #449)
+- project-review has lists for published libraries, MCP servers, Convex backends, containers, and what sits between the code and the browser. (#440, #449)
+- deps-review starts by naming the kind of repo, tells runtime advisories from build ones, and covers Go and Node without a scanner. (#435)
+- coding-standards says what to do when a tool is missing. (#435)
+- ui-review can work from the source alone, and seo-review covers apps with a few public pages. (#439)
+
+### flowkit
+
+- `flowkit deps-scan` finds downloads piped to a shell or never checked, a lockfile made optional, and test tools in `requirements.txt`. A checksum counts only when it can stop the build: one that is printed, that runs before the download or in another job, or whose failure is ignored does not. A repo with only a Dockerfile is read. (#449, #451)
+- `flowkit deps-scan` reads `pnpm-lock.yaml`, knows that one `Cargo.lock` covers a whole Cargo workspace, and says "incomplete" when it could not read a lockfile. (#435)
+- `flowkit lint-health` reads Biome, versions 1 and 2. (#435, #451)
+- `flowkit loc-health` leaves out data files, fixtures, icons and generated code; `--warn 400` and `--comments` list what is close to the limit and the long comment blocks. (#435)
+- `flowkit ui-scan` matches focus styles and scroll areas across the whole stylesheet, and a focus style that paints nothing no longer counts as one. Fixtures and generated files are left out, and `--no-git` scans a folder that is not a repo. (#439, #451)
+- `flowkit ui-scan` has new signs: content shown only on hover, Next.js routes with no title, tabs and radios without arrow keys, drag with no other way, silenced accessibility rules, and color variables under WCAG contrast. (#439, #451)
+- `flowkit screen-map --out <dir>` writes outside the repo. (#439)
+- `flowkit docs-health` reports code in `docs/AGENTS.md` as a note, since it can be a page about agents. (#440)
+
 ## [0.5.9] - 2026-12-29
 
 No hooks change: the pin stays `hooks-v0.4.6`.
