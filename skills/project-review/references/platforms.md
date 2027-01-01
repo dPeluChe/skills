@@ -1,10 +1,14 @@
-# Platform sections: iOS and Swift, web and React, Go and Rust, CLIs, visual and video
+# Platform sections: what to look for in each kind of repo
 
 ## Contents
 
 - iOS and Swift
 - Web and React
 - Go and Rust backends
+- Published library or SDK
+- MCP servers
+- Convex backends
+- Content loaders
 - Command-line and developer tools
 - Visual and video work
 
@@ -52,6 +56,8 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
   without virtualization, work done in render.
 - Data fetching: no request cancellation on fast filter changes, no shared cache key
   discipline, retry logic that contradicts its own comment, errors dropped before the UI.
+- Session races: a hook that writes state or cache after an `await` without checking that the
+  session or the owner is still the same one; a submit with no guard against a second click.
 - Tokens and session storage in `localStorage`, cleanup of cached data on sign-out, redirect
   targets from a query string validated, `dangerouslySetInnerHTML` and unescaped CSV export.
 - Build and bundle: secrets or private URLs in the client bundle, source maps shipped, lazy
@@ -77,6 +83,51 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - Build and release: `cargo clippy -D warnings` or `go vet` and `golangci-lint` in CI, `cargo audit`
   or `govulncheck`, pinned toolchain, base image pinned by digest, and a stop timeout that
   matches how the process handles termination.
+- Cancellation in async Rust: when a client leaves or a timeout fires, the handler stops at its
+  next `.await`. Work after a commit (an event, a cache update) is lost: run it in a spawned
+  task or an outbox.
+- Body limits on each router, anonymous routes first. User text inside `LIKE` or `ILIKE` with `%`
+  and `_` escaped.
+- Durability: after writing a temp file and renaming it, sync the file before and the folder
+  after, or a power cut can lose both.
+- SQLite with one connection: a query with no index blocks every other one. Read the plan
+  (`EXPLAIN QUERY PLAN`) of those on hot paths.
+- Installers by `curl | sh`: `curl -fsSL --proto '=https' --proto-redir '=https'` with a time and a
+  size limit, and the script wrapped in a function so a cut download runs nothing.
+- Toolchain: compare `rust-version`, `rust-toolchain.toml` and what the dependencies need with
+  `rustc --version`. A compiler older than those makes the build "not assessed", not a defect.
+
+## Published library or SDK
+
+- `exports`: order of conditions (`types` first, `default` last), and both formats load from a
+  packed tarball (`npm pack`, then import and require it). Two copies of a class, one per
+  format, break `instanceof`.
+- `files` ships what is needed and nothing private; `sideEffects` is true to the code.
+- `engines`, the CI matrix and `@types/node` name the same versions; each `peerDependencies` range
+  is tested at both ends.
+- Release: provenance on, the tag points at a commit of the default branch, the version matches it.
+
+## MCP servers
+
+- Annotations match what each tool does: `readOnlyHint`, `destructiveHint`, `openWorldHint`. A client
+  may skip its confirmation because of them.
+- Text from outside (pages, issues, messages) comes back delimited, cut to a size and labeled as
+  data. It matters most when the same token can write or delete.
+- Every tool checks identity and scope on its own. Tokens are not printed by a setup command, nor
+  left in a shell history or a config example.
+
+## Convex backends
+
+- `.collect()` on a table that grows reaches the read limit: use an index, and `take` or pagination.
+- A shared secret passed as an argument of a public function shows in logs and the dashboard:
+  make it an internal function, or check identity.
+- Files in `_storage` have a row that says who owns them, a quota per tenant, and go when it does.
+
+## Content loaders
+
+- Incremental: a digest, an `ETag` or an "updated since" decides what changes, and a failed or empty
+  answer keeps what was there instead of clearing the store.
+- An invalid item fails the build or is reported by name; it does not vanish in silence.
 
 ## Command-line and developer tools
 
@@ -85,7 +136,8 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - What it changes on the machine: every file it writes outside its own folder, whether install
   can run twice, what uninstall leaves behind, a backup that a second run overwrites.
 - Undo: follow the instructions it prints for bringing something back, also some time later.
-- Self-update: checksum or signature, a download cut halfway, who can publish a release, CI
+- Self-update: checksum or signature tied to the platform and the version asked for (a valid
+  signature on an older or another platform's file is not enough), a download cut halfway, who can publish a release, CI
   actions pinned to a commit.
 - Text from an unread repo that reaches a terminal, a config or the context of an agent.
 - Exit codes and output: a failure that exits 0, a check that passes because it read no file.

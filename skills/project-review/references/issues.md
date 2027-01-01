@@ -20,7 +20,9 @@ is lost. The only omissions are:
 - a **verified false positive** (the code or a documented decision shows it is correct), and
 - a **full duplicate** of an open or closed issue, PR or backlog item.
 
-A **partial duplicate** gets an issue for the part that is left, linking the existing item.
+A **partial duplicate** gets an issue for the part that is left, linking the existing item. A
+problem described in an earlier report or a doc, with no issue or backlog key, is one of these:
+cite the document and file the key and the fix.
 Everything omitted is listed with its reason in the report ("Omitted"). Observations that
 overstate are downgraded, not dropped.
 
@@ -38,7 +40,8 @@ A small PR only when the owner asked for one.
 
 A target repo with its own issue format (`.github/ISSUE_TEMPLATE/`, a contributing guide) gets
 that format; this template is for the rest. Title: `<area or repo>: <problem>`. Language: the one
-the target repo's docs ask for, then the one its last issues use, then the owner's. The headings
+the target repo's docs ask for, then the one its last issues use, then the owner's. Docs in one
+language and code in another: the issue follows the docs, and identifiers stay as they are. The headings
 are in that language too. In Spanish: Contexto, Evidencia, Impacto, Propuesta, Criterios de
 aceptación, Prioridad.
 
