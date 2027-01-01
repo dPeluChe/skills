@@ -126,10 +126,16 @@ installed; `deps-review` owns that area in depth.
 **When the aggregate command stops** (`make test`, `npm test` at the root), run each suite on its
 own and report both: what the aggregate said and what each suite gave.
 
-**Variables the shell already had** reach the suites. `env | cut -d= -f1 | grep -iE
-'DATABASE|_DSN|REDIS|MONGO|PGHOST'` prints the names, never the values. Run the suite without them
-(`env -u DATABASE_URL <command>`): a migration test with a real URL changes a real database. Say in
-the report which ones were there.
+**Variables the shell already had** reach the suites, and a migration test with a real URL changes a
+real database. This prints names, never values (`env | cut` prints the lines of a multi-line value):
+
+```bash
+awk 'BEGIN { for (k in ENVIRON) print k }' | grep -iE 'DATABASE|POSTGRES|PG(HOST|URL|SERVICE|PASS)|MYSQL|MARIADB|MONGO|REDIS|SUPABASE|CONVEX|(^|_)(DB|DSN)(_|$)'
+```
+
+A name can be anything, so read also which variables the project's config and its `.env.example` use.
+Run the suite without the ones that are there (`env -u DATABASE_URL <command>`), and say in the
+report which they were.
 
 **What a green hides**:
 

@@ -25,7 +25,8 @@ owner (or a separate review agent that takes over later) can pick up the project
 ## Rules that do not bend
 
 - **A review changes no code.** No fixes, formatting, merges or approvals: fixes are issues for
-  the owner to pick, and Edit is only for the report and its drafts. When the owner asks for a
+  the owner to pick, and Edit is only for the report and its drafts, or to plant defects in the
+  throwaway copies of `references/validators.md`. When the owner asks for a
   fix, that is another job, after the report is closed and under the repo's own rules for a
   change: a small PR on its own branch, never a direct commit to `main`, with tests when
   applicable, acceptance criteria and what was not tested. The reviewer never merges it.

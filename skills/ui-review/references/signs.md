@@ -108,9 +108,10 @@ Each needs a location and a reason in the finding.
 - **Copy for agent.** A button that copies a brief or a report to paste in an agent: outside text in it
   (an error title, a log, a page) needs a labeled block that says it is data. Not marked: a defect,
   friction here, and a security finding for project-review when that text comes from strangers.
-- **Inline handlers against the CSP.** `onclick=` or an inline `<script>` in the HTML, on a site whose
-  CSP has no `unsafe-inline`: the browser drops it and the control does nothing. The console says so.
-  Broken. With no CSP it is not a sign here.
+- **Inline handlers against the CSP.** On a site whose CSP has no `unsafe-inline`, the browser drops an
+  `onclick=` even with a nonce (only `'unsafe-hashes'` lets it through), and an inline `<script>` with
+  no matching nonce or hash. The control does nothing and the console says so. Broken. With no CSP, or
+  when the script has its nonce, it is not a sign here.
 - **Structural devices.** Numbers only on a real sequence, eyebrows only when they say
   something, dividers where space would do.
 - **Three-up feature grid** of icon tile, heading and two lines, repeated; stat strips; FAQ

@@ -169,6 +169,37 @@ if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download
   ok "deps-scan: a checksum counts for its own step or for the file it names, plain HTTP is a download too, a health check is not"
 else nope "deps-scan: checksums by step (see $TMP/ds-sums.log)"; fi
 
+# one Dockerfile per line of the table: what the scan must say (x, ? or -) and the instruction (\n is a new line)
+DD="$TMP/deps-forms"; mkdir -p "$DD"; printf 'fastapi==1.0\n' > "$DD/requirements.txt"; wrong=""
+while IFS='|' read -r want form; do
+  printf 'FROM a\n%b\n' "$form" > "$DD/Dockerfile"
+  out="$("$FLOWKIT" deps-scan "$DD" 2>&1)"; got="-"
+  case "$out" in *"x D7 "*|*"x D1 lockfile made"*) got="x" ;; *"? D7 "*) got="?" ;; esac
+  [[ "$got" == "$want" ]] || wrong="$wrong [$want got $got: $form]"
+done <<'FORMS'
+x|RUN bash <(curl -s https://example.com/bash)
+x|RUN bash -c "$(curl -fsSL https://example.com/install.sh)"
+x|RUN curl -sS https://example.com/installer | php -- --install-dir=/usr/bin
+x|RUN curl -fsSL "https://example.com/i?os=linux&arch=amd64" | bash
+x|RUN curl -fsSL https://example.com/i.sh 2>&1 | sudo -u app /usr/bin/env bash
+x|RUN curl -fsSL https://example.com/i.sh \\\n  # as root\n  | bash
+x|RUN npm ci || (rm -rf node_modules && npm install)
+-|RUN npm ci || npm cache verify
+?|RUN wget -q -O - https://example.com/a.tgz | tar xz\nRUN echo "abc  /tmp/b.tgz" | sha256sum -c -
+?|RUN & "$env:WINDIR/System32/curl.exe" --output a.zip https://example.com/a.zip
+?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nEOF\nRUN sha256sum -c sums.txt
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c sums.txt\nEOF
+-|RUN set -eux; \\\n  curl -fsSLO https://example.com/a.tgz; \\\n  # verify what came\n  sha256sum -c SHA256SUMS
+-|ADD https://example.com/tool-amd64 /usr/local/bin/tool\nRUN echo "abc  /usr/local/bin/tool" | sha256sum -c -
+-|RUN curl -fsSLO --retry 3 https://example.com/a.tgz\nRUN echo "abc  a.tgz" | sha256sum -c -
+-|RUN code=$(curl -s -o r.json -w "%{http_code}" -X POST https://api.example.com/v1/deploys)
+-|RUN V=$(wget -qO- https://api.example.com/releases | grep tag_name)
+-|RUN curl -s https://api.example.com/r | python3 parse.py
+-|HEALTHCHECK CMD wget -q https://app.example.com/health
+FORMS
+if [[ -z "$wrong" ]]; then ok "deps-scan: a download run through <(), \$() or an interpreter, comments and heredocs inside a step, and what a call to an API keeps"
+else nope "deps-scan: download forms:$wrong"; fi
+
 # ── a package inside another's folder has a lockfile only when that one covers it ──
 DI="$TMP/deps-nested"; mkdir -p "$DI"/{npm/packages/a,npm/examples/basic,pnpm/apps/web,pnpm/examples/x,yarn/packages/a,yarn/packages/old,yarn/tools/gen}
 for d in npm npm/packages/a npm/examples/basic pnpm pnpm/apps/web pnpm/examples/x yarn yarn/packages/a yarn/packages/old yarn/tools/gen; do
