@@ -28,17 +28,13 @@ _loc_not_source() { # $1 = root, $2 = file; 0 when no person wrote it: binary, o
 }
 
 _loc_blocks() { # $1 = root, files on stdin -> "lines<TAB>file:line" per run of more than 3 comment lines
-  local f re
-  while IFS= read -r f; do
-    case "$f" in
-      *.py|*.sh|*.bash|*.zsh|*.rb|*.yml|*.yaml|*.toml|*Makefile|*Dockerfile) re='^[ \t]*#([^!]|$)' ;;
-      *.sql|*.lua) re='^[ \t]*--' ;;
-      *) re='^[ \t]*(//|/[*]|[*]([ \t/]|$))' ;;
-    esac
-    # shellcheck disable=SC2016  # awk code, not shell
-    env LC_ALL=C awk -v re="$re" -v f="$f" 'function out() { if (n > 3) print n "\t" f ":" NR - n; n = 0 }
-      $0 ~ re { n++; next } { out() } END { NR++; out() }' "$1/$f" 2>/dev/null
-  done
+  # one awk for all: one per file was most of the run time. ./ keeps a name with = from being an assignment
+  # shellcheck disable=SC2016  # awk code, not shell
+  (cd "$1" && sed 's|^|./|' | tr '\n' '\0' | env LC_ALL=C xargs -0 awk '
+    function out(end) { if (n > 3) print n "\t" f ":" end - n; n = 0 }
+    FNR == 1 { out(last + 1); f = substr(FILENAME, 3)
+      re = f ~ /(\.(py|sh|bash|zsh|rb|yml|yaml|toml)|Makefile|Dockerfile)$/ ? "^[ \t]*#([^!]|$)" : f ~ /\.(sql|lua)$/ ? "^[ \t]*--" : "^[ \t]*(//|/[*]|[*]([ \t/]|$))" }
+    { last = FNR } $0 ~ re { n++; next } { out(FNR) } END { out(last + 1) }')
 }
 
 _print_ranked() { # $1 = "n<TAB>file" lines; largest first, max 40
@@ -115,7 +111,7 @@ run_loc_health() {
     _print_ranked "$heavy"
   fi
   if (( blocks )); then
-    local long; long="$(printf '%s\n' ${read_files[@]+"${read_files[@]}"} | _loc_blocks "$target")"
+    local long; long="$( (( ${#read_files[@]} )) && printf '%s\n' "${read_files[@]}" | _loc_blocks "$target" || true)"
     if [[ -n "$long" ]]; then
       echo "  - $(grep -c . <<<"$long") comment block(s) over 3 lines (lines, where it starts; license headers and public API docs are fine):"
       _print_ranked "$long"
