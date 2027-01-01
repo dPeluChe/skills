@@ -153,8 +153,8 @@ Read each one; no scan covers all of this.
 - **Compose, in production**: a `healthcheck` where another service waits for it, memory and process
   limits, and an image by version or digest, not `:latest`.
 - **A container that runs code from others** (a sandbox, a runner, an agent): `--cap-drop=ALL`,
-  `--security-opt no-new-privileges`, `--pids-limit`, and `--memory` with the same `--memory-swap`, or
-  the limit is not one. `--privileged` and the Docker socket only from a written list. Its network does
+  `--security-opt no-new-privileges`, `--pids-limit`, and `--memory` with the same `--memory-swap`:
+  without it, the container can use as much swap again on top of its RAM. `--privileged` and the Docker socket only from a written list. Its network does
   not reach private ranges nor the cloud metadata address, `169.254.169.254`. Each repo has its own
   package cache: a shared one lets one repo write what another installs.
 

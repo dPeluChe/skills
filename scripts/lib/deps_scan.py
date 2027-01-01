@@ -24,9 +24,15 @@ NPM_LOCKS_UNREAD = ("yarn.lock", "bun.lockb", "bun.lock")
 # a build file that names one of these installs from a lockfile, so its absence here is odd
 LOCK_USE = re.compile(r"(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?\b|npm ci\b|--frozen-lockfile|--immutable\b)")
 BUILD_FILE = re.compile(r"(^|/)([^/]*Dockerfile[^/]*|Containerfile|\.github/workflows/[^/]+\.ya?ml)$")
-PIPED = re.compile(r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:/bin/)?(?:ba|z|da)?sh\b")
-DOWNLOAD = re.compile(r"\b(?:curl|wget)\b[^|;&]*https://")
-CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpg\b|cosign|minisign|checksum", re.I)
+PIPED = re.compile(r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:env\s+)?(?:\w+=\S*\s+)*(?:/(?:usr/)?bin/)?(?:ba|z|da)?sh\b")
+# a name with no dot is this machine or a service of the same compose
+DOWNLOAD = re.compile(r"\b(curl|wget)\b[^|;&]*?(https?)://(?!127\.|0\.0\.0\.0)([^\s\"'/:]*\.[^\s\"'|;&]*)[^|;&]*(\|\s*(?:sudo\s+)?(?:bsdtar|tar|zstd|unzip|gunzip|bunzip2|xz|gpg|tee|dpkg|python3?(?!\s+-[cm])|node(?!\s+-[ep])|cat\s*>)\b)?")
+QUOTED_URL = re.compile(r"""(["'])(https?://[^"'\s]*)\1""")
+SAVES = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*[oO]|--output|--remote-name)(?:[=\s]|$)|(?<![0-9&])>\s*[^&\s]")
+SAVED_AS = re.compile(r"(?:\s-[a-zA-Z]*[oO]|--output)[=\s]+[\"']?([^\s\"']+)|(?<![0-9&])>\s*[\"']?([^\s&\"']+)")
+ADDED = re.compile(r"^\s*ADD\s+(?!.*--checksum)[^#]*?(https?)://(\S+)")
+STEP = re.compile(r"^\s*- (?:name|run|uses|id|if|env|shell|with|working-directory):")
+CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s+verify|minisign\s+-\w*V|checksum", re.I)
 LOOSE_INSTALL = re.compile(r"(?:\bnpm ci\b|--frozen-lockfile|--immutable)[^|;&]*\|\|\s*(?:npm|pnpm|yarn|bun)\b(?!\s+ci\b)(?![^|;&]*(?:--frozen-lockfile|--immutable))")
 PY_DEV = {"pytest", "black", "flake8", "isort", "mypy", "ruff", "pylint", "tox", "pre-commit", "coverage"}
 PY_LOCKS = ("uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock")
@@ -45,6 +51,21 @@ CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PU
 PUBLIC_BY_DESIGN = re.compile(r"(ANON_?KEY|PUBLISHABLE|PUBLIC_?KEY|SITE_?KEY|_URL$|_ID$|MEASUREMENT|DSN$)", re.I)
 CHAT_HINT = re.compile(r"\b(useChat|chatbot|ChatWidget|role:\s*[\"']assistant[\"'])", re.I)
 A1_RANK = {"client": 0, "server": 1, "env": 2}
+
+
+def downloads(line, docker):
+    """(scheme, name of the file) of what a line brings and keeps: a call to an API keeps nothing."""
+    added = ADDED.match(line) if docker else None
+    if added:
+        yield added.group(1), os.path.basename(added.group(2)) or added.group(2)
+    line = QUOTED_URL.sub(lambda m: re.sub(r"[|;&]", "_", m.group(2)), line)
+    for m in DOWNLOAD.finditer(line):
+        tool, scheme, url, pipe = m.groups()
+        saved = SAVED_AS.search(m.group(0))
+        name = (saved.group(1) or saved.group(2)) if saved else url.split("?")[0]
+        if name == "/dev/null" or "--spider" in m.group(0) or not (pipe or tool == "wget" or SAVES.search(m.group(0))):
+            continue
+        yield scheme, os.path.basename(name.rstrip("/")) or url
 
 
 def packages(md):
@@ -222,17 +243,29 @@ class Scan:
         self.install_scripts(lock, scripts, lambda i: i.rsplit("@", 1)[0])
 
     def build_file(self, p, text):
-        """D7 in a Dockerfile, command by command, or in a workflow, where the checksum can be lines away."""
+        """D7 and D1 in a Dockerfile, or in a workflow step by step."""
         here = self.rel(p)
         lines = re.sub(r"\\\n", " ", text).splitlines()
         docker = not p.endswith((".yml", ".yaml"))
+        step, steps = 0, []
         for ln in lines:
+            step += docker or bool(STEP.match(ln))
+            steps.append(step)
+        checks = [(steps[i], ln) for i, ln in enumerate(lines) if CHECKED.search(ln)]
+        for i, ln in enumerate(lines):
+            shown = " ".join(ln.split())[:90]
             if PIPED.search(ln):
-                self.findings.append(("D7 download run as it comes", here, "%s: whoever controls that URL runs code in the build" % " ".join(ln.split())[:90]))
-            elif DOWNLOAD.search(ln) and not CHECKED.search(ln if docker else text):
-                self.questions.append(("D7 download with no checksum", here, "%s: is it pinned to a version, and who checks what arrives?" % " ".join(ln.split())[:90]))
+                self.findings.append(("D7 download run as it comes", here, "%s: whoever controls that URL runs code in the build" % shown))
+            else:
+                for scheme, name in downloads(ln, docker):
+                    # in its own step any check counts; in another one it has to name this file
+                    if any(s == steps[i] or re.search(r"(?<![\w.-])%s(?![\w-])" % re.escape(name), c) for s, c in checks):
+                        continue
+                    over = "over plain HTTP, so anybody on the way can change it" if scheme == "http" else "is it pinned to a version, and who checks what arrives?"
+                    self.questions.append(("D7 download with no checksum", here, "%s: %s" % (shown, over)))
+                    break
             if LOOSE_INSTALL.search(ln):
-                self.findings.append(("D1 lockfile made optional", here, "%s: when the lockfile does not match, it installs what is newest" % " ".join(ln.split())[:90]))
+                self.findings.append(("D1 lockfile made optional", here, "%s: when the lockfile does not match, it installs what is newest" % shown))
 
     def python(self, p, is_req):
         text = read(p)

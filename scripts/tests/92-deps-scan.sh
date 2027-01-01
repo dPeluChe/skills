@@ -144,6 +144,31 @@ if [[ "$rc" -eq 1 && "$(grep -c ' D7 ' "$TMP/ds15.log")" -eq 2 && "$(grep -c 'D1
   ok "deps-scan: a download piped to a shell or with no checksum, a lockfile made optional and dev tools in requirements.txt"
 else nope "deps-scan: build files (rc=$rc, see $TMP/ds15.log)"; fi
 
+DD="$TMP/deps-sums"; mkdir -p "$DD/.github/workflows"
+cat > "$DD/.github/workflows/ci.yml" <<'YML'
+jobs:
+  a:
+    steps:
+      - run: curl -fsSLO https://example.com/alone.tgz
+      - run: sha256sum -c checksums/other-tool.sha256
+      - run: curl -fsSLO https://example.com/named.tgz
+      - run: echo "abc  named.tgz" | sha256sum -c -
+      - run: curl -fsSLO http://example.com/plain.tgz
+      - run: curl -fsSL https://example.com/key.asc | gpg --dearmor -o /tmp/key.gpg
+      - run: curl -fsSL "https://example.com/get?a=1&b=2" -o quoted.tgz
+      - run: curl -LsSf https://example.com/uv.sh | env UV_DIR=/usr/local/bin sh
+      - run: curl -fsSL https://example.com/k.sh | K_DIR=/usr bash
+      - run: curl -fsS https://example.com/health
+      - run: curl -s -o /dev/null https://example.com/
+      - run: curl -fsS http://localhost:3000/a.tgz -o a.tgz
+YML
+printf 'fastapi==1.0\n' > "$DD/requirements.txt"
+"$FLOWKIT" deps-scan "$DD" > "$TMP/ds-sums.log" 2>&1
+if [[ "$(grep -c '? D7 ' "$TMP/ds-sums.log")" -eq 4 && "$(grep -c 'x D7 download run as it comes' "$TMP/ds-sums.log")" -eq 2 ]] && grep -q 'alone.tgz' "$TMP/ds-sums.log" && grep -q 'plain.tgz: over plain HTTP' "$TMP/ds-sums.log" \
+   && grep -q 'key.asc' "$TMP/ds-sums.log" && grep -q 'quoted.tgz' "$TMP/ds-sums.log"; then
+  ok "deps-scan: a checksum counts for its own step or for the file it names, plain HTTP is a download too, a health check is not"
+else nope "deps-scan: checksums by step (see $TMP/ds-sums.log)"; fi
+
 # ── a package inside another's folder has a lockfile only when that one covers it ──
 DI="$TMP/deps-nested"; mkdir -p "$DI"/{npm/packages/a,npm/examples/basic,pnpm/apps/web,pnpm/examples/x,yarn/packages/a,yarn/packages/old,yarn/tools/gen}
 for d in npm npm/packages/a npm/examples/basic pnpm pnpm/apps/web pnpm/examples/x yarn yarn/packages/a yarn/packages/old yarn/tools/gen; do

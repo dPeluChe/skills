@@ -62,8 +62,8 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
   targets from a query string validated, `dangerouslySetInnerHTML` and unescaped CSV export.
 - Build and bundle: secrets or private URLs in the client bundle, source maps shipped, lazy
   loading of heavy routes, a generated API type file that has drifted from the backend spec.
-- Inline handlers (`onclick=`) and inline scripts with no nonce: a strict CSP blocks them, so the page
-  has to choose between the two. Say which one is there.
+- Under a strict CSP, an inline script needs a nonce or a hash, and an inline handler (`onclick=`) is
+  blocked even with a nonce: it moves to `addEventListener`. Say which ones are there.
 - Accessibility and states: empty, loading, error and overflow states exist for each screen,
   focus order and labels, contrast.
 - Import-time side effects: setup that runs when a module loads can run before the code that
