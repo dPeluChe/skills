@@ -91,17 +91,23 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
 }
 
 _ui_untitled_routes() { # page files of a Next.js app folder that end up with the root layout's title
-  local f dir top d own
+  local f d i top titled own re='generateMetadata|metadata\b.*=|document\.title|<title[>{ ]'
+  local -a pages=() tops=() sib=() heads=()
   for f in "$@"; do
     [[ "$f" =~ ^(.*/)?app/(.+/)?page\.(tsx|jsx|js|ts)$ ]] || continue
-    top="${BASH_REMATCH[1]}app"; dir="${f%/*}"
-    [[ "$dir" == "$top" || "$dir" == *"/@"* || "$dir" == *"/(."* ]] && continue
-    own=0; d="$dir"
-    while [[ "$d" == "$top"/* ]]; do
-      if grep -qsE 'generateMetadata|metadata\b.*=|document\.title|<title[>{ ]' "$d"/layout.* "$d"/head.* \
-         || { [[ "$d" == "$dir" ]] && grep -qsE 'generateMetadata|metadata\b.*=|document\.title|<title[>{ ]|redirect\(' "$d"/*.tsx "$d"/*.jsx "$d"/*.ts "$d"/*.js; }; then own=1; break; fi
-      d="${d%/*}"
-    done
-    (( own )) || printf '%s\n' "$f"
+    top="${BASH_REMATCH[1]}app"; d="${f%/*}"
+    [[ "$d" == "$top" || "$d" == *"/@"* || "$d" == *"/(."* ]] && continue
+    pages+=("$f"); tops+=("$top"); sib+=("$d"/*.tsx "$d"/*.jsx "$d"/*.ts "$d"/*.js)
+    while [[ "$d" == "$top"/* ]]; do heads+=("$d"/layout.* "$d"/head.*); d="${d%/*}"; done
   done
+  (( ${#pages[@]} )) || return 0
+  # two greps for all of it: folders whose page or its neighbors set a title, and titled layouts
+  own=$'\n'"$({ _ui_batch grep -lsE "$re|redirect\(" :: "${sib[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
+  titled=$'\n'"$({ _ui_batch grep -lsE "$re" :: "${heads[@]}" || true; } | sed 's|/[^/]*$||')"$'\n'
+  for (( i = 0; i < ${#pages[@]}; i++ )); do
+    d="${pages[i]%/*}"; [[ "$own" == *$'\n'"$d"$'\n'* ]] && continue
+    while [[ "$d" == "${tops[i]}"/* && "$titled" != *$'\n'"$d"$'\n'* ]]; do d="${d%/*}"; done
+    [[ "$d" == "${tops[i]}" ]] && printf '%s\n' "${pages[i]}"
+  done
+  return 0
 }

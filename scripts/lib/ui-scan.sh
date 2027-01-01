@@ -227,11 +227,11 @@ _scan_args() { # $1 tool, then its args: [--since <report.md>] [path]; ui-scan a
   local tool="$1" target="." explicit=0 usage="[--since <report.md>] [path]"; shift
   [[ "$tool" == ui-scan ]] && usage="[--since <report.md>] [--no-git] [--fixtures] [path]"
   while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --since) _need_val "$tool" "$@" || return 2; since="$2"; shift 2 ;;
-      --no-git) [[ "$tool" == ui-scan ]] || { echo "x $tool: unknown flag: $1 (usage: flowkit $tool $usage)" >&2; return 2; }; no_git=1; shift ;;
-      --fixtures) [[ "$tool" == ui-scan ]] || { echo "x $tool: unknown flag: $1 (usage: flowkit $tool $usage)" >&2; return 2; }; fixtures=1; shift ;;
-      -?*) echo "x $tool: unknown flag: $1 (usage: flowkit $tool $usage)" >&2; return 2 ;;
+    case "$tool $1" in
+      "$tool --since") _need_val "$tool" "$@" || return 2; since="$2"; shift 2 ;;
+      "ui-scan --no-git") no_git=1; shift ;;
+      "ui-scan --fixtures") fixtures=1; shift ;;
+      "$tool -"?*) echo "x $tool: unknown flag: $1 (usage: flowkit $tool $usage)" >&2; return 2 ;;
       *) target="$1"; explicit=1; shift ;;
     esac
   done
