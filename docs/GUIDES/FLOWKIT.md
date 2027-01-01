@@ -74,7 +74,8 @@ flowkit text-scan <file|->  # generated-prose tells for the humanize skill, 0-10
                      # short line) and for '!' ending many sentences (es scaled).
                      # Notes weigh by strength, deductions by who reads the file; the scan prints
                      # both (--visibility high|medium|low overrides)
-flowkit loc-health # code lines per file vs loc_limit (comments excluded) + comment-heavy files
+flowkit loc-health [--warn 400] [--comments]  # code lines per file vs loc_limit (comments excluded) +
+                     # comment-heavy files; --warn lists what is close, --comments the long blocks
 flowkit floor-guard  # does this branch lower the bar? new suppressions/any, skipped or deleted
                      # tests, lost assertions, lowered thresholds, softened CI, an edited or
                      # dropped lint:/typecheck:/build:/test: in CLAUDE.md (exit 0/1/2);

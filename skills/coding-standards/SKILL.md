@@ -24,7 +24,7 @@ runs without anyone remembering it.
 
 | Mode | When | Scope | Writes |
 |---|---|---|---|
-| **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes |
+| **audit** (default) | "revisa las reglas", "cumple los estandares?" | whole repo | nothing until the user picks fixes (`repokit doctor --lint` adds probe files and takes them out) |
 | **branch** | on a feature branch, "bajamos la vara?", before asking for review | the diff vs the default branch | nothing until the user picks fixes |
 | **lift** | "esta regla se rompe siempre", "este bug ya lo arreglamos", a finding seen in two runs or two PRs, a bug fixed twice | one rule or bug class | the check, after confirmation |
 
@@ -50,23 +50,24 @@ files, `until`, `why`) is a waiver like those. Repo rules the catalog does not h
 
 ## Step 2: run the deterministic checks
 
-Run what exists, record command and output, and never report a check that did not run as
+Find flowkit first: `command -v flowkit`, else `<this skill's base directory>/../../bin/flowkit`
+(a clone and the Claude Code plugin both ship it). Run what exists, record command and output, and never report a check that did not run as
 clean.
 
 | Check | Command | Covers |
 |---|---|---|
-| Size and comments | `flowkit loc-health` | CS-01, CS-02 (code lines vs `loc_limit`, comment-heavy files) |
+| Size and comments | `flowkit loc-health --warn 400 --comments` | CS-01, CS-02 (code lines vs `loc_limit`, files close to it, comment-heavy files, comment blocks over 3 lines) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Size, lowered bar, swallowed errors | `repokit gate --rules <default>` (branch mode, when repokit is installed; the two rows above are not needed then) | CS-01, CS-06, CS-08 on the diff, as far as its lines name them |
-| Lint gate health (JS/TS) | `flowkit lint-health` | CS-06 holes already in the tree |
+| Lint gate health (JS/TS) | `flowkit lint-health` (ESLint and Biome; `incomplete` means it read no config: not assessed) | CS-06 holes already in the tree |
 | Lint sees every language | `repokit doctor --lint` (audit mode, only with a `.repokit.yml`; it plants a broken file per language and removes it) | CS-06: a language no lint reads |
 | Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 (flags only; tool-harvest builds) |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |
 | Dead code | the stack's tool only if installed: `knip` / `ts-prune` (TS), `vulture` (Python), `cargo clippy` dead_code warnings (Rust); `repokit orphans` for candidates | CS-19 |
 
 In branch mode, keep only output lines for files in the diff list; drop the rest unmentioned.
-Without flowkit or repokit, fall back to the manual check each rule in `references/rules.md` names
-(`wc -l` minus comment lines, `git diff` grep) and say the fallback was used. Exit 2 from
+Without flowkit or repokit, use the table in `references/rules.md` § Without the tools, and say which
+fallback ran; a check with none is "not assessed (no repokit)". Exit 2 from
 any of them means it checked nothing or failed: report "not run", never "clean".
 
 ## Step 3: judgment checks

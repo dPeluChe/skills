@@ -7,6 +7,7 @@
 - Runtime hygiene: CS-09 to CS-15
 - Local environment: CS-16 to CS-18, CS-21, CS-22 (detail in `ports-docker.md`)
 - Agent work: CS-20
+- Without the tools: the fallback for each command
 
 Docs placement and task archives are doctos and pm-tasks rules; this catalog does not number
 them (one source of truth), the report routes them.
@@ -20,15 +21,22 @@ Each rule: what it says, how to check it, what is NOT a finding.
 
 **CS-01 File size.** A source file stays within `loc_limit` code lines (default 500; 400 to 500
 is the target). Comments and blank lines do not count.
-Check: `flowkit loc-health`; fallback: `wc -l` minus comment and blank lines.
-Not a finding: lockfiles, generated code, fixtures and snapshots, data files, migrations.
+This measures a file. A rule about a change ("PRs under 500 lines") is another measure,
+`git diff --numstat <default>...HEAD`, and a repo can have both. The config that a tool enforces
+wins over prose; when they disagree about what the number measures, report both readings
+and ask the owner, never pick one in silence.
+Check: `flowkit loc-health --warn 400` (the files between the two numbers are listed as close to the
+limit: a plan for the split, not findings; `loc_warn` in the config block sets it for good).
+Not a finding: lockfiles, generated code, fixtures and snapshots, data files (an `openapi.json`,
+an icon), migrations. The command skips them and names what it skipped for being generated.
 Fix: split by responsibility. A file of the current work is split in this cycle; a legacy file
 barely touched becomes a task.
 
 **CS-02 Comments explain why.** A comment says WHY in at most ~3 lines; HOW belongs to the code
 and long explanations to `docs/` with a one-line pointer. A file whose comments rival its code
 gets trimmed too.
-Check: the comment-heavy list from `flowkit loc-health`; read for narration ("first we loop
+Check: `flowkit loc-health --comments` (comment-heavy files, and each block over 3 lines with where
+it starts: candidates to read, not findings by count); read for narration ("first we loop
 over...", "this function returns..."), commented-out code, banner blocks, changelog-in-comments.
 Not a finding: license headers, doc comments a public API publishes (JSDoc on an exported SDK,
 rustdoc), directives (`// @ts-expect-error -- why`, `# noqa: E501 -- why`).
@@ -232,3 +240,25 @@ tools folders their README does not list). Building the tools is the tool-harves
 the finding routes there.
 Not a finding: edits to files (a patch script is how an agent edits, not a tool); a one-off
 listed under "Not tools" in the README with its reason; a repeat inside one session only.
+
+## Without the tools
+
+Nothing here installs anything. Say in the report which one ran.
+
+| Command missing | Use instead | If that is not possible |
+|---|---|---|
+| `flowkit loc-health` | the command below the table, one language at a time | |
+| `flowkit lint-health` | read `eslint.config.*` or `biome.json` for rules off outside `overrides`; `rg -n 'eslint-disable\|biome-ignore'` | |
+| `flowkit floor-guard`, `repokit gate --rules` | `git diff <default>...HEAD` read for new suppressions, skips, lost assertions, changed limits | |
+| `repokit run` | the lint, typecheck and test commands of `package.json`, `Makefile` or CI | not assessed (no repokit) |
+| `repokit doctor --lint` | nothing equal: a lint that passes does not show which languages it reads. Compare the extensions in the tree with the ones the lint config names | not assessed (no repokit) |
+| `repokit orphans` | CS-19 by hand: each file's name searched in the repo, hidden uses included | not assessed (no repokit) |
+| `repokit docs` | `flowkit docs-health` | not assessed (no repokit) |
+| `jscpd` (CS-04) | `rg -n` for the name stem and the signature, then read both bodies | |
+| `knip`, `ts-prune` (CS-19) | `npx --no-install tsc --noEmit --noUnusedLocals --noUnusedParameters` for what a file does not use; `rg -w <export>` for what nobody imports | |
+
+```bash
+# code lines per file, comments and blanks out; drop the `#` branch outside shell, Python and YAML
+git ls-files '*.ts' '*.tsx' | xargs awk '!/^[[:space:]]*($|\/\/|\/?\*|#)/ {n[FILENAME]++}
+  END {for (f in n) if (n[f] > 400) print n[f], f}' | sort -rn
+```
