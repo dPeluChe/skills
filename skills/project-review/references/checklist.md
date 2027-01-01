@@ -16,6 +16,8 @@
 - Docs
 - The owner's code rules
 
+A project that checks other projects also gets `validators.md`: planted defects, and what got past.
+
 Each area is a prompt to look, not a quota: an area with nothing found is written as "looked,
 nothing concrete" with what was read. An area that was skipped is "not assessed (why)".
 

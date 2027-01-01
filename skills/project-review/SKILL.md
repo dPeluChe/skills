@@ -87,6 +87,7 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
 | `references/issues.md` | Step 5: issue template, grouping, reconciliation, private routing, publishing |
 | `references/followup.md` | FOLLOW-UP: re-validation, closing issues, cadence, cleanup, owner summary |
 | `references/fresh-eyes.md` | FRESH-EYES, or the periodic bias guard |
+| `references/validators.md` | The project checks other projects: a linter, a gate, a scanner, a set of hooks |
 
 ## The steps
 
