@@ -171,8 +171,8 @@ def checks_in(lines, docker):
         if STOPS.search(line):
             told = step
         if docker and place != shell and step != told:
-            after = lines[i + 1][2].strip() if i + 1 < len(lines) and lines[i + 1][1] == step else ""
-            goes_on = "; " + after if inside and after and after != until.group(1) else ""
+            after = next((l.strip() for _, s, l in lines[i + 1:] if s != step or l.strip()), "") if inside else ""
+            goes_on = "; " + after if after and after != until.group(1) else ""
             for m in GOES_ON.finditer((";" if inside else "") + mask(line) + goes_on):
                 at, end = (max(x - inside, 0) for x in m.span())
                 left = left[:at] + " " * (min(end, len(line)) - at) + left[end:]
