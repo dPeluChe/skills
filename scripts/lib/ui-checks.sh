@@ -6,10 +6,10 @@
 
 # css_rules(text, cb): cb(selector, body, offset of body, condition) per rule, nesting resolved (`&`);
 # the condition is the @media, @supports and @container around it, empty for none.
-# In a component file only what is inside <style>, or a template of styled-components, counts.
+# In a component file only what is inside <style> counts.
 _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
     if ($file !~ /\.(css|scss)$/) { my $k = ""; my $p = 0;
-      while ($t =~ m{<style\b[^>]*>(.*?)</style>|\b(?:styled\b[^`;]{0,200}|css|createGlobalStyle)`([^`]*)`}gsi) { my ($s, $e) = defined $1 ? ($-[1], $+[1]) : ($-[2], $+[2]); $k .= (substr($t, $p, $s - $p) =~ s/[^\n]/ /gr) . substr($t, $s, $e - $s); $p = $e }
+      while ($t =~ m{<style\b[^>]*>(.*?)</style>}gsi) { my ($s, $e) = ($-[1], $+[1]); $k .= (substr($t, $p, $s - $p) =~ s/[^\n]/ /gr) . substr($t, $s, $e - $s); $p = $e }
       return if $k eq ""; $t = $k }
     $t =~ s{(/\*.*?\*/)}{my $c = $1; $c =~ s/[^\n]/ /g; $c}gse; $t =~ s{(^|\s)//[^\n]*}{my $c = $&; $c =~ s/[^\n]/ /g; $c}ge if $file =~ /\.scss$/;
     my @st; my $from = 0;
@@ -34,6 +34,10 @@ _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule w
     my $gone = qr/outline\s*:\s*(?:$no)|(?<![\w:-])outline-none\b/i;
     my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
+    # a template of styled-components is not read, but a rule on one line shows its whole focus style
+    if ($ARGV !~ /\.(css|scss)$/) { my $n = 0;
+      for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$\{[^{}]*\}/x/g;
+        while ($l =~ /:focus[^{}]*\{([^{}]*)\}/g) { my $b = "$1;"; if ($b =~ $gone && ($b =~ $other || $b =~ $line)) { print "$ARGV:$n\n"; last } } } }
     css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
       for my $one (split /\s*,\s*/, $sel) {
         (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";
