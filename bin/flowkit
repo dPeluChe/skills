@@ -130,11 +130,13 @@ Usage: flowkit <subcommand>
   design-health [path]  does DESIGN.md still tell the truth: frontmatter, spec section
              order, token refs, @-file refs, component text/background contrast (WCAG);
              notes for colors no style file has. Exit 0/1/2
-  ui-scan [--since <report.md>] [path]  layer 1 of the ui-review skill: greps tracked UI
+  ui-scan [--since <report.md>] [--no-git] [--fixtures] [path]  layer 1 of the ui-review skill: greps tracked UI
              source for signs of default-generated screens, each with a stable finding id;
              a subfolder path scans only that folder, untracked files included;
              ids in .ui-review/ignore.md are dropped. --since matches a saved review's ids:
-             fixed / still open / renamed? / new. Candidates, not verdicts. Exit 0/1/2
+             fixed / still open / renamed? / new. --no-git reads a folder that is not a repo;
+             --fixtures adds test data, snapshots and generated files. Candidates, not
+             verdicts. Exit 0/1/2
   ios-scan [--since <report.md>] [path]  layer 1 of the ios-review skill: reads tracked Swift,
              plists, package manifests, Makefiles and workflows for concurrency, silent write,
              store, privacy manifest (app and each extension), credential, transport security,
@@ -147,12 +149,12 @@ Usage: flowkit <subcommand>
              against the template, findings inherited or fixed in one app only, Swift files
              duplicated across apps. Stable ids, .ios-review/ignore.md. Exit 0/1/2 (2 also
              when an app could not be scanned: it is named, the rest is compared)
-  screen-map [--write] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
+  screen-map [--write | --out <dir>] [--observe <url>] [--observed <file.json>] [--since <baseline.json>] [path]
              screen-map layer 1 and the graph checks: routes and edges from the code
              (Next, Astro, SvelteKit, Remix, React Router), orphan screens, dead ends,
              cycles with no exit, broken targets. --observe visits a running app with
              that repo's Playwright (no download) and checks status and 404s. Writes
-             docs/ux/screen-map/ only with --write. Exit 0/1/2. No browser pass prints
+             docs/ux/screen-map/ only with --write, or <dir> with --out. Exit 0/1/2. No browser pass prints
              verdict: incomplete, which is not a clean map.
   gate       run this repo's gates in one command: secret scan over the commits since the
              default branch + lint/typecheck from the preship config (--full adds build/test,
