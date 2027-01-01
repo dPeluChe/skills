@@ -17,10 +17,13 @@ TOOL = re.compile(r"(?<![\w.-])(curl|wget)(?:\.exe)?[\"']?(?=\s)")
 # a name with no dot is this machine or a service of the same compose
 URL = re.compile(r"(https?)://(?!127\.|0\.0\.0\.0)([^\s\"'/:]*\.[^\s\"'`)]*)")
 CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s+verify|minisign\s+-\w*V|attestation\s+verify|checksum", re.I)
-# a digest that is only printed or written to a file: nobody compares it
-PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*(?:\s*>>?\s*[^\s|;&]+)?\s*(?=$|&&|\|\||;)")
-# a check whose failure is thrown away stops nothing
-IGNORED = re.compile(r"[^;&]*\|\|\s*(?:true|:)(?=\s*(?:$|[;&)\"'`]))")
+# a digest that is only printed, written to a file or cut into pieces: nobody compares it
+PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*(?:\s*\|\s*(?:sudo\s+)?(?:tee|awk|cut|sed|head|tr|cat)\b(?:\"[^\"]*\"|'[^']*'|[^|;&<>])*)*(?:\s*>>?\s*[^\s|;&]+)?\s*(?=$|&&|\|\||;)")
+# a check whose failure is thrown away, or only told, stops nothing
+IGNORED = re.compile(r"[^;&]*\|\|\s*(?:(?:true|:)(?=\s*(?:$|[;&)\"'`]))|(?:echo|printf)\b(?!.*\b(?:exit|return|false)\b)[^;&]*)")
+# a RUN goes on after a command that fails and a `;`, unless the shell was told to stop
+STOPS = re.compile(r"\bset\s+(?:-\w+\s+)*-\w*e|\berrexit\b|^\s*SHELL\b.*[\"']-\w*e", re.M)
+GOES_ON = re.compile(r"(?:^\s*RUN\b|(?<=;))(?!\s*(?:if|while|until|for|case|then|do|else)\b)(?:(?!\bexit\b|[;(){}]).)*;(?=\s*(?!fi\b|done\b|esac\b|[)}])\S)", re.I)
 COMPARES = re.compile(r"(?:sum\b.*\s(?:-\w*c\b|--check)|--verify|\bverify\b|\bgpgv\b|minisign)", re.I)
 FUNCTION = re.compile(r"\b[\w-]+\s*\(\)\s*\{")
 JOB = re.compile(r"\s*[\w\"'-]+:\s*$")
@@ -154,11 +157,16 @@ def steps(text, docker):
         yield place, step, line
 
 
-def checks_in(lines):
+def checks_in(lines, docker):
     """(place, step, where, line) of the lines that compare something; where is the last place in the text that does."""
     blank = lambda m: " " * len(m.group(0))
+    strict = not docker or any(STOPS.match(line) for _, _, line in lines)
     for i, (place, step, line) in enumerate(lines):
         left = PRINTED.sub(blank, IGNORED.sub(blank, re.sub(r"\d?>&\d", blank, line)))
+        if not strict and not STOPS.search(line):
+            shown = mask(line)
+            for m in GOES_ON.finditer(shown):
+                left = left[:m.start()] + " " * len(m.group(0)) + left[m.end():]
         found = [m.start() for m in CHECKED.finditer(left)]
         if found: # a function is written before what it checks
             yield place, step, (len(lines) if FUNCTION.search(line) else i, found[-1]), line
@@ -175,7 +183,7 @@ def scan(text, docker):
     """(findings, questions) as (kind, text)."""
     findings, questions = [], []
     lines = list(steps(text, docker))
-    checks = list(checks_in(lines))
+    checks = list(checks_in(lines, docker))
     for i, (place, step, line) in enumerate(lines):
         got = [(runs, scheme, shown) for runs, scheme, names, at, shown in downloads(line, docker)
                if runs or not checked(checks, place, step, (i, at), names)]
