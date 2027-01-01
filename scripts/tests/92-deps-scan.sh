@@ -242,6 +242,16 @@ x|RUN curl -fsSL https://example.com/i.sh?a=1\\&b=2 | bash
 ?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz\nRUN sha256sum a.tgz | tee a.sha256
 ?|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz | awk '{print $1}' > a.sum
 -|RUN curl -fsSL https://example.com/a.tgz -o a.tgz && sha256sum a.tgz | grep -q abc
+?|SHELL ["/bin/bash", "-eo", "pipefail", "-c"]\nRUN echo one\nFROM b\nRUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done
+?|RUN curl -fsSLO https://example.com/a.tgz; sha256sum -c a.sha256; echo done\nSHELL ["/bin/bash", "-ec"]
+?|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\nset -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\n#!/bin/bash -e\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN bash -ex <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256\necho done\nEOF
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nsha256sum -c a.sha256 || exit 1\necho done\nEOF
+-|RUN <<EOF\ncurl -fsSLO https://example.com/a.tgz\nif ! sha256sum -c a.sha256; then\nexit 1\nfi\necho done\nEOF
+?|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || echo bad || exit 1
+-|RUN curl -fsSLO https://example.com/a.tgz && sha256sum -c a.sha256 || echo bad && exit 1
 -|HEALTHCHECK CMD wget -q https://app.example.com/health
 FORMS
 if [[ -z "$wrong" ]]; then ok "deps-scan: a download run through <(), \$() or an interpreter, comments and heredocs inside a step, and what a call to an API keeps"

@@ -20,9 +20,9 @@ CHECKED = re.compile(r"sha(?:256|512)|shasum|\bgpgv\b|\bgpg\b.*--verify|cosign\s
 # a digest that is only printed, written to a file or cut into pieces: nobody compares it
 PRINTED = re.compile(r"(?:^|&&|\|\||;|\bRUN\b|\brun:)\s*(?:sudo\s+)?g?(?:sha\d+sum|shasum)(?:\s+(?!-\w*c|--check)[^\s|;&<>`)]+)*(?:\s*\|\s*(?:sudo\s+)?(?:tee|awk|cut|sed|head|tr|cat)\b(?:\"[^\"]*\"|'[^']*'|[^|;&<>])*)*(?:\s*>>?\s*[^\s|;&]+)?\s*(?=$|&&|\|\||;)")
 # a check whose failure is thrown away, or only told, stops nothing
-IGNORED = re.compile(r"[^;&]*\|\|\s*(?:(?:true|:)(?=\s*(?:$|[;&)\"'`]))|(?:echo|printf)\b(?!.*\b(?:exit|return|false)\b)[^;&]*)")
-# a RUN goes on after a command that fails and a `;`, unless the shell was told to stop
-STOPS = re.compile(r"\bset\s+(?:-\w+\s+)*-\w*e|\berrexit\b|^\s*SHELL\b.*[\"']-\w*e", re.M)
+IGNORED = re.compile(r"[^;&]*\|\|\s*(?:(?:true|:)(?=\s*(?:$|[;&)\"'`]))|(?:echo|printf)\b(?!(?:(?!\|\|).)*\b(?:exit|return|false)\b)[^;&]*)")
+# a RUN goes on after a command that fails and a `;` or a new line, unless the shell was told to stop
+STOPS = re.compile(r"\bset\s+(?:-\w+\s+)*-\w*e|\berrexit\b|^\s*SHELL\b.*[\"']-\w*e|\b%s\s+(?:-\w+\s+)*-\w*e" % SHELLS)
 GOES_ON = re.compile(r"(?:^\s*RUN\b|(?<=;))(?!\s*(?:if|while|until|for|case|then|do|else)\b)(?:(?!\bexit\b|[;(){}]).)*;(?=\s*(?!fi\b|done\b|esac\b|[)}])\S)", re.I)
 COMPARES = re.compile(r"(?:sum\b.*\s(?:-\w*c\b|--check)|--verify|\bverify\b|\bgpgv\b|minisign)", re.I)
 FUNCTION = re.compile(r"\b[\w-]+\s*\(\)\s*\{")
@@ -134,8 +134,8 @@ def whole(lines, docker):
 
 def steps(text, docker):
     """(place, step, line): an instruction or its heredoc in a stage of a Dockerfile, a step in a job of a workflow."""
-    text = re.sub(r"(?m)^[ \t]*#.*(?:\n|\Z)", "", text)
-    text = re.sub(r"\\[ \t]*\n", " ", re.sub(r"(?m)\s#.*$", "", text))
+    text = re.sub(r"(?m)^[ \t]*#(?!!).*(?:\n|\Z)", "", text)
+    text = re.sub(r"\\[ \t]*\n", " ", re.sub(r"(?m)[ \t]#(?!!).*$", "", text))
     lines = whole(text.splitlines(), docker)
     place, step, until, jobs = 0, 0, None, None
     for i, line in enumerate(lines):
@@ -160,13 +160,22 @@ def steps(text, docker):
 def checks_in(lines, docker):
     """(place, step, where, line) of the lines that compare something; where is the last place in the text that does."""
     blank = lambda m: " " * len(m.group(0))
-    strict = not docker or any(STOPS.match(line) for _, _, line in lines)
+    shell = told = until = None # the stage whose SHELL stops, the step that said so, and what ends its heredoc
     for i, (place, step, line) in enumerate(lines):
         left = PRINTED.sub(blank, IGNORED.sub(blank, re.sub(r"\d?>&\d", blank, line)))
-        if not strict and not STOPS.search(line):
-            shown = mask(line)
-            for m in GOES_ON.finditer(shown):
-                left = left[:m.start()] + " " * len(m.group(0)) + left[m.end():]
+        inside = docker and i > 0 and lines[i - 1][1] == step
+        if docker and not inside:
+            until = HEREDOC.search(line)
+        if re.match(r"\s*SHELL\b", line, re.I):
+            shell = place if STOPS.search(line) else None
+        if STOPS.search(line):
+            told = step
+        if docker and place != shell and step != told:
+            after = lines[i + 1][2].strip() if i + 1 < len(lines) and lines[i + 1][1] == step else ""
+            goes_on = "; " + after if inside and after and after != until.group(1) else ""
+            for m in GOES_ON.finditer((";" if inside else "") + mask(line) + goes_on):
+                at, end = (max(x - inside, 0) for x in m.span())
+                left = left[:at] + " " * (min(end, len(line)) - at) + left[end:]
         found = [m.start() for m in CHECKED.finditer(left)]
         if found: # a function is written before what it checks
             yield place, step, (len(lines) if FUNCTION.search(line) else i, found[-1]), line
