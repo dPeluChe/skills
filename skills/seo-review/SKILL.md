@@ -29,7 +29,8 @@ to what the evidence supports.
 - **Landings and public pages only.** Dashboards, admin and anything behind a login should be
   `noindex` and need nothing else. Asked to review an app: confirm the `noindex` (meta or
   `X-Robots-Tag`, quoted), report it as present or missing, and stop. Titles, descriptions,
-  sitemaps and JSON-LD on an app are not findings.
+  sitemaps and JSON-LD on an app are not findings. An app with a few public pages (a shared
+  report, a booking page, a login) gets those pages reviewed: `references/apps.md`.
 - **The built site, never templates.** Titles, canonicals and JSON-LD come out of config,
   CMS data and env vars at build time. No build: read the build script first. If it deploys,
   migrates, writes to a remote or needs an install, ask before running it; otherwise build. Next.js
@@ -60,6 +61,7 @@ to what the evidence supports.
 
 ## Step 1: scan the build (deterministic)
 
+Find flowkit first: `command -v flowkit`, else `<this skill's base directory>/../../bin/flowkit`.
 Run `flowkit seo-scan [path]`. Each line is `x` (finding, with an id that survives the next
 run and its severity in brackets), `note:` (worth a look, not a defect) or `-- not assessed`; `references/checks.md` says
 what each id means. The `note: page` lines print each page's title and h1 verbatim: J- rows

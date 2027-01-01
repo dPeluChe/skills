@@ -48,13 +48,20 @@ In Spanish the user calls this a screen map ("mapa de pantallas").
 
 ## Step 0: scope
 
+Find flowkit first: `command -v flowkit`, else `<this skill's base directory>/../../bin/flowkit`
+(the plugin and the clone ship it there, outside PATH).
+Neither: say so now and in the report, because the ids are then not stable and this map cannot
+be compared with another.
+
 Target: the repo, or the route the user named. Read `package.json` for the app name. If
 `docs/ux/screen-map/ignore.md` exists, the command honors it. Do not edit that file, and do
 not edit files under `docs/ux/screen-map/flows/` unless the user names the journey.
 
 ## Step 1: extract (layer 1)
 
-Run `flowkit screen-map --write [path]`. When `docs/ux/screen-map/baseline.json` already
+Run `flowkit screen-map --write [path]`. On a repo the user calls read-only, or when they name
+another folder, run `flowkit screen-map --out <dir> [path]` instead: the same files go to
+`<dir>`, the repo stays untouched, and the report in Step 4 goes there too. When `docs/ux/screen-map/baseline.json` already
 exists, the command prints the diff before it replaces the file. Copy those lines into
 Since last map.
 
@@ -98,7 +105,7 @@ Verdict: clean | findings | incomplete
 Provenance: extracted <N> · observed <N> · both <N> · dynamic <N>
 Discrepancies: <extracted but not seen | seen but not extracted> | none
 Dropped: <id: why> | none
-Not verified: <what and why>
+Not verified: <what: no browser | browser did not answer | no server | no flowkit> | none
 Since last map: <added N, removed N | first run>
 Map: docs/ux/screen-map/
 Status: DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT

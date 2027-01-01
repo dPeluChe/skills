@@ -63,6 +63,7 @@ sure it is, and never claims what only a build or a device can show.
 
 ## Step 1: scan (deterministic)
 
+Find flowkit first: `command -v flowkit`, else `<this skill's base directory>/../../bin/flowkit`.
 Run `flowkit ios-scan [--since <report.md>] [path]`. Each line is an id that survives line
 moves, the file and line, the rule and the matched text. Exit 1 candidates, 0 none, 2 not run
 (say so and why). `references/catalog.md` says what each `IOS-NN` means, how to confirm it

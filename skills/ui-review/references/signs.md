@@ -50,12 +50,12 @@ severity it set.
 | UI-18 | 800 or 900 weight outside display text | signal | polish | 400 body, 600 to 700 for one value per block |
 | UI-19 | More than 4 distinct radii in the project | signal | polish | at most 4 radii by role (design-guide tokens.md, Radius and controls) |
 | UI-20 | Animation with no reduced-motion guard: a motion library without its config, or `@keyframes`, GSAP or Lottie with no `prefers-reduced-motion` anywhere (a candidate; confirm in the browser) | defect: WCAG 2.3.3 | friction | `<MotionConfig reducedMotion="user">`; a `prefers-reduced-motion: reduce` block or `motion-safe:` that swaps slides and scales for a fade |
-| UI-21 | Native `title` tooltip on an element | defect: no touch or keyboard (WCAG 1.4.13) | friction | the project's tooltip: shows on hover and focus, flips to stay on screen |
+| UI-21 | Native `title` tooltip on an element | defect: no touch or keyboard (WCAG 1.4.13) | polish when it repeats visible text; friction when it is the only copy; broken when that copy is the reason of a failure or a cut-off value | the project's tooltip: shows on hover and focus, flips to stay on screen |
 | UI-22 | Icon next to a label that repeats it (plus icon + "Add user") | signal | polish | keep both, icon `aria-hidden="true"`: an icon with a visible label is easier to recognize than either alone |
 | UI-23 | Table rows without zebra striping or row dividers | signal (house) | polish | alternate rows (`even:bg-*`) or dividers with a hover; a tinted row is its own component pair, so muted text keeps 4.5:1 on it |
 | UI-24 | Table or list with no empty state | defect: dead end | friction | a state that names what is empty, why, and one action |
 | UI-25 | `<img>` without `loading` (or a priority flag for the hero), or with no reserved space (no `aspect-*` class, `width`/`height` or fixed size) | defect: layout shift (CLS) | polish without `loading`; friction with no reserved space (the page jumps when it loads) | `loading="lazy"` below the fold; `aspect-*` or `width`/`height` on every image, or the framework image component |
-| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `p-[13px]`) | signal | polish | a class or token from the project's CSS or theme |
+| UI-26 | Hardcoded inline style or arbitrary value (`style={{ color: "#333" }}`, `bg-[#333]`); a one-off size (`text-[10px]`) is not reported | signal | polish | a class or token from the project's CSS or theme |
 | UI-27 | Tracked image over 500 KB | defect: page weight | friction (broken over 2 MB) | resize to the shown size, compress, webp or avif |
 | UI-28 | Grid of cards, each a tinted icon tile over a title and a short description | signal | polish | see **Cards** below: one of the alternatives, chosen by what the content has |
 | UI-29 | "How it works" strip: three numbered steps, icon, title and a generic line | signal | polish | make the page do the step, see **Process strips** below |
@@ -74,6 +74,12 @@ severity it set.
 | UI-45 | Paste blocked on an input (`onPaste` with `preventDefault`) | defect: WCAG 3.3.8 for passwords and codes; blocks password managers | friction | let paste through; validate the value |
 | UI-46 | `<video autoplay>` without `muted`, or `<audio autoplay>` | defect: WCAG 1.4.2 audio control | friction | `muted` plus `playsInline`, or play on a click |
 | UI-47 | A trigger with `aria-controls` and no `aria-expanded` (tabs excepted) | defect: WCAG 4.1.2 state not exposed | friction | `aria-expanded` bound to the open state |
+| UI-48 | Content shown only on hover (`group-hover:block`, `peer-hover:opacity-100`) with no `group-focus`, `focus-within` or `aria-hidden` on the element (a candidate: a copy of the same content elsewhere clears it) | defect: WCAG 2.1.1, 1.4.13 | friction; broken when it is the only copy | add `group-focus-within:` and a focusable trigger, or show it always |
+| UI-49 | Next.js App Router routes with no title of their own: they all show the root layout's | defect: WCAG 2.4.2 | friction | `metadata.title` or `generateMetadata` in the page, or in a `layout.tsx` beside a `"use client"` page |
+| UI-50 | Hand-made `role="tablist"` or `role="radiogroup"` in a file with no key handler | defect: WCAG 2.1.1, 4.1.2 | friction | native radios or the project's tabs; otherwise the pattern in `a11y.md`, Custom widgets |
+| UI-51 | `draggable` in a file with no key handler | defect: WCAG 2.5.7, 2.1.1 | friction; broken when dragging is the only way | buttons or a menu that move the item |
+| UI-52 | An accessibility lint rule silenced in place (`biome-ignore lint/a11y`, `eslint-disable jsx-a11y`, `svelte-ignore a11y`) | candidate: read the code around it | friction once confirmed | fix what the rule points at, or a reason that holds |
+| UI-53 | Two color variables of one theme under WCAG contrast: `x-foreground` on `x`, `muted-foreground`, `ring` and `input` on `background` (the kits' naming; light and dark apart) | defect: WCAG 1.4.3 for text, 1.4.11 for `ring` and `input` | broken for text and focus rings; friction for input borders | move the lightness of one of the two, then confirm on the page |
 | UI-40 | A pattern this project rejected, written in DESIGN.md `### Stop using` as `` `ban: <regex>` `` (source) or `` `ban-text: <text>` `` (a UI string, any case) | owner | the severity the owner wrote, friction by default | follow the Stop using line, or move the choice to Preferences with its reason |
 
 ## Auto, needs the rendered page
