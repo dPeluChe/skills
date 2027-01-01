@@ -71,36 +71,69 @@ def globs_out(conf):
                 yield str(g)
 
 
-def glob_re(glob, v1=False):
-    """A Biome glob as a regex. In Biome 1 it matches at any depth, `*` crosses folders and a folder takes its files."""
-    out, depth, g = "", 0, re.sub(r"^!*(\./)?", "", glob)
-    for tok in re.findall(r"\\.|\*\*/|\*\*|.", g.rstrip("/") if v1 else g):
-        depth += (tok == "{") - (tok == "}")
-        out += {"**/": "(?:.*/)?", "**": ".*", "*": ".*" if v1 else "[^/]*", "?": "[^/]", "{": "(?:", "}": ")"}.get(tok) or \
-            ("|" if tok == "," and depth else re.escape(tok[-1]))
+def compiled(rx, flags=0):
     try:
-        return re.compile("^(?:.*/)?%s(?:/.*)?$" % out if v1 else "^%s$" % out)
+        return re.compile("^%s$" % rx, flags)
     except re.error:
         return re.compile(r"(?!)")
 
 
-def scope(part, prunes=True):
-    """Function that says whether one block takes a path. `files` and `linter` skip a folder whose last match is an
-    exclusion, whatever comes later for its files; the lists of an override look only at the file (checked with 2.5)."""
+def glob_re(glob):
+    """A Biome 2 glob as a regex, checked with 2.5."""
+    out, depth = "", 0
+    for tok in re.findall(r"\\.|\*\*/|\*\*|.", re.sub(r"^!*(\./)?", "", glob)):
+        depth += (tok == "{") - (tok == "}")
+        out += {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]", "{": "(?:", "}": ")"}.get(tok) or \
+            ("|" if tok == "," and depth else re.escape(tok[-1]))
+    return compiled(out)
+
+
+CLASS = r"\[!?\]?[^\]]*\]"
+
+
+def broken_v1(glob):
+    """Biome 1 rejects `**` next to other text and a `[` with no end, and then it lints nothing."""
+    bare = re.sub(CLASS, "x", glob)
+    return "[" in bare or any("**" in part and part != "**" for part in bare.split("/"))
+
+
+def glob_v1(glob):
+    """A Biome 1 glob as a function, checked with 1.9.4: at any depth, `*` and `?` cross folders, braces and `\\` are
+    plain text, capitals do not matter. Only one with no wildcard takes the files of a folder: with one, a slash at
+    the end is part of the name, and no file has it."""
+    out, end = "", "" if re.search(r"[*?\[]", glob) and not glob.endswith("**/") else "|/$"
+    for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"/(\./)*/*", "/", re.sub(r"^\./" + end, "", glob))):
+        if len(tok) > 2 and tok[0] == "[":
+            no = tok[1] == "!"
+            out += "[%s%s]" % ("^" if no else "", re.sub(r"([\\\[\]^])", r"\\\1", tok[1 + no:-1]))
+        else:
+            out += {"**/": "(?:.*/)?", "**": ".*", "*": ".*", "?": "."}.get(tok) or re.escape(tok)
+    rx = compiled("(?:.*/)?" + out, re.I | re.S)
+    plain = "/" + "".join(s + "/" for n, s in enumerate(glob.split("/")) if s and (s != "." or n == 0))
+    return lambda path: glob[:1] != "/" and (bool(rx.match("./" + path)) or plain in "/./" + path + "/")
+
+
+def scope(part, where):
+    """Function that says whether one block takes a path. where is files, linter or override. A folder left out takes
+    its files with it, whatever a later glob says: in `files`, and in Biome 2 also in `linter`."""
     part = part if isinstance(part, dict) else {}
     ordered = [(not str(g).startswith("!"), glob_re(str(g))) for g in part.get("includes") or []]
-    take = [glob_re(str(g), True) for g in part.get("include") or []]
-    leave = [glob_re(str(g), True) for g in part.get("ignore") or []]
+    take = [glob_v1(str(g)) for g in part.get("include") or []]
+    leave = [glob_v1(str(g)) for g in part.get("ignore") or []]
 
     def last(path):
         return next((positive for positive, rx in reversed(ordered) if rx.match(path)), None)
 
     def takes(path):
         if isinstance(part.get("includes"), list):
-            folders = path.split("/")[:-1] if prunes else []
+            folders = path.split("/")[:-1] if where != "override" else []
             if not last(path) or any(last("/".join(folders[:n])) is False for n in range(1, len(folders) + 1)):
                 return False
-        return (not take or any(r.match(path) for r in take)) and not any(r.match(path) for r in leave)
+        elif not take and where == "override":  # an override with no list of files reaches none
+            return False
+        parts = path.split("/")
+        over = ["/".join(parts[:n]) for n in range(1 if where == "files" else len(parts), len(parts) + 1)]
+        return (not take or any(m(path) for m in take)) and not any(m(p) for m in leave for p in over)
     return takes
 
 
@@ -129,7 +162,7 @@ def what_is_off(conf, sources):
     left = {rule: set(sources) for rule in main_block}   # rule -> files where it is off
     for over in conf.get("overrides") or []:
         if isinstance(over, dict):
-            takes = scope(over, prunes=False)
+            takes = scope(over, "override")
             here = {p for p in sources if takes(p)}
             for rule in [r for r in left if turned_on(over.get("linter"), r)]:
                 left[rule] -= here
@@ -157,8 +190,16 @@ def main(root):
             continue
         for g in globs_out(conf):
             print("ignored\t%s\t%s" % (g, name))
-        reads = [scope(conf.get("files")), scope(conf.get("linter"))]
-        left = [p for p in sources if not all(takes(p) for takes in reads)]
+        reads = [scope(conf.get(where), where) for where in ("files", "linter")]
+        blocks = [conf.get(k) for k in ("files", "linter", "formatter", "organizeImports")]
+        broken = [g for part in blocks + (conf.get("overrides") or []) if isinstance(part, dict)
+                  for g in (part.get("include") or []) + (part.get("ignore") or []) if broken_v1(str(g))]
+        for g in broken:
+            print("note\t%s has a pattern that Biome 1 does not accept, and then it lints nothing: %s" % (name, g))
+        left = [p for p in sources if broken or not all(takes(p) for takes in reads)]
+        js = conf.get("javascript") if isinstance(conf.get("javascript"), dict) else {}
+        if isinstance(js.get("linter"), dict) and js["linter"].get("enabled") is False:
+            print("off\tlinter for JavaScript and TypeScript\t%s" % name)
         for kind, rule in what_is_off(conf, sorted(set(sources) - set(left)) or sources):
             print("%s\t%s\t%s" % (kind, rule, name))
         if left:
