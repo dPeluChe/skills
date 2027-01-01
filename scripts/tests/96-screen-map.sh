@@ -379,3 +379,14 @@ if ! grep -q 'SM-BUTTON.*Continuar' "$TMP/smwz.log" && grep -q 'SM-BUTTON.*"Ver"
 else
   nope "screen-map: wizard Continuar (see $TMP/smwz.log)"
 fi
+
+SMO="$TMP/screen-map-out"
+git_t "$SM" init -q 2>/dev/null; git_t "$SM" add -A; git_t "$SM" commit -qm init >/dev/null 2>&1
+"$FLOWKIT" screen-map --out "$SMO" "$SM" > "$TMP/smo.log" 2>&1
+"$FLOWKIT" screen-map --out "$SMO" "$SM" > "$TMP/smo2.log" 2>&1
+if [[ -f "$SMO/map.md" && -f "$SMO/baseline.json" && -z "$(git_t "$SM" status --porcelain)" ]] \
+   && grep -q 'since: added 0, removed 0' "$TMP/smo2.log"; then
+  ok "screen-map: --out writes and compares outside the repo, which stays clean"
+else
+  nope "screen-map: --out (see $TMP/smo.log $TMP/smo2.log)"
+fi

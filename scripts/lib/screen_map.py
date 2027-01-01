@@ -22,13 +22,13 @@ OBSERVE_MAX = 40  # routes per browser pass; the rest is reported as not visited
 
 
 def parse(argv):
-    write, observe, observed, since, root = False, None, None, None, "."
+    write, observe, observed, since, out, root = False, None, None, None, None, "."
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == "--write":
             write = True
-        elif a in ("--observe", "--observed", "--since"):
+        elif a in ("--observe", "--observed", "--since", "--out"):
             if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
                 return None, "%s needs a value" % a
             i += 1
@@ -36,6 +36,8 @@ def parse(argv):
                 observe = argv[i]
             elif a == "--observed":
                 observed = argv[i]
+            elif a == "--out":
+                out, write = argv[i], True
             else:
                 since = argv[i]
         elif a.startswith("-"):
@@ -50,7 +52,7 @@ def parse(argv):
     for flag, path in (("--observed", observed), ("--since", since)):
         if path and not os.path.isfile(path):
             return None, "%s file not found: %s" % (flag, path)
-    return (write, observe, observed, since, root), None
+    return (write, observe, observed, since, out, root), None
 
 
 def fid(rule, key):
@@ -166,8 +168,7 @@ def mermaid(screens, edges):
     return "\n".join(lines) + "\n"
 
 
-def write_out(root, screens, views, findings, notes, names, verdict, obs_line):
-    dest = os.path.join(root, *OUT)
+def write_out(dest, screens, views, findings, notes, names, verdict, obs_line):
     os.makedirs(dest, exist_ok=True)
 
     def put(name, text):
@@ -220,8 +221,9 @@ def main():
     if err:
         print("x screen-map: %s" % err)
         return 2
-    write, observe_url, observed_path, since, root = parsed
+    write, observe_url, observed_path, since, out, root = parsed
     root = os.path.abspath(root)
+    dest = os.path.abspath(out) if out else os.path.join(root, *OUT)
     if not os.path.isdir(root):
         print("x screen-map: no such directory: %s" % root)
         return 2
@@ -278,7 +280,7 @@ def main():
         print("note: %s" % n)
     if dropped:
         print("note: ignored: %d finding(s)" % dropped)
-    base_path = since or (os.path.join(root, *OUT, "baseline.json") if write else None)
+    base_path = since or (os.path.join(dest, "baseline.json") if write else None)
     if base_path and os.path.isfile(base_path):
         err = since_report(base_path, views)
         if err:
@@ -287,7 +289,7 @@ def main():
     elif write:
         print("since: first run")
     if write:
-        write_out(root, screens, views, shown, notes, names, verdict, obs_line)
+        write_out(dest, screens, views, shown, notes, names, verdict, obs_line)
     return 1 if shown else 0
 
 

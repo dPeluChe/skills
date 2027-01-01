@@ -5,6 +5,7 @@
 # hash of the matched line). Ids listed in .ui-review/ignore.md are dropped and counted.
 # Every hit is a candidate for the skill to confirm, never a verdict. Exit 0 none, 1 hits, 2 not run.
 # --since <report> also matches a saved ui-review report's ids against this run (fixed/open/new).
+# The checks that need more than one line live in ui-checks.sh.
 
 _UI_FONTS='Inter|Geist(Sans)?(Mono)?|Space[ _+-]?Grotesk|Instrument[ _+-]?Serif|Plus[ _+-]?Jakarta[ _+-]?Sans|Fraunces'
 # id<TAB>label<TAB>regex (grep -E, case-insensitive)<TAB>unless: a hit whose line also matches is skipped
@@ -18,9 +19,9 @@ UI-05	blur orb or glass blob	blur-(2xl|3xl)|filter:[[:space:]]*blur\((4[0-9]|[5-
 UI-06	emoji in a heading, button, nav or list item	<(h[1-6]|button|nav|li)[^>]*>[^<]*(✨|⚡|🚀|🎉|🔥|💡|✅|📈|🎯|👋|⭐|💪|🙌)
 UI-07	hype words	\b(supercharge|seamless(ly)?|revolutioni[sz]e|reimagine[d]?|world-class|next-gen|cutting-edge|game-chang[a-z]*|unleash|effortless(ly)?)\b
 UI-08	filler copy	lorem ipsum|placeholder text|sample content|feature (one|two|three)\b|your (company|name) here
-UI-09	placeholder assets	unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder|placekitten
+UI-09	placeholder assets	unsplash\.com|placehold\.co|picsum\.photos|via\.placeholder|placekitten	^[[:space:]]*(//|\*|/\*|\{/\*|<!--)|hostname:|remotePatterns|domains:
 UI-10	dead link or handler	href="#"|onClick=\{\(\)[[:space:]]*=>[[:space:]]*\{[[:space:]]*\}\}
-UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none|0)\b	focus(-visible|-within)?:(ring|border|outline-[1-9]|shadow|bg-)|:focus
+UI-11	focus outline removed with no visible replacement	outline-none|outline:[[:space:]]*(none\b|0(px|r?em)?([[:space:]]*([;,!}"'`]|$)|[[:space:]]+[a-z]))	focus(-visible|-within)?:((after|before):)?((ring|border|shadow|underline)([^-a-z0-9]|$)|(ring|border|shadow|bg)-([[($1-9a-mo-su-z]|n[^o]|no[^n]|non[^e]|t[^r]|tr[^a]|tra[^n])|outline-[1-9])
 UI-12	transition-all	transition-all|transition:[[:space:]]*all\b
 UI-13	animating layout properties	transition(-property)?:[^;]*\b(width|height|top|left|margin)\b|animate=\{\{[^}]*\b(width|height|top|left)\b
 UI-14	idle decorative motion	animate-(bounce|ping)\b|animation[^;]*infinite|repeat:[[:space:]]*Infinity	skeleton|spinner|loader|loading|shimmer|progress|typing|caret|cursor([^-a-z]|$)|cursor-blink
@@ -31,7 +32,7 @@ UI-18	extra-heavy weight	font-(extrabold|black)\b|font-weight:[[:space:]]*(800|9
 UI-21	native title tooltip	<(button|a|span|div|img|td|th|label)[[:space:]]([^>]*[[:space:]])?title=
 UI-22	icon and label say the same thing	<(Icon|Fi|fa)?(Plus|PlusCircle|Trash2?|Pencil|Edit|Download)(Icon)?\b[^<>]*/>[[:space:]]*(\{?["'`])?(Add|Agregar|Añadir|New|Nuevo|Nueva|Create|Crear|Delete|Eliminar|Borrar|Remove|Quitar|Edit|Editar|Download|Descargar)\b
 UI-25	image without lazy loading	<img[[:space:]]	loading=|priority|fetchpriority
-UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[(#[0-9a-f]{3,6}|[0-9]+px)\]	calc\([^)]*[0-9](d|s|l)?v[hw]|env\(safe-area
+UI-26	hardcoded inline style	style=\{\{[^}]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|style="[^"]*(#[0-9a-f]{3,6}\b|rgb|[0-9]+px)|-\[#[0-9a-f]{3,8}\]	calc\(|env\(safe-area
 UI-29	"how it works" step strip	>[^<]*(how it works|how to (order|buy|start)|in [0-9] (easy |simple )?steps|c[oó]mo (funciona|pedir|comprar|empezar)|en [0-9] (sencillos |simples )?pasos)[^<]*<	<a[[:space:]][^>]*href=
 UI-30	horizontal scroll area	overflow-x-(auto|scroll)\b|overflow-x:[[:space:]]*(auto|scroll)	scrollbar-(none|hide)|no-scrollbar|scrollbar-width:[[:space:]]*none|tabindex=[{"']*0
 UI-31	scroll box inside the page	overflow-(y-)?(auto|scroll)\b[^>]*(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)|(max-h-|\bh-\[|\bh-[0-9]+\b|<aside|sidebar)[^>]*overflow-(y-)?(auto|scroll)\b	role=["'](menu|listbox)|combobox|popover|dropdown|command|<pre|<code|<main[[:space:]>]
@@ -39,7 +40,7 @@ UI-32	default font an agent picks	(font-family|fontFamily|family=|@fontsource(-v
 UI-34	sticky element that may never stick	(^|[^-a-z])sticky[^"'`]*[[:space:]]top-|(^|[^-a-z])top-[^"'`]*[[:space:]]sticky([^-a-z]|$)	self-(start|end|center|baseline)|align-self|<header|<nav|<thead|<th[[:space:]>]|(^|[^-a-z])(h|max-h)-(screen|dvh|svh|\[)
 UI-35	ease-in on UI motion	(^|[^-a-z])ease-in([^-a-z]|$)|ease:[[:space:]]*["']easeIn["']
 UI-36	entrance from scale(0)	scale\(0\)|(^|[^-a-z])scale-0([^-0-9.]|$)|scale:[[:space:]]*0([,}[:space:]]|$)
-UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z])(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh
+UI-37	100vh on a phone (h-screen)	100vh|(^|[^-a-z:]|max-[a-z]+:)(min-)?h-screen([^-a-z]|$)	dvh|svh|lvh|(^|[^-a-z])hidden[^"'`]*[[:space:]](sm|md|lg|xl):(block|flex|grid|inline)
 UI-41	will-change left on	will-change:[[:space:]]*[a-z]|(^|[^-a-z:])will-change-(transform|opacity|scroll|contents|\[)	(hover|focus|focus-visible|active|group-hover|data-\[[^]]*\]):will-change|will-change:[[:space:]]*auto|animate-
 UI-42	animating blur or backdrop-filter	transition(-property)?:[^;]*backdrop-filter|transition-\[[^]]*backdrop|transition-\[[^]]*filter[^]]*\][^"'`]*blur-|blur-[a-z0-9]+[^"'`]*transition-\[[^]]*filter|(animate|initial|exit|whileHover|whileInView|whileTap)=\{\{[^}]*(filter|backdropFilter):[[:space:]]*["'`][^"'`]*blur
 UI-44	positive tabindex	tab-?index=["'{[:space:]]*[1-9]
@@ -52,15 +53,33 @@ _ui_under() { # $1 = subfolder with its slash, or empty: keeps the stdin paths u
   if [[ -z "$1" || -n "${since:-}" ]]; then cat; else UI_P="$1" awk 'index($0, ENVIRON["UI_P"]) == 1'; fi
 }
 
-_ui_files() { # [subfolder] tracked UI sources, minus generated, vendored and test files
+_ui_ls() { # globs... -> files under the cwd: git's list, or a walk when the folder has no git (--no-git)
+  if (( ${no_git:-0} )); then
+    local -a names=(); local g
+    for g in "$@"; do names+=(-o -name "$g"); done
+    find . -type d \( -name node_modules -o -name .git \) -prune -o -type f \( "${names[@]:1}" \) -print | sed 's|^\./||' | sort
+  else git -c core.quotePath=false ls-files -- "$@" 2>/dev/null; fi
+}
+
+_ui_files() { # [subfolder] UI sources, minus generated, vendored and test files
   # A subfolder limits the scan to it and adds its untracked files: a proposal under docs/designs/ is
   # reviewed before anyone commits it. public/ scripts are usually generated or vendored.
   local -a globs=('*.tsx' '*.jsx' '*.ts' '*.js' '*.vue' '*.svelte' '*.astro' '*.html' '*.css' '*.scss' '*.mdx')
-  { git -c core.quotePath=false ls-files -- "${globs[@]}" 2>/dev/null | _ui_under "${1:-}"
+  local data='(^|/)(__)?fixtures?(__)?/|(^|/)(testdata|__snapshots__)/|(^|/)target/(debug|release|doc|package)/'
+  (( ${fixtures:-0} )) && data='^$'
+  { _ui_ls "${globs[@]}" | _ui_under "${1:-}"
     if [[ $# -gt 0 ]]; then
       git -c core.quotePath=false ls-files -o --exclude-standard -- "${globs[@]}" 2>/dev/null | UI_P="$1" awk 'index($0, ENVIRON["UI_P"]) == 1'
     fi; } \
-    | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage)/|(^|/)public/.*\.(m?js|cjs|ts)$|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' || true
+    | grep -vE '(^|/)(node_modules|dist|build|out|\.next|vendor|coverage)/|(^|/)public/.*\.(m?js|cjs|ts)$|\.(test|spec|stories)\.|(^|/)(__tests__|tests?|e2e)/|\.min\.|\.d\.ts$' \
+    | grep -vE "$data" | _ui_written || true
+}
+
+_ui_written() { # paths on stdin, minus what .gitattributes calls generated or vendored
+  if (( ${no_git:-0} + ${fixtures:-0} > 0 )) || ! git grep -qE 'linguist-(generated|vendored)' -- '*.gitattributes' 2>/dev/null; then cat; return; fi
+  git -c core.quotePath=false check-attr --stdin linguist-generated linguist-vendored \
+    | awk -F': ' '{ f = $1; if (!(f in n)) { n[f] = 1; o[++k] = f } if ($3 == "set" || $3 == "true") bad[f] = 1 }
+        END { for (i = 1; i <= k; i++) if (!(o[i] in bad)) print o[i] }'
 }
 
 _UI_BATCH="${FK_UI_BATCH:-2000}"
@@ -140,11 +159,11 @@ _ui_fonts() { # $1 DESIGN.md or "" -> _UI_FONTS minus the faces its frontmatter 
       print (out == "" ? "@none@" : out) }' "${1:-/dev/null}"
 }
 
-_ui_tags() { # files -> "file:line<TAB>tag" for each overflow line of a tag Prettier split over lines
+_ui_tags() { # files -> "file:line<TAB>tag" for each overflow or outline line of a tag Prettier split over lines
   perl -0777 -ne "$_UI_PL_TAGS"' my $f = $_;
-    each_tag($f, sub { my ($s, $tag) = @_; return unless $tag =~ /\n/ && $tag =~ /overflow/i;
+    each_tag($f, sub { my ($s, $tag) = @_; return unless $tag =~ /\n/ && $tag =~ /overflow|outline-none/i;
       my $l = 1 + (substr($f, 0, $s) =~ tr/\n//); (my $one = $tag) =~ s/\s+/ /g;
-      for (split /\n/, $tag) { print "$ARGV:$l\t$one\n" if /overflow/i; $l++ } })' "$@"
+      for (split /\n/, $tag) { print "$ARGV:$l\t$one\n" if /overflow|outline-none/i; $l++ } })' "$@"
 }
 
 _ui_hash() { local h; read -r h _ < <(cksum <<<"${1//[[:space:]]/}"); printf '%06x' $((h % 16777216)); }
@@ -204,18 +223,25 @@ _scan_init() { # $1 ignore file, $2 printf format of a finding line
   if [[ -f "$ignore" ]]; then ign="$(cat "$ignore")"; fi
 }
 
-_scan_args() { # $1 tool, then its args: [--since <report.md>] [path]
-  local tool="$1" target="." explicit=0; shift
+_scan_args() { # $1 tool, then its args: [--since <report.md>] [path]; ui-scan also --no-git, --fixtures
+  local tool="$1" target="." explicit=0 usage="[--since <report.md>] [path]"; shift
+  [[ "$tool" == ui-scan ]] && usage="[--since <report.md>] [--no-git] [--fixtures] [path]"
   while [[ $# -gt 0 ]]; do
-    case "$1" in
-      --since) _need_val "$tool" "$@" || return 2; since="$2"; shift 2 ;;
-      -?*) echo "x $tool: unknown flag: $1 (usage: flowkit $tool [--since <report.md>] [path])" >&2; return 2 ;;
+    case "$tool $1" in
+      "$tool --since") _need_val "$tool" "$@" || return 2; since="$2"; shift 2 ;;
+      "ui-scan --no-git") no_git=1; shift ;;
+      "ui-scan --fixtures") fixtures=1; shift ;;
+      "$tool -"?*) echo "x $tool: unknown flag: $1 (usage: flowkit $tool $usage)" >&2; return 2 ;;
       *) target="$1"; explicit=1; shift ;;
     esac
   done
   _scan_since "$tool" || return 2
+  if (( ${no_git:-0} )); then
+    root="$(cd "$target" 2>/dev/null && pwd)" || { echo "x $tool: not a directory: $target" >&2; return 2; }
+    cd "$root" || return 2; return 0
+  fi
   root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" \
-    || { echo "x $tool: not a git repo: $target" >&2; return 2; }
+    || { echo "x $tool: not a git repo: $target$([[ "$tool" == ui-scan ]] && echo " (a folder with no git: --no-git)")" >&2; return 2; }
   (( explicit )) && prefix="$(git -C "$target" rev-parse --show-prefix 2>/dev/null)"
   cd "$root" || return 2
 }
@@ -243,19 +269,19 @@ _scan_emit() { # $1 rule, $2 file, $3 line, $4 label, $5 text shown, $6 id basis
   hits=$((hits + 1)); [[ "$cats" == *" $1 "* ]] || cats+="$1 "
 }
 
-run_ui_scan() { # [--since <report.md>] [path]
-  local since="" root="" prefix=""
+run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
+  local since="" root="" prefix="" no_git=0 fixtures=0
   _scan_args ui-scan "$@" || return 2
   local -a files=() pre=()
   local f
   [[ -n "$prefix" ]] && pre=("$prefix") # a subfolder, not the root: the root stays tracked-only
   while IFS= read -r f; do [[ -f "$f" ]] && files+=("$f"); done < <(_ui_files ${pre[@]+"${pre[@]}"})
-  if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no tracked UI source files"; return 2; fi
+  if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no $( (( no_git )) || echo "tracked ")UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
   local ignore ign ignored hits cats seen keys marks fmt # marks: fid<TAB>file<TAB>open|ignored, for --since
   _scan_init .ui-review/ignore.md '  %-14s %-40s %s | %s\n'
-  local id label re unless ln text out grc broke="" bans="" tags="" tag
+  local id label re unless ln text out grc broke="" bans="" tags="" tag shown
   # UI-40: a Stop using line the owner wrote as a rule fails every later screen that repeats it
   # UI-32: a face DESIGN.md declares is the project's choice, not a default
   local design="" rules
@@ -267,6 +293,10 @@ run_ui_scan() { # [--since <report.md>] [path]
   # a dialog, sheet or drawer body scrolls under a fixed header and footer: the accessible pattern at 320px and 200% zoom
   local dialogs
   dialogs=$'\n'"$(_ui_batch grep -lEi 'role=["'\'']dialog|aria-modal|<(dialog|sheet|drawer|modal)(content|body)?[[:space:]>]' :: "${files[@]}" 2>/dev/null || true)"$'\n'
+  local styled scrollers actions
+  styled=$'\n'"$(_ui_batch _ui_css_focus :: "${files[@]}" 2>/dev/null || true)"$'\n'
+  scrollers=$'\n'"$(_ui_css_scrollers "${files[@]}" 2>/dev/null || true)"$'\n'
+  actions=$'\n'"$(_ui_batch _ui_actions :: "${files[@]}" 2>/dev/null || true)"$'\n'
   shopt -s nocasematch
   while IFS=$'\t' read -r id label re unless; do
     [[ -z "$id" ]] && continue
@@ -279,14 +309,25 @@ run_ui_scan() { # [--since <report.md>] [path]
           "size|$(grep -oEi -m1 '<img[[:space:]][^>]*' <<<"$text" | head -1)"
       fi
       [[ -n "$unless" && "$text" =~ $unless ]] && continue
-      if [[ "$id" == UI-3[01] ]]; then # the exception may sit on another line of the same tag
+      shown="$label"
+      case "$id" in
+        UI-09) [[ "$f" =~ \.config\.[cm]?[jt]s$ ]] && continue ;;
+        UI-11) [[ "$styled" == *$'\n'"$f:$ln"$'\n'* ]] && continue
+               # a heading or a region focused from code after a route change needs no ring
+               [[ "$text" =~ tabindex=[\{\"\']*-1 && "$text" =~ \<(h[1-6]|main|section|p|div)[[:space:]] && ! "$text" =~ role= ]] && continue ;;
+        UI-16) [[ "$actions" == *$'\n'"$f:$ln"$'\n'* ]] || continue ;;
+        UI-30) [[ "$scrollers" == *$'\n'"$f:$ln"$'\tok\n'* ]] && continue
+               [[ "$scrollers" == *$'\n'"$f:$ln"$'\tunknown\n'* ]] && shown="$label (not confirmed: no element found with its class)" ;;
+        UI-37) [[ "$text" =~ min-h(eight)?[-:] && ! "$text" =~ (^|[^-a-z])(h-screen|height:) ]] && shown="100vh minimum on a phone (min-h-screen)" ;;
+      esac
+      if [[ "$id" == UI-3[01] || "$id" == UI-11 ]]; then # the exception may sit on another line of the same tag
         [[ -n "$tags" ]] || tags=$'\n'"$(_ui_batch _ui_tags :: "${files[@]}" 2>/dev/null || true)"$'\n'
         if [[ "$tags" == *$'\n'"$f:$ln"$'\t'* ]]; then
           tag="${tags#*$'\n'"$f:$ln"$'\t'}"; [[ "${tag%%$'\n'*}" =~ $unless ]] && continue
         fi
       fi
       [[ "$id" == UI-3[01] && "$dialogs" == *$'\n'"$f"$'\n'* ]] && continue
-      _scan_emit "$id" "$f" "$ln" "$label" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
+      _scan_emit "$id" "$f" "$ln" "$shown" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$rules"$'\n'"$bans"
 
@@ -341,7 +382,9 @@ run_ui_scan() { # [--since <report.md>] [path]
   while IFS=$'\t' read -r f ln pid plab basis text; do
     [[ -z "$f" ]] && continue
     _scan_emit "$pid" "$f" "$ln" "$plab" "$text" "$basis"
-  done < <({ _ui_batch _ui_raf_loops :: "${files[@]}"; _ui_batch _ui_media :: "${files[@]}"; } 2>/dev/null || true)
+  done < <({ _ui_batch _ui_raf_loops :: "${files[@]}"; _ui_batch _ui_media :: "${files[@]}"; _ui_batch _ui_source_a11y :: "${files[@]}"
+    command -v python3 >/dev/null 2>&1 && printf '%s\n' "${files[@]}" | grep -E '\.(css|scss)$' | tr '\n' '\0' \
+      | xargs -0 python3 -I "$SCRIPT_DIR/lib/ui_tokens.py"; } 2>/dev/null || true)
 
   local radii
   radii="$( { _ui_batch grep -ohE '\brounded-(sm|md|lg|xl|2xl|3xl|\[[^]]+\])' :: "${files[@]}" 2>/dev/null || true; } | sort -u | wc -l | tr -d ' ')"
@@ -353,6 +396,15 @@ run_ui_scan() { # [--since <report.md>] [path]
     local anim
     anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
     [[ -n "$anim" ]] && _scan_idf="(project)" _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
+  fi
+
+  local -a bare=()
+  if grep -qE '"next"[[:space:]]*:' ./package.json ./*/package.json ./*/*/package.json 2>/dev/null; then
+    while IFS= read -r f; do bare+=("$f"); done < <(_ui_untitled_routes "${files[@]}")
+  fi
+  if (( ${#bare[@]} > 0 )); then
+    _scan_idf="(project)" _scan_emit UI-49 "${bare[0]}" "" "route with no title of its own" \
+      "${#bare[@]} route(s) share the root layout's title: ${bare[*]#*app/}" untitled-routes
   fi
 
   local -a zeb=() emp=() cand=()
@@ -417,7 +469,7 @@ run_ui_scan() { # [--since <report.md>] [path]
     [[ -f "$f" ]] || continue
     big="$(wc -c < "$f" | tr -d ' ')"
     (( big > 512000 )) && _scan_emit UI-27 "$f" "" "heavy image" "$((big / 1024)) KB (over 500 KB; resize, compress or serve webp/avif)" heavy-image
-  done < <(git -c core.quotePath=false ls-files -- '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' 2>/dev/null | _ui_under "$prefix")
+  done < <(_ui_ls '*.png' '*.jpg' '*.jpeg' '*.gif' '*.webp' '*.avif' | _ui_under "$prefix")
 
   if [[ -f DESIGN.md ]]; then
     local nban=0; [[ -n "$bans" ]] && nban="$(grep -c . <<<"$bans")"
