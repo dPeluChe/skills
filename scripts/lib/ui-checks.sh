@@ -27,8 +27,8 @@ _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
   perl -0777 -ne "$_UI_PL_CSS"'
     next unless /outline/i; my $f = $_; my (@gone, %has);
-    my $line = qr/(?:^|;)\s*outline(?:-(?:color|style|width))?\s*:\s*(?!none|0\b)[^;]*/i;
-    my $other = qr/(?:^|;)\s*(?:box-shadow\s*:\s*(?!none)|border(?:-[a-z]+)*\s*:\s*(?!none|0\b)|background(?:-color)?\s*:|text-decoration\s*:\s*(?!none))/i;
+    my $line = qr/(?:^|;)\s*outline(?:-(?:color|style|width))?\s*:\s*+(?!none|0\b)[^;]*/i;
+    my $other = qr/(?:^|;)\s*(?:box-shadow\s*:\s*+(?!none)|border(?:-[a-z]+)*\s*:\s*+(?!none|0\b)|background(?:-color)?\s*:\s*+(?!none|transparent)|text-decoration\s*:\s*+(?!none))/i;
     my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
     css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;

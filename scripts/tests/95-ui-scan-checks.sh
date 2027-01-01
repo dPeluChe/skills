@@ -112,11 +112,19 @@ cat > "$UC/src/weight.css" <<'CSS'
 :root[data-theme=dark] { --background: #ffffff; }
 .dark { --foreground: #777777; --background: #000000; }
 CSS
+echo ':root { --background: lightgray; --foreground: white; }' > "$UC/src/names.css"
+cat > "$UC/src/gone.css" <<'CSS'
+.a:focus { outline: none; box-shadow: none; }
+.b:focus { outline: 0; border: 0; }
+.c:focus { outline: none; border:  none; background: transparent; }
+.d:focus { outline: none; box-shadow:  0 0 0 2px #111; }
+.e:focus { outline: none; border-color: #111; }
+CSS
 git_t "$UC" add -A; git_t "$UC" commit -qm init
 "$FLOWKIT" ui-scan "$UC" > "$TMP/uc.log" 2>&1
 m="$(missing_ids "$TMP/uc.log" 'UI-11|src/focus.css:3' 'UI-11|src/focus.css:4' 'UI-11|src/focus.css:6' 'UI-11|src/focus.css:10' 'UI-30|src/focus.css:12' \
-  'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3')"
-if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 4 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 3 ]] \
+  'UI-53|src/upper.css:2' 'UI-53|src/light.css:1' 'UI-53|src/weight.css:3' 'UI-53|src/names.css:1' 'UI-11|src/gone.css:1' 'UI-11|src/gone.css:2' 'UI-11|src/gone.css:3')"
+if [[ -z "$m" && "$(grep -cE '^ *UI-11-' "$TMP/uc.log")" -eq 7 && "$(grep -cE '^ *UI-53-' "$TMP/uc.log")" -eq 4 ]] \
    && grep 'upper.css' "$TMP/uc.log" | grep -q 'dark theme'; then
-  ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; themes by case, compound selector, named color and weight"
+  ok "ui-scan: the cascade, a media condition and a selector list decide whether a focus style or a tabindex counts; a shadow or a border taken out with the outline is no focus style; themes by case, compound selector, named color and weight"
 else nope "ui-scan: cascade (missing:$m, see $TMP/uc.log)"; fi
