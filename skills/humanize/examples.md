@@ -88,8 +88,8 @@ Real failure modes from a whole-repo purge. The correct behavior is the note, no
 
 **Two table rows each ending in an em dash: do NOT merge**
 ```text
-| **SUTCETI** | En desarrollo — demo por presentar |
-| **Uvaviña** | Prospecto — presentando propuestas |
+| **Muelle Norte** | En desarrollo — demo por presentar |
+| **Casa Lirio** | Prospecto — presentando propuestas |
 ```
 - Correct: fix each row independently (each em dash becomes a comma inside its own cell). A multiline paired-punctuation regex would read the two dashes as one open-close pair and merge the rows into corrupted content. Verify by rendering the table, not by counting delimiters.
 

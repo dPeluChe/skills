@@ -24,6 +24,9 @@ Counts: P0 <n> | P1 <n> | P2 <n> | P3 <n> | issues <n> | omitted <n>
 ## 2. Scope
 Workspace: <name, root>
 | Repo | Visibility | Stack | Role | SHA | Status | Read? |
+| Repo | repokit: checks that resolve / declared | Workflows and `runs-on` | Telemetry |
+Output: <path used; no gh, or a baseline the owner ran: say so here>
+Scratch: <databases, caches, folders outside the repos: removed | kept, why>
 Method: <what ran, what was only read, what the second pass was, access limits>
 
 ## 3. Docs versus reality
@@ -47,14 +50,17 @@ Verified: ran | read
 Issue: <draft slug or published link; for a security finding in a public repo, "private">
 
 ## 7. Verified by running versus reading
-| Check | Command | Result | Ran / Read |
+| Check | Command | Result | Skipped tests | Ran / Read |
+| Aggregate | Said | Suite run on its own | Gave |
+Toolchain: <tool, version; any PATH change made for one command>
 
 ## 8. Not tested
 - <what needs a device, a Mac build, staging, real traffic, credentials, an unread repo>
 
 ## 9. Omitted
 - False positives: <candidate>: <why it is correct, with the doc or file:line>
-- Duplicates: <candidate> -> <existing issue or PR>
+- Duplicates: <candidate> -> <existing issue or PR, or path and section of the document>
+- Wrong line: <candidate>: <cited> -> <corrected | dropped>
 - Downgraded: <candidate>: <claimed> -> <rated>, because <reason>
 
 ## 10. Suggestions for the owner (design and product)

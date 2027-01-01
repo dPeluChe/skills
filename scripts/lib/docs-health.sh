@@ -125,8 +125,11 @@ run_docs_health() {
   done <<<"$scan"
 
   local where lang lines
+  local -a either=()
   while IFS=$'\t' read -r where lang lines; do
-    [[ -n "$where" ]] && found+=("$where: $lang code block ($lines lines) in an agent file: move it to docs/ or the tool's README and point to it")
+    # under docs/ it can be the instructions for that folder, or a page about the product's agents
+    if [[ "$where" =~ (^|/)docs/ ]]; then either+=("$where: $lang code block ($lines lines)")
+    elif [[ -n "$where" ]]; then found+=("$where: $lang code block ($lines lines) in an agent file: move it to docs/ or the tool's README and point to it"); fi
   done < <(git -c core.quotePath=false ls-files -- '*.md' | grep -E '(^|/)(CLAUDE|AGENTS)\.md$' | _dh_agent_code)
   local -a tool_notes=()
   while IFS= read -r where; do [[ -n "$where" ]] && tool_notes+=("$where"); done < <(_dh_tool_readmes)
@@ -149,6 +152,10 @@ run_docs_health() {
   if [[ ${#notes[@]} -gt 0 ]]; then
     echo "  note: ${#notes[@]} backticked doc path(s) name no file here (fine if they mean another repo):"
     printf '    %s\n' "${notes[@]}" | head -15
+  fi
+  if [[ ${#either[@]} -gt 0 ]]; then
+    echo "  note: agents working under docs/ load these as instructions. Fine for a page about the product's agents; otherwise move the code out:"
+    printf '    %s\n' "${either[@]}"
   fi
   if [[ ${#tool_notes[@]} -gt 0 ]]; then
     echo "  note: tools folders whose README.md does not list every tool (CLAUDE.md/AGENTS.md point there):"

@@ -51,7 +51,11 @@ owner (or a separate review agent that takes over later) can pick up the project
 - **A finding is verified in code before it counts**: file:line at the pinned SHA, the
   documented design decision checked first. Refuted candidates are dropped with the reason.
 - **Running a repo's own build or tests executes its code.** Do it in the reviewer's own clone
-  after reading the commands, and ask the owner first for a repo they do not control.
+  after reading the commands, and ask the owner first for a repo they do not control. Outside
+  the repos it may also use a throwaway database, build caches and an output folder
+  (`vite build --outDir <scratch>`): list them in the report and remove them at the end.
+  `deps-review` installs nothing; here an install is allowed in that clone, with
+  `--ignore-scripts`. `deps-review`'s rule stands while it runs.
 - **Never merge.** The owner reviews and merges. Design and product changes are suggestions for
   the owner, never something to redo.
 
@@ -65,13 +69,20 @@ owner (or a separate review agent that takes over later) can pick up the project
 | "limpia los clones de la revision" | FOLLOW-UP | Cleanup section of `references/followup.md` |
 | "revisa con ojos nuevos" | FRESH-EYES | `references/fresh-eyes.md` |
 
+Two conditions change a step of any mode:
+
+| Condition | What changes |
+|---|---|
+| PRE-INTEGRATION: the repos of the workspace do not talk to each other yet | Step 3: the isolation check in `references/process.md` replaces the contract comparison; contracts are "pending integration", never clean |
+| NO-GH: a subagent, or a machine without `gh` or network | Steps 0 and 5: visibility, PRs, issues and backlog come from whoever launched it, with that source named. Not given: duplicates are "not assessed (no gh)" and an unknown visibility counts as public. Output is local only, and the report says so at the top |
+
 Ambiguous request: REVIEW in ANALYZE, publishing nothing.
 
 | Load | When |
 |---|---|
 | `references/process.md` | Steps 0 to 3: scope, inventory, baseline, flows, contracts, the second pass |
 | `references/checklist.md` | Step 2 and 3: the areas, the owner's code rules, and which sibling skill covers each |
-| `references/platforms.md` | The repo is iOS or Swift, web or React, a Go or Rust backend, or visual and video work |
+| `references/platforms.md` | The repo is iOS or Swift, web or React, a Go or Rust backend, a published library, an MCP server, a Convex backend, a content loader, a CLI, or visual and video work |
 | `references/report.md` | Step 4: report and inventory templates, severity, work order |
 | `references/issues.md` | Step 5: issue template, grouping, reconciliation, private routing, publishing |
 | `references/followup.md` | FOLLOW-UP: re-validation, closing issues, cadence, cleanup, owner summary |
@@ -84,8 +95,10 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    `docs/CONVENTIONS.md`, and list open PRs, issues and the backlog so nothing is filed twice
    (`references/process.md`).
 1. **Baseline.** Run what can run (`repokit run`, `repokit gate`, `repokit docs`,
-   `repokit orphans`, the stack's audit) and record each as ran, failed or not run. Linux box
-   with no Xcode: say which Swift targets were never compiled.
+   `repokit orphans`, the stack's audit) and record each as ran, failed or not run. Check the
+   toolchain first, and install repokit apart from the machine when it is missing
+   (`references/process.md`). The owner already ran it: read that log, mark it "read", and run
+   nothing twice. Linux box with no Xcode: say which Swift targets were never compiled.
 2. **Walk the areas** in `references/checklist.md`, handing each to the sibling skill that owns
    it when installed (`Skill` tool), in read-only analysis mode: collect their findings into
    this one report and index, with no separate issues or drafts published. If invoking one
@@ -104,6 +117,10 @@ Ambiguous request: REVIEW in ANALYZE, publishing nothing.
    delete it), or preserve it before cleanup. Inside a working tree, never stage it and never
    edit the repo's `.gitignore` during a review: use `.git/info/exclude`. It may hold private
    detail. Never edit an earlier report.
+   **A folder or file names given in the request win** over these defaults: nothing is created
+   in `.project-review/`, and the report says which path it used. When one single report is
+   asked for, what must stay private still goes in a file of its own, and the owner is told.
+   A report that holds a security finding of a public repo is itself private.
 5. **Issues.** Every valid observation, minor ones included, is covered by an issue draft. This
    overrides the "leave nitpicks out" wording in a contributing guide: group observations that
    share one fix, and the P3 ones of one area, as a checklist that lists each one. Omit only

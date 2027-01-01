@@ -10,6 +10,7 @@
 - Performance and renders
 - Observability and logs
 - Tests and CI
+- Workflows and Compose files
 - Dependencies and supply chain
 - Docs
 - The owner's code rules
@@ -62,6 +63,11 @@ Platform detail beyond these rows is in `platforms.md`.
   commit SHA (a tag can move), base images pinned, install scripts, non-registry sources, who may publish.
 - **Input validation**: size limits, type checks, injection (SQL, shell, template, path), SSRF on
   any server-side fetch of a user URL, redirect targets, file upload type and name, deserialization.
+- **Text made for an agent**: a "copy for agent" button, a generated brief or report. Whoever pastes
+  it hands it to an agent with tools, so an error title, a URL, a log line or page content from
+  outside is an injection path. Look for the function that builds it: outside text goes in a
+  labeled block that says it is data, inside a fence longer than any run of backticks in it, cut
+  to a size. Instructions come only from the product's own template.
 - **Transport and headers**: CORS scope, cookie flags, CSP and security headers, TLS to the
   database and cache.
 
@@ -111,8 +117,25 @@ A security finding's file, line and exploit path stay in the private destination
 - The critical flows have tests that would fail if the flow broke; contracts have a drift check.
 - CI runs the same checks the repo documents, on every PR, and can fail (a lint that reaches no
   files, a job with `continue-on-error`, a required check that is not required are findings).
+- repokit, runners and telemetry of each repo: the per repo table in `process.md`.
 - `repokit gate` and `flowkit floor-guard` show whether recent branches lowered the bar.
 - Release and deploy workflows: permissions minimal, secrets scoped, third-party actions pinned.
+
+## Workflows and Compose files
+
+Read each one; no scan covers all of this.
+
+- **GitHub Actions**: a `permissions:` block with the least each job needs; third-party actions at a
+  full commit SHA; `pull_request` from forks never on a `self-hosted` runner of a public repo;
+  `pull_request_target` never checks out the code of the pull request; event text (a title, a branch
+  name) reaches a script through `env:`, not through `${{ }}` inside `run:`.
+- **Compose, ports and access**: a database or cache is published on `127.0.0.1:` or not at all
+  (`"5432:5432"` listens on every interface), and has a password: no `trust`, no Redis without one
+  on a shared network.
+- **Compose, secrets**: `${VAR:?missing}` for a secret, so the start fails. `${VAR:-}` starts with an
+  empty token.
+- **Compose, in production**: a `healthcheck` where another service waits for it, memory and process
+  limits, and an image by version or digest, not `:latest`.
 
 ## Dependencies and supply chain
 
@@ -138,6 +161,7 @@ Apply them to every repo, and quote the rule in a finding:
   accepting a new one; `repokit orphans` and a grep for near-identical blocks.
 - Optimized renders with no unnecessary re-renders, checked in the code of each screen.
 - Everything goes through pull requests: protected default branch, no direct pushes, no hooks
-  bypassed. A repo that allows direct pushes to the default branch is a finding.
+  bypassed. A repo that allows direct pushes to the default branch is a finding, once its
+  rulesets were read (`process.md`, Per repo).
 - Comments say why, code is in English, no dead or deprecated code; `coding-standards` owns
   these when installed.

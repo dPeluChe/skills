@@ -28,7 +28,8 @@ fresh pass.
 3. **Verify as usual**: each candidate checked in code with file:line, severity assigned
    independently, false positives separated.
 4. **Only afterward, compare** with the previous findings and the existing issues, and only to
-   deduplicate: match each fresh finding against the open and closed issues, drop full
+   deduplicate: match each fresh finding against the open and closed issues and the earlier
+   reports, drop full
    duplicates, file partial ones for the remainder.
 5. **Read the differences.** A fresh finding the old reviews missed is a lesson about a blind
    spot: note which area and why it was missed. An old finding the fresh pass did not
