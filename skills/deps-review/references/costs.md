@@ -17,6 +17,7 @@ read by the scanner as written (`name/*` covers a scope); edit the block, not a 
 | A7 | A bot that answers beyond its sources | Air Canada paid CA$812 for a refund policy its bot invented | Answers bounded to sources; no promises on prices, refunds or terms |
 | A8 *owner* | Collecting children's data | HyperBeard paid the FTC $150k; COPPA up to $53,088 per violation | Ask whether minors use it before any data is collected |
 | A9 *owner* | Public database surface with no row rules | CCPA up to $799 per user after a breach; an open Supabase made the news (Feb 2026) | RLS on, or a guard on every public query or mutation (Convex: public-surface guard) |
+| A10 *owner* | A server that fetches a URL someone else chose (webhooks, previews, importers, crawlers) | Capital One: a forged server request gave up the cloud credentials that exposed about 100M customers (2019) | Private and metadata addresses refused after DNS and on every redirect, plus a timeout and a size cap |
 
 Packages that raise A4, A5 and A6 (a dependency named here makes the scan ask the question):
 
@@ -45,6 +46,7 @@ Dependency rows (D) are hygiene with a lower immediate price and a long tail:
 | D4 | Floating versions (`*`, `latest`, unpinned requirements) | Pinned, or resolved by a lockfile |
 | D5 | Known advisories | Measured by an advisory scanner, with its coverage |
 | D6 | Known compromised versions | Matched by canary against recorded attacks |
+| D7 *owner* | A tool an image, a workflow or a script downloads by URL, tag or commit, outside any lockfile | Version or commit pinned, checksum verified, base image by digest |
 
 Install scripts that are known native builds (D2 reports them as ok, not as a question):
 

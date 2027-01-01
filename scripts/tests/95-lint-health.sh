@@ -333,3 +333,89 @@ if "$FLOWKIT" lint-health --measure 'no-console' "$LH_MEAS" > "$TMP/lh-nolist.lo
 else
   nope "measure: the --list pointer is missing or findings leaked without asking (see $TMP/lh-nolist.log)"
 fi
+
+# ── Biome: rules off, overrides, blanket suppressions; no config it reads is not "ok" ──
+LB="$TMP/lh-biome"; mkdir -p "$LB/src"
+cat > "$LB/biome.jsonc" <<'EOF'
+{
+  // "a comment": "off"
+  "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
+  "files": { "includes": ["**", "!**/dist", "!src/legacy/**"] },
+  "linter": { "rules": { "recommended": true, "style": { "noNonNullAssertion": "off", "useConst": "error" },
+    "a11y": { "useMediaCaption": { "level": "off", "options": {} } }, "nursery": "off", } },
+  "overrides": [{ "includes": ["scripts/**"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } }],
+}
+EOF
+printf '// biome-ignore lint: %s\nconst a = 1;\n// biome-ignore lint/style/useConst: <explanation>\nlet b = 2;\n' 'hurry' > "$LB/src/a.ts"
+LB2="$TMP/lh-biome-ok"; mkdir -p "$LB2/src"
+printf '{ "linter": { "rules": { "style": { "useConst": "error" } } } }\n' > "$LB2/biome.json"
+printf '// biome-ignore lint/a11y/noAutofocus: the dialog owns focus\nexport const x = 1;\n' > "$LB2/src/a.tsx"
+LB3="$TMP/lh-oxlint"; mkdir -p "$LB3"; printf '{"scripts":{"lint":"oxlint"}}\n' > "$LB3/package.json"
+"$FLOWKIT" lint-health "$LB" > "$TMP/lb1.log" 2>&1; rc=$?
+"$FLOWKIT" lint-health "$LB2" > "$TMP/lb2.log" 2>&1
+"$FLOWKIT" lint-health "$LB3" > "$TMP/lb3.log" 2>&1
+m="$(missing_lines "$TMP/lb1.log" '1 blanket biome-ignore' 'src/a.ts:1' '3 rule(s) OFF for every file' 'style/noNonNullAssertion (in biome.jsonc)' \
+  'a11y/useMediaCaption (in biome.jsonc)' 'nursery (in biome.jsonc)' 'only under overrides (fine when the paths are few): suspicious/noConsole' \
+  '1 of 2 biome-ignore carry no real reason' 'biome.jsonc: src/legacy/**' 'ALERT:')"
+if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -q 'eslint config' "$TMP/lb1.log" && grep -q '^ok lint-health' "$TMP/lb2.log" \
+   && grep -q 'not assessed: rules turned off' "$TMP/lb3.log" && ! grep -q '^ok lint-health' "$TMP/lb3.log"; then
+  ok "lint-health: Biome read (rules off, overrides, blanket and unexplained biome-ignore, ignored source); a linter it cannot read is incomplete, never ok"
+else
+  nope "lint-health: Biome (rc=$rc, missing:$m, see $TMP/lb1.log $TMP/lb2.log $TMP/lb3.log)"
+fi
+
+LS="$TMP/lh-biome-scope"; mkdir -p "$LS"/{two,one,preset,every,data}/{src,tests}
+for d in two one preset every data; do touch "$LS/$d/src/a.js" "$LS/$d/src/b.js" "$LS/$d/tests/t.js"; done
+printf '{"linter":{"includes":["tests/**"]}}\n' > "$LS/two/biome.json"
+printf '{"files":{"include":["tests/**"]}}\n' > "$LS/one/biome.json"
+printf '{"linter":{"rules":{"preset":"none"},"domains":{"test":"none"}}}\n' > "$LS/preset/biome.json"
+printf '{"overrides":[{"includes":["**"],"linter":{"rules":{"suspicious":{"noDebugger":"off"}}}},{"includes":["{src,tests}/**"],"linter":{"rules":{"style":{"useConst":"off"}}}},{"includes":["src/**"],"linter":{"rules":{"style":{"noVar":"off"}}}}]}\n' > "$LS/every/biome.json"
+printf '{}\n' > "$LS/data/biome.json"; printf '// biome-ignore-all lint: generated fixture\n{ "a": 1, "a": 2 }\n' > "$LS/data/src/x.jsonc"
+for d in two one preset every data; do "$FLOWKIT" lint-health "$LS/$d" > "$TMP/ls-$d.log" 2>&1; done
+m="$(missing_lines "$TMP/ls-two.log" 'never reads, by its include and ignore lists: 2 of 3: src/ (2)')$(missing_lines "$TMP/ls-one.log" '2 of 3: src/ (2)')"
+m+="$(missing_lines "$TMP/ls-preset.log" 'recommended (in biome.json)' 'domain test (in biome.json)' 'ALERT:')"
+m+="$(missing_lines "$TMP/ls-every.log" '2 rule(s) OFF' 'suspicious/noDebugger (in' 'style/useConst (in' 'few): style/noVar')"
+m+="$(missing_lines "$TMP/ls-data.log" '1 blanket biome-ignore' 'src/x.jsonc:1')"
+if [[ -z "$m" ]] && ! grep -q '^ok lint-health' "$TMP"/ls-*.log; then
+  ok "lint-health: Biome include lists, presets, domains, overrides that reach every file, and suppressions in .jsonc"
+else
+  nope "lint-health: Biome scope (missing:$m, see $TMP/ls-*.log)"
+fi
+
+# ── Biome 1 globs, as 1.9.4 reads them: braces are text, [ab] is a class, files.ignore takes folders, a bad glob lints nothing ──
+L1="$TMP/lh-biome1"; m1=""
+v1() { mkdir -p "$L1/$1"/{src/deep,tests}; touch "$L1/$1"/{src/a.js,src/b.js,src/deep/c.js,tests/t.js}; printf '%s\n' "$2" > "$L1/$1/biome.json"
+  got="$(python3 -I "$REPO_DIR/scripts/lib/lint_biome.py" "$L1/$1" | grep -E '^(outside|note|off)' | cut -f1,2 | tr '\t\n' ' ;')"; [[ "$got" == "$3" ]] || m1+=" $1=$got"; }
+v1 brace '{"files":{"include":["{src,tests}/**"]}}' 'outside 4;'
+v1 class '{"files":{"include":["src/[ab].js"]}}' 'outside 2;'
+v1 cross '{"linter":{"include":["src/*.js"]}}' 'outside 1;'
+v1 folder '{"files":{"ignore":["**/src"]}}' 'outside 3;'
+v1 files '{"linter":{"ignore":["**/src"]}}' ''
+v1 only '{"overrides":[{"ignore":["tests"],"linter":{"rules":{"suspicious":"off"}}}]}' ''
+v1 bad '{"files":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
+v1 slash '{"files":{"ignore":["**/src/"]}}' ''
+v1 slashed '{"files":{"ignore":["src/"]}}' 'outside 3;'
+v1 folders '{"files":{"include":["src/**/"]}}' 'outside 1;'
+v1 inside '{"files":{"include":["sr*/"]}}' 'outside 4;'
+v1 format '{"formatter":{"ignore":["src/**.js"]}}' 'note biome.json has a pattern that Biome 1 does not accept, and then it lints nothing: src/**.js;outside 4;'
+v1 js '{"javascript":{"linter":{"enabled":false}}}' 'off linter for JavaScript and TypeScript;'
+if [[ -z "$m1" ]]; then ok "lint-health: Biome 1 globs are read as Biome 1 does, not as Biome 2"; else nope "lint-health: Biome 1 globs (got:$m1)"; fi
+
+# ── Biome: overrides counted together, an exclusion after a catch-all, a folder named alone, lists that take nothing ──
+LU="$TMP/lh-biome-union"; for d in both but bare none back star prune group neg; do mkdir -p "$LU/$d/src/deep" "$LU/$d/tests"; touch "$LU/$d/src/a.js" "$LU/$d/src/deep/b.js" "$LU/$d/tests/t.js"; done
+nodbg() { printf '{"includes":%s,"linter":{"rules":{"suspicious":{"noDebugger":"%s"}}}}' "$1" "${2:-off}"; }
+printf '{"overrides":[%s,%s]}\n' "$(nodbg '["src/**"]')" "$(nodbg '["tests/**"]')" > "$LU/both/biome.json"
+printf '{"overrides":[%s]}\n' "$(nodbg '["**","!tests/**"]')" > "$LU/but/biome.json"
+printf '{"linter":{"includes":["src","tests/**"]},"overrides":[%s]}\n' "$(nodbg '[]')" > "$LU/bare/biome.json"
+printf '{"files":{"includes":["!tests/**"]}}\n' > "$LU/none/biome.json"
+printf '{"overrides":[%s,%s]}\n' "$(nodbg '["**"]')" "$(nodbg '["src/**"]' error)" > "$LU/back/biome.json"
+printf '{"files":{"include":["src/*.js","tests"]}}\n' > "$LU/star/biome.json"
+printf '{"linter":{"includes":["**","!src/deep","src/deep/**","!tests","tests/**/x/**"]}}\n' > "$LU/prune/biome.json"
+printf '{"overrides":[%s,{"includes":["**"],"linter":{"rules":{"suspicious":"error"}}}]}\n' "$(nodbg '["**"]')" > "$LU/group/biome.json"
+printf '{"files":{"includes":["**","!tests/"]},"overrides":[%s]}\n' "$(nodbg '["**","!src"]')" > "$LU/neg/biome.json"
+lub() { python3 -I "$REPO_DIR/scripts/lib/lint_biome.py" "$LU/$1" | grep -E '^(off|scoped|outside)' | tr '\t\n' ' ;'; }
+got="$(for d in both but bare none back star prune group neg; do printf '%s=%s ' "$d" "$(lub "$d")"; done)"
+want="both=off suspicious/noDebugger biome.json; but=scoped suspicious/noDebugger biome.json; bare=scoped suspicious/noDebugger biome.json;outside 2 3: src/ (2); none=outside 3 3: src/ (2), tests/; back=scoped suspicious/noDebugger biome.json; star= prune=outside 2 3: tests/, src/; group= neg=off suspicious/noDebugger biome.json; "
+if [[ "$got" == "$want" ]]; then
+  ok "lint-health: Biome overrides counted together, a later one that turns it on, a group that does, excluded folders, a bare folder and lists that take nothing (as Biome 2.5 does)"
+else nope "lint-health: Biome scopes together (got: $got)"; fi

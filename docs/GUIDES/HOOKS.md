@@ -407,7 +407,8 @@ Re-running it in the same place is the check. It reads only.
 A green lint run proves nothing if the gate was quietly turned off. Same doctrine as
 `gitleaks:allow`: a **scoped, reasoned** suppression is fine, a **blanket or unreasoned** one
 is a false green, a gate that stopped checking. `flowkit lint-health [path]` audits an eslint
-repo (flat `eslint.config.*`, legacy `.eslintrc.*`, or `package.json` `"eslintConfig"`) and
+repo (flat `eslint.config.*`, legacy `.eslintrc.*`, or `package.json` `"eslintConfig"`) or a Biome
+one (`biome.json`, `biome.jsonc`: rules off, overrides, `biome-ignore`, ignored paths) and
 ALERTS, it never edits and never blocks (advisory, always exit 0):
 
 ```bash
@@ -488,10 +489,12 @@ block (default 500). Two surfaces, both advisory (never block):
   growing one past the line is.
 - **`flowkit loc-health [path]`** repo-wide audit: every tracked file over the limit, largest
   first; exit 2 ("not run") when it read no code file. Skips what isn't code-to-split (lockfiles,
-  generated, minified, maps, docs; long docs are doctos' concern, not a design smell).
+  generated, minified, maps, data, fixtures, docs; long docs are doctos' concern, not a design smell).
 
 ```bash
 flowkit loc-health                  # audit $PWD against loc_limit (or a path)
+flowkit loc-health --warn 400       # also list the files between 400 and the limit (config: loc_warn)
+flowkit loc-health --comments       # also list every comment block over 3 lines
 ```
 
 ### Harness hooks (Claude Code)

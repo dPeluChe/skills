@@ -71,6 +71,53 @@ _lh_substitute() { # $1 = base rule; prints the rule that REPLACES it in TS repo
   esac
 }
 
+_lh_list() { # $1 = rows; one indented line each
+  printf '%s\n' "$1" | while IFS= read -r line; do [[ -n "$line" ]] && echo "      $line"; done
+}
+
+_lh_biome() { # $1 = target; prints the Biome half, 1 when it has holes, 3 when only files left out
+  local rows kind a b off="" scoped="" ignored="" outside="" blanket="" total=0 bare=0 rc=0
+  if ! command -v python3 >/dev/null 2>&1 || ! rows="$(python3 -I "$SCRIPT_DIR/lib/lint_biome.py" "$1")"; then
+    echo "  -- not assessed: the Biome config (needs python3)"; return 0
+  fi
+  while IFS=$'\t' read -r kind a b; do
+    case "$kind" in
+      off) off+="$a (in $b)"$'\n' ;;
+      scoped) scoped+="$a " ;;
+      ignored) _lh_is_usual "$a" || [[ "$a" == *lock* ]] || ignored+="$b: $a"$'\n' ;;
+      blanket) blanket+="$a"$'\n' ;;
+      outside) outside="$a of $b" ;;
+      count) total="$a"; bare="$b" ;;
+      note) echo "  -- not assessed: $a" ;;
+    esac
+  done <<<"$rows"
+  if [[ -n "$blanket" ]]; then rc=1; echo "  ! $(grep -c . <<<"${blanket%$'\n'}") blanket biome-ignore (no rule named, all lint off there):"; _lh_list "$blanket"
+  else echo "  ok no blanket biome-ignore ($total suppression(s), each names a rule)"; fi
+  if [[ -n "$off" ]]; then rc=1; echo "  ! $(grep -c . <<<"${off%$'\n'}") rule(s) OFF for every file in the Biome config:"; _lh_list "$off"
+  else echo "  ok no rules off for every file in the Biome config"; fi
+  [[ -n "$scoped" ]] && echo "  - off only under overrides (fine when the paths are few): $(tr ' ' '\n' <<<"$scoped" | sort -u | tr '\n' ' ' | sed 's/^ //; s/ $//')"
+  (( bare > 0 )) && echo "  - $bare of $total biome-ignore carry no real reason (info; say why)"
+  if [[ -n "$ignored" ]]; then echo "  ! ignored paths that may cover SOURCE:"; _lh_list "$ignored"; fi
+  [[ -n "$outside" ]] && echo "  ! source files the linter never reads, by its include and ignore lists: $outside"
+  [[ "$rc" -eq 0 && -n "$ignored$outside" ]] && rc=3
+  return "$rc"
+}
+
+_lh_verdict() { # $1 = 1 when there are holes, 3 when files are left out, $2 = the config that was read, empty for none
+  echo "--"
+  if [[ "$1" -eq 1 ]]; then
+    echo "ALERT: lint coverage has holes (blanket disables and/or off-rules above)."
+    echo "  A scoped, reasoned disable is fine; a blanket/unreasoned one is a false green."
+    echo "  Advisory only -- this never blocks a commit.$([[ "$2" == eslint ]] && echo " Measure a rule: flowkit lint-health --measure '<rule>'")"
+  elif [[ "$1" -eq 3 ]]; then
+    echo "-- lint-health: no blanket disables, no off-rules, but files are left out of the lint (above): each needs a reason"
+  elif [[ -n "$2" ]]; then
+    echo "ok lint-health: no blanket disables, no off-rules -- lint gate looks honest"
+  else
+    echo "-- lint-health: incomplete: no blanket disables, and no lint config this reads"
+  fi
+}
+
 run_lint_health() {
   local target="${1:-.}"
   target="$(cd "$target" 2>/dev/null && pwd)" || die "lint-health: not a directory: ${1:-.}"
@@ -86,12 +133,17 @@ run_lint_health() {
       && { cfg_paths+=("$target/package.json"); has_cfg=1; }
     grep -qE '"lint"[[:space:]]*:' "$target/package.json" 2>/dev/null && has_lint=1
   fi
-  if [[ "$has_cfg" -eq 0 && "$has_lint" -eq 0 ]]; then
+  local has_biome=0
+  for f in biome.json biome.jsonc .biome.json .biome.jsonc; do [[ -f "$target/$f" ]] && has_biome=1; done
+  if [[ "$has_cfg" -eq 0 && "$has_lint" -eq 0 && "$has_biome" -eq 0 ]]; then
     echo "no eslint config -- lint-health N/A"
     exit 0
   fi
 
   echo "-- lint-health ($target)"
+  local alert=0
+  (( has_biome )) && { _lh_biome "$target" || alert=$?; }
+  if [[ "$has_cfg" -eq 0 && "$has_biome" -eq 1 ]]; then _lh_verdict "$alert" biome; exit 0; fi
 
   local -a dirs=(); local d
   while IFS= read -r d; do dirs+=("$d"); done < <(_lh_src_dirs "$target")
@@ -104,7 +156,7 @@ run_lint_health() {
     'eslint-disable(-next-line|-line)?[[:space:]]*(\*/|--|$)' "${dirs[@]}" 2>/dev/null || true)"
   all_dir="$(grep "${_LH_GREP_OPTS[@]}" 'eslint-disable' "${dirs[@]}" 2>/dev/null || true)"
 
-  local blanket_n total_n reasoned_n unreasoned_n alert=0
+  local blanket_n total_n reasoned_n unreasoned_n
   blanket_n="$(printf '%s' "$blanket" | grep -c . || true)"
   total_n="$(printf '%s' "$all_dir" | grep -c . || true)"
   reasoned_n="$(printf '%s' "$all_dir" | grep -cE 'eslint-disable[^*]*--' || true)"
@@ -177,8 +229,10 @@ run_lint_health() {
     printf '%s' "$off_rules" | sort -u | while IFS='|' read -r rule cfg; do
       [[ -n "$rule" ]] && echo "      $rule (in $cfg)"
     done
-  else
+  elif [[ "$has_cfg" -eq 1 ]]; then
     echo "  ok no rules disabled repo-wide in eslint config"
+  else
+    echo "  -- not assessed: rules turned off (no eslint or Biome config to read; the lint script runs something else)"
   fi
   if [[ -n "$scoped" ]]; then
     echo "  - scoped override(s), OFF only for some files but ON for source (fine): ${scoped% }"
@@ -219,16 +273,10 @@ run_lint_health() {
     printf '%s' "$ignored" | sort -u | while IFS= read -r entry; do
       [[ -n "$entry" ]] && echo "      $entry"
     done
+    [[ "$alert" -eq 0 ]] && alert=3
   fi
 
-  echo "--"
-  if [[ "$alert" -eq 1 ]]; then
-    echo "ALERT: lint coverage has holes (blanket disables and/or off-rules above)."
-    echo "  A scoped, reasoned disable is fine; a blanket/unreasoned one is a false green."
-    echo "  Advisory only -- this never blocks a commit. Measure a rule: flowkit lint-health --measure '<rule>'"
-  else
-    echo "ok lint-health: no blanket disables, no off-rules -- lint gate looks honest"
-  fi
+  _lh_verdict "$alert" "$([[ "$has_cfg" -eq 1 ]] && echo eslint)"
   exit 0
 }
 
