@@ -100,12 +100,13 @@ def broken_v1(glob):
 def glob_v1(glob):
     """A Biome 1 glob as a function, checked with 1.9.4: at any depth, `*` and `?` cross folders, braces and `\\` are
     plain text, capitals do not matter. Only one with no wildcard takes the files of a folder, in `plain`: in the
-    rest, a slash at the end is part of the name, and no file has it."""
+    rest every slash counts: `src//**` and a slash at the end are in no path."""
     out, end = "", "|/$" if glob.endswith("**/") else ""
-    for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"/(\./)*/*", "/", re.sub(r"^\./" + end, "", glob))):
+    for tok in re.findall(CLASS + r"|\*\*/|\*\*|.", re.sub(r"^\./" + end, "", glob)):
         if len(tok) > 2 and tok[0] == "[":
             no = tok[1] == "!"
-            out += "[%s%s]" % ("^" if no else "", re.sub(r"([\\\[\]^])", r"\\\1", tok[1 + no:-1]))
+            has = "".join(s for s in re.findall(r".-.|.", tok[1 + no:-1], re.S) if len(s) < 3 or s[0] <= s[2])  # z-a holds nothing
+            out += "[%s%s]" % ("^" if no else "", re.sub(r"([\\\[\]^])", r"\\\1", has)) if has else "." if no else "(?!)"
         else:
             out += {"**/": "(?:.*/)?", "**": ".*", "*": ".*", "?": "."}.get(tok) or re.escape(tok)
     rx = compiled("(?:.*/)?" + out, re.I | re.S)
