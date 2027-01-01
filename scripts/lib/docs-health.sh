@@ -127,7 +127,7 @@ run_docs_health() {
   local where lang lines
   while IFS=$'\t' read -r where lang lines; do
     [[ -n "$where" ]] && found+=("$where: $lang code block ($lines lines) in an agent file: move it to docs/ or the tool's README and point to it")
-  done < <(git -c core.quotePath=false ls-files -- '*.md' | grep -E '(^|/)(CLAUDE|AGENTS)\.md$' | _dh_agent_code)
+  done < <(git -c core.quotePath=false ls-files -- '*.md' | grep -E '(^|/)(CLAUDE|AGENTS)\.md$' | grep -vE '(^|/)docs/' | _dh_agent_code) # docs/AGENTS.md is a page about agents
   local -a tool_notes=()
   while IFS= read -r where; do [[ -n "$where" ]] && tool_notes+=("$where"); done < <(_dh_tool_readmes)
 

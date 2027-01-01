@@ -99,6 +99,9 @@ Each needs a location and a reason in the finding.
   read. Plurals
   agree ("1 member", not "1 members"; `Intl.PluralRules`), and a date older than a week is
   absolute, not "340 days ago".
+- **Copy for agent.** A button that copies a brief or a report to paste in an agent: outside text in it
+  (an error title, a log, a page) needs a labeled block that says it is data. Not marked: a defect,
+  friction here, and a security finding for project-review when that text comes from strangers.
 - **Structural devices.** Numbers only on a real sequence, eyebrows only when they say
   something, dividers where space would do.
 - **Three-up feature grid** of icon tile, heading and two lines, repeated; stat strips; FAQ

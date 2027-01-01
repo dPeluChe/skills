@@ -111,12 +111,13 @@ rm -rf dist
 MD
 # shellcheck disable=SC2016  # backticks are a Markdown fence, not an expansion
 printf '# Agents\n```python\nprint(1)\n```\n' > "$DA/AGENTS.md"
+mkdir -p "$DA/docs"; cp "$DA/AGENTS.md" "$DA/docs/AGENTS.md"
 echo 'echo hi' > "$DA/scripts/seed.sh"
 echo 'echo hi' > "$DA/scripts/seed.v2.sh"
 git -C "$DA" add -A
 "$FLOWKIT" docs-health "$DA" > "$TMP/dha.log" 2>&1; rc=$?
 if [[ "$rc" == 1 ]] && grep -q 'CLAUDE.md:11: bash code block (2 lines) in an agent file' "$TMP/dha.log" \
-   && grep -q 'AGENTS.md:2: python code block (1 lines)' "$TMP/dha.log" \
+   && grep -q ' AGENTS.md:2: python code block (1 lines)' "$TMP/dha.log" && ! grep -q 'docs/AGENTS.md' "$TMP/dha.log" \
    && ! grep -qE 'CLAUDE.md:(3|7):' "$TMP/dha.log" \
    && grep -q 'scripts/: 2 tool file(s) and no README.md' "$TMP/dha.log"; then
   ok "docs-health: code blocks in agent files are findings; preship config and text blocks pass; a tools folder without README is a note"
