@@ -333,3 +333,33 @@ if "$FLOWKIT" lint-health --measure 'no-console' "$LH_MEAS" > "$TMP/lh-nolist.lo
 else
   nope "measure: the --list pointer is missing or findings leaked without asking (see $TMP/lh-nolist.log)"
 fi
+
+# ── Biome: rules off, overrides, blanket suppressions; no config it reads is not "ok" ──
+LB="$TMP/lh-biome"; mkdir -p "$LB/src"
+cat > "$LB/biome.jsonc" <<'EOF'
+{
+  // "a comment": "off"
+  "$schema": "https://biomejs.dev/schemas/2.0.0/schema.json",
+  "files": { "includes": ["**", "!**/dist", "!src/legacy/**"] },
+  "linter": { "rules": { "recommended": true, "style": { "noNonNullAssertion": "off", "useConst": "error" },
+    "a11y": { "useMediaCaption": { "level": "off", "options": {} } }, "nursery": "off", } },
+  "overrides": [{ "includes": ["scripts/**"], "linter": { "rules": { "suspicious": { "noConsole": "off" } } } }],
+}
+EOF
+printf '// biome-ignore lint: %s\nconst a = 1;\n// biome-ignore lint/style/useConst: <explanation>\nlet b = 2;\n' 'hurry' > "$LB/src/a.ts"
+LB2="$TMP/lh-biome-ok"; mkdir -p "$LB2/src"
+printf '{ "linter": { "rules": { "style": { "useConst": "error" } } } }\n' > "$LB2/biome.json"
+printf '// biome-ignore lint/a11y/noAutofocus: the dialog owns focus\nexport const x = 1;\n' > "$LB2/src/a.tsx"
+LB3="$TMP/lh-oxlint"; mkdir -p "$LB3"; printf '{"scripts":{"lint":"oxlint"}}\n' > "$LB3/package.json"
+"$FLOWKIT" lint-health "$LB" > "$TMP/lb1.log" 2>&1; rc=$?
+"$FLOWKIT" lint-health "$LB2" > "$TMP/lb2.log" 2>&1
+"$FLOWKIT" lint-health "$LB3" > "$TMP/lb3.log" 2>&1
+m="$(missing_lines "$TMP/lb1.log" '1 blanket biome-ignore' 'src/a.ts:1' '3 rule(s) OFF for every file' 'style/noNonNullAssertion (in biome.jsonc)' \
+  'a11y/useMediaCaption (in biome.jsonc)' 'nursery (in biome.jsonc)' 'only under overrides (fine when the paths are few): suspicious/noConsole' \
+  '1 of 2 biome-ignore carry no real reason' 'biome.jsonc: src/legacy/**' 'ALERT:')"
+if [[ "$rc" -eq 0 && -z "$m" ]] && ! grep -q 'eslint config' "$TMP/lb1.log" && grep -q '^ok lint-health' "$TMP/lb2.log" \
+   && grep -q 'not assessed: rules turned off' "$TMP/lb3.log" && ! grep -q '^ok lint-health' "$TMP/lb3.log"; then
+  ok "lint-health: Biome read (rules off, overrides, blanket and unexplained biome-ignore, ignored source); a linter it cannot read is incomplete, never ok"
+else
+  nope "lint-health: Biome (rc=$rc, missing:$m, see $TMP/lb1.log $TMP/lb2.log $TMP/lb3.log)"
+fi

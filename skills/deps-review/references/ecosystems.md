@@ -1,0 +1,62 @@
+# Advisories by ecosystem: what ships, what only builds, and what to do without a scanner
+
+An advisory list mixes what reaches users with what only runs on a build machine. Classify every
+flagged package before rating it, and report both numbers.
+
+| Scope | Means | Evidence |
+|---|---|---|
+| runtime | in the code that is deployed or published | the chain from a `dependencies` entry |
+| dev/build | only tests, linters, bundlers, packagers | every chain starts at a dev dependency |
+| unclassified | no chain could be read | say so; it is never counted as dev |
+
+A bundler, a packager (`electron-builder`) or a base image tool listed under `dependencies` is
+build-only in practice: say it, with the chain. A dev dependency that writes what is
+shipped (a code generator, a minifier) still deserves a row when it is the thing compromised.
+
+## Node
+
+One command per lockfile present, all read-only:
+
+| Lockfile | All advisories | Runtime only | Why a package is there |
+|---|---|---|---|
+| `package-lock.json` | `npm audit --json` | `npm audit --omit=dev --json` | `npm explain <package>` |
+| `pnpm-lock.yaml` | `pnpm audit --json` | `pnpm audit --prod --json` | `pnpm why <package>` |
+| `bun.lock` | `bun audit --json` | `bun audit --production --json` (older bun: no such flag) | `bun pm why <package>` |
+| `yarn.lock` | `yarn npm audit --all --recursive` (v1: `yarn audit`) | `yarn npm audit --environment production` | `yarn why <package>` |
+
+After `bun audit`, run `bun pm why <package>` for each flagged package and follow the chain to
+the direct dependency. A command that exits non-zero because it found advisories did run.
+
+**When `osv-scanner`, `canary` and `gitleaks` are missing**, the package manager's audit is
+partial coverage of D5. Write it as that, not as "advisories: clean":
+
+| Check | Tool | Read | Result |
+|---|---|---|---|
+| D5 advisories | `npm audit --omit=dev` | package-lock.json, runtime | 0 flagged; partial: dev dependencies not read |
+| D6 compromised versions | none | nothing | not assessed: canary not installed |
+| Secrets in history | none | nothing | not assessed: gitleaks not installed |
+
+## Go
+
+`govulncheck ./...` is the measurement: it also says whether the vulnerable function is called.
+Without it, or without a network, these say how the modules look and nothing about advisories:
+
+```bash
+go mod verify                 # the module cache matches go.sum
+go list -m -json all          # Replace (a fork or a local path), pseudo-versions, Indirect
+go list -m -u all             # needs the network: [v1.9.0] after a version is the newest one
+awk '{print $1}' go.sum | sort | uniq -c | sort -rn | head   # modules resolved at many versions
+```
+
+| Module | Used | Newest | Behind | Direct | Note |
+|---|---|---|---|---|---|
+| `<module>` | `<version>` | `<version>` or "not read: no network" | major / minor / patch | yes / no | replace, pseudo-version, archived |
+
+Being behind is not a finding on its own. D5 stays **not assessed (govulncheck not installed)**,
+however fresh the versions look.
+
+## Images and workflows (D7)
+
+A Dockerfile, a workflow or a setup script can bring in a tool no lockfile names. Read them for
+`curl | sh`, `wget`, `git clone`, `ADD https://`, `go install x@latest`, `npx <tool>` and actions
+pinned to a tag. Each one needs a version or commit and a checksum; a base image needs a digest.

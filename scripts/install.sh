@@ -75,7 +75,7 @@ case "${1:-}" in
     WS_NAME="$1"; TARGET_REPO="${2:-.}"
     ;;
   --about)   MODE="about"; shift ;;
-  --loc-health|--docs-health|--design-health|--workspace-health|--deps-scan)
+  --docs-health|--design-health|--workspace-health|--deps-scan)
     MODE="${1#--}"; shift
     [[ $# -gt 0 ]] && { TARGET_REPO="$1"; shift; }
     ;;
@@ -88,7 +88,7 @@ case "${1:-}" in
       esac
     done
     ;;
-  --ui-scan|--ios-scan|--ios-compare|--seo-scan|--seo-live|--text-scan|--screen-map)
+  --loc-health|--ui-scan|--ios-scan|--ios-compare|--seo-scan|--seo-live|--text-scan|--screen-map)
     MODE="${1#--}"; shift
     PASS_ARGS=("$@"); set --
     ;;
@@ -184,7 +184,7 @@ case "$MODE" in
       if [[ "${LINT_LIST:-0}" == 1 ]]; then run_lint_measure "$LINT_MEASURE" "${TARGET_REPO:-.}" --list
       else run_lint_measure "$LINT_MEASURE" "${TARGET_REPO:-.}"; fi
     else run_lint_health "${TARGET_REPO:-.}"; fi ;;
-  loc-health) run_loc_health "${TARGET_REPO:-.}" ;;
+  loc-health) run_loc_health ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} ;;
   floor-guard) run_floor_guard "${TARGET_REPO:-.}" ;;
   docs-health) run_docs_health "${TARGET_REPO:-.}" ;;
   workspace-health) run_workspace_health "${TARGET_REPO:-.}" ;;

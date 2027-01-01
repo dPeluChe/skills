@@ -4,7 +4,8 @@ Run by scripts/lib/deps-scan.sh as `python3 -I deps_scan.py <dir> <costs.md>`. N
 builds or calls the network. Each check prints x (finding), ? (question the owner answers) or
 -- (not assessed here, with the reason). An absent measurement is never a clean verdict.
 Package lists come from the ```packages blocks in references/costs.md, read as written.
-Exit 0 no findings, 1 findings, 2 nothing to scan.
+Exit 0 no findings (the last line says "incomplete" when a lockfile was not read), 1 findings,
+2 nothing to scan.
 """
 import json
 import os
@@ -12,12 +13,17 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import deps_locks as locks  # noqa: E402
 from fsutil import read, walk as walk_dirs  # noqa: E402
 
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "out", "target", "coverage", "__pycache__",
              "venv", "storybook-static", "playwright-report", "test-results"}
 NPM_LOCKS_READ = ("package-lock.json", "npm-shrinkwrap.json")
-NPM_LOCKS_UNREAD = ("yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock")
+PNPM_LOCK = "pnpm-lock.yaml"
+NPM_LOCKS_UNREAD = ("yarn.lock", "bun.lockb", "bun.lock")
+# a build file that names one of these installs from a lockfile, so its absence here is odd
+LOCK_USE = re.compile(r"(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?\b|npm ci\b|--frozen-lockfile|--immutable\b)")
+BUILD_FILE = re.compile(r"(^|/)([^/]*Dockerfile[^/]*|Containerfile|\.github/workflows/[^/]+\.ya?ml)$")
 PY_LOCKS = ("uv.lock", "poetry.lock", "Pipfile.lock", "pdm.lock")
 UI_DEPS = {"react", "next", "vue", "nuxt", "svelte", "@sveltejs/kit", "astro", "solid-js", "@angular/core", "expo", "react-native"}
 SOURCE_EXT = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".html", ".css", ".py")
@@ -85,6 +91,8 @@ class Scan:
         self.findings, self.questions, self.gaps, self.oks = [], [], [], []
         self.apps = {}          # project dir -> set of dependency names
         self.ui = set()         # project dirs whose runtime dependencies include a UI framework
+        self.unread = []        # lockfiles found and not read: the scan is incomplete
+        self.lock_uses = []     # (build file, the lockfile or flag it names)
 
     def rel(self, p):
         return os.path.relpath(p, self.root)
@@ -113,11 +121,13 @@ class Scan:
         lock = lock_dir and next((os.path.join(lock_dir, l) for l in NPM_LOCKS_READ if os.path.isfile(os.path.join(lock_dir, l))), None)
         if not lock:
             self.findings.extend(foreign)
-            if lock_dir:
+            if not lock_dir:
+                self.no_lock(here)
+            elif not os.path.isfile(os.path.join(lock_dir, PNPM_LOCK)):
                 unread = next(l for l in NPM_LOCKS_UNREAD if os.path.isfile(os.path.join(lock_dir, l)))
-                self.gaps.append("D2 install scripts, D3 resolved sources: %s is not read (only package-lock.json)" % self.rel(os.path.join(lock_dir, unread)))
-            else:
-                self.findings.append(("D1 no lockfile", here, "installs resolve fresh versions on every machine and CI run"))
+                self.not_read(os.path.join(lock_dir, unread), "only package-lock.json and pnpm-lock.yaml are")
+            elif lock_dir == d:
+                self.pnpm_lock(os.path.join(d, PNPM_LOCK), pkg)
             return
         if lock_dir != d:
             return              # workspace member: the root lockfile is read once, from its own package.json
@@ -130,6 +140,49 @@ class Scan:
                 return
             d = os.path.dirname(d)
 
+    def no_lock(self, here):
+        if self.lock_uses:
+            self.questions.append(("D1 no lockfile in this tree", here, "%s uses %s: is this a partial copy of the repo, or is the lockfile not committed?" % self.lock_uses[0]))
+        else:
+            self.findings.append(("D1 no lockfile", here, "installs resolve fresh versions on every machine and CI run"))
+
+    def not_read(self, lock, why):
+        self.unread.append(self.rel(lock))
+        self.gaps.append("D2 install scripts, D3 resolved sources: %s is not read (%s)" % (self.rel(lock), why))
+
+    def foreign_source(self, lock, name, url):
+        self.findings.append(("D3 resolved outside the npm registry", self.rel(lock),
+                              "%s <- %s (integrity pinned by the lockfile; who controls that URL?)" % (name, url[:70])))
+
+    def install_scripts(self, lock, ids, name_of):
+        """D2 for packages known to run code at install: native builds on the list are not asked about."""
+        ok = self.pk.get("install-ok", set())
+        known = sorted({i for i in ids if name_of(i) in ok or name_of(i).split("/")[0] + "/*" in ok})
+        asked = sorted(set(ids) - set(known))
+        if asked:
+            self.questions.append(("D2 install scripts", self.rel(lock), "%d package(s) run code at install (%s): does the build need them, or does it work with --ignore-scripts?"
+                                   % (len(asked), ", ".join(asked[:12]))))
+        if known or not asked:
+            what = "%d known native build(s) not asked" % len(known) if asked else "only known native builds (%s)" % ", ".join(known[:6]) if known else "none"
+            self.oks.append("D2 install scripts: %s in %s" % (what, self.rel(lock)))
+
+    def pnpm_lock(self, lock, pkg):
+        version, foreign, builds = locks.pnpm_lock(read(lock, 50_000_000))
+        if not version:
+            self.not_read(lock, "no lockfileVersion, or too large"); return
+        for key, url in foreign:
+            self.foreign_source(lock, locks.pnpm_name(key), url)
+        workspace = read(os.path.join(os.path.dirname(lock), "pnpm-workspace.yaml"))
+        allowed = locks.pnpm_allowed(pkg, workspace)
+        if re.search(r"^dangerouslyAllowAllBuilds:\s*true", workspace, re.M):
+            self.questions.append(("D2 install scripts", self.rel(lock), "dangerouslyAllowAllBuilds lets every dependency run code at install: which ones need it?"))
+        elif allowed is not None:
+            self.install_scripts(lock, allowed, str)
+        elif float(version.split(".")[0]) < 9:
+            self.install_scripts(lock, builds, str)
+        else:
+            self.gaps.append("D2 install scripts: %s (version %s) does not record them and no allowBuilds or onlyBuiltDependencies says which may run; `pnpm ignored-builds` lists them" % (self.rel(lock), version))
+
     def npm_lock(self, lock):
         try:
             pkgs = json.loads(read(lock, 50_000_000) or "{}").get("packages")
@@ -137,23 +190,17 @@ class Scan:
             self.gaps.append("%s does not parse" % self.rel(lock)); return
         if not isinstance(pkgs, dict):
             self.gaps.append("D2/D3: %s is lockfileVersion 1 (no per-package install-script flag)" % self.rel(lock)); return
-        ok = self.pk.get("install-ok", set())
-        asked, known = [], []
+        scripts = []
         for path, meta in pkgs.items():
             if not path or not isinstance(meta, dict) or meta.get("link"):
                 continue
-            name = meta.get("name") or path.split("node_modules/")[-1]
-            ver = meta.get("version", "?")
+            name = "%s@%s" % (meta.get("name") or path.split("node_modules/")[-1], meta.get("version", "?"))
             if meta.get("hasInstallScript"):
-                (known if name in ok or name.split("/")[0] + "/*" in ok else asked).append("%s@%s" % (name, ver))
+                scripts.append(name)
             res = meta.get("resolved", "")
-            if res and not res.startswith(("https://registry.npmjs.org/", "file:")):
-                self.findings.append(("D3 resolved outside the npm registry", self.rel(lock),
-                                      "%s@%s <- %s (integrity pinned by the lockfile; who controls that URL?)" % (name, ver, res[:70])))
-        if asked:
-            self.questions.append(("D2 install scripts", self.rel(lock), "%d package(s) run code at install (%s): does the build need them, or does `npm ci --ignore-scripts` work?"
-                                   % (len(asked), ", ".join(sorted(set(asked))[:12]))))
-        self.oks.append("D2 install scripts: %s in %s" % ("only known native builds (%s)" % ", ".join(sorted(set(known))[:6]) if known else "none" if not asked else "%d known native build(s) not asked" % len(known), self.rel(lock)))
+            if res and not res.startswith((locks.REGISTRY, "file:")):
+                self.foreign_source(lock, name, res)
+        self.install_scripts(lock, scripts, lambda i: i.rsplit("@", 1)[0])
 
     def python(self, p, is_req):
         text = read(p)
@@ -241,7 +288,11 @@ def main():
         by_name.setdefault(os.path.basename(p), []).append(p)
     s = Scan(root, pk)
 
-    lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
+    lock_dirs = {os.path.dirname(p) for l in NPM_LOCKS_READ + (PNPM_LOCK,) + NPM_LOCKS_UNREAD for p in by_name.get(l, [])}
+    for p in files:
+        use = BUILD_FILE.search(s.rel(p)) and LOCK_USE.search(read(p))
+        if use:
+            s.lock_uses.append((s.rel(p), use.group(1)))
     for pj in by_name.get("package.json", []):
         s.npm(pj, lock_dirs)
     for name in by_name:
@@ -249,11 +300,15 @@ def main():
         if is_req or name == "pyproject.toml":
             for p in by_name[name]:
                 s.python(p, is_req)
-    others = by_name.get("go.mod", []) + by_name.get("Cargo.toml", [])
-    for p in others:
-        lock = "go.sum" if p.endswith("go.mod") else "Cargo.lock"
-        if not os.path.isfile(os.path.join(os.path.dirname(p), lock)) and "[workspace]" not in read(p):
-            s.findings.append(("D1 no lockfile", s.rel(p), "no %s next to it" % lock))
+    crates = {p: locks.toml(read(p)) for p in by_name.get("Cargo.toml", [])}
+    roots = {locks.cargo_root(p, crates) for p in crates}
+    for d in sorted(d for d in roots if not os.path.isfile(os.path.join(d, "Cargo.lock"))):
+        s.findings.append(("D1 no lockfile", s.rel(os.path.join(d, "Cargo.toml")), "no Cargo.lock next to it"))
+    for p in by_name.get("go.mod", []):
+        # a module with nothing to require has no go.sum
+        if re.search(r"^\s*require\b", read(p), re.M) and not os.path.isfile(os.path.join(os.path.dirname(p), "go.sum")):
+            s.findings.append(("D1 no lockfile", s.rel(p), "no go.sum next to it"))
+    others = by_name.get("go.mod", []) + list(crates)
     s.gaps.append("D5 known advisories: needs an advisory scanner and the network (the skill runs it)")
     s.gaps.append("D6 known compromised versions: needs canary (the skill runs it when installed)")
 
@@ -266,6 +321,8 @@ def main():
             owned[home].append(f)
     for p in sorted(projects):
         s.app(p, owned[p])
+    if s.apps and not s.ui:
+        s.oks.append("A3 privacy page: n/a, no project here depends on a UI framework")
 
     if not s.apps and not others and not any(f.endswith(SOURCE_EXT) for f in files):
         print("-- deps-scan (%s): no manifests and no source files; nothing to scan" % root)
@@ -282,6 +339,10 @@ def main():
     if s.findings:
         print("x deps-scan: %d finding(s), %d question(s) for the owner" % (len(s.findings), len(s.questions)))
         return 1
+    if s.unread:
+        print("-- deps-scan: incomplete: %d lockfile(s) not read (%s); no findings in the rest (%d question(s), %d not assessed)"
+              % (len(s.unread), ", ".join(s.unread[:4]), len(s.questions), len(dict.fromkeys(s.gaps))))
+        return 0
     print("ok deps-scan: no findings among what was assessed (%d question(s), %d not assessed)" % (len(s.questions), len(dict.fromkeys(s.gaps))))
     return 0
 
