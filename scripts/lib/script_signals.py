@@ -33,7 +33,7 @@ PY_LITERAL = re.compile(r"""(\"{3}|'{3})((?:\\.|(?!\1).)*)(\1|\Z)""" + _LINE + r
 JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|(?://|\A#!)[^\n\u2028\u2029]*|/\*.*?(?:\*/|\Z)|(?P<html><!--|-->)"
                         r"|(?P<slash>/)(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n\u2028\u2029])*\]|[^/\\\n\u2028\u2029\[])+/)?", re.S)
 VALUE = re.compile(r"""[\w$\])}"!]$""")
-LAST_WORD = re.compile(r"(?<![\w$.])(?:(return|typeof|case|delete|void|throw|new|in|instanceof|do|else|default|extends|break|continue)|of|yield|await)$")
+LAST_WORD = re.compile(r"(?<![\w$.])(?:(return|typeof|case|delete|void|throw|new|in|instanceof|do|else|default|extends|break|continue|debugger)|of|yield|await)$")
 JS_TOKEN = re.compile(r"[\w$]+|\S")
 F_STRING = re.compile(r"(?i)(?<!\w)(?:r?[ft]|[ft]r)$")
 # what is left of these when it holds another text, which can have the same quotes

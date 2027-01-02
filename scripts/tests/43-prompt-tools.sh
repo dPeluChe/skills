@@ -286,6 +286,7 @@ for p, left in (('x = foo /2; s = "a/hunter2"', 'x = foo /2; s = "..."'), ('go(a
                 ('(a + b) /2; n = b /3', "(a + b) /2; n = b /3"), ('go(a) /2; s = "b/hunter2"', 'go(a) /2; s = "..."'),
                 ('(x) / /a/*b; s = "*/hunter2"', '(x) / /.../*b; s = "..."'), ('if (x(1)) /"/.test(y); s = "hunter2"', 'if (x(1)) /.../.test(y); s = "..."'),
                 ('o.if(a) /2 /"/hunter2"', 'o.if(a) /2 /"..."'), ("go(a) /2 // hunter2", "go(a) /2 "), ('x = {} /2; n = 3 /4', "x = {} /.../4"),
+                ("x = 1; debugger\n/'/.test(x); s = 'hunter2'", "x = 1; debugger\n/.../.test(x); s = '...'"),
                 ("a\n" + " " * 50 + '/2; s = "b/hunter2"', "a\n" + " " * 50 + '/2; s = "..."')):
     assert no_literals(p, "node") == left, (p, no_literals(p, "node"))
 # js ends a line at four signs, and the shebang is a comment
