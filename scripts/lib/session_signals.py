@@ -6,6 +6,8 @@ fail_keys: the failing tests a run printed; one seen in 2+ sessions keeps coming
 import re
 import shlex
 
+from shell_words import commands
+
 PREFIX = re.compile(r"^(?:\w+=\S*\s+|(?:trs|time|command|exec|uv run|poetry run|pipenv run)\s+)*")
 RUNNER = re.compile(
     r"^(python3? -m pytest|pytest|npx (?:vitest|jest|playwright test)|vitest(?: run)?|jest|playwright test"
@@ -18,9 +20,7 @@ CARGO_BOOL = {"--release", "--no-run", "--no-fail-fast", "--all", "--workspace",
               "--examples", "--all-targets", "--doc", "--all-features", "--no-default-features", "--frozen", "--locked",
               "--offline", "-q", "--quiet", "-v", "-vv", "--verbose", "--ignore-rust-version", "--keep-going", "--timings",
               "--future-incompat-report", "--unit-graph", "-r"}
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 KEY_MAX = 70
-CONTROL = re.compile(r"&&|\|\||[;|(\n]")
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|spec|__tests__|e2e)/[^./]|[._-](?:test|spec)\.\w+$|(?:^|/)test_\w+\.py$"
                        r"|_test\.(?:go|py)$")
 FAIL_HINTS = ("FAILED", "FAIL ", "FAIL:")
@@ -31,41 +31,6 @@ FAILS = (
     re.compile(r"^--- FAIL: (\S+)"),                                             # go test
     re.compile(r"^test (\S+) \.\.\. FAILED"),                                    # cargo test
 )
-
-
-def without_heredocs(cmd):
-    """The command lines with each heredoc body dropped: a body is data, not commands."""
-    keep, end = [], None
-    for ln in cmd.split("\n"):
-        if end is not None:
-            end = None if ln.strip() == end else end
-            continue
-        keep.append(ln)
-        m = HEREDOC.search(ln)
-        end = m.group(1) if m else None
-    return "\n".join(keep)
-
-
-def segments(cmd):
-    """Command segments split on shell control operators outside quotes and backslash escapes."""
-    out, cur, q, i = [], [], "", 0
-    while i < len(cmd):
-        c = cmd[i]
-        if c == "\\" and q != "'" and i + 1 < len(cmd):
-            cur.append(cmd[i:i + 2]); i += 2
-            continue
-        if q:
-            q = "" if c == q else q
-        elif c in "'\"":
-            q = c
-        else:
-            m = CONTROL.match(cmd, i)
-            if m:
-                out.append("".join(cur)); cur = []; i = m.end()
-                continue
-        cur.append(c)
-        i += 1
-    return out + ["".join(cur)]
 
 
 def _filter(args):
@@ -117,8 +82,8 @@ def _args(text):
 def test_keys(cmd, redact):
     """(kind, key) per narrowed test run, target last so coverage reads the file; whole suites are not tools."""
     out = []
-    for seg in segments(without_heredocs(cmd)):
-        seg = PREFIX.sub("", seg.strip())
+    for seg, _ in commands(cmd):
+        seg = PREFIX.sub("", seg)
         m = RUNNER.match(seg)
         if not m:
             continue

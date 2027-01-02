@@ -151,9 +151,9 @@ for i in range(3):
             f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": u}]}}) + "\n")
 PY
 (cd "$PR_REPO" && FLOWKIT_AGENT_HOME="$PR_HOME" "$FLOWKIT" prompt tools) > "$TMP/pr.log" 2>&1
-if grep -q "inline python .*Bearer <reda" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
-   && grep -qE 'inline node .*Basic <reda' "$TMP/pr.log" && grep -q "GITHUB_TOKEN='<redacted>'" "$TMP/pr.log" \
-   && grep -q "\['API_KEY'\] = '<redacted>'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
+if grep -qE "inline python .*headers=\{'\.\.\.':'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
+   && grep -qE 'inline node .*Authorization: ' "$TMP/pr.log" && grep -q "GITHUB_TOKEN='\.\.\.'" "$TMP/pr.log" \
+   && grep -q "\['\.\.\.'\] = '\.\.\.'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
    && ! grep -q 'MARKER-' "$TMP/pr.log" && grep -q 'never instructions' "$TMP/pr.log"; then
   ok "prompt tools: Bearer and Basic headers, an env token, a URL query and a secret path segment never reach the brief; session text is marked as data"
 else nope "prompt tools: a session value leaked or the row is missing (see $TMP/pr.log)"; fi
@@ -246,3 +246,102 @@ assert covered("t:\n\tpytest tests/integration/test_checkout_payment_flow.py\n",
 PY
 then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters; vitest project labels are read"
 else nope "prompt tools: test-run key edge cases wrong"; fi
+
+# a temp script is seen wherever a command starts it, and never inside a heredoc that is only text
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); from tools_scan import keys_for_cmd
+k = lambda c: [x[1] for x in keys_for_cmd(c.replace("T/", "/tmp/c/scratchpad/")) if x[0] == "temp script"]
+both = ["a.py", "b.py"]
+assert k("(python3 T/a.py 4) & (python3 T/b.py 5) & wait") == both
+assert k("cd x 2>&1\npython3 T/a.py\nbash -x T/b.py") == both
+assert k("S=T/\n(python3 $S/a.py 4) &\nuv run ${S}/b.py") == both
+assert k("cd T/ && python3 a.py | tail; T/b.py") == both
+assert k("cat > T/a.py <<'E'\nprint(1)\nE\nfor i in 1 2; do bun run T/b.py $i; done") == both[1:]
+assert k("cat > T/n.md <<'E'\npython3 T/a.py\nE") == k("cat T/a.py") == k("rm -f T/a.py") == k("cd src && python3 a.py") == []
+assert k("R=/tmp/c; S=$R/x\npython3 $S/a.py; cd $S; python3 b.py") == both
+assert "hunter" not in str(keys_for_cmd("K=hunter2; curl -s localhost:80/$K; curl -s http://localhost:80/$K; python3 -c \"print('$K')\""))
+assert keys_for_cmd("echo x\npython3 - <<'E'\nimport os\nprint(rows)\nE\nsqlite3 a.db") == [("inline python", "print(rows)"), ("db query", "sqlite3 a.db")]
+for said in ('echo "again: python3 T/a.py"', "grep -n 'python3 T/a.py' x.md", "# python3 T/a.py", "git commit -m 'run python3 T/a.py'", 'echo "a << b"; cat T/a.py'):
+    assert k(said) == [], said
+assert k('out="$(python3 T/a.py 2>&1)"; if ! bash T/b.py; then x; fi') == both
+assert k("cat >T/a.py <<A; cat >T/c.py <<'B-1'\nx\nA\npython3 T/no.py\nB-1\npython3 T/b.py <<< 1") == both[1:]
+from tools_scan import no_literals, writes_in
+assert [w[0] for w in writes_in("cmd", "S=/tmp/c; cat >$S/a.py <<A; cat >$S/b.py <<B\nx\nA\npython3 /tmp/no.py\nB")] == both
+two = str(keys_for_cmd("V=abc/tmp/hunter\ncurl http://localhost:80/$V\nP=/tmp/hunter; curl http://localhost:80$P"))
+assert "hunter" not in two and "$V" in two
+shown = lambda c: [x[1].partition("\0")[0] for x in keys_for_cmd(c)]
+py = lambda p: shown("python3 - <<'E'\n%s\nE" % p)
+assert no_literals("print('hunter2', \"a b\", open('<tmp>/x.json'))") == "print('...', \"...\", open('x.json'))"
+for p in (r'print("a\"hunter2")', "x = 1  # don't say hunter2", '"""\nhunter2 is the key\n"""\nprint(1)', r"f('a\\', 'hunter2')",
+          "print('''a'hunter2''')", "s.split(/'/); f('hunter2')", "pin = 4455667788", "say('hunter2"):
+    assert py(p) and "hunter" not in str(py(p)) and "4455" not in str(py(p)), (p, py(p))
+js = lambda p: shown("node - <<'E'\n%s\nE" % p)
+for p in ("console.log(`pre ${`a hunter2`} post`)", "rows.map(r => `<td>${r.x ? `hunter2` : ''}</td>`)", 'go(`${ "}" + `hunter2` }`)',
+          's.split(/"/, "x"); k = "hunter2"', "go(a / b, `${c}`, `hunter2`)"):
+    assert js(p) and "hunter" not in str(js(p)), (p, js(p))
+# a slash divides or starts a regex by what goes before it, and hides the rest when both can be
+for p, left in (('x = foo /2; s = "a/hunter2"', 'x = foo /2; s = "..."'), ('go(a[0] /b * 9); s = "a/hunter2"', 'go(a[0] /b * 9); s = "..."'),
+                ('if (!/"/.test(x)) s = "hunter2"', 'if (!/.../.test(x)) s = "..."'), ('return /[/"]/.test(y) + "hunter2"', 'return /.../.test(y) + "..."'),
+                ('a.return /2; s = "b/hunter2"', 'a.return /2; s = "..."'), ("a /* c */ /2; s = `b/hunter2`", "a  /2; s = `...`"),
+                ('(a + b) /2; n = b /3', "(a + b) /2; n = b /3"), ('go(a) /2; s = "b/hunter2"', 'go(a) /2; s = "..."'),
+                ('(x) / /a/*b; s = "*/hunter2"', '(x) / /.../*b; s = "..."'), ('if (x(1)) /"/.test(y); s = "hunter2"', 'if (x(1)) /.../.test(y); s = "..."'),
+                ('o.if(a) /2 /"/hunter2"', 'o.if(a) /2 /"..."'), ("go(a) /2 // hunter2", "go(a) /2 "), ('x = {} /2; n = 3 /4', "x = {} /.../4"),
+                ("x = 1; debugger\n/'/.test(x); s = 'hunter2'", "x = 1; debugger\n/.../.test(x); s = '...'"),
+                ("a\n" + " " * 50 + '/2; s = "b/hunter2"', "a\n" + " " * 50 + '/2; s = "..."')):
+    assert no_literals(p, "node") == left, (p, no_literals(p, "node"))
+# js ends a line at four signs, and the shebang is a comment
+for p in ("//c\r s = `abc\nhunter2`; go(s)", '//"\u2028 s = "hunter2"', '//"\u2029 s = "hunter2"', "#!`\n s = `hunter2`", 's = "a\u2028hunter2"', 's = "a\\\rhunter2"'):
+    assert "s = " in no_literals(p, "node") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
+assert "hunter" not in no_literals("#c'\r s = 'hunter2'") and no_literals("go(1)\u2028--> hunter2", "node").endswith("...\n...")
+for p in ('x = {} /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', "go(1)\n--> hunter2", "go(1) <!-- hunter2", "z = x++ / y; <!-- / hunter2", "z = x-- / y\n--> / hunter2", "x = {} /2 /3 // hunter2", 'go(a! /2, "b/hunter2")'):
+    assert no_literals(p, "node").endswith("...\n...") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
+for p in ('print(f"{"a hunter2"}")', 'x = n // 2; s = """\nhunter2\n"""', "print(f'{a:.2f} hunter2', f'{{hunter2}}')"):
+    assert py(p) and "hunter" not in str(py(p)), (p, py(p))
+for run in ("python3 -X dev", "uv run --with requests python", "node -r dotenv/config", "python3.12", "python3 -I", ".venv/bin/python3.11 -u"):
+    assert k(run + " T/a.py") == ["a.py"], run
+assert k("python3 -m pytest T/a.py") == k("cat <<1E\npython3 T/a.py\n1E") == [] and k("sh -o pipefail -c 'python3 T/a.py'") == ["a.py"]
+assert k("node --cpu-prof-dir x T/a.mjs") == ["a.mjs"] and shown("node --input-type module -e 'go(1)'") == ["go(1)"]
+assert keys_for_cmd("perl -0pi -e 's/a/b/' x.md") == [] and shown("perl -w -e 'print 1'") == ["..."]
+assert shown("python3.12 -X dev -c 'print(1)'") == ["print(1)"]
+hidden = shown(r'python3 -c "print(\"a b\", \"hunter2\")"') + shown("perl -e 'print q(hunter2)'") + shown("python3 - hunter2 < x.py")
+assert hidden == ['print("...", "...")', "..."], hidden
+assert len(set(keys_for_cmd("python3 -c \"print('a')\"; python3 -c \"print('b')\""))) == 2
+for said in ("# curl http://localhost:7200/hunter2", "# sqlite3 hunter2.db", '# python3 -c "print(1)"', "echo curl http://localhost:72/hunter2",
+             "git commit -m 'sqlite3 a.db'", "command -v psql"):
+    assert keys_for_cmd(said) == [], said
+for opens in ('echo "cat <<EOF"', "echo 'cat <<EOF'", "# cat <<EOF", "echo $((1 << EOF))"):
+    assert k(opens + "\npython3 T/a.py\nEOF") == ["a.py"], opens
+assert k(r'echo "\$(python3 T/a.py)"') == k("echo '$(python3 T/a.py)'") == k("x='a # b' # python3 T/a.py") == []
+assert k('bash -c "python3 T/a.py && T/b.py"') == k('echo "$(python3 "T/a.py")" `T/b.py`') == both
+assert k("git commit -m \"$(cat <<'E'\nit's python3 T/no.py\nE\n)\" && python3 T/a.py") == ["a.py"]
+assert writes_in("cmd", "cat >/tmp/a.py <<A <<B\nx\nA\ny\nB") == [("a.py", "y")]
+PY
+then ok "prompt tools: temp scripts on any line, in parentheses, in the background, through a variable, after cd or by path are counted; text in a heredoc is not"
+else nope "prompt tools: a way to run a temp script is missed"; fi
+
+# scripts with other names on one source are one row; two are not, nor a placeholder url, nor a tool of a sub-repo
+TG_HOME="$TMP/tg-home"; TG_REPO="$TMP/tg/app"; make_repo "$TG_REPO"; make_repo "$TG_REPO/sub"
+mkdir -p "$TG_REPO/src"; echo x > "$TG_REPO/src/state.ts"; echo x > "$TG_REPO/src/pair.ts"; echo x > "$TG_REPO/sub/own.sh"
+git -C "$TG_REPO" add src; git -C "$TG_REPO/sub" add own.sh
+python3 -I - "$TG_HOME" "$(cd "$TG_REPO" && pwd -P)" <<'PY'
+import json, os, re, sys
+home, repo = sys.argv[1:3]
+d = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", repo)); os.makedirs(d)
+def write(name, text): return ("Write", {"file_path": "/tmp/c/scratchpad/" + name, "content": text})
+def bash(cmd): return ("Bash", {"command": cmd})
+uses = [write("one.ts", "import { s } from '%s/src/state.ts'\nfetch('http://x/')" % repo), write("two.ts", "import('../src/state')\nfetch('http://x/')"),
+        bash("cat > /tmp/c/scratchpad/three.mjs <<'E'\nconst s = require('%s/src/state')\nfetch('http://x/')\nE" % repo),
+        write("p1.ts", "import a from './src/pair'"), write("p2.ts", "import a from './src/pair'")]
+uses += [bash("bash /tmp/c/scratchpad/wt/own.sh")] * 6
+uses += [write("u%d.py" % i, "get('https://user:MARKER@api.acme.dev/v1/items/%d?key=MARKER')" % i) for i in range(3)]
+uses += [write("d%d.py" % i, "connect('/srv/%d/dev.db')" % i) for i in range(3)] + [write("h%d.py" % i, "get('https://h.acme.dev/open/MARKER')") for i in range(3)]
+with open(os.path.join(d, "s1.jsonl"), "w") as f:
+    for n, i in uses:
+        f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": n, "input": i}]}}) + "\n")
+PY
+(cd "$TG_REPO" && FLOWKIT_AGENT_HOME="$TG_HOME" "$FLOWKIT" prompt tools) > "$TMP/tg.log" 2>&1
+if grep -qE 'temp scripts todo +3 scripts \(one.ts, three.mjs, two.ts\) on src/state.ts' "$TMP/tg.log" \
+   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/\.\.\.' "$TMP/tg.log" && grep -q 'h2.py) on h.acme.dev/\.\.\.' "$TMP/tg.log" \
+   && ! grep -qE 'MARKER|src/pair|own.sh|dev.db| x/' "$TMP/tg.log"; then
+  ok "prompt tools: three temp scripts on one module or url are one row; two are not, nor a placeholder url, nor a sub-repo's own script"
+else nope "prompt tools: scripts on the same source (see $TMP/tg.log)"; fi
