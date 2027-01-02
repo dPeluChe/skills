@@ -4,6 +4,7 @@ argv: root, agent home, days. Prints the brief for `flowkit prompt tools`. Stdli
 Formats per agent are in docs/ARCHITECTURE/FLOWKIT_INTERNALS.md.
 """
 import glob
+import hashlib
 import json
 import os
 import re
@@ -16,13 +17,15 @@ from contextlib import contextmanager
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fsutil  # noqa: E402
-from script_signals import (EXT_RE, ID, SCRIPT_EXT, TMP, by_stem, fill, folders, heredoc_writes, moved,  # noqa: E402
-                            no_literals, shown, sources, steps, temp_runs)
+from script_signals import (EXT_RE, ID, SCRIPT_EXT, TMP, bare, by_stem, fill, folders, heredoc_writes, moved,  # noqa: E402
+                            no_literals, shown, sources, temp_run)
 from session_signals import FAIL_HINTS, fail_keys, test_keys  # noqa: E402
+from shell_words import commands, word  # noqa: E402
 
 SAME_SOURCE = 3  # scripts with other names that read the same thing: two can be chance
 
-INLINE = re.compile(r"\b(python3?|node|ruby|perl|deno|bun)\s+(?:-c|-e|-I\s+-|-)\s")
+INLINE = re.compile(r"\b(python3?|node|ruby|perl|deno|bun)\s+(-c|-e|-I\s+-|-)\s")
+ONLY_NAMES = re.compile(r"(?:\S*/)?(?:echo|printf|e?grep|rg|git|gh|cat|sed|awk|ls|rm|which|type|man|brew|pip3?)\s|-")
 EDITS = re.compile(r"\.write\(|write_text|writeFileSync|\.replace\(|sed -i|open\([^)]*['\"][wa]['\"]")
 DB = re.compile(r"\b(sqlite3|duckdb)\b[^|;&]*?(\S+\.(?:db|sqlite3?|duckdb))\b")
 PSQL = re.compile(r"\b(psql|mongosh|redis-cli|mysql)\b")
@@ -49,7 +52,6 @@ def redact(s):
         s = rx.sub(sub, s)
     return s
 WAIT = re.compile(r"select\(undef|\bsleep\b|time\.sleep")
-WRAP = re.compile(r"^(?:trs|time|command|exec)\s+")
 
 
 def under(path, root):
@@ -294,33 +296,37 @@ def unreadable(home):
 
 # ---- what counts as repeated work ----
 
-def strip(seg):
-    seg = seg.strip()
-    while WRAP.match(seg):
-        seg = WRAP.sub("", seg, count=1)
-    return seg
+def inline_key(lang, prog):
+    """The first line of a program that says what it does, as it can be shown; the mark after \\0 tells apart two that look the same."""
+    if lang in ("ruby", "perl"):  # too many ways to quote
+        prog, lines = prog.strip(), ["..."] if prog.strip() else []
+    else:
+        lines = no_literals(redact(TMP_PATH.sub(r"<tmp>/\1", prog))).split("\n")
+    first = next((ln.strip()[:60] for ln in lines if len(ln.strip()) > 2 and (ln == "..." or re.search("[A-Za-z]", ln))
+                  and not ln.strip().startswith(("import ", "from ", "const ", "require("))), "")
+    if not first or WAIT.search(first):
+        return ""
+    return first + "\0" + hashlib.sha256(prog.encode()).hexdigest()[:12] if "..." in first else first
 
 
 def keys_for_cmd(cmd):
     """The repeatable acts in one command: (kind, key). Edits and one-off shell are not tools."""
     out, cwd, known = [], "", folders(cmd)
-    for seg, body in steps(cmd):
-        seg = strip(seg)
-        plain = fill(seg, known)  # only to find scripts: no key is made with it
+    for seg, body in commands(cmd):
+        plain = bare(fill(seg, known))  # only to find scripts: no key is made with it
+        seg = bare(seg)
         cwd = moved(plain) or cwd
-        runs = temp_runs(plain, cwd)
-        if runs:
-            out += [("temp script", r) for r in runs]
+        script = temp_run(plain, cwd)
+        if script:
+            out.append(("temp script", script))
+            continue
+        if ONLY_NAMES.match(seg):
             continue
         m = INLINE.search(seg)
         if m:
-            prog = body or seg[m.end():]
-            if EDITS.search(prog):
-                continue
-            lines = (ln.strip().lstrip("'\"").strip() for ln in prog.splitlines())
-            first = next((ln for ln in lines if len(ln) > 3 and not ln.startswith(("#", "import ", "from ", "const ", "require("))), "")
-            first = redact(TMP_PATH.sub(r"<tmp>/\1", first))[:60]
-            if first and not WAIT.search(first):
+            prog = body or (word(seg[m.end():]) if m.group(2) in ("-c", "-e") else "")
+            first = "" if EDITS.search(prog) else inline_key(m.group(1), prog)
+            if first:
                 out.append(("inline " + m.group(1).rstrip("3"), first))
             continue
         m = DB.search(seg)
@@ -343,7 +349,7 @@ def writes_in(kind, text):
     """(name, content) of each temp script that one act writes; one that edits files is not a tool."""
     files = [text] if kind == "write" else []
     if kind == "cmd" and "<<" in text:
-        files = [w for seg, body in steps(text) for w in heredoc_writes(fill(seg, folders(text)), body)]
+        files = [w for seg, body in commands(text) for w in heredoc_writes(fill(seg, folders(text)), body)]
     return [(os.path.basename(p), c or "") for p, c in files
             if TMP.search(p) and p.endswith(SCRIPT_EXT) and not EDITS.search(c or "")]
 
@@ -391,6 +397,7 @@ def tool_docs(root):
 
 
 def covered(hay, key):
+    key = key.partition("\0")[0]
     token = re.sub(r"\.(%s)$|/<id>" % EXT_RE, "", key.split()[-1].split("::")[0])
     if len(token) < 3 or token in ("psql", "mongosh", "redis-cli", "mysql"):
         return False
@@ -512,7 +519,7 @@ def main():
     for (kind, key), a, state in rows[:20]:
         where = ",".join(sorted(a["where"]))
         print("  %-5d %-8d %-18s %-12s %-10s %s (%s)" % (a["n"], len(a["sessions"]), ",".join(sorted(a["agents"])),
-                                                       kind, state, no_literals(key) if kind.startswith("inline") else key, where))
+                                                       kind, state, key.partition("\0")[0], where))
     if len(rows) > 20:
         print("  ... and %d more" % (len(rows) - 20))
     if not todo:

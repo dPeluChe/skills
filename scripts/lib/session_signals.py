@@ -6,6 +6,8 @@ fail_keys: the failing tests a run printed; one seen in 2+ sessions keeps coming
 import re
 import shlex
 
+from shell_words import commands
+
 PREFIX = re.compile(r"^(?:\w+=\S*\s+|(?:trs|time|command|exec|uv run|poetry run|pipenv run)\s+)*")
 RUNNER = re.compile(
     r"^(python3? -m pytest|pytest|npx (?:vitest|jest|playwright test)|vitest(?: run)?|jest|playwright test"
@@ -18,10 +20,7 @@ CARGO_BOOL = {"--release", "--no-run", "--no-fail-fast", "--all", "--workspace",
               "--examples", "--all-targets", "--doc", "--all-features", "--no-default-features", "--frozen", "--locked",
               "--offline", "-q", "--quiet", "-v", "-vv", "--verbose", "--ignore-rust-version", "--keep-going", "--timings",
               "--future-incompat-report", "--unit-graph", "-r"}
-HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
-MARK = re.compile("<<\0(\\d+)\0")  # stands for a heredoc whose body was taken out
 KEY_MAX = 70
-CONTROL = re.compile(r"&&|\|\||[;|(\n]")
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|spec|__tests__|e2e)/[^./]|[._-](?:test|spec)\.\w+$|(?:^|/)test_\w+\.py$"
                        r"|_test\.(?:go|py)$")
 FAIL_HINTS = ("FAILED", "FAIL ", "FAIL:")
@@ -32,52 +31,6 @@ FAILS = (
     re.compile(r"^--- FAIL: (\S+)"),                                             # go test
     re.compile(r"^test (\S+) \.\.\. FAILED"),                                    # cargo test
 )
-
-
-def heredocs(cmd):
-    """(the command lines, each heredoc as MARK with its number; the bodies). One line can open several."""
-    rows, keep, bodies, i = cmd.split("\n"), [], [], 0
-    while i < len(rows):
-        ln, i = rows[i], i + 1
-
-        def take(m):
-            nonlocal i
-            end = m.group(1) or m.group(2) or m.group(3)
-            at = next((n for n in range(i, len(rows)) if rows[n].strip() == end), None)
-            if at is None:  # a << inside a text, or a shift
-                return m.group(0)
-            bodies.append("\n".join(rows[i:at]))
-            i = at + 1
-            return "<<\0%d\0" % (len(bodies) - 1)
-        keep.append(HEREDOC.sub(take, ln))
-    return "\n".join(keep), bodies
-
-
-def without_heredocs(cmd):
-    """The command lines with each heredoc body dropped: a body is data, not commands."""
-    return MARK.sub("<<EOF", heredocs(cmd)[0])
-
-
-def segments(cmd, control=CONTROL):
-    """Command segments split on shell control operators outside quotes and backslash escapes."""
-    out, cur, q, i = [], [], "", 0
-    while i < len(cmd):
-        c = cmd[i]
-        if c == "\\" and q != "'" and i + 1 < len(cmd):
-            cur.append(cmd[i:i + 2]); i += 2
-            continue
-        if q:
-            q = "" if c == q else q
-        elif c in "'\"":
-            q = c
-        else:
-            m = control.match(cmd, i)
-            if m:
-                out.append("".join(cur)); cur = []; i = m.end()
-                continue
-        cur.append(c)
-        i += 1
-    return out + ["".join(cur)]
 
 
 def _filter(args):
@@ -129,8 +82,8 @@ def _args(text):
 def test_keys(cmd, redact):
     """(kind, key) per narrowed test run, target last so coverage reads the file; whole suites are not tools."""
     out = []
-    for seg in segments(without_heredocs(cmd)):
-        seg = PREFIX.sub("", seg.strip())
+    for seg, _ in commands(cmd):
+        seg = PREFIX.sub("", seg)
         m = RUNNER.match(seg)
         if not m:
             continue

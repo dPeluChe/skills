@@ -1,12 +1,9 @@
 """script-signals: the throwaway scripts in agent sessions, for `flowkit prompt tools` (stdlib only).
 
-steps: every command in one shell call. temp_runs: the temp scripts it starts.
-heredoc_writes: the ones it writes. sources: what a script reads, to group scripts with other names.
+temp_run: the temp script one command starts. heredoc_writes: the ones it writes. sources: what a script reads, to group scripts with other names.
 """
 import os
 import re
-
-from session_signals import MARK, heredocs, segments
 
 EXTS = ("py", "sh", "js", "mjs", "cjs", "ts", "swift", "rb", "pl", "sql")
 SCRIPT_EXT = tuple("." + e for e in EXTS)
@@ -14,11 +11,7 @@ EXT_RE = "|".join(EXTS)
 TMP = re.compile(r"(?:/private)?/tmp/|/scratchpad(?:/|$)|/var/folders/")
 TMP_ROOT = re.compile(r"(?:/private)?/(?:tmp|var/folders)(?:/|$)|/(?:[\w.-]+/)*scratchpad(?:/|$)")
 INTERP = r"(?:python3?|node|bash|sh|zsh|tsx|ts-node|deno(?: run)?|bun(?: run)?|uv run(?: python3?)?|ruby|perl|swift)"
-SCRIPT_RUN = re.compile(r"(?:\S*/)?(?:" + INTERP + r"\s+(?:-\S+\s+)*)?(['\"]?[^\s'\"();|&<>]+\.(?:%s))(?![\w.])" % EXT_RE)
-PIPE = re.compile(r"[|(){}`]|(?<![>&])&(?![>&])")
-QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
-INNER = re.compile(r"\$\(([^()]*)\)")
-STEP = re.compile(r"&&|\|\||[;\n]|(?<![>&])&(?![>&])")  # not the & of 2>&1 or &>file
+SCRIPT_RUN = re.compile(r"(?:(?:\S*/)?" + INTERP + r"\s+(?:-\S+\s+)*)?(['\"]?[^\s'\"();|&<>]+\.(?:%s))(?![\w.])" % EXT_RE)
 ASSIGN = re.compile(r"(?:^|[\s;&(])([A-Za-z_]\w*)=(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&)]+)")
 VAR = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 CD = re.compile(r"^[\s({]*cd\s+['\"]?([^\s'\"]+)")
@@ -28,7 +21,8 @@ HERE_WRITE = re.compile(r"(?:\bcat\b[^|;&\n]*?>|\btee\s)\s*['\"]?([^\s'\"<>]+)")
 URL = re.compile(r"https?://(?:[^/\s'\"`@]+@)?([\w.-]+(?::\d+)?)(/[^\s'\"`?#)$]*)?")
 NO_HOST = re.compile(r"^(?:[\w-]+|(?:[\w-]+\.)*(?:w3\.org|example\.\w+))$")  # a placeholder, or an XML namespace
 DB_FILE = re.compile(r"(?<![\w./~-])([\w./~-]*\w\.(?:db|sqlite3?|duckdb))\b")
-LITERAL = re.compile(r"(['\"`])((?:(?!\1).)*)(\1|$)")
+# a text in quotes, or a comment; one with no end is a quote this cannot read
+LITERAL = re.compile(r"""(\"{3}|'{3}|`)((?:\\.|(?!\1).)*)(\1|\Z)|(["'])((?:\\.|(?!\4)[^\\\n])*)(\4|\\?(?=\n|\Z))|#[^\n]*|//[^\n]*|/\*.*?(?:\*/|\Z)""", re.S)
 FILE_NAME = re.compile(r"(?:.*/)?([\w.-]*\w\.[a-z]\w{0,6})$")
 JS_IMPORT = re.compile(r"(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['\"]([^'\"]*/[^'\"]+)['\"]")
 PY_IMPORT = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))", re.M)
@@ -49,27 +43,17 @@ def fill(text, known):
     return VAR.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), text) if known else text
 
 
-def steps(cmd):
-    """(command, its heredoc body) for every command of a shell call, not only the ones on its first line."""
-    text, bodies = heredocs(cmd)
-    for seg in segments(text, STEP):
-        m = MARK.search(seg)
-        yield MARK.sub("<<EOF", seg), bodies[int(m.group(1))] if m else ""
+def bare(seg):
+    """A command without what goes before it: `if`, `time`, `A=1`, `repokit turn`."""
+    return LEAD.sub("", seg)
 
 
-def temp_runs(seg, cwd=""):
-    """Names of the temp scripts one command starts; cwd is the last folder the same call moved to."""
-    out = []
-    for part in segments(seg, PIPE):
-        m = SCRIPT_RUN.match(LEAD.sub("", part))
-        if m:
-            path = m.group(1).strip("'\"")
-            if TMP.search(path if path.startswith(("/", "~", "$")) else os.path.join(cwd, path)):
-                out.append(os.path.basename(path))
-        for text in QUOTED.findall(part):  # "$(python3 x.py)" runs it; any other text only names it
-            for inner in INNER.findall(text):
-                out += temp_runs(inner, cwd)
-    return out
+def temp_run(seg, cwd=""):
+    """The name of the temp script one command starts; cwd is the last folder the same call moved to."""
+    m = SCRIPT_RUN.match(seg)
+    path = m.group(1).strip("'\"") if m else ""
+    at = path if path.startswith(("/", "~", "$")) else os.path.join(cwd, path)
+    return os.path.basename(path) if path and TMP.search(at) else ""
 
 
 def moved(seg):
@@ -89,7 +73,7 @@ def sources(content, tracked):
     for host, path in URL.findall(content):
         if host != "localhost" and NO_HOST.match(host):
             continue
-        out.add(host + ID.sub("/<id>", (path or "/").rstrip("/.,") or "/"))
+        out.add("//" + host + ID.sub("/<id>", (path or "").rstrip("/.,")))
     out.update(DB_FILE.findall(content))
     mods = [re.sub(r"\.\w+$", "", p) for p in JS_IMPORT.findall(content)]
     mods += [(a or b).replace(".", "/") for a, b in PY_IMPORT.findall(content)]
@@ -117,19 +101,23 @@ def by_stem(files):
 
 
 def shown(source):
-    """A source as the brief prints it: a file by its name, a url by its host and first folder. The rest can be a secret."""
-    if DB_FILE.fullmatch(source):
-        return os.path.basename(source)
-    host, _, path = source.partition("/")
-    if os.path.splitext(source)[1] in SCRIPT_EXT + (".tsx", ".jsx"):
-        return source
-    first, _, rest = path.partition("/")
-    return host + "/" + first + ("/..." if rest else "")
+    """A source as the brief prints it: a database by its name, a url by its host. Any part of a path can be a secret."""
+    if source.startswith("//"):
+        host, slash, _ = source[2:].partition("/")
+        return host + ("/..." if slash else "")
+    return os.path.basename(source) if DB_FILE.fullmatch(source) else source
 
 
-def no_literals(key):
-    """An inline program without the text in its quotes, which can be a secret; a file name stays."""
+def no_literals(program):
+    """A python or js program without comments, long numbers and the text in its quotes, which can be a secret. A file
+    name stays, and so does the number of lines. After a quote with no end in its line, nothing of that line is shown."""
     def hide(m):
-        f = FILE_NAME.match(m.group(2))
-        return m.group(1) + (f.group(1) if f else "..." if m.group(2) else "") + m.group(3)
-    return LITERAL.sub(hide, key)
+        q, text, end = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
+        if not q:
+            return "\n" * m.group(0).count("\n")
+        if end != q:
+            return "\0"
+        f = FILE_NAME.match(text)
+        return q + (f.group(1) if f else "..." if text else "") + "\n" * text.count("\n") + end
+    out = [ln if "\0" not in ln else re.split("[\"'`\0]", ln)[0] + "..." for ln in LITERAL.sub(hide, program).split("\n")]
+    return re.sub(r"\d{6,}", "...", "\n".join(out))

@@ -269,7 +269,24 @@ from tools_scan import no_literals, writes_in
 assert [w[0] for w in writes_in("cmd", "S=/tmp/c; cat >$S/a.py <<A; cat >$S/b.py <<B\nx\nA\npython3 /tmp/no.py\nB")] == both
 two = str(keys_for_cmd("V=abc/tmp/hunter\ncurl http://localhost:80/$V\nP=/tmp/hunter; curl http://localhost:80$P"))
 assert "hunter" not in two and "$V" in two
-assert no_literals("print('hunter2', \"a b\", open('<tmp>/x.json'), 'cut") == "print('...', \"...\", open('x.json'), '..."
+shown = lambda c: [x[1].partition("\0")[0] for x in keys_for_cmd(c)]
+py = lambda p: shown("python3 - <<'E'\n%s\nE" % p)
+assert no_literals("print('hunter2', \"a b\", open('<tmp>/x.json'))") == "print('...', \"...\", open('x.json'))"
+for p in (r'print("a\"hunter2")', "x = 1  # don't say hunter2", '"""\nhunter2 is the key\n"""\nprint(1)', r"f('a\\', 'hunter2')",
+          "print('''a'hunter2''')", "s.split(/'/); f('hunter2')", "pin = 4455667788", "say('hunter2"):
+    assert py(p) and "hunter" not in str(py(p)) and "4455" not in str(py(p)), (p, py(p))
+hidden = shown(r'python3 -c "print(\"a b\", \"hunter2\")"') + shown("perl -e 'print q(hunter2)'") + shown("python3 - hunter2 < x.py")
+assert hidden == ['print("...", "...")', "..."], hidden
+assert len(set(keys_for_cmd("python3 -c \"print('a')\"; python3 -c \"print('b')\""))) == 2
+for said in ("# curl http://localhost:7200/hunter2", "# sqlite3 hunter2.db", '# python3 -c "print(1)"', "echo curl http://localhost:72/hunter2",
+             "git commit -m 'sqlite3 a.db'", "command -v psql"):
+    assert keys_for_cmd(said) == [], said
+for opens in ('echo "cat <<EOF"', "echo 'cat <<EOF'", "# cat <<EOF", "echo $((1 << EOF))"):
+    assert k(opens + "\npython3 T/a.py\nEOF") == ["a.py"], opens
+assert k(r'echo "\$(python3 T/a.py)"') == k("echo '$(python3 T/a.py)'") == k("x='a # b' # python3 T/a.py") == []
+assert k('bash -c "python3 T/a.py && T/b.py"') == k('echo "$(python3 "T/a.py")" `T/b.py`') == both
+assert k("git commit -m \"$(cat <<'E'\nit's python3 T/no.py\nE\n)\" && python3 T/a.py") == ["a.py"]
+assert writes_in("cmd", "cat >/tmp/a.py <<A <<B\nx\nA\ny\nB") == [("a.py", "y")]
 PY
 then ok "prompt tools: temp scripts on any line, in parentheses, in the background, through a variable, after cd or by path are counted; text in a heredoc is not"
 else nope "prompt tools: a way to run a temp script is missed"; fi
@@ -296,7 +313,7 @@ with open(os.path.join(d, "s1.jsonl"), "w") as f:
 PY
 (cd "$TG_REPO" && FLOWKIT_AGENT_HOME="$TG_HOME" "$FLOWKIT" prompt tools) > "$TMP/tg.log" 2>&1
 if grep -qE 'temp scripts todo +3 scripts \(one.ts, three.mjs, two.ts\) on src/state.ts' "$TMP/tg.log" \
-   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/v1/\.\.\.' "$TMP/tg.log" && grep -q 'h2.py) on h.acme.dev/open/\.\.\.' "$TMP/tg.log" \
+   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/\.\.\.' "$TMP/tg.log" && grep -q 'h2.py) on h.acme.dev/\.\.\.' "$TMP/tg.log" \
    && ! grep -qE 'MARKER|src/pair|own.sh|dev.db| x/' "$TMP/tg.log"; then
   ok "prompt tools: three temp scripts on one module or url are one row; two are not, nor a placeholder url, nor a sub-repo's own script"
 else nope "prompt tools: scripts on the same source (see $TMP/tg.log)"; fi
