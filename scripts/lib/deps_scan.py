@@ -41,7 +41,8 @@ PRIVACY = re.compile(r"privac|aviso[-_]de[-_]privacidad|aviso[-_]privacidad|poli
 NOT_A_PAGE = re.compile(r"(^|/)(docs?|research|tests?|__tests__|e2e|__fixtures__|fixtures?)/|\.(test|spec|stories)\.", re.I)
 SERVED = re.compile(r"(^|/)(app|pages|routes|public|static|content)/", re.I)
 PAGE_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|astro|html?)$", re.I)
-PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`]([\w/-]*(?:%s)[\w-]*)["'`]""" % PRIVACY.pattern, re.I)
+ROUTES = re.compile(r"(^|/)(pages|routes)/", re.I)
+PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`](?!\w+://)([\w/:*?()\[\]$-]*(?:%s)[\w/:*?()\[\]$-]*)["'`]""" % PRIVACY.pattern, re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
 PUBLIC_BY_DESIGN = re.compile(r"(ANON_?KEY|PUBLISHABLE|PUBLIC_?KEY|SITE_?KEY|_URL$|_ID$|MEASUREMENT|DSN$)", re.I)
@@ -60,8 +61,13 @@ def privacy_page(rel):
         return True
     if not served:
         return False
-    # elsewhere a script is code about privacy; in a folder of routes its folder is the route
-    return rel.lower().endswith((".md", ".mdx", ".pdf", ".txt", ".json", ".yml", ".yaml")) or bool(PRIVACY.search(os.path.dirname(rel)) and rel.endswith((".ts", ".js")))
+    if rel.lower().endswith((".md", ".mdx", ".pdf", ".txt", ".json", ".yml", ".yaml")):
+        return True
+    # elsewhere a script is code about privacy; in a folder of routes its folder is the route, and in pages/ its name too
+    if not rel.endswith((".ts", ".js")) or "/api/" in "/" + rel:
+        return False
+    folder, name = os.path.split(rel)
+    return bool(PRIVACY.search(folder) or ROUTES.search(rel) and not re.match(r"use[A-Z]|_", name))
 
 
 def packages(md):

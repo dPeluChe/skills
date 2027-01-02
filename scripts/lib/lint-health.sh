@@ -105,11 +105,14 @@ _lh_biome() { # $1 = target; prints the Biome half, 1 when it has holes, 3 when 
 
 _lh_bare() { # config files; prints how many rules they name when none of them brings a base set
   # an import that is not a plugin, a parser or globals may bring one: then it is not known to be bare
-  local text
+  local text flat
   text="$(sed -E 's,^[[:space:]]*(//|#|\*).*,,' "$@" 2>/dev/null)"
   grep -E "extends[\"']?[[:space:]]*:" <<<"$text" | grep -qvE ":[[:space:]]*(\[[[:space:]]*\]|\"\"|'')" && return 1
   grep -qE 'recommended|\bconfigs\b|\.\.\.[A-Za-z_(]|extends\(' <<<"$text" && return 1
-  grep -oE "(from|require\(|import\(|import)[[:space:]]*[\"'][^\"']+[\"']" <<<"$text" \
+  # a formatter puts a long name on a line of its own; a name that is no text can be any config
+  flat="$(tr '\n' ' ' <<<"$text")"
+  grep -qE "(^|[^A-Za-z_.])(require|import)[[:space:]]*\([[:space:]]*[^\"'[:space:]]" <<<"$flat" && return 1
+  grep -oE "(from|(require|import)[[:space:]]*\(|import)[[:space:]]*[\"'][^\"']+[\"']" <<<"$flat" \
     | grep -qvE "[\"'](globals|eslint/config|node:[a-z/:]+|path|url|fs|@eslint/js|typescript-eslint|@[^/\"']+/(eslint-plugin|parser)[^\"']*|eslint-plugin-[^\"']+|[^\"']*parser)[\"']" && return 1
   grep -oE "[\"']?[@A-Za-z][@A-Za-z0-9_/.-]*[\"']?[[:space:]]*:[[:space:]]*(\[[[:space:]]*)?([\"']?(error|warn)[\"']?|[12])([^A-Za-z0-9]|$)" <<<"$text" | grep -c . || true
 }
