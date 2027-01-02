@@ -150,9 +150,11 @@ report which they were.
 1. Repeat that test alone and then with its suite: `go test -count=20 -run <name>`, `vitest run -t <name>` in a
    loop. Write how many of how many failed.
 2. Only near midnight, or only in CI: run it with CI's `TZ` and `PGTZ`.
-3. Only together with others, or with a lock timeout or a deadlock (`40P01` in Postgres): turn on
-   `log_lock_waits` in the throwaway database, and the log names both queries. Compare the order in which each side takes
-   its locks: the transactions of the app, and the SQL functions and triggers they fire. Two that take the
+3. Only together with others, or with a lock timeout or a deadlock (`40P01` in Postgres): in the throwaway
+   database set `log_statement = 'all'`, `log_lock_waits = on` and a `deadlock_timeout` shorter than the
+   `lock_timeout`. A deadlock report has both queries. A lock wait has the query that waits and only the PID of the
+   one that holds the lock: look up what that PID ran before. Compare the order in which each side takes its
+   locks: the transactions of the app, and the SQL functions and triggers they fire. Two that take the
    same rows in opposite order are a defect of the product, not of the test.
 
 Each check ends as **ran green**, **ran red** (quote the first error), or **not run (why)**.
