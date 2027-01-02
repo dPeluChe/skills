@@ -73,9 +73,9 @@ Platform detail beyond these rows is in `platforms.md`.
 - **Input validation**: size limits, type checks, injection (SQL, shell, template, path), SSRF on
   any server-side fetch of a user URL, redirect targets, file upload type and name, deserialization.
 - **Text that becomes markup**, wherever the app shows text it did not write (a comment, a
-  message, a model's answer, an imported file). List each place: HTML-insertion APIs, markdown
-  renderers, hand-written helpers that turn `**` into a tag (`flowkit ui-scan` lists the first as
-  UI-54). For each one: where the text comes from, and what escapes or sanitizes it. Then: does
+  message, a model's answer, an imported file). List each place: HTML-insertion APIs
+  (`innerHTML`, `dangerouslySetInnerHTML`, `v-html`), markdown renderers, hand-written helpers that
+  turn `**` into a tag. For each one: where the text comes from, and what escapes or sanitizes it. Then: does
   every view of the same content go through it (the preview, the email, the export, the admin
   screen)? Does it load images or frames by itself, which link schemes does it let through
   (`javascript:`, `data:`), and what would the content security policy stop (Transport and headers,

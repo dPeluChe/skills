@@ -31,9 +31,10 @@ overstate are downgraded, not dropped.
 
 An explicit instruction about the output path, the format, the grouping or which repo gets each issue
 wins over the defaults here and in `report.md`. Say it in one line of the report's Output, naming what it
-replaced: `Format: as requested, overriding issues.md grouping`. One thing needs more than that: an
-instruction about where issues go ("one repo per finding", "file everything in the repo it is from")
-does not by itself publish a security finding of a public repo. Ask about that one by name.
+replaced: `Format: as requested, overriding issues.md grouping`. One thing it never
+changes: a security finding of a public repo is not filed in public, whatever the instruction says ("file
+everything in the repo it is from") and also when the owner confirms that finding by name. The owner can name
+another private place for it. To make it public, the owner publishes the advisory.
 
 ## Grouping
 
@@ -112,10 +113,11 @@ report. Never create labels in a repo the owner did not name.
 All of it only when the owner authorized filing. A cross-repo issue in a public repo describes its own side
 and says "a companion change is needed", with no name or path of a private repo.
 
-A draft advisory is seen only by the repo's administrators, its security managers and the
-collaborators added to it. Open it from the repo's Security tab, or with `gh api -X POST
+A draft advisory is seen only by the repo's administrators, its security managers, custom roles with
+permission over advisories and the collaborators added to it. Open it from the repo's Security tab, or with `gh api -X POST
 repos/<owner>/<repo>/security-advisories --input <file>` (`summary`, `description` and
-`vulnerabilities` are required, and it takes an administrator or security manager). Read it back: its
+`vulnerabilities` are required, and it takes an administrator or security manager). A finding in an app and not in a
+package is `"vulnerabilities": [{"package": {"ecosystem": "other", "name": "<repo>"}}]`. Read it back: its
 `state` has to be `draft`. Publishing it, or asking for a CVE, is the owner's.
 
 Security means: a vulnerability, an exposed or weak secret, an auth or authorization gap, an
