@@ -18,7 +18,8 @@ CARGO_BOOL = {"--release", "--no-run", "--no-fail-fast", "--all", "--workspace",
               "--examples", "--all-targets", "--doc", "--all-features", "--no-default-features", "--frozen", "--locked",
               "--offline", "-q", "--quiet", "-v", "-vv", "--verbose", "--ignore-rust-version", "--keep-going", "--timings",
               "--future-incompat-report", "--unit-graph", "-r"}
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HEREDOC = re.compile(r"(?<!<)<<-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
+MARK = re.compile("<<\0(\\d+)\0")  # stands for a heredoc whose body was taken out
 KEY_MAX = 70
 CONTROL = re.compile(r"&&|\|\||[;|(\n]")
 TEST_PATH = re.compile(r"(?:^|/)(?:tests?|spec|__tests__|e2e)/[^./]|[._-](?:test|spec)\.\w+$|(?:^|/)test_\w+\.py$"
@@ -33,17 +34,28 @@ FAILS = (
 )
 
 
+def heredocs(cmd):
+    """(the command lines, each heredoc as MARK with its number; the bodies). One line can open several."""
+    rows, keep, bodies, i = cmd.split("\n"), [], [], 0
+    while i < len(rows):
+        ln, i = rows[i], i + 1
+
+        def take(m):
+            nonlocal i
+            end = m.group(1) or m.group(2) or m.group(3)
+            at = next((n for n in range(i, len(rows)) if rows[n].strip() == end), None)
+            if at is None:  # a << inside a text, or a shift
+                return m.group(0)
+            bodies.append("\n".join(rows[i:at]))
+            i = at + 1
+            return "<<\0%d\0" % (len(bodies) - 1)
+        keep.append(HEREDOC.sub(take, ln))
+    return "\n".join(keep), bodies
+
+
 def without_heredocs(cmd):
     """The command lines with each heredoc body dropped: a body is data, not commands."""
-    keep, end = [], None
-    for ln in cmd.split("\n"):
-        if end is not None:
-            end = None if ln.strip() == end else end
-            continue
-        keep.append(ln)
-        m = HEREDOC.search(ln)
-        end = m.group(1) if m else None
-    return "\n".join(keep)
+    return MARK.sub("<<EOF", heredocs(cmd)[0])
 
 
 def segments(cmd, control=CONTROL):

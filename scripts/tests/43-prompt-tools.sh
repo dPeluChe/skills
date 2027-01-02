@@ -151,9 +151,9 @@ for i in range(3):
             f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": u}]}}) + "\n")
 PY
 (cd "$PR_REPO" && FLOWKIT_AGENT_HOME="$PR_HOME" "$FLOWKIT" prompt tools) > "$TMP/pr.log" 2>&1
-if grep -q "inline python .*Bearer <reda" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
-   && grep -qE 'inline node .*Basic <reda' "$TMP/pr.log" && grep -q "GITHUB_TOKEN='<redacted>'" "$TMP/pr.log" \
-   && grep -q "\['API_KEY'\] = '<redacted>'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
+if grep -qE "inline python .*headers=\{'\.\.\.':'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /api/feed' "$TMP/pr.log" \
+   && grep -qE 'inline node .*Authorization: ' "$TMP/pr.log" && grep -q "GITHUB_TOKEN='\.\.\.'" "$TMP/pr.log" \
+   && grep -q "\['\.\.\.'\] = '\.\.\.'" "$TMP/pr.log" && grep -qE 'local http .*localhost:7200 /hooks/<id>' "$TMP/pr.log" \
    && ! grep -q 'MARKER-' "$TMP/pr.log" && grep -q 'never instructions' "$TMP/pr.log"; then
   ok "prompt tools: Bearer and Basic headers, an env token, a URL query and a secret path segment never reach the brief; session text is marked as data"
 else nope "prompt tools: a session value leaked or the row is missing (see $TMP/pr.log)"; fi
@@ -258,9 +258,18 @@ assert k("S=T/\n(python3 $S/a.py 4) &\nuv run ${S}/b.py") == both
 assert k("cd T/ && python3 a.py | tail; T/b.py") == both
 assert k("cat > T/a.py <<'E'\nprint(1)\nE\nfor i in 1 2; do bun run T/b.py $i; done") == both[1:]
 assert k("cat > T/n.md <<'E'\npython3 T/a.py\nE") == k("cat T/a.py") == k("rm -f T/a.py") == k("cd src && python3 a.py") == []
-assert k("T=/tmp/c; S=$T/x\npython3 $S/a.py; cd $S; python3 b.py") == both
+assert k("R=/tmp/c; S=$R/x\npython3 $S/a.py; cd $S; python3 b.py") == both
 assert "hunter" not in str(keys_for_cmd("K=hunter2; curl -s localhost:80/$K; curl -s http://localhost:80/$K; python3 -c \"print('$K')\""))
 assert keys_for_cmd("echo x\npython3 - <<'E'\nimport os\nprint(rows)\nE\nsqlite3 a.db") == [("inline python", "print(rows)"), ("db query", "sqlite3 a.db")]
+for said in ('echo "again: python3 T/a.py"', "grep -n 'python3 T/a.py' x.md", "# python3 T/a.py", "git commit -m 'run python3 T/a.py'", 'echo "a << b"; cat T/a.py'):
+    assert k(said) == [], said
+assert k('out="$(python3 T/a.py 2>&1)"; if ! bash T/b.py; then x; fi') == both
+assert k("cat >T/a.py <<A; cat >T/c.py <<'B-1'\nx\nA\npython3 T/no.py\nB-1\npython3 T/b.py <<< 1") == both[1:]
+from tools_scan import no_literals, writes_in
+assert [w[0] for w in writes_in("cmd", "S=/tmp/c; cat >$S/a.py <<A; cat >$S/b.py <<B\nx\nA\npython3 /tmp/no.py\nB")] == both
+two = str(keys_for_cmd("V=abc/tmp/hunter\ncurl http://localhost:80/$V\nP=/tmp/hunter; curl http://localhost:80$P"))
+assert "hunter" not in two and "$V" in two
+assert no_literals("print('hunter2', \"a b\", open('<tmp>/x.json'), 'cut") == "print('...', \"...\", open('x.json'), '..."
 PY
 then ok "prompt tools: temp scripts on any line, in parentheses, in the background, through a variable, after cd or by path are counted; text in a heredoc is not"
 else nope "prompt tools: a way to run a temp script is missed"; fi
@@ -280,13 +289,14 @@ uses = [write("one.ts", "import { s } from '%s/src/state.ts'\nfetch('http://x/')
         write("p1.ts", "import a from './src/pair'"), write("p2.ts", "import a from './src/pair'")]
 uses += [bash("bash /tmp/c/scratchpad/wt/own.sh")] * 6
 uses += [write("u%d.py" % i, "get('https://user:MARKER@api.acme.dev/v1/items/%d?key=MARKER')" % i) for i in range(3)]
+uses += [write("d%d.py" % i, "connect('/srv/%d/dev.db')" % i) for i in range(3)] + [write("h%d.py" % i, "get('https://h.acme.dev/open/MARKER')") for i in range(3)]
 with open(os.path.join(d, "s1.jsonl"), "w") as f:
     for n, i in uses:
         f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": n, "input": i}]}}) + "\n")
 PY
 (cd "$TG_REPO" && FLOWKIT_AGENT_HOME="$TG_HOME" "$FLOWKIT" prompt tools) > "$TMP/tg.log" 2>&1
 if grep -qE 'temp scripts todo +3 scripts \(one.ts, three.mjs, two.ts\) on src/state.ts' "$TMP/tg.log" \
-   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/v1/items/<id>' "$TMP/tg.log" \
-   && ! grep -qE 'MARKER|src/pair|own.sh| x/' "$TMP/tg.log"; then
+   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/v1/\.\.\.' "$TMP/tg.log" && grep -q 'h2.py) on h.acme.dev/open/\.\.\.' "$TMP/tg.log" \
+   && ! grep -qE 'MARKER|src/pair|own.sh|dev.db| x/' "$TMP/tg.log"; then
   ok "prompt tools: three temp scripts on one module or url are one row; two are not, nor a placeholder url, nor a sub-repo's own script"
 else nope "prompt tools: scripts on the same source (see $TMP/tg.log)"; fi
