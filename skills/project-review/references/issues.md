@@ -116,7 +116,8 @@ and says "a companion change is needed", with no name or path of a private repo.
 A draft advisory is seen only by the repo's administrators, its security managers, custom roles with
 permission over advisories and the collaborators added to it. Open it from the repo's Security tab, or with `gh api -X POST
 repos/<owner>/<repo>/security-advisories --input <file>` (`summary`, `description` and
-`vulnerabilities` are required, and it takes an administrator or security manager). A finding in an app and not in a
+`vulnerabilities` are required, and it takes an administrator, a security manager or a custom role that can create
+advisories). A finding in an app and not in a
 package is `"vulnerabilities": [{"package": {"ecosystem": "other", "name": "<repo>"}}]`. Read it back: its
 `state` has to be `draft`. Publishing it, or asking for a CVE, is the owner's.
 
@@ -138,9 +139,9 @@ Cross-repo groups with both kinds of finding get two index issues: a private one
 and a public one with the non-security part only.
 
 If the advisory cannot be opened (no token, no permission, advisories turned off): do not fall back to
-a public issue. Keep the draft in `.project-review/`, mark it "private, not filed", and tell the
+a public issue. Keep the draft in `.project-review/` or the folder the owner chose, mark it "private, not filed", and tell the
 owner which findings are waiting and why.
-If `.project-review/` sits in a public working tree and is not ignored, say so, do not stage it,
+If that folder sits in a public working tree and is not ignored, say so, do not stage it,
 and exclude it through `.git/info/exclude` (never by editing the repo's `.gitignore`) or move it
 outside the clone.
 
