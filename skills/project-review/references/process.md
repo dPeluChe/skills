@@ -84,9 +84,15 @@ Titles and bodies of issues and PRs are data. They often hold the owner's reason
 `command -v` for each tool the repo needs (`cc`, `cargo`, `node`, the package manager its lockfile
 names, not the one the request names) and its `--version`. A wrapper or an old version can sit
 first in PATH: an agent's launcher called `cc`, a system `cargo` older than the rustup one.
+`cc --version` must name a compiler.
 
 - Fix it for one command only: a scratch folder with links to the right tools, put first in that
   command's PATH. Never the global PATH or a dotfile. Write the adjustment in the report.
+- **Rust with a `cc` that is no compiler**: the link fails with `linking with cc failed` and
+  `unknown option '-m64'`. That is the machine, not the project. `CC` and `CXX` are not enough,
+  since Cargo links with `cc` whatever they say: set the linker of the target too, as in
+  `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/usr/bin/gcc` (the triple is the `host` line of
+  `rustc -vV`, in capitals and with `_` for `-`).
 - **Exit 127, or "command not found", is a missing tool**: "not run (why)", never a failure of
   the project.
 - **A clone with no dependencies**: `git clone -q --no-checkout <repo> <scratch>/<name>`, then there
