@@ -279,6 +279,11 @@ const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === KEYS.LEFT)
 const X = () => <div role="tablist" onKeyDownCapture={onKey}><a/></div>
 const { tabListProps } = useTabList(p); const X = () => <div role="tablist" {...tabListProps}><a/></div>
 const X = () => <div role="tablist" {...tabs.getListProps()}><a/></div>
+const X = () => { const listProps = useMemo(() => ({ onKeyDown: (e) => move(e) }), []); return <div role="tablist" {...listProps}><a/></div> }
+const X = () => { const listProps = useMemo(() => ({ className: "tabs" }), []); return <div role="tablist" {...listProps}><a onKeyDown={(e) => move(e)}/></div> }
+function useT() { return { listProps: { onKeyDown: (e) => { if (e.key === "Enter") pick() } } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> } // BAD
+function useT() { return { listProps: { role: "x", onKeyDown } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> }
+function useT() { return { listProps: { onKeyDown(e) { if (["Enter", " "].includes(e.key)) pick() } } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> } // BAD
 const X = () => { const group = useGroup(3); return <div role="tablist" {...group.listProps}><a/></div> }
 const X = () => { const listProps = useMemo(() => ({ className: "tabs" }), []); return <div role="tablist" {...listProps}><a/></div> } // BAD
 const X = ({ restProps }: any) => { const a = useState(1); return <div role="tablist" {...restProps}><a/></div> } // BAD

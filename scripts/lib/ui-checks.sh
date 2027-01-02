@@ -139,14 +139,16 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
     my $key = qr/(?:key|code|keyCode|which)/; my $lit = qr/(?:"[^"]*"|\x27[^\x27]*\x27|\d+)/;
     my $moves = sub { my ($s, $tag, $any) = @_; return 1 if $arrows; my ($n) = $tag =~ /^<([\w.]+)/; my $all = $tag;
       if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
-      # {...getTabProps()}, or {...tabListProps} when a hook gives it: the rest of the props says nothing, nor does a hook
-      # whose object is in sight (useMemo, or one of this file) and has no key handler
+      # {...getTabProps()}, or {...tabListProps} when a hook gives it: the rest of the props says nothing. A hook whose
+      # object is in sight (useMemo, or one of this file) is read: its key handlers are like the ones of the element
+      my @h;
       while ($tag =~ /\{\s*\.\.\.\s*([\w.]+)(\s*\()?/g) { my ($p, $call) = ($1, $2); next unless $p =~ /Props$|[Kk]ey|[Hh]andlers$/; $p =~ s/\..*// unless $call; # group of group.listProps
         my $from = $call ? $p : $f =~ /\b(?:const|let|var)\s+(?:\Q$p\E|\{[^{}=;]*\b\Q$p\E\b[^{}=;]*\})\s*(?::[^=;]*)?=\s*([\w.]+)\s*(?:<[^()]*>\s*)?\(/ ? $1 : next;
         $from =~ s/.*\.//; next unless $call || $from =~ /^(?:use|get)[A-Z]/;
-        return 1 unless $from =~ /^use(?:Memo|State|Ref|Callback|Reducer)$/ || $f =~ /\b(?:function|const|let|var)\s+\Q$from\E\b(?!\s*\})/;
-        return 1 if $f =~ /\bonKey(?:Down|Up)\b/ }
-      my @h; push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)(?:Capture)?|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
+        return 1 unless $from =~ /^use(?:Memo|State|Ref|Callback|Reducer)$/ || $f =~ /\b(?:function|const|let|var)\s+\Q$from\E\b(?!\s*\})(.{0,4000})/s;
+        my $body = ($1 // ($f =~ /\b\Q$p\E\b[^;]{0,80}?=\s*[\w.]*\Q$from\E(.{0,1500})/s)[0] // "") =~ s/\n(?:export|const|let|var|function)\b.*//sr;
+        while ($body =~ /\b(onKey(?:Down|Up)(?:Capture)?)\b\s*:?((?:[^{}()\[\],;]|(\((?:[^()]|(?3))*\))|(\{(?:[^{}]|(?4))*\})|(\[(?:[^\[\]]|(?5))*\]))*)/g) { my ($name, $value) = ($1, $2); push @h, $value =~ /\S/ ? $value : $name } }
+      push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)(?:Capture)?|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
       push @h, $1 while $f =~ /addEventListener\(\s*["\x27]key(?:down|up)["\x27]\s*,\s*(\w+)/g;
       for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 =~ s/\n(?:export|const|let|var|function)\b.*//sr }
         if ($h =~ /\b$key\b/) { return 1 if $any && $h =~ /Enter|Space|["\x27] ["\x27]/;
