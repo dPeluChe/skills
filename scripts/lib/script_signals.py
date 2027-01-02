@@ -29,9 +29,9 @@ DB_FILE = re.compile(r"(?<![\w./~-])([\w./~-]*\w\.(?:db|sqlite3?|duckdb))\b")
 # a text in quotes, or a comment; one with no end is a quote this cannot read
 _LINE = r"""|(["'])((?:\\.|(?!\4)[^\\\n])*)(\4|\\?(?=\n|\Z))"""
 PY_LITERAL = re.compile(r"""(\"{3}|'{3})((?:\\.|(?!\1).)*)(\1|\Z)""" + _LINE + r"|#[^\n]*", re.S)
-# ... or a slash, which starts a regex or divides; whole is what the regex would be
-JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|//[^\n]*|/\*.*?(?:\*/|\Z)|(?P<html><!--|-->)"
-                        r"|(?P<slash>/)(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)?", re.S)
+# ... or a slash, which starts a regex or divides; whole is what the regex would be. U+2028 and U+2029 end a line too, but not a text
+JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|(?://|\A#!)[^\n\u2028\u2029]*|/\*.*?(?:\*/|\Z)|(?P<html><!--|-->)"
+                        r"|(?P<slash>/)(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n\u2028\u2029])*\]|[^/\\\n\u2028\u2029\[])+/)?", re.S)
 VALUE = re.compile(r"""[\w$\])}"!]$""")
 LAST_WORD = re.compile(r"(?<![\w$.])(?:(return|typeof|case|delete|void|throw|new|in|instanceof|do|else|default|extends|break|continue)|of|yield|await)$")
 JS_TOKEN = re.compile(r"[\w$]+|\S")
@@ -158,7 +158,7 @@ def no_literals(program, lang="python"):
     """A python or js program without comments, long numbers and the text in its quotes, which can be a secret. A file
     name stays, and so does the number of lines. After a quote with no end in its line, nothing of that line is shown,
     and after a text inside another one, nothing of the program."""
-    js = lang in ("node", "deno", "bun")
+    js, program = lang in ("node", "deno", "bun"), re.sub(r"\r\n?", "\n", program)  # both languages end a line there
     literal, out, code, at = JS_LITERAL if js else PY_LITERAL, [], "", 0
     prev, heads = "", []
     while True:
@@ -170,7 +170,7 @@ def no_literals(program, lang="python"):
         code, at = (code + out[-1]).rstrip()[-40:], m.end()
         q, text, end = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
         if js and m.group("html"):  # js still takes these for a comment, the second one only at the start of a line
-            put = m.group(0) if m.group(0) == "-->" and out[-1].rpartition("\n")[2].strip() else "\1"
+            put = m.group(0) if m.group(0) == "-->" and re.split("[\n\u2028\u2029]", out[-1])[-1].strip() else "\1"
             prev, code = ">", code + ">"
         elif js and m.group("slash"):
             put = slash(code, prev, m.group("whole"), program[m.start() + 1:])
