@@ -42,6 +42,8 @@ NOT_A_PAGE = re.compile(r"(^|/)(docs?|research|tests?|__tests__|e2e|__fixtures__
 SERVED = re.compile(r"(^|/)(app|pages|routes|public|static|content)/", re.I)
 PAGE_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|astro|html?)$", re.I)
 ROUTES = re.compile(r"(^|/)(pages|routes)/", re.I)
+# files of a route that are not its page: endpoints, loaders and layouts of SvelteKit, Remix and Next
+BESIDE_PAGE = re.compile(r"/(\+(?!page[.@])[^/]*|\+page[^/]*\.[jt]s|[^/]*\.server\.[jt]sx?)$|/app/(.*/)?(layout|loading|error|not-found|template)\.[jt]sx?$")
 PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`](?!\w+://)([\w/:*?()\[\]$-]*(?:%s)[\w/:*?()\[\]$-]*)["'`]""" % PRIVACY.pattern, re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
@@ -57,17 +59,22 @@ def privacy_page(rel):
     served = SERVED.search(rel)
     if NOT_A_PAGE.search(rel[:served.start() + 1] if served else rel):
         return False
+    if BESIDE_PAGE.search("/" + rel):
+        return False
     if PAGE_FILE.search(rel):
         return True
     if not served:
         return False
     if rel.lower().endswith((".md", ".mdx", ".pdf", ".txt", ".json", ".yml", ".yaml")):
         return True
-    # elsewhere a script is code about privacy; in a folder of routes its folder is the route, and in pages/ its name too
+    # a script is a page by its path in a folder of routes, and in app/ by its name too; elsewhere it is code about privacy
     if not rel.endswith((".ts", ".js")) or "/api/" in "/" + rel:
         return False
     folder, name = os.path.split(rel)
-    return bool(PRIVACY.search(folder) or ROUTES.search(rel) and not re.match(r"use[A-Z]|_", name))
+    routes = ROUTES.search(rel)
+    if routes:
+        return bool(PRIVACY.search(rel[routes.end():])) and not re.match(r"use[A-Z]|_", name)
+    return bool(PRIVACY.search(folder)) and (name[:-3] in ("page", "index") if served.group(2).lower() == "app" else served.group(2).lower() == "content")
 
 
 def packages(md):
