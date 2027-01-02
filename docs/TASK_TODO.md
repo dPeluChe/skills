@@ -90,3 +90,4 @@ Los diferidos de la auditoría de evals están en el estado de cierre de `docs/R
 - [ ] **`ui-scan` UI-53 no mira `!important`**: una variable de color importante y de poco peso la pisa en el escáner otra posterior del mismo peso. `added: 2027-01-01`
 - [ ] **`.lefthook/pre-commit/loc-warning.sh` no sigue a `loc-health`**: avisa de archivos que ya se saltan (datos, fixtures, generados) e ignora `limits.file_lines`. `added: 2027-01-01`
 - [ ] **`lint-health` con Biome 2**: un override que vuelve a encender el linter de JavaScript no cuenta, y `!./src/**` se lee como exclusión y Biome la ignora. `added: 2027-01-01`
+- [ ] **`ui-scan` UI-11 con `::after` que otra regla apaga**: cuenta el `content` de cualquier regla del archivo, aunque una posterior diga `content: none` o `display: none`. `added: 2027-01-02`
