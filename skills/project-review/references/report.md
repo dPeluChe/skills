@@ -52,6 +52,7 @@ Issue: <draft slug or published link; for a security finding in a public repo, "
 
 ## 7. Verified by running versus reading
 | Check | Command | Result | Skipped tests | Ran / Read |
+| <build, tests, D5 advisories> | none | not assessed: <lockfile missing, no toolchain, incomplete copy> | | |
 | Aggregate | Said | Suite run on its own | Gave |
 Toolchain: <tool, version; any PATH change made for one command>
 
