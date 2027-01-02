@@ -103,7 +103,21 @@ _lh_biome() { # $1 = target; prints the Biome half, 1 when it has holes, 3 when 
   return "$rc"
 }
 
-_lh_verdict() { # $1 = 1 when there are holes, 3 when files are left out, $2 = the config that was read, empty for none
+_lh_bare() { # config files; prints how many rules they name when none of them brings a base set
+  # an import that is not a plugin, a parser or globals may bring one: then it is not known to be bare
+  local text flat
+  text="$(sed -E 's,^[[:space:]]*(//|#|\*).*,,' "$@" 2>/dev/null)"
+  grep -E "extends[\"']?[[:space:]]*:" <<<"$text" | grep -qvE ":[[:space:]]*(\[[[:space:]]*\]|\"\"|'')" && return 1
+  grep -qE 'recommended|\bconfigs\b|\.\.\.[A-Za-z_(]|extends\(' <<<"$text" && return 1
+  # a formatter puts a long name on a line of its own; a name that is no text can be any config
+  flat="$(tr '\n' ' ' <<<"$text")"
+  grep -qE "(^|[^A-Za-z_.])(require|import)[[:space:]]*\([[:space:]]*[^\"'[:space:]]" <<<"$flat" && return 1
+  grep -oE "(from|(require|import)[[:space:]]*\(|import)[[:space:]]*[\"'][^\"']+[\"']" <<<"$flat" \
+    | grep -qvE "[\"'](globals|eslint/config|node:[a-z/:]+|path|url|fs|@eslint/js|typescript-eslint|@[^/\"']+/(eslint-plugin|parser)[^\"']*|eslint-plugin-[^\"']+|[^\"']*parser)[\"']" && return 1
+  grep -oE "[\"']?[@A-Za-z][@A-Za-z0-9_/.-]*[\"']?[[:space:]]*:[[:space:]]*(\[[[:space:]]*)?([\"']?(error|warn)[\"']?|[12])([^A-Za-z0-9]|$)" <<<"$text" | grep -c . || true
+}
+
+_lh_verdict() { # $1 = 1 when there are holes, 3 when files are left out, 4 when there is no base rule set, $2 = the config that was read, empty for none
   echo "--"
   if [[ "$1" -eq 1 ]]; then
     echo "ALERT: lint coverage has holes (blanket disables and/or off-rules above)."
@@ -111,8 +125,10 @@ _lh_verdict() { # $1 = 1 when there are holes, 3 when files are left out, $2 = t
     echo "  Advisory only -- this never blocks a commit.$([[ "$2" == eslint ]] && echo " Measure a rule: flowkit lint-health --measure '<rule>'")"
   elif [[ "$1" -eq 3 ]]; then
     echo "-- lint-health: no blanket disables, no off-rules, but files are left out of the lint (above): each needs a reason"
+  elif [[ "$1" -eq 4 ]]; then
+    echo "-- lint-health: no weakening found, but the lint has no base rule set (above): a green lint says little here"
   elif [[ -n "$2" ]]; then
-    echo "ok lint-health: no blanket disables, no off-rules -- lint gate looks honest"
+    echo "ok lint-health: no weakening found (no blanket disables, no off-rules)"
   else
     echo "-- lint-health: incomplete: no blanket disables, and no lint config this reads"
   fi
@@ -245,6 +261,12 @@ run_lint_health() {
     done
   fi
 
+  local named
+  if [[ "$has_cfg" -eq 1 ]] && named="$(_lh_bare "${cfg_paths[@]}")"; then
+    echo "  -- base rules: none (no extends, no recommended set); the lint checks only the $named rule(s) it names"
+    [[ "$alert" -eq 0 ]] && alert=4
+  fi
+
   # ── unreasoned disables (info; reasoned scoped ones are fine) ──────────────
   if [[ "$unreasoned_n" -gt 0 ]]; then
     echo "  - $unreasoned_n of $total_n disable directive(s) carry no \`-- reason\` (info; add a reason)"
@@ -273,7 +295,7 @@ run_lint_health() {
     printf '%s' "$ignored" | sort -u | while IFS= read -r entry; do
       [[ -n "$entry" ]] && echo "      $entry"
     done
-    [[ "$alert" -eq 0 ]] && alert=3
+    [[ "$alert" -eq 0 || "$alert" -eq 4 ]] && alert=3
   fi
 
   _lh_verdict "$alert" "$([[ "$has_cfg" -eq 1 ]] && echo eslint)"

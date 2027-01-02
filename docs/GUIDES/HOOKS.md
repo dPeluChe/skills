@@ -422,6 +422,8 @@ What it flags:
   no rule after it: these turn off **all** lint for a file/scope. Reported with `file:line`. A
   scoped `/* eslint-disable @typescript-eslint/no-explicit-any -- vendor types */` is NOT
   flagged, that is the correct shape.
+- **No base rule set**: a config with no `extends`, no recommended set and no shared config checks only
+  the rules it names, so its green says little. Named as `base rules: none`, and the last line is not `ok`.
 - **Rules off in config**: `"<rule>": "off"` / `: 0` in the eslint config. A text grep finds
   the candidates; when eslint is installed, **`eslint --print-config` on a representative source
   file is the authoritative check**: it distinguishes a genuinely repo-wide `off` from a scoped

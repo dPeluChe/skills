@@ -28,7 +28,12 @@ and ask the owner, never pick one in silence.
 Check: `flowkit loc-health --warn 400` (the files between the two numbers are listed as close to the
 limit: a plan for the split, not findings; `loc_warn` in the config block sets it for good).
 Not a finding: lockfiles, generated code, fixtures and snapshots, data files (an `openapi.json`,
-an icon), migrations. The command skips them and names what it skipped for being generated.
+an icon), migrations. The command skips them and names what it skipped for being generated. Of the
+migrations it skips only `.sql` files under a `migrations/` folder: migrations written in code
+(`migrations.rs`, `migrate.py`, `V1__init.java`) are counted, and the owner exempts the ones that
+stay long. In the config block that holds `loc_limit`, one line per file or glob, with a date and a reason:
+`loc_exempt:` then `  - db/migrations.rs (until 2027-12-31): one constant per migration`. The command
+lists them as `exempt by decision`, and counts them again once the date has passed.
 Fix: split by responsibility. A file of the current work is split in this cycle; a legacy file
 barely touched becomes a task.
 

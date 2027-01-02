@@ -37,11 +37,59 @@ SERVER_FILE = re.compile(r"(^|/)(pages|app)/api/|^api/|(^|/)(server|convex|funct
 SERVER_ONLY = re.compile(r"""^\s*(import\s+['"]server-only['"]|['"]use server['"])""", re.M)
 USE_CLIENT = re.compile(r"""^\s*['"]use client['"]""", re.M)
 PRIVACY = re.compile(r"privac|aviso[-_]de[-_]privacidad|aviso[-_]privacidad|politica[-_]de[-_]privacidad|datenschutz", re.I)
+# a note about privacy in docs/ or in a test is not the page a visitor opens
+NOT_A_PAGE = re.compile(r"(^|/)(docs?|research|tests?|__tests__|e2e|__fixtures__|fixtures?)/|\.(test|spec|stories)\.", re.I)
+SERVED = re.compile(r"(^|/)(app|pages|routes|public|static|content)/", re.I)
+PAGE_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|astro|html?)$", re.I)
+ROUTES = re.compile(r"(^|/)(pages|routes)/", re.I)
+# not a page: the endpoints and loaders of SvelteKit and Remix, and the layouts of Nuxt and Astro
+BESIDE_PAGE = re.compile(r"/(\+(?!page[.@])[^/]*|\+page[^/]*\.[jt]s|[^/]*\.server\.[jt]sx?|(layout|loading|error)\.[jt]sx?)$|/layouts/")
+IN_APP = re.compile(r"/app/(routes/)?(.*/)?([^/]+)\.[jt]s(x?)$")
+PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`](?!\w+://)([\w/:*?()\[\]$-]*(?:%s)[\w/:*?()\[\]$-]*)["'`]""" % PRIVACY.pattern, re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
 PUBLIC_BY_DESIGN = re.compile(r"(ANON_?KEY|PUBLISHABLE|PUBLIC_?KEY|SITE_?KEY|_URL$|_ID$|MEASUREMENT|DSN$)", re.I)
 CHAT_HINT = re.compile(r"\b(useChat|chatbot|ChatWidget|role:\s*[\"']assistant[\"'])", re.I)
 A1_RANK = {"client": 0, "server": 1, "env": 2}
+
+
+def app_page(m, deps):
+    """Whether a script of app/ is a page. Each framework names its own, and next to them it keeps the rest of the code."""
+    routes, folder, name, x = m.groups()
+    if "next" in deps and "expo" not in deps:
+        return name == "page"
+    said = bool(PRIVACY.search(name))
+    if routes:  # Remix: routes/privacy.tsx, or routes/privacy/route.tsx with its components beside
+        return name in ("route", "index") or said and (not folder or name == name.lower())
+    return name in ("page", "index") or said and (x != "" or "expo" in deps)
+
+
+def privacy_page(rel, deps=()):
+    """Whether this path of a project with these dependencies is a page about privacy that it can serve."""
+    if not PRIVACY.search(rel):
+        return False
+    served = SERVED.search(rel)
+    if NOT_A_PAGE.search(rel[:served.start() + 1] if served else rel):
+        return False
+    if BESIDE_PAGE.search("/" + rel):
+        return False
+    in_app = IN_APP.search("/" + rel)
+    if in_app:
+        return "/api/" not in "/" + rel and "+api." not in rel and app_page(in_app, deps)
+    if PAGE_FILE.search(rel):
+        return True
+    if not served:
+        return False
+    if rel.lower().endswith((".md", ".mdx", ".pdf", ".txt", ".json", ".yml", ".yaml")):
+        return True
+    # a script is a page by its path in a folder of routes; elsewhere it is code about privacy
+    if not rel.endswith((".ts", ".js")) or "/api/" in "/" + rel:
+        return False
+    folder, name = os.path.split(rel)
+    routes = ROUTES.search(rel)
+    if routes:
+        return bool(PRIVACY.search(rel[routes.end():])) and not re.match(r"use[A-Z]|_", name)
+    return bool(PRIVACY.search(folder)) and served.group(2).lower() == "content"
 
 
 def packages(md):
@@ -250,6 +298,7 @@ class Scan:
         """A checks for one project: its own files and dependencies, never a sibling's."""
         deps, label = self.apps.get(proj, set()), self.rel(proj)
         seen, fonts, chat = {}, [], []
+        privacy = next((self.rel(p) for p in files if privacy_page(os.path.relpath(p, proj), deps)), None)
         for p in files:
             r = self.rel(p)
             if not (p.endswith(SOURCE_EXT) or ENV_FILE.search(r)):
@@ -271,6 +320,9 @@ class Scan:
                     seen[v] = (kind, r)
             if "fonts.googleapis.com" in text or "fonts.gstatic.com" in text:
                 fonts.append(r)
+            route = None if privacy else PRIVACY_ROUTE.search(text)
+            if route:
+                privacy = "%s (route %s)" % (r, route.group(1))
             if CHAT_HINT.search(text):
                 chat.append(r)
         for v, (kind, r) in sorted(seen.items()):
@@ -283,10 +335,10 @@ class Scan:
         if fonts:
             self.findings.append(("A2 remote Google Fonts", fonts[0], "%d shipped file(s) load fonts from Google at runtime (each visit sends the IP); self-host them" % len(fonts)))
         if proj in self.ui:
-            if any(PRIVACY.search(self.rel(p)) for p in files):
-                self.oks.append("A3 privacy page: %s has a privacy route or file" % label)
+            if privacy:
+                self.oks.append("A3 privacy page: %s has %s" % (label, privacy))
             else:
-                self.findings.append(("A3 no privacy page", label, "an app with a UI and no privacy route or file"))
+                self.findings.append(("A3 no privacy page", label, "an app with a UI and no privacy route or page (notes in docs/ and tests do not count)"))
         for n in sorted(self.pk.get("senders", set()) & deps):
             self.questions.append(("A4 sends SMS/email", label, "%s: is every sending endpoint rate limited, and is opt-in recorded before sending?" % n))
         billed = sorted(self.pk.get("billed", set()) & deps)
@@ -374,7 +426,11 @@ def main():
         print("-- deps-scan: incomplete: %d lockfile(s) not read (%s); no findings in the rest (%d question(s), %d not assessed)"
               % (len(s.unread), ", ".join(s.unread[:4]), len(s.questions), len(dict.fromkeys(s.gaps))))
         return 0
-    print("ok deps-scan: no findings among what was assessed (%d question(s), %d not assessed)" % (len(s.questions), len(dict.fromkeys(s.gaps))))
+    if s.gaps:
+        print("-- deps-scan: no findings among what was assessed; incomplete: %d not assessed (above), %d question(s)"
+              % (len(dict.fromkeys(s.gaps)), len(s.questions)))
+        return 0
+    print("ok deps-scan: no findings (%d question(s))" % len(s.questions))
     return 0
 
 

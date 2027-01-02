@@ -63,14 +63,14 @@ fi
 # ── (2) ONLY a reasoned scoped disable -> clean, no ALERT ────────────────────
 LH_CLEAN="$TMP/lh-clean"
 mkdir -p "$LH_CLEAN/src"
-printf 'export default []\n' > "$LH_CLEAN/eslint.config.js"
+printf 'import js from "@eslint/js"\nexport default [js.configs.recommended]\n' > "$LH_CLEAN/eslint.config.js"
 cat > "$LH_CLEAN/src/ok.ts" <<'EOF'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- json blob from a vendor
 export const z: any = 3
 EOF
 if "$FLOWKIT" lint-health "$LH_CLEAN" > "$TMP/lh-clean.log" 2>&1 \
    && grep -q "no blanket disables" "$TMP/lh-clean.log" \
-   && grep -q "lint gate looks honest" "$TMP/lh-clean.log" \
+   && grep -q "^ok lint-health: no weakening found" "$TMP/lh-clean.log" \
    && ! grep -q "ALERT" "$TMP/lh-clean.log"; then
   ok "scoped-reasoned: repo with only a reasoned scoped disable is clean (no ALERT)"
 else
@@ -424,3 +424,27 @@ want="both=off suspicious/noDebugger biome.json; but=scoped suspicious/noDebugge
 if [[ "$got" == "$want" ]]; then
   ok "lint-health: Biome overrides counted together, a later one that turns it on, a group that does, excluded folders, a bare folder and lists that take nothing (as Biome 2.5 does)"
 else nope "lint-health: Biome scopes together (got: $got)"; fi
+
+# ── a config with no base rule set is not a pass: the lint checks only the rules it names ──
+LN="$TMP/lh-bare"; for d in rc flat empty yml ext spread own lines call cfgs; do mkdir -p "$LN/$d/src"; printf 'var x = 1\n' > "$LN/$d/src/a.js"; done
+printf "module.exports = { root: true, env: { browser: true },\n  // extends: ['eslint:recommended'],\n  rules: { semi: ['error','always'] } };\n" > "$LN/rc/.eslintrc.cjs"
+printf 'import globals from "globals"\nimport hooks from "eslint-plugin-react-hooks"\nexport default [{ plugins: { hooks }, rules: { "no-var": "error", eqeqeq: 2 } }]\n' > "$LN/flat/eslint.config.js"
+printf '{ "extends": [], "rules": { "semi": "warn" } }\n' > "$LN/empty/.eslintrc.json"
+printf 'rules:\n  semi: error\n' > "$LN/yml/.eslintrc.yml"
+printf "module.exports = { root: true, extends: ['eslint:recommended'] };\n" > "$LN/ext/.eslintrc.cjs"
+printf 'import next from "eslint-config-next"\nexport default [...next]\n' > "$LN/spread/eslint.config.mjs"
+printf 'import base from "../tools/lint.js"\nexport default base\n' > "$LN/own/eslint.config.js"
+printf 'const base = require(\n  "../tools/lint.js"\n)\nmodule.exports = base\n' > "$LN/lines/eslint.config.js"
+printf 'const base = require (path.join(root, "lint.js"))\nmodule.exports = base\n' > "$LN/call/eslint.config.js"
+printf 'extends:\n  - airbnb\n' > "$LN/cfgs/.eslintrc.yaml"
+m=""
+for d in rc:1 flat:2 empty:1 yml:1; do
+  "$FLOWKIT" lint-health "$LN/${d%:*}" > "$TMP/lh-bare.log" 2>&1 || m+=" ${d%:*}:exit"
+  grep -q "base rules: none .* only the ${d#*:} rule(s)" "$TMP/lh-bare.log" && grep -q '^-- lint-health: no weakening found, but' "$TMP/lh-bare.log" && ! grep -qE '^ok |looks honest' "$TMP/lh-bare.log" || m+=" ${d%:*}"
+done
+for d in ext spread own lines call cfgs; do
+  "$FLOWKIT" lint-health "$LN/$d" > "$TMP/lh-base.log" 2>&1
+  grep -q '^ok lint-health: no weakening found' "$TMP/lh-base.log" && ! grep -q 'base rules: none' "$TMP/lh-base.log" || m+=" $d"
+done
+if [[ -z "$m" ]]; then ok "lint-health: a config with no base rule set is named and is not ok; extends, a spread set and a shared config keep the ok"
+else nope "lint-health: base rule set (wrong:$m)"; fi

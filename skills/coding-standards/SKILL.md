@@ -59,7 +59,7 @@ clean.
 | Size and comments | `flowkit loc-health --warn 400 --comments` | CS-01, CS-02 (code lines vs `loc_limit`, files close to it, comment-heavy files, comment blocks over 3 lines) |
 | Lowered bar | `flowkit floor-guard` (branch mode; audit mode only when on a branch) | CS-06 |
 | Size, lowered bar, swallowed errors | `repokit gate --rules <default>` (branch mode, when repokit is installed; the two rows above are not needed then) | CS-01, CS-06, CS-08 on the diff, as far as its lines name them |
-| Lint gate health (JS/TS) | `flowkit lint-health` (ESLint and Biome; `incomplete` means it read no config: not assessed) | CS-06 holes already in the tree |
+| Lint gate health (JS/TS) | `flowkit lint-health` (ESLint and Biome; `incomplete` means it read no config: not assessed; `no base rule set` is a finding: the lint is green because it checks almost nothing) | CS-06 holes already in the tree |
 | Lint sees every language | `repokit doctor --lint` (audit mode, only with a `.repokit.yml`; it plants a broken file per language and removes it) | CS-06: a language no lint reads |
 | Repeated agent work | `flowkit prompt tools` (every agent's local sessions in this repo) | CS-20 (flags only; tool-harvest builds) |
 | Duplication | `jscpd --silent --min-lines 15 <code dirs>` only if `command -v jscpd` (never a download) | CS-04 |

@@ -71,8 +71,8 @@ the network, checks each project in the tree on its own, and marks every line `x
 means are in `references/costs.md`.
 
 Exit 1 = findings, 0 = none among what was assessed, 2 = not run. A last line that says
-`incomplete` names a lockfile it did not read: those checks are not assessed, whatever the exit
-code. A `?` on D1 means a build file installs from a lockfile this tree lacks: on a partial copy
+`incomplete` is not a pass: it counts what was not assessed, listed above it, or names a lockfile
+it did not read, whatever the exit code. A `?` on D1 means a build file installs from a lockfile this tree lacks: on a partial copy
 it is a gap of the copy, not a defect of the repo. Without flowkit, check the same list by hand from `references/costs.md` and say the scan did not run.
 
 ## Step 2: measure what needs a tool or the network
