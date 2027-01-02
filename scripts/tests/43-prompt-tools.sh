@@ -275,6 +275,17 @@ assert no_literals("print('hunter2', \"a b\", open('<tmp>/x.json'))") == "print(
 for p in (r'print("a\"hunter2")', "x = 1  # don't say hunter2", '"""\nhunter2 is the key\n"""\nprint(1)', r"f('a\\', 'hunter2')",
           "print('''a'hunter2''')", "s.split(/'/); f('hunter2')", "pin = 4455667788", "say('hunter2"):
     assert py(p) and "hunter" not in str(py(p)) and "4455" not in str(py(p)), (p, py(p))
+js = lambda p: shown("node - <<'E'\n%s\nE" % p)
+for p in ("console.log(`pre ${`a hunter2`} post`)", "rows.map(r => `<td>${r.x ? `hunter2` : ''}</td>`)", 'go(`${ "}" + `hunter2` }`)',
+          's.split(/"/, "x"); k = "hunter2"', "go(a / b, `${c}`, `hunter2`)"):
+    assert js(p) and "hunter" not in str(js(p)), (p, js(p))
+for p in ('print(f"{"a hunter2"}")', 'x = n // 2; s = """\nhunter2\n"""', "print(f'{a:.2f} hunter2', f'{{hunter2}}')"):
+    assert py(p) and "hunter" not in str(py(p)), (p, py(p))
+for run in ("python3 -X dev", "uv run --with requests python", "node -r dotenv/config", "python3.12", "python3 -I", ".venv/bin/python3.11 -u"):
+    assert k(run + " T/a.py") == ["a.py"], run
+assert k("python3 -m pytest T/a.py") == k("cat <<1E\npython3 T/a.py\n1E") == [] and k("sh -o pipefail -c 'python3 T/a.py'") == ["a.py"]
+assert keys_for_cmd("perl -0pi -e 's/a/b/' x.md") == [] and shown("perl -w -e 'print 1'") == ["..."]
+assert shown("python3.12 -X dev -c 'print(1)'") == ["print(1)"]
 hidden = shown(r'python3 -c "print(\"a b\", \"hunter2\")"') + shown("perl -e 'print q(hunter2)'") + shown("python3 - hunter2 < x.py")
 assert hidden == ['print("...", "...")', "..."], hidden
 assert len(set(keys_for_cmd("python3 -c \"print('a')\"; python3 -c \"print('b')\""))) == 2

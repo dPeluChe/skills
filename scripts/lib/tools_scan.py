@@ -17,16 +17,17 @@ from contextlib import contextmanager
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fsutil  # noqa: E402
-from script_signals import (EXT_RE, ID, SCRIPT_EXT, TMP, bare, by_stem, fill, folders, heredoc_writes, moved,  # noqa: E402
+from script_signals import (EXT_RE, ID, OPTIONS, SCRIPT_EXT, TMP, bare, by_stem, fill, folders, heredoc_writes, moved,  # noqa: E402
                             no_literals, shown, sources, temp_run)
 from session_signals import FAIL_HINTS, fail_keys, test_keys  # noqa: E402
 from shell_words import commands, word  # noqa: E402
 
 SAME_SOURCE = 3  # scripts with other names that read the same thing: two can be chance
 
-INLINE = re.compile(r"\b(python3?|node|ruby|perl|deno|bun)\s+(-c|-e|-I\s+-|-)\s")
+INLINE = re.compile(r"\b(python3?|node|ruby|perl|deno|bun)(?:\.\d+)?\s+" + OPTIONS + r"(-c|-e|-I\s+-|-)\s")
 ONLY_NAMES = re.compile(r"(?:\S*/)?(?:echo|printf|e?grep|rg|git|gh|cat|sed|awk|ls|rm|which|type|man|brew|pip3?)\s|-")
 EDITS = re.compile(r"\.write\(|write_text|writeFileSync|\.replace\(|sed -i|open\([^)]*['\"][wa]['\"]")
+IN_PLACE = re.compile(r"\b(?:perl|ruby)\s+(?:-\S+\s+)*?-[0-9a-z]*i")
 DB = re.compile(r"\b(sqlite3|duckdb)\b[^|;&]*?(\S+\.(?:db|sqlite3?|duckdb))\b")
 PSQL = re.compile(r"\b(psql|mongosh|redis-cli|mysql)\b")
 LOCAL_URL = re.compile(r"\bcurl\b[^|;&]*?https?://(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?(/[^\s'\"?]*)?")
@@ -301,7 +302,7 @@ def inline_key(lang, prog):
     if lang in ("ruby", "perl"):  # too many ways to quote
         prog, lines = prog.strip(), ["..."] if prog.strip() else []
     else:
-        lines = no_literals(redact(TMP_PATH.sub(r"<tmp>/\1", prog))).split("\n")
+        lines = no_literals(redact(TMP_PATH.sub(r"<tmp>/\1", prog)), lang).split("\n")
     first = next((ln.strip()[:60] for ln in lines if len(ln.strip()) > 2 and (ln == "..." or re.search("[A-Za-z]", ln))
                   and not ln.strip().startswith(("import ", "from ", "const ", "require("))), "")
     if not first or WAIT.search(first):
@@ -325,7 +326,7 @@ def keys_for_cmd(cmd):
         m = INLINE.search(seg)
         if m:
             prog = body or (word(seg[m.end():]) if m.group(2) in ("-c", "-e") else "")
-            first = "" if EDITS.search(prog) else inline_key(m.group(1), prog)
+            first = "" if EDITS.search(prog) or IN_PLACE.search(seg[:m.end()]) else inline_key(m.group(1), prog)
             if first:
                 out.append(("inline " + m.group(1).rstrip("3"), first))
             continue

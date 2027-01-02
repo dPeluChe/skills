@@ -4,8 +4,8 @@ A regex per signal read a different shell each time: quotes, comments, escapes a
 """
 import re
 
-HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
-SHELL_C = re.compile(r"^(?:\S+\s+)*?(?:\S*/)?(?:ba|z)?sh\s+(?:-\w+\s+)*-\w*c\s+(?=\S)")
+HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?(\w[\w.-]*))")
+SHELL_C = re.compile(r"^(?:\S+\s+)*?(?:\S*/)?(?:ba|z)?sh\s+(?:-[oO]\s+\w+\s+|-\w+\s+)*-\w*c\s+(?=\S)")
 NEST_MAX = 8
 
 
