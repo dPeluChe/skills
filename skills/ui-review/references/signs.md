@@ -66,7 +66,7 @@ severity it set.
 | UI-34 | `sticky` + `top-*` without `self-start`: in a flex or grid row the element stretches to its parent's height and never sticks | defect: never sticks | friction once the rendered check confirms it | `self-start` (`align-self: start`) on the sticky element |
 | UI-35 | `ease-in` on UI motion (class, CSS or `ease: "easeIn"`) | signal | polish | design-guide tokens.md Motion |
 | UI-36 | An entrance from `scale(0)` (`scale-0`, `scale: 0`) | signal | polish | design-guide tokens.md Motion |
-| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it (the scan skips it in a desktop app, and says so) | defect: cut off on phones | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
+| UI-37 | `100vh` or `h-screen`: on a phone the browser bar covers the bottom of it (in a desktop app the scan names the lines instead of counting them) | defect: cut off on phones | friction on a page used on phones | `dvh` or `svh` (`h-dvh`, `min-h-svh`) |
 | UI-41 | `will-change` set for good (`will-change-transform`, `will-change: transform` with no hover, focus or animation scope) | defect: holds a compositor layer and its memory for the page's life | polish | set it only while the change runs (`hover:will-change-transform`), or drop it |
 | UI-42 | Animating `blur()` or `backdrop-filter` (transition, motion props) | defect: repaints the blurred area on every frame | friction on a large surface | animate opacity over a fixed blur; small radius, one shot |
 | UI-43 | A frame loop (`requestAnimationFrame(tick)`) in a file with no `cancelAnimationFrame` | defect: keeps painting after the component unmounts | friction | keep the id and cancel it on unmount or when the work is done |

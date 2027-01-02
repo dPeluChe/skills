@@ -90,8 +90,9 @@ On top of them:
 ## Desktop app: what changes from an app
 
 - **UI-37 does not apply**: a native window has no browser bar over its bottom, so `h-screen` is right for
-  the root layout. `flowkit ui-scan` drops it and says so in its header; a shared UI package outside
-  the app's folder keeps it, because a website may use it too.
+  the root layout. `flowkit ui-scan` names those lines in a note instead of counting them. They
+  count again when the same files are also served as a website: ask, or look for its deploy. A package
+  outside the app's folder keeps the rule.
 - **UI-34 only counts** for a flex or grid child with no scroll parent of its own: panels here scroll
   on their own, and a `sticky top-0` header inside one works.
 - **Widths**: the smallest window the app allows (`minWidth` and `minHeight` in `tauri.conf.json` or

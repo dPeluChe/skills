@@ -148,13 +148,14 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
 _ui_markup() { # UI-54 a string that goes into the page as markup, unless it is written right there
   perl -0777 -ne '
     my $f = $_; my $lit = qr/(["\x27])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^`\\\$]|\$(?!\{))*`/;
+    my $gap = qr{(?:\s|//[^\n]*|/\*.*?\*/)*+}s;
     while ($f =~ /__html["\x27]?\s*:\s*|dangerouslySetInnerHTML\s*=\s*\{(?!\s*\{)\s*|\.(?:inner|outer)HTML\s*\+?=(?![=>])\s*|\binnerHTML\s*=\s*\{\s*|\[(?:inner|outer)HTML\]\s*=\s*["\x27]\s*|\bv-html\s*=\s*["\x27]\s*|\bset:html\s*=\s*\{?\s*|\{\@html\s+|\.insertAdjacentHTML\(\s*[^,()]+,\s*/g) {
       my ($at, $end) = ($-[0], $+[0]); my $from = rindex($f, "\n", $at) + 1; my $to = index($f, "\n", $at); $to = length $f if $to < 0;
       my $line = substr($f, $from, $to - $from); next if $line =~ m{^\s*(//|\*|/\*|\{/\*|<!--)};
-      # a literal with nothing joined to it
-      next if substr($f, $end) =~ /^$lit\s*(?:as\s+\w+\s*)?(?=[;,)\]}"\x27]|\n|\z)(?!\s*\n\s*\+)/;
+      # a literal with nothing joined to it, on its line or on the next one
+      next if substr($f, $end) =~ /^$lit((?:$gap)(?:as\s+\w+$gap)?+)(?!\+(?!\+)|[.?\[(`&|])(.?)/s && ($2 =~ m{\n} || $3 =~ /^[;,)\]}"\x27]?$/);
       my ($api) = substr($f, $at, $end - $at) =~ /(__html|dangerouslySetInnerHTML|insertAdjacentHTML|outerHTML|innerHTML|v-html|set:html|\@html)/;
-      (my $value = substr($f, $end, 60)) =~ s/[\n;].*//s; $line =~ s/\s+/ /g;
+      (my $value = substr($f, $end, 60)) =~ s/\n\s*(?=[.+?])/ /g; $value =~ s/[\n;].*//s; $line =~ s/\s+/ /g;
       print "$ARGV\t", 1 + (substr($f, 0, $at) =~ tr/\n//), "\tUI-54\tstring inserted as markup: where does it come from, what sanitizes it\t$api $value\t$line\n" }' "$@"
 }
 

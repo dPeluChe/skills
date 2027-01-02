@@ -279,8 +279,8 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no $( (( no_git )) || echo "tracked ")UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
-  local desktop; desktop="$(_ui_desktop || true)"
-  [[ -n "$desktop" ]] && echo "   desktop app ($(paste -sd, - <<<"$desktop" | sed 's/,/, /g')): UI-37 not applicable to its files, a native window has no phone browser bar"
+  local desktop n native=""; desktop="$(_ui_desktop || true)"
+  [[ -n "$desktop" ]] && echo "   desktop app: $(paste -sd, - <<<"$desktop" | sed 's/,/, /g')"
 
   local ignore ign ignored hits cats seen keys marks fmt # marks: fid<TAB>file<TAB>open|ignored, for --since
   _scan_init .ui-review/ignore.md '  %-14s %-40s %s | %s\n'
@@ -321,7 +321,7 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
         UI-16) [[ "$actions" == *$'\n'"$f:$ln"$'\n'* ]] || continue ;;
         UI-30) [[ "$scrollers" == *$'\n'"$f:$ln"$'\tok\n'* ]] && continue
                [[ "$scrollers" == *$'\n'"$f:$ln"$'\tunknown\n'* ]] && shown="$label (not confirmed: no element found with its class)" ;;
-        UI-37) [[ -n "$desktop" ]] && grep -qxF -- "$(_ui_package "$f")" <<<"$desktop" && continue
+        UI-37) [[ -n "$desktop" ]] && grep -qxF -- "$(_ui_package "$f")" <<<"$desktop" && { native+="$f:$ln"$'\n'; continue; }
                [[ "$text" =~ min-h(eight)?[-:] && ! "$text" =~ (^|[^-a-z])(h-screen|height:) ]] && shown="100vh minimum on a phone (min-h-screen)" ;;
       esac
       if [[ "$id" == UI-3[01] || "$id" == UI-11 ]]; then # the exception may sit on another line of the same tag
@@ -334,6 +334,11 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
       _scan_emit "$id" "$f" "$ln" "$shown" "$text" "$(grep -oEi -m1 -- "$re" <<<"$text" | head -1)"
     done <<<"$out"
   done <<<"$rules"$'\n'"$bans"
+  # the same files can also be a website, and nothing in the repo says so for sure: the lines are named, not dropped
+  if [[ -n "$native" ]]; then
+    n="$(grep -c . <<<"$native" || true)"
+    echo "   UI-37 left out of $n line(s) of the desktop app; they count if it is also served as a website: $(grep . <<<"$native" | head -8 | paste -sd' ' -)$( (( n > 8 )) && echo " and $((n - 8)) more")"
+  fi
 
   # UI-15, bare rating: a product card's rating is data, so only marketing files count, and
   # not where the line renders ratings from data. Lines with the "from N users" claim are done.

@@ -17,16 +17,18 @@ app mono '{ "private": true }' apps/desk/src/App.tsx apps/web/src/App.tsx packag
 echo '{ "devDependencies": { "electron": "39.0.0" } }' > "$UT/mono/apps/desk/package.json"
 echo '{}' | tee "$UT/mono/apps/web/package.json" > "$UT/mono/packages/ui/package.json"
 app web '{ "dependencies": { "react": "19.0.0" } }' src/App.tsx
+app many '{ "devDependencies": { "electron": "39.0.0" } }' a/website/src/App.tsx src/{1,2,3,4,5,6,7,8,9}.tsx
 m=""
-for d in tauri phone mono web; do git_t "$UT/$d" add -A; git_t "$UT/$d" commit -qm init; "$FLOWKIT" ui-scan "$UT/$d" > "$TMP/ut-$d.log" 2>&1; done
+for d in tauri phone mono web many; do git_t "$UT/$d" add -A; git_t "$UT/$d" commit -qm init; "$FLOWKIT" ui-scan "$UT/$d" > "$TMP/ut-$d.log" 2>&1; done
 "$FLOWKIT" ui-scan "$UT/mono/apps/desk" > "$TMP/ut-sub.log" 2>&1
-grep -q 'desktop app (.): UI-37 not applicable' "$TMP/ut-tauri.log" && ! grep -q 'UI-37-' "$TMP/ut-tauri.log" || m+=" tauri"
+grep -q 'desktop app: \.$' "$TMP/ut-tauri.log" && grep -q 'UI-37 left out of 1 line(s) .* website: src/App.tsx:1$' "$TMP/ut-tauri.log" && ! grep -q 'UI-37-' "$TMP/ut-tauri.log" || m+=" tauri"
 grep -q 'UI-37-' "$TMP/ut-phone.log" && ! grep -q 'desktop app' "$TMP/ut-phone.log" || m+=" phone"
-grep -q 'desktop app (apps/desk)' "$TMP/ut-mono.log" && ! grep -q 'UI-37-.*apps/desk' "$TMP/ut-mono.log" \
+grep -q 'desktop app: apps/desk$' "$TMP/ut-mono.log" && ! grep -q 'UI-37-.*apps/desk' "$TMP/ut-mono.log" \
   && grep -q 'UI-37-.*apps/web' "$TMP/ut-mono.log" && grep -q 'UI-37-.*packages/ui' "$TMP/ut-mono.log" || m+=" mono"
 ! grep -q 'UI-37-' "$TMP/ut-sub.log" || m+=" subfolder"
 grep -q 'UI-37-' "$TMP/ut-web.log" && ! grep -q 'desktop app' "$TMP/ut-web.log" || m+=" web"
-if [[ -z "$m" ]]; then ok "ui-scan: UI-37 is not applicable in a Tauri or Electron app, by package, and the header says so; a phone build and a website keep it"
+grep -q 'left out of 10 line(s) .*website/src/App.tsx:1' "$TMP/ut-many.log" && grep -q ' and 2 more$' "$TMP/ut-many.log" && ! grep -q 'UI-37-' "$TMP/ut-many.log" || m+=" many"
+if [[ -z "$m" ]]; then ok "ui-scan: UI-37 in a Tauri or Electron app is no finding, by package, and each line left out is named; a phone build and a website keep it"
 else nope "ui-scan: desktop app (wrong:$m, see $TMP/ut-*.log)"; fi
 
 UA="$TMP/ui-animate"; make_repo "$UA"; mkdir -p "$UA/src"
@@ -53,6 +55,13 @@ cat > "$UX/src/hit.tsx" <<'TSX'
 <div dangerouslySetInnerHTML={props.markup} />
 el.innerHTML = '<b>' + name;
 el.insertAdjacentHTML("beforeend", row);
+el.innerHTML = `<div class="card">{name}</div>`
+  .replace("{name}", userName);
+el.innerHTML = '<b>' // the name goes here
+  .concat(name);
+el.innerHTML = ''
+  || html;
+const t = `<img onerror="this.outerHTML='<b class=\\'a\\'>${name}</b>'">`;
 TSX
 printf '<p v-html="post.body"></p>\n<p [innerHTML]="body"></p>\n{@html post}\n<p set:html={x} />\n' > "$UX/src/hit.vue"
 cat > "$UX/src/near.tsx" <<'TSX'
@@ -63,10 +72,13 @@ if (el.innerHTML === html) go();
 const s = el.innerHTML;
 // el.innerHTML = html
 {@html "<b>x</b>"}
+el.innerHTML = '<b>x</b>'
+go();
+el.innerHTML = "<b>x</b>" // fixed
 TSX
 git_t "$UX" add -A; git_t "$UX" commit -qm init
 "$FLOWKIT" ui-scan "$UX" > "$TMP/ux.log" 2>&1
 got="$(grep -oE 'src/hit\.(tsx|vue):[0-9]+' <(grep 'UI-54-' "$TMP/ux.log") | sed 's/.*\.//' | sort | tr '\n' ' ')"
-if [[ "$got" == "tsx:1 tsx:2 tsx:4 tsx:6 tsx:7 tsx:8 vue:1 vue:2 vue:3 vue:4 " ]] && ! grep -q 'UI-54-.*near' "$TMP/ux.log"; then
+if [[ "$got" == "tsx:1 tsx:11 tsx:13 tsx:15 tsx:2 tsx:4 tsx:6 tsx:7 tsx:8 tsx:9 vue:1 vue:2 vue:3 vue:4 " ]] && ! grep -q 'UI-54-.*near' "$TMP/ux.log"; then
   ok "ui-scan: UI-54 lists each string inserted as markup at its line; literals, reads and comments are not listed"
 else nope "ui-scan: UI-54 (got: $got, see $TMP/ux.log)"; fi
