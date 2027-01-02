@@ -13,7 +13,8 @@ TMP_ROOT = re.compile(r"(?:/private)?/(?:tmp|var/folders)(?:/|$)|/(?:[\w.-]+/)*s
 INTERP = r"(?:python(?:3(?:\.\d+)?)?|node|bash|sh|zsh|tsx|ts-node|deno(?: run)?|bun(?: run)?|(?:uv|poetry) run|ruby|perl|swift)"
 # options of an interpreter, with the value of the ones that take it apart
 OPTIONS = (r"(?:(?:-[XWrIoOp]|--(?:require|import|loader|experimental-loader|conditions|with|with-requirements|with-editable|python|project"
-           r"|directory|extra|group|package|env-file|index|index-url|preload|cwd|config|import-map|tsconfig|rcfile|init-file))"
+           r"|directory|extra|group|package|env-file|index|index-url|preload|cwd|config|import-map|tsconfig|rcfile|init-file|input-type"
+           r"|(?:cpu-prof|heap-prof|diagnostic|redirect-warnings|test-reporter-destination)(?:-dir)?|test-name-pattern|test-reporter|title))"
            r"\s+(?:\"[^\"]*\"|'[^']*'|\S+)\s+|[-+]\S+\s+)*")
 SCRIPT_RUN = re.compile(r"(?:(?:\S*/)?" + INTERP + r"\s+" + OPTIONS + r"){0,2}(['\"]?[^\s'\"();|&<>]+\.(?:%s))(?![\w.])" % EXT_RE)
 ASSIGN = re.compile(r"(?:^|[\s;&(])([A-Za-z_]\w*)=(\"[^\"\n]*\"|'[^'\n]*'|[^\s;&)]+)")
@@ -28,9 +29,11 @@ DB_FILE = re.compile(r"(?<![\w./~-])([\w./~-]*\w\.(?:db|sqlite3?|duckdb))\b")
 # a text in quotes, or a comment; one with no end is a quote this cannot read
 _LINE = r"""|(["'])((?:\\.|(?!\4)[^\\\n])*)(\4|\\?(?=\n|\Z))"""
 PY_LITERAL = re.compile(r"""(\"{3}|'{3})((?:\\.|(?!\1).)*)(\1|\Z)""" + _LINE + r"|#[^\n]*", re.S)
-# ... or a regex, whose quotes open nothing: a `/` that does not follow a value
+# ... or a slash, which starts a regex or divides; whole is what the regex would be
 JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|//[^\n]*|/\*.*?(?:\*/|\Z)"
-                        r"|(?P<regex>(?<![\w)\]}.\"'`$])/(?!(?<=\s/)[\s=]))(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)?", re.S)
+                        r"|(?P<slash>/)(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)?", re.S)
+VALUE = re.compile(r"""[\w$\])}"!]$""")
+LAST_WORD = re.compile(r"(?<![\w$.])(?:(return|typeof|case|delete|void|throw|new|in|instanceof|do|else|default|extends|break|continue)|of|yield|await)$")
 F_STRING = re.compile(r"(?i)(?<!\w)(?:r?[ft]|[ft]r)$")
 # what is left of these when it holds another text, which can have the same quotes
 JS_FILL, PY_FILL = re.compile(r"\$\{[^{}\"'/`]*\}|\\."), re.compile(r"\{\{|\}\}|\{[^{}\"']*\}")
@@ -119,24 +122,50 @@ def shown(source):
     return os.path.basename(source) if DB_FILE.fullmatch(source) else source
 
 
+def slash(before, whole, after):
+    """What a slash of js is: "" when it divides, a regex, or the mark to show nothing else when the code before it can
+    have both and a quote depends on it."""
+    word = LAST_WORD.search(before)
+    if before.endswith(("++", "--", "...", ")", "}")) or before.endswith(">") and not before.endswith("=>") or word and not word.group(1):
+        sure = False
+    else:
+        sure = not before.endswith("!") or not VALUE.search(before[:-1].rstrip())
+        if not word and re.search(r"""[\w$\]".]$""", before):
+            return ""
+    if not whole:
+        return "\1" if sure else ""
+    return "\1" if not sure and re.search("[\"'`]|/[/*]", whole + after) else "/.../"
+
+
 def no_literals(program, lang="python"):
     """A python or js program without comments, long numbers and the text in its quotes, which can be a secret. A file
     name stays, and so does the number of lines. After a quote with no end in its line, nothing of that line is shown,
     and after a text inside another one, nothing of the program."""
     js = lang in ("node", "deno", "bun")
-
-    def hide(m):
+    literal, out, code, at = JS_LITERAL if js else PY_LITERAL, [], "", 0
+    while True:
+        m = literal.search(program, at)
+        out.append(program[at:m.start() if m else None])
+        if not m:
+            break
+        code, at = (code + out[-1]).rstrip()[-40:], m.end()
         q, text, end = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
-        if not q:
-            if js and m.group("regex"):
-                return "/.../" if m.group("whole") else "\1"
-            return "\n" * m.group(0).count("\n")
-        if "${" in JS_FILL.sub("", text) if q == "`" else not js and F_STRING.search(m.string[:m.start()][-3:]) and "{" in PY_FILL.sub("", text):
-            return "\1"
-        if end != q:
-            return "\0"
-        f = FILE_NAME.match(text)
-        return q + (f.group(1) if f else "..." if text else "") + "\n" * text.count("\n") + end
-    text, stop, _ = (JS_LITERAL if js else PY_LITERAL).sub(hide, program).partition("\1")
-    out = [ln if "\0" not in ln else re.split("[\"'`\0]", ln)[0] + "..." for ln in (text + "...\n..." * bool(stop)).split("\n")]
-    return re.sub(r"\d{6,}", "...", "\n".join(out))
+        if js and m.group("slash"):
+            put = slash(code, m.group("whole"), program[at:at + 1])
+            if not put:
+                put, at = "/", m.start() + 1
+            code += "/" if put == "/" else '"'
+        elif not q:
+            put, code = "\n" * m.group(0).count("\n"), code + " "
+        else:
+            code += '"'
+            f = FILE_NAME.match(text)
+            put = q + (f.group(1) if f else "..." if text else "") + "\n" * text.count("\n") + end if end == q else "\0"
+            if "${" in JS_FILL.sub("", text) if q == "`" else not js and F_STRING.search(program[:m.start()][-3:]) and "{" in PY_FILL.sub("", text):
+                put = "\1"
+        out.append(put)
+        if put == "\1":
+            break
+    text, stop, _ = "".join(out).partition("\1")
+    lines = [ln if "\0" not in ln else re.split("[\"'`\0]", ln)[0] + "..." for ln in (text + "...\n..." * bool(stop)).split("\n")]
+    return re.sub(r"\d{6,}", "...", "\n".join(lines))

@@ -279,11 +279,20 @@ js = lambda p: shown("node - <<'E'\n%s\nE" % p)
 for p in ("console.log(`pre ${`a hunter2`} post`)", "rows.map(r => `<td>${r.x ? `hunter2` : ''}</td>`)", 'go(`${ "}" + `hunter2` }`)',
           's.split(/"/, "x"); k = "hunter2"', "go(a / b, `${c}`, `hunter2`)"):
     assert js(p) and "hunter" not in str(js(p)), (p, js(p))
+# a slash divides or starts a regex by what goes before it, and hides the rest when both can be
+for p, left in (('x = foo /2; s = "a/hunter2"', 'x = foo /2; s = "..."'), ('go(a[0] /b * 9); s = "a/hunter2"', 'go(a[0] /b * 9); s = "..."'),
+                ('if (!/"/.test(x)) s = "hunter2"', 'if (!/.../.test(x)) s = "..."'), ('return /[/"]/.test(y) + "hunter2"', 'return /.../.test(y) + "..."'),
+                ('a.return /2; s = "b/hunter2"', 'a.return /2; s = "..."'), ("a /* c */ /2; s = `b/hunter2`", "a  /2; s = `...`"),
+                ('(a + b) /2; n = b /3', "(a + b) /.../3"), ("a\n" + " " * 50 + '/2; s = "b/hunter2"', "a\n" + " " * 50 + '/2; s = "..."')):
+    assert no_literals(p, "node") == left, (p, no_literals(p, "node"))
+for p in ('go(a) /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', 'if (x) /"/.test(y); s = "hunter2"', "go(a) /2 // hunter2", 'go(a! /2, "b/hunter2")'):
+    assert no_literals(p, "node").endswith("...\n...") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
 for p in ('print(f"{"a hunter2"}")', 'x = n // 2; s = """\nhunter2\n"""', "print(f'{a:.2f} hunter2', f'{{hunter2}}')"):
     assert py(p) and "hunter" not in str(py(p)), (p, py(p))
 for run in ("python3 -X dev", "uv run --with requests python", "node -r dotenv/config", "python3.12", "python3 -I", ".venv/bin/python3.11 -u"):
     assert k(run + " T/a.py") == ["a.py"], run
 assert k("python3 -m pytest T/a.py") == k("cat <<1E\npython3 T/a.py\n1E") == [] and k("sh -o pipefail -c 'python3 T/a.py'") == ["a.py"]
+assert k("node --cpu-prof-dir x T/a.mjs") == ["a.mjs"] and shown("node --input-type module -e 'go(1)'") == ["go(1)"]
 assert keys_for_cmd("perl -0pi -e 's/a/b/' x.md") == [] and shown("perl -w -e 'print 1'") == ["..."]
 assert shown("python3.12 -X dev -c 'print(1)'") == ["print(1)"]
 hidden = shown(r'python3 -c "print(\"a b\", \"hunter2\")"') + shown("perl -e 'print q(hunter2)'") + shown("python3 - hunter2 < x.py")
