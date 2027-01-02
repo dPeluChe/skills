@@ -11,6 +11,7 @@
 - Observability and logs
 - Tests and CI
 - Workflows and Compose files
+- Releases and signing
 - Web delivery
 - Dependencies and supply chain
 - Docs
@@ -71,6 +72,15 @@ Platform detail beyond these rows is in `platforms.md`.
   commit SHA (a tag can move), base images pinned, install scripts, non-registry sources, who may publish.
 - **Input validation**: size limits, type checks, injection (SQL, shell, template, path), SSRF on
   any server-side fetch of a user URL, redirect targets, file upload type and name, deserialization.
+- **Text that becomes markup**, wherever the app shows text it did not write (a comment, a
+  message, a model's answer, an imported file). List each place: HTML-insertion APIs
+  (`innerHTML`, `dangerouslySetInnerHTML`, `v-html`), markdown renderers, hand-written helpers that
+  turn `**` into a tag. For each one: where the text comes from, and what escapes or sanitizes it. Then: does
+  every view of the same content go through it (the preview, the email, the export, the admin
+  screen)? Does it load images or frames by itself, which link schemes does it let through
+  (`javascript:`, `data:`), and what would the content security policy stop (Transport and headers,
+  below)? Say `read` or `ran`. A test needs a control case: a harmless tag that the sanitizer keeps,
+  to prove the input got there.
 - **Text made for an agent**: a "copy for agent" button, a generated brief or report. Whoever pastes
   it hands it to an agent with tools, so an error title, a URL, a log line or page content from
   outside is an injection path. Look for the function that builds it: outside text goes in a
@@ -135,7 +145,8 @@ A security finding's file, line and exploit path stay in the private destination
   files, a job with `continue-on-error`, a required check that is not required are findings).
 - repokit, runners and telemetry of each repo: the per repo table in `process.md`.
 - `repokit gate` and `flowkit floor-guard` show whether recent branches lowered the bar.
-- Release and deploy workflows: permissions minimal, secrets scoped, third-party actions pinned.
+- Release and deploy workflows: permissions minimal, secrets scoped, third-party actions pinned; what
+  signs or publishes, in Releases and signing.
 
 ## Workflows and Compose files
 
@@ -157,6 +168,31 @@ Read each one; no scan covers all of this.
   without it, the container can use as much swap again on top of its RAM. `--privileged` and the Docker socket only from a written list. Its network does
   not reach private ranges nor the cloud metadata address, `169.254.169.254`. Each repo has its own
   package cache: a shared one lets one repo write what another installs.
+
+## Releases and signing
+
+For a repo that publishes something others install: an app with an updater, a CLI, a package. Who can
+make a release that its users' machines will trust?
+
+- **Where the keys live**: the signing key and the publishing token are secrets of a GitHub Environment,
+  with its reviewers and only `main` or protected tags allowed. As a secret of the repo, any
+  workflow on any branch reads it, `workflow_dispatch` included: whoever can push a branch can sign.
+- **Which tag is released**: the workflow checks the tag's format and that its commit is in the
+  main branch (`git merge-base --is-ancestor "$GITHUB_SHA" origin/main`, with enough history
+  fetched) before it builds. Without it, a tag on any commit is a release.
+- **Building apart from signing**: the key is not in the environment of the step that builds. A
+  `build.rs`, a proc macro, an npm script or a bundler plugin runs code of every dependency there, and
+  reads it. It enters in a last step, or job, that only signs the finished files.
+- **What a person can check by hand**: `SHA256SUMS` beside the files, and installers signed for their
+  system (Authenticode, notarization, a signed package). The updater's own signature protects who
+  updates, not who downloads it the first time.
+
+Where the finding goes: the first three belong to the repo that holds the workflow. In a repo that only
+publishes the binaries, report what its visitors can see (no checksums, an unsigned installer) and say
+nothing of the private repo that builds them. A way to sign or publish without permission is a
+security finding, by the table in `issues.md`. `read` is enough for the workflow; the environment's
+reviewers and the tag rules need the repo's settings (`gh api repos/<owner>/<repo>/environments`), or
+are "not assessed".
 
 ## Web delivery
 
