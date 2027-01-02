@@ -10,7 +10,7 @@ on (repo type, `.doctos.yml`, published site) are defined in SKILL.md and hold w
 1. **List all .md files at project root**: identify which are allowed vs violations
 1a. **Published-site guard**: apply the guard in SKILL.md before planning any move.
 2. **Scan docs/ folder**: check subfolder names, file names, structure
-3. **Check naming conventions**: find lowercase folders, inconsistent file names, .txt docs
+3. **Check naming conventions**: find lowercase folders, inconsistent file names, .txt docs. With a `naming:` in `.doctos.yml`, that value is the convention, and the names SKILL.md protects ("The values of `naming`") are never in the list
 3b. **Broken references**: run `flowkit docs-health` when flowkit is installed; each line it prints (a relative link to nothing, a docs/ file git ignores so it never reaches the repo, a `make` target the Makefile lacks, a code block in CLAUDE.md or AGENTS.md) is a finding with its location; its notes on tools folders whose README misses a tool are findings for the agent-files rule above. Exit 2 = not run, say so. With repokit instead, `repokit docs`: exit 1 lists the dead links, and its notes (paths and commands that are not here) are read before they count, because in a workspace they often name another repo. With neither, skip it and say so rather than guessing
 3c. **Agent instruction files**: `wc -l CLAUDE.md AGENTS.md`; over 200 lines is a finding with the sections to move (SKILL.md, Agent instruction files). A file that only imports another (`@AGENTS.md`) counts as the one it imports
 4. **Detect obsolete documents.** Start where the latest `docs/JOURNAL/` `KICKOFF_*`/`STANDUP_*`
@@ -40,6 +40,8 @@ on (repo type, `.doctos.yml`, published site) are defined in SKILL.md and hold w
 Use the **AUDIT report format** in `references/report-templates.md` (load it at this step). It groups findings into Root violations, Naming issues, Task-related renaming, Missing structure, Potentially obsolete, and a Summary table with a total.
 
 ## Renaming rules
+
+For the default naming. In a repo that declares another one, none of the changes of case below apply.
 
 - `archived/` or `Archived/` or `ARCHIVE/` or `archives/` → `ARCHIVED/`
 - `tasks_completed/` or `COMPLETED_TASK/` or `TASKS_COMPLETED/` → `TASK_COMPLETED/`

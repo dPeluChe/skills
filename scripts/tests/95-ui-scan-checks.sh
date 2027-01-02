@@ -227,6 +227,81 @@ if [[ -n "$want" && "$got" == "$want" ]]; then
   ok "ui-scan: a focus style counts only if it paints something: not transparent, alpha zero, zero size or overridden in its own rule"
 else nope "ui-scan: focus styles that paint nothing (got $got want $want, see $TMP/up.log)"; fi
 
+# what clears UI-11 and UI-50, one case per line of a list: BAD is reported
+UN="$TMP/ui-near"; make_repo "$UN"; mkdir -p "$UN/src"; echo '{"dependencies":{"react":"19.0.0"}}' > "$UN/package.json"
+cat > "$UN/src/Styled.tsx" <<'TSX'
+const A = styled.button`
+  outline: none; // the ring comes below
+  color: ${({ theme }) => theme.ink};
+  &:focus-visible { box-shadow: 0 0 0 2px ${ring}; }
+`;
+const B = styled.button`
+  outline: none; /* BAD */
+`;
+const C = `
+  .c:focus { outline: none; }
+  .c:focus-visible { box-shadow: 0 0 0 2px red; }
+`;
+const D = styled(Link).attrs({ a: 1 })`
+  outline: none; /* BAD */
+  &:hover { box-shadow: 0 0 0 2px red; }
+`;
+TSX
+cat > "$UN/src/near.css" <<'CSS'
+.a { outline: none; }
+:is(.a, .b):focus-visible { box-shadow: 0 0 0 2px red; }
+button.c { outline: none; }
+.c:focus-visible { box-shadow: 0 0 0 2px red; }
+.d { outline: none; }
+.d:focus-visible .knob { box-shadow: 0 0 0 2px red; }
+.e { outline: none; }
+.e::after { content: ""; }
+.e:focus-visible::after { outline: 2px solid red; }
+.m { outline: none; } /* BAD */
+@media (min-width: 1200px) { .m::after { content: ""; } }
+.m:focus-visible::after { outline: 2px solid red; }
+.l { outline: none; } /* BAD */
+.l:focus-visible::after { outline: 2px solid red; }
+.f:hover, .f:focus-visible { outline: none; background: #eee; }
+.g { outline: none; } /* BAD */
+.g[data-on]:focus-visible { box-shadow: 0 0 0 2px red; }
+.h { outline: none; } /* BAD */
+.wrap:focus-within { box-shadow: 0 0 0 2px red; }
+.i { outline: none; } /* BAD */
+.i .deep:focus-visible { box-shadow: 0 0 0 2px red; }
+button.j.k { outline: none; } /* BAD */
+.j:focus-visible { outline: 2px solid red; }
+CSS
+n=0; while IFS= read -r line; do n=$((n + 1)); printf '%s\n' "$line" > "$UN/src/Tabs$n.tsx"; done <<'TSX'
+const X = () => <div role="tablist" onKeyDown={(e) => move(e.key)}><a/></div>
+const X = () => <div role="tablist" onKeyDown={(e) => { const d = STEP[e.key]; if (d) go(d) }}><a/></div>
+const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === KEYS.LEFT) go(-1) }}><a/></div>
+const X = () => <div role="tablist" onKeyDownCapture={onKey}><a/></div>
+const { tabListProps } = useTabList(p); const X = () => <div role="tablist" {...tabListProps}><a/></div>
+const X = () => <div role="tablist" {...tabs.getListProps()}><a/></div>
+const X = () => { const listProps = useMemo(() => ({ onKeyDown: (e) => move(e) }), []); return <div role="tablist" {...listProps}><a/></div> }
+const X = () => { const listProps = useMemo(() => ({ className: "tabs" }), []); return <div role="tablist" {...listProps}><a onKeyDown={(e) => move(e)}/></div> }
+function useT() { return { listProps: { onKeyDown: (e) => { if (e.key === "Enter") pick() } } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> } // BAD
+function useT() { return { listProps: { role: "x", onKeyDown } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> }
+function useT() { return { listProps: { onKeyDown(e) { if (["Enter", " "].includes(e.key)) pick() } } } } const X = () => { const { listProps } = useT(); return <div role="tablist" {...listProps}><a/></div> } // BAD
+const X = () => { const group = useGroup(3); return <div role="tablist" {...group.listProps}><a/></div> }
+const X = () => { const listProps = useMemo(() => ({ className: "tabs" }), []); return <div role="tablist" {...listProps}><a/></div> } // BAD
+const X = ({ restProps }: any) => { const a = useState(1); return <div role="tablist" {...restProps}><a/></div> } // BAD
+const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === "Escape") close() }}><a/></div> // BAD
+const X = () => <div role="tablist" onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) pick() }}><a/></div> // BAD
+const X = () => <div role="tablist" onKeyDown={({ key }) => { switch (key) { case "Escape": close() } }}><a/></div> // BAD
+const X = () => <div role="tablist" {...debugAttrs({ id })}><a/></div> // BAD
+TSX
+git_t "$UN" add -A; git_t "$UN" commit -qm init
+"$FLOWKIT" ui-scan "$UN" > "$TMP/un.log" 2>&1
+got="$(grep -oE 'UI-(11|50)-[0-9a-f]+ +src/[A-Za-z0-9.]+:[0-9]+' "$TMP/un.log" | awk '{print $2}' | sort | tr '\n' ' ')"
+want="$(cd "$UN" && grep -n BAD src/* | cut -d: -f1,2 | sort | tr '\n' ' ')"
+if [[ -n "$want" && "$got" == "$want" ]]; then
+  ok "ui-scan: a focus style in a template, on the same element by another selector or on a part of it clears UI-11, and a handler that gives the key away clears UI-50"
+else nope "ui-scan: near misses of UI-11 and UI-50 (got $got want $want, see $TMP/un.log)"; fi
+if grep 'UI-52-' "$TMP/uk.log" | grep -q 'not checked'; then ok "ui-scan: a silenced rule says that nobody checked whether the comment still works"
+else nope "ui-scan: UI-52 (see $TMP/uk.log)"; fi
+
 # a folder per case: the page (or its layout) and whether the route keeps the title of the root layout
 UR="$TMP/ui-routes"; make_repo "$UR"; mkdir -p "$UR/app"; echo '{"dependencies":{"next":"15.0.0"}}' > "$UR/package.json"
 echo 'export const metadata = { title: "Root" }' > "$UR/app/layout.tsx"; want=""

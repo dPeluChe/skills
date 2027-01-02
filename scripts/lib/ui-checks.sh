@@ -22,6 +22,12 @@ _UI_PL_CSS='sub css_rules { my ($t, $file, $cb) = @_;
         else { $st[-1][1] .= $seg . ";" if @st; if ($c eq "}" && @st) { my $r = pop @st;
           $cb->(@$r, join "|", map { lc $_->[0] } grep { $_->[0] =~ /^@(media|supports|container)\b/i && $_->[0] !~ /^@media (all|screen)$/i } @st) if $r->[0] !~ /^@/ } }
         $from = $i + 1 } } }
+  # the CSS of the templates of styled-components and emotion, at the same offsets, each under a class of its own
+  sub css_templates { my ($t) = @_; my $k = $t =~ s/[^\n]/ /gr; my $n = 0;
+    while ($t =~ /(?:[\w)>\]]|[={(:,?]\s*)`((?:\\.|\$(\{(?:[^{}]++|(?2))*+\})|[^`\\])*+)`/gs) { my ($s, $e, $c) = ($-[1], $+[1], $1); next if $s < 4 || $c !~ /outline/i || $n > 675;
+      $c =~ s{\$(\{(?:[^{}]++|(?1))*+\})|(?<![^\s])//[^\n]*}{my $x = $&; my $by = $x =~ /^\$/ ? "x" : " "; $x =~ s/[^\n]/$by/g; $x}ge;
+      substr($k, $s - 4, 4) = "." . chr(97 + int($n / 26)) . chr(97 + $n % 26) . "{"; substr($k, $s, $e - $s) = $c; substr($k, $e, 1) = "}"; $n++ }
+    $k }
   sub line_of { 1 + (substr($_[0], 0, $_[1]) =~ tr/\n//) }'
 
 # paints(property, value): whether it shows anything. A transparent or alpha zero color, a zero size and none do not.
@@ -50,31 +56,40 @@ _UI_PL_PAINT='sub paints { my ($p, $v) = @_; $v =~ s/!\s*important//i; $v =~ s/^
 
 _ui_css_focus() { # style files -> "file:line" of an outline removed by a rule whose focus style is elsewhere in the file
   perl -0777 -ne "$_UI_PL_CSS$_UI_PL_PAINT"'
-    next unless /outline/i; my $f = $_; my (@gone, %has);
+    next unless /outline/i; my $f = $_; my (@gone, %has, %made);
     # zero is the whole width: 0.125rem and the 0 of "0 0 2px" are not
     my $no = qr/(?:none|transparent)\b|0(?:px|r?em)?(?=\s*(?:[;!}]|$)|\s+[a-z])/i;
     my $gone = qr/outline\s*:\s*(?:$no)|(?<![\w:-])outline-none\b/i;
     my $weight = sub { my $s = $_[0]; my $w = 0; $s =~ s/:where\([^)]*\)//g; $w += 10000 while $s =~ s/#[\w-]+//;
       $w += 100 while $s =~ s/\[[^\]]*\]|\.[\w-]+|(?<!:):[\w-]+(?:\([^)]*\))?//; $w++ while $s =~ /[a-z][\w-]*/gi; $w };
-    # a template of styled-components is not read, but a rule on one line shows its whole focus style
-    if ($ARGV !~ /\.(css|scss)$/) { my $n = 0;
-      for my $l (split /\n/, $f) { $n++; next unless $l =~ /:focus/; $l =~ s/\$(\{(?:[^{}]|(?1))*\})/x/g;
-        while ($l =~ /(:focus[^{}]*)\{([^{}]*)\}/g) { my ($q, $b) = ($1, "$2;"); my ($o, undef, $alt) = focus_look($b);
-          if ($b =~ $gone && ($q =~ /:not\(\s*:focus-visible\s*\)/ || $alt || $o eq "shown")) { print "$ARGV:$n\n"; last } } } }
-    css_rules($f, $ARGV, sub { my ($sel, $body, $at, $when) = @_;
+    # a selector as the names it asks of the element itself; one that asks for less applies to it too
+    my $last = sub { (split /[\s>+~]+(?![^()\[]*[)\]])/, $_[0])[-1] // "" };
+    my $names = sub { my $s = $_[0]; my @n; push @n, $& while $s =~ s/::?[\w-]+(?:\([^()]*\))?|[.#]?[\w-]+|\[[^\]]*\]//; @n };
+    my $bare = sub { my $b = $_[0]; $b =~ s/:focus(-visible|-within)?\b|::?(?:before|after)\b//g; $b =~ s/:not\(\s*\)//g; $b =~ s/\s+$//; $b eq "*" ? "" : $b };
+    my $read = sub { my ($sel, $body, $at, $when) = @_;
       my ($o, $oimp, $alt) = focus_look($body); my $ring = $o eq "shown";
-      for my $one (split /\s*,\s*/, $sel) {
-        (my $base = $one) =~ s/:focus(-visible|-within)?\b//g; $base =~ s/:not\(\s*\)//g; $base =~ s/\s+$//; $base = "" if $base eq "*";
-        push @{ $has{$base} }, [$at, $when, $alt, $oimp, $weight->($one)] if $one =~ /:focus/ && ($ring || $alt);
-        push @gone, [$one, $base, $at, $when, $1, $weight->($one), $ring] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } });
-    my %open; my %lines;
+      my @one = split /\s*,\s*(?![^()]*\))/, $sel;
+      @one = map { my $s = $_; $s =~ /:(?:is|where)\(([^()]*)\)/ ? do { my ($a, $b, $in) = (substr($s, 0, $-[0]), substr($s, $+[0]), $1); map { "$a$_$b" } split /\s*,\s*/, $in } : $s } @one;
+      for my $one (@one) {
+        my $base = $bare->($one); my $ps = $one =~ /::?(before|after)\b/ ? $1 : ""; # one with no content is not drawn
+        push @{ $made{"$ps $base"} }, $when if $ps && $body =~ /(?:^|;)\s*content\s*:\s*(?!none\b|normal\b)/;
+        if ($one =~ /:focus/ && ($ring || $alt)) { push @{ $has{$base} }, [$at, $when, $alt, $oimp, $weight->($one), $ps, $base];
+          # the style goes on something inside or next to the element that has the focus: no cascade between the two
+          push @{ $has{$bare->($1)} }, [$at, $when, 1, 0, 0, $ps, $base] if $one =~ /^(.*:focus(?:-visible)?(?![\w-])[^\s>+~]*)\s*[\s>+~]\s*\S/ }
+        push @gone, [$one, $base, $at, $when, $1, $weight->($one), $ring || ($alt && $sel =~ /:focus/)] if $body =~ /(?:^|;)\s*(?:outline\s*:\s*(?:$no)|\@apply\b[^;]*?(?<![\w:-])outline-none\b)([^;]*)/i } };
+    css_rules($f, $ARGV, $read); css_rules(css_templates($f), "x.css", $read) if $ARGV =~ /\.[cm]?[jt]sx?$/;
+    my %open; my %lines; my %by; # the selectors with a focus style and no ancestor, by one of their names
+    for my $k (keys %has) { next if $k =~ /[\s>+~]/; my @n = $names->($k); push @{ $by{$n[0] // ""} }, [$k, @n] }
     for my $g (@gone) { my ($one, $base, $at, $when, $imp, $w, $ring) = @$g;
       # a focus style clears it when it always applies where the outline goes, and the cascade lets it win;
       # one that is not an outline (a shadow, a border) is not touched by outline: none
-      my $ok = grep { my ($hat, $hwhen, $alt, $himp, $hw) = @$_;
+      my %is = map { $_ => 1 } $names->($last->($base));
+      my @less = map { $_->[0] } grep { my (undef, @n) = @$_; !grep { !$is{$_} } @n } map { @{ $by{$_} // [] } } "", keys %is;
+      my $ok = grep { my ($hat, $hwhen, $alt, $himp, $hw, $ps, $on) = @$_;
+        (!$ps || grep { index($when, $_) == 0 } map { @{ $made{"$ps $_"} // [] } } $on, $base, @less) &&
         index($when, $hwhen) == 0 && ($alt || ($imp =~ /important/i ? $himp : $himp || $hw > $w || ($hw == $w && $hat > $at)))
-      } @{ $has{$base} // [] }, $base eq "" ? () : @{ $has{""} // [] };
-      $ok = 1 if $ring; # a later outline of the same rule
+      } map { @{ $has{$_} // [] } } $base, @less;
+      $ok = 1 if $ring; # the same rule has the focus style
       $ok = 1 if $one =~ /:not\(\s*:focus-visible\s*\)/; # only for the mouse: the keyboard keeps its ring
       while (substr($f, $at, 4000) =~ /$gone/g) { my $l = line_of($f, $at + $-[0]); $lines{$l} = 1; $open{$l} = 1 unless $ok; last } }
     print "$ARGV:$_\n" for grep { !$open{$_} } sort { $a <=> $b } keys %lines;' "$@"
@@ -117,16 +132,30 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
     my $row = sub { my ($l, $id, $label, $basis, $text) = @_; $text =~ s/\s+/ /g; print "$ARGV\t$l\t$id\t$label\t$basis\t$text\n" };
     for my $i (0 .. $#lines) { my $t = $lines[$i];
       while ($t =~ m{(?:biome-ignore(?:-all|-start)?\s+(lint/a11y(?:/\w+)?)|eslint-disable(?:-next-line|-line)?\s[^*]*?(jsx-a11y/[\w-]+)|svelte-ignore\s+(a11y[\w-]+))}g) {
-        my $r = $1 // $2 // $3; $row->($i + 1, "UI-52", "accessibility lint rule silenced", $r, $t) } }
+        my $r = $1 // $2 // $3; $row->($i + 1, "UI-52", "accessibility lint rule silenced (not checked: whether the comment still silences anything)", $r, $t) } }
     my $arrows = $f =~ /["\x27`]Arrow(?:Left|Right|Up|Down)["\x27`]|\bArrow(?:Left|Right|Up|Down)\s*:|keydown\.(?:left|right|up|down)|keyCode\s*={2,3}\s*(?:3[7-9]|40)|KeyboardSensor|[Rr]ovingFocus|useRoving/;
     # the handlers of an element: one that reads the key here, with no arrow in the file, is about something else
     # (Escape closes); one from another file can do anything. For a drag, Enter or the space bar will do.
+    my $key = qr/(?:key|code|keyCode|which)/; my $lit = qr/(?:"[^"]*"|\x27[^\x27]*\x27|\d+)/;
     my $moves = sub { my ($s, $tag, $any) = @_; return 1 if $arrows; my ($n) = $tag =~ /^<([\w.]+)/; my $all = $tag;
       if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
-      my @h; push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
+      # {...getTabProps()}, or {...tabListProps} when a hook gives it: the rest of the props says nothing. A hook whose
+      # object is in sight (useMemo, or one of this file) is read: its key handlers are like the ones of the element
+      my @h;
+      while ($tag =~ /\{\s*\.\.\.\s*([\w.]+)(\s*\()?/g) { my ($p, $call) = ($1, $2); next unless $p =~ /Props$|[Kk]ey|[Hh]andlers$/; $p =~ s/\..*// unless $call; # group of group.listProps
+        my $from = $call ? $p : $f =~ /\b(?:const|let|var)\s+(?:\Q$p\E|\{[^{}=;]*\b\Q$p\E\b[^{}=;]*\})\s*(?::[^=;]*)?=\s*([\w.]+)\s*(?:<[^()]*>\s*)?\(/ ? $1 : next;
+        $from =~ s/.*\.//; next unless $call || $from =~ /^(?:use|get)[A-Z]/;
+        return 1 unless $from =~ /^use(?:Memo|State|Ref|Callback|Reducer)$/ || $f =~ /\b(?:function|const|let|var)\s+\Q$from\E\b(?!\s*\})(.{0,4000})/s;
+        my $body = ($1 // ($f =~ /\b\Q$p\E\b[^;]{0,80}?=\s*[\w.]*\Q$from\E(.{0,1500})/s)[0] // "") =~ s/\n(?:export|const|let|var|function)\b.*//sr;
+        while ($body =~ /\b(onKey(?:Down|Up)(?:Capture)?)\b\s*:?((?:[^{}()\[\],;]|(\((?:[^()]|(?3))*\))|(\{(?:[^{}]|(?4))*\})|(\[(?:[^\[\]]|(?5))*\]))*)/g) { my ($name, $value) = ($1, $2); push @h, $value =~ /\S/ ? $value : $name } }
+      push @h, $2 // $3 while $all =~ /(?:onKey(?:Down|Up)(?:Capture)?|\@key(?:down|up)[\w.]*|on:key(?:down|up))\s*=\s*\$?(?:(\{((?:[^{}]|(?1))*)\})|["\x27]([^"\x27]*))/g;
       push @h, $1 while $f =~ /addEventListener\(\s*["\x27]key(?:down|up)["\x27]\s*,\s*(\w+)/g;
       for my $h (@h) { if ($h =~ /^\s*(\w+)\s*$/) { my $name = $1; return 1 unless $f =~ /\b(?:const|let|var|function)\s+$name\b(.{0,600})/s; $h = $1 =~ s/\n(?:export|const|let|var|function)\b.*//sr }
-        if ($h =~ /\b(?:key|code|keyCode|which)\b/) { return 1 if $any && $h =~ /Enter|Space|["\x27] ["\x27]/; next }
+        if ($h =~ /\b$key\b/) { return 1 if $any && $h =~ /Enter|Space|["\x27] ["\x27]/;
+          # only compared with written keys, none an arrow: about something else. Given to a function or a table: it can move
+          (my $r = $h) =~ s/(?:\w+\??\.)*\b$key\s*[!=]==?\s*$lit|$lit\s*[!=]==?\s*(?:\w+\??\.)*$key\b|\[(?:\s*$lit\s*,?)*\s*\]\.includes\(\s*(?:\w+\??\.)*$key\s*\)|\{[^{}]*\}\s*=\s*\w+|\(\s*\{[^{}()]*\}[^()]*\)\s*=>|\b$key\s*://g;
+          $r =~ s/switch\s*\(\s*(?:\w+\??\.)*$key\s*\)// unless $r =~ /\bcase\s+[^"\x27\d\s]/;
+          return 1 if $r =~ /\b$key\b/; next }
         # with no key read, only a handler that gives the event to somebody else can move anything
         return 1 unless $h =~ /\(\s*(\w*)[^()]*\)\s*(?::[^={]*)?=>|\b(\w+)\s*=>|^\s*\(\s*(\w*)[^()]*\)/; my $e = $1 // $2 // $3; my $do = substr($h, $+[0]);
         return 1 if $e ne "" && $do =~ /[(,]\s*$e\s*[,)]/ }

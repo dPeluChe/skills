@@ -54,7 +54,7 @@ audits against the declaration instead of the default:
 
 ```yaml
 docs_root: docs                 # where documentation lives
-naming: UPPERCASE_SNAKE         # or kebab-case, or lowercase
+naming: UPPERCASE_SNAKE         # see "The values of naming"
 folders:                        # folder: what belongs in it
   ARCHITECTURE: architecture, schemas, decisions, technical trade-offs
   ARCHIVED: obsolete docs, each with an archival note
@@ -74,6 +74,20 @@ root_allowed: [CONTRIBUTING.md] # extra .md tolerated at the repo root
 
   Structure declared in [`.doctos.yml`](./.doctos.yml), index in [docs/README.md](./docs/README.md).
   ```
+- **The values of `naming`**, for the `.md` files inside `docs_root`:
+
+  | Value | A file |
+  |---|---|
+  | `UPPERCASE_SNAKE` (default) | `API_REFERENCE.md` |
+  | `kebab-case` | `api-reference.md` |
+  | `lowercase` | `api.md`, `api_reference.md`, `api-reference.md`: no capitals |
+
+  Folders are named as `folders:` writes them. Any other value is a finding: ask which one it means.
+  **Names that other tools look up keep their case under every value**, and the audit never
+  proposes to rename them: `README.md`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`,
+  `DESIGN.md`, `LICENSE`, `TASK_TODO.md`, `TASK_COMPLETED/`, `JOURNAL/` and its `STANDUP_*.md` and
+  the folders another skill writes. Other files off the declared naming go in the report as one
+  line with their count; rename them only when the user asks for it.
 - **Precedence:** published-site guard > `.doctos.yml` > content-repo heuristic > default.
   Writing or adding the file is always one more confirmed line in a plan, never silent.
 
