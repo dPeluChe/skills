@@ -141,7 +141,7 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
       if ($tag !~ m{/>$}) { my $d = 1; pos($f) = $s + length $tag; while ($d && $f =~ m{<(/?)\Q$n\E(?![\w.])}g) { $d += $1 ? -1 : 1 } $all = substr($f, $s, (pos($f) // length $f) - $s) }
       # {...getTabProps()}, or {...tabListProps} when a hook gives it: the rest of the props says nothing, nor does a hook
       # whose object is in sight (useMemo, or one of this file) and has no key handler
-      while ($tag =~ /\{\s*\.\.\.\s*([\w.]+)(\s*\()?/g) { my ($p, $call) = ($1, $2); next unless $p =~ /Props$|[Kk]ey|[Hh]andlers$/;
+      while ($tag =~ /\{\s*\.\.\.\s*([\w.]+)(\s*\()?/g) { my ($p, $call) = ($1, $2); next unless $p =~ /Props$|[Kk]ey|[Hh]andlers$/; $p =~ s/\..*// unless $call; # group of group.listProps
         my $from = $call ? $p : $f =~ /\b(?:const|let|var)\s+(?:\Q$p\E|\{[^{}=;]*\b\Q$p\E\b[^{}=;]*\})\s*(?::[^=;]*)?=\s*([\w.]+)\s*(?:<[^()]*>\s*)?\(/ ? $1 : next;
         $from =~ s/.*\.//; next unless $call || $from =~ /^(?:use|get)[A-Z]/;
         return 1 unless $from =~ /^use(?:Memo|State|Ref|Callback|Reducer)$/ || $f =~ /\b(?:function|const|let|var)\s+\Q$from\E\b(?!\s*\})/;
