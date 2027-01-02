@@ -31,9 +31,9 @@ run, so a re-review says what got fixed instead of starting over.
 - Where the report goes: `.ui-review/` in the repo, or the folder the user names. On a repo
   they call read-only, write nothing inside it: use the folder they gave, or the reply alone.
 - Target: a route or URL, a component folder, or the branch diff. Say which in the report.
-- Surface: landing (public pages that sell) or app (dashboards, admin, internal flows). Load
-  `references/surfaces.md`: it sets which checks run and how much each sign weighs. A repo
-  with both gets each route classified; ask when it is not clear.
+- Surface: landing (public pages that sell), app (dashboards, admin, internal flows) or desktop app
+  (Tauri, Electron). Load `references/surfaces.md`: it sets which checks run and how much each
+  sign weighs. A repo with more than one gets each route classified; ask when it is not clear.
 - Read `DESIGN.md` if it exists: its tokens, `### Stop using` (extra rules) and
   `### Preferences` (waivers). No DESIGN.md: generic rules only, and say so; offer design-guide.
 - Read `.ui-review/ignore.md` if it exists: finding ids the owner accepted, each with a reason.
@@ -51,7 +51,9 @@ downloaded snapshot) takes `--no-git`; test fixtures, snapshots and generated fi
 out unless you pass `--fixtures`.
 
 Confirm every candidate by reading the code around it. Drop the false positive and say why in
-one line; a hit is a lead, not a verdict. Apply DESIGN.md: a candidate a Preference covers is
+one line; a hit is a lead, not a verdict. A confirmed UI-54 (a string inserted as markup) is
+never polish: list it apart and hand it to a review of the code (project-review's checklist, or
+the built-in security-review). Apply DESIGN.md: a candidate a Preference covers is
 listed as waived with the Preference quoted. Stop using lines with `` `ban:` `` or `` `ban-text:` ``
 come back from the scan as UI-40; any other Stop using line is searched for by hand and
 reported with its own `DG-` id. When the owner rejects something in this review, offer to add
@@ -59,7 +61,8 @@ it to Stop using with its rule (the format is in the design-guide skill), so the
 
 ## Step 2: rendered page (layer 2, when a browser is available)
 
-Open the target at 390px and 1280px, in light and dark when both exist (Chrome, an embedded
+Open the target at 390px and 1280px (a desktop app: its smallest window and 1280px), in light and
+dark when both exist (Chrome, an embedded
 browser pane, or Playwright if the repo has it). Load `references/rendered.md` and run its
 checks and contrast snippet, then `references/a11y.md` on every surface, apps included. If the browser cannot resize, use the iframe method there; load the
 page again for each theme. Rendered findings get an `R-` id (`R-contrast-390-hero-cta`).
@@ -107,7 +110,7 @@ designer notices). Broken outranks everything, including the most obvious slop.
 ```
 ## UI review: <target> (<date>)
 Verdict: <one sentence: ready, or the broken thing that blocks it; style clean | template | slop>
-Surface: landing | app | both (<which routes are which>)
+Surface: landing | app | desktop app | both (<which routes are which>)
 Ran: ui-scan (exit N) · rendered at 390/1280 light/dark, a11y 320/768/200%/keyboard | not rendered (<why>) · judgment
 Scores (landing): Lighthouse mobile <perf/a11y/bp/seo>, desktop <...> · react-doctor <N> | n/a
 DESIGN.md: <used: N stop-using rules, N preferences> | none

@@ -145,6 +145,38 @@ _ui_source_a11y() { # UI-48 shown only on hover, UI-50 custom tabs or radios, UI
     }) if $f =~ /-hover|tablist|radiogroup|draggable/' "$@"
 }
 
+_ui_markup() { # UI-54 a string that goes into the page as markup, unless it is written right there
+  perl -0777 -ne '
+    my $f = $_; my $lit = qr/(["\x27])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\.|[^`\\\$]|\$(?!\{))*`/;
+    my $gap = qr{(?:\s|//[^\n]*|/\*.*?\*/)*+}s;
+    while ($f =~ /__html["\x27]?\s*:\s*|dangerouslySetInnerHTML\s*=\s*\{(?!\s*\{)\s*|\.(?:inner|outer)HTML\s*\+?=(?![=>])\s*|\binnerHTML\s*=\s*\{\s*|\[(?:inner|outer)HTML\]\s*=\s*["\x27]\s*|\bv-html\s*=\s*["\x27]\s*|\bset:html\s*=\s*\{?\s*|\{\@html\s+|\.insertAdjacentHTML\(\s*[^,()]+,\s*/g) {
+      my ($at, $end) = ($-[0], $+[0]); my $from = rindex($f, "\n", $at) + 1; my $to = index($f, "\n", $at); $to = length $f if $to < 0;
+      my $line = substr($f, $from, $to - $from); next if $line =~ m{^\s*(//|\*|/\*|\{/\*|<!--)};
+      # a literal with nothing joined to it, on its line or on the next one
+      next if substr($f, $end) =~ /^$lit((?:$gap)(?:as\s+\w+$gap)?+)(?!\+(?!\+)|[.?\[(`&|])(.?)/s && ($2 =~ m{\n} || $3 =~ /^[;,)\]}"\x27]?$/);
+      my ($api) = substr($f, $at, $end - $at) =~ /([\w:\@-]*html)/i;
+      (my $value = substr($f, $end, 60)) =~ s/\n\s*(?=[.+?])/ /g; $value =~ s/[\n;].*//s; $line =~ s/\s+/ /g;
+      print "$ARGV\t", 1 + (substr($f, 0, $at) =~ tr/\n//), "\tUI-54\tstring inserted as markup: where does it come from, what sanitizes it\t$api $value\t$line\n" }' "$@"
+}
+
+_ui_package() { # $1 = file -> pkg: the folder of its nearest package.json, . for the root
+  pkg="$1"
+  while [[ "$pkg" == */* ]]; do pkg="${pkg%/*}"; [[ -f "$pkg/package.json" ]] && return; done
+  pkg=.
+}
+
+_ui_desktop() { # packages that only run in a native window: Tauri without its phone targets, or Electron
+  local f pkg; local -a all=()
+  { while IFS= read -r f; do
+      case "$f" in
+        *package.json) all+=("$f") ;;
+        */*) [[ ! -d "${f%/*}/gen/android" && ! -d "${f%/*}/gen/apple" ]] && { _ui_package "${f%/*}"; echo "$pkg"; } ;;
+      esac
+    done < <(_ui_ls '*tauri.conf.json' '*package.json')
+    while IFS= read -r f; do _ui_package "$f"; echo "$pkg"; done \
+      < <((( ${#all[@]} == 0 )) || _ui_batch grep -lsE '"electron"[[:space:]]*:' :: "${all[@]}"); } | sort -u
+}
+
 _ui_titled() { # files -> the ones that set a title; metadata with only a description or icons does not
   perl -0777 -ne '
     s{<svg\b.*?</svg>|/\*.*?\*/|(?<![:"\x27`])//[^\n]*}{}gs; s/["\x27]title["\x27]\s*:/title:/g; my $top = sub { my $o = $_[0]; $o =~ s/(["\x27`])(?:\\.|(?!\1).)*\1/""/gs; $o =~ s/^\{|\}$//g; 1 while $o =~ s/\{[^{}]*\}//g; $o =~ /(?<![\w.])title\b|\.\.\./ };
