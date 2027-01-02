@@ -39,6 +39,8 @@ partial coverage of D5. Write it as that, not as "advisories: clean":
 ## Go
 
 `govulncheck ./...` is the measurement: it also says whether the vulnerable function is called.
+Use the one that is installed. Never add it with `go get`, nor set `GOFLAGS=-mod=mod`: both can write `go.mod` and `go.sum`.
+If `git status` is different after the run, undo nothing and say it.
 Without it, or without a network, these say how the modules look and nothing about advisories:
 
 ```bash
@@ -60,6 +62,10 @@ however fresh the versions look.
 A Dockerfile, a workflow or a setup script can bring in a tool no lockfile names. Read them for
 `curl | sh`, `wget`, `git clone`, `ADD https://`, `go install x@latest`, `npx <tool>` and actions
 pinned to a tag. Each one needs a version or commit and a checksum; a base image needs a digest.
+
+The commands that the product itself gives to its users are one more place: a setup screen, a README or a generated
+config with `npx -y <package>` and no version runs whatever is published that day, often with the
+user's token in its `env`. Search the source for `npx`, `uvx` and `bunx`, not only the scripts.
 
 `flowkit deps-scan` marks three of them in a Dockerfile or a workflow: a download piped to a shell, a
 download with no checksum, and an install that falls back to a loose one (`npm ci || npm install`),

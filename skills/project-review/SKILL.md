@@ -71,12 +71,13 @@ owner (or a separate review agent that takes over later) can pick up the project
 | "limpia los clones de la revision" | FOLLOW-UP | Cleanup section of `references/followup.md` |
 | "revisa con ojos nuevos" | FRESH-EYES | `references/fresh-eyes.md` |
 
-Two conditions change a step of any mode:
+Three conditions change a step of any mode:
 
 | Condition | What changes |
 |---|---|
 | PRE-INTEGRATION: the repos of the workspace do not talk to each other yet | Step 3: the isolation check in `references/process.md` replaces the contract comparison; contracts are "pending integration", never clean |
 | NO-GH: a subagent, or a machine without `gh` or network | Steps 0 and 5: visibility, PRs, issues and backlog come from whoever launched it, with that source named. Not given: duplicates are "not assessed (no gh)" and an unknown visibility counts as public. Output is local only, and the report says so at the top |
+| SNAPSHOT: a downloaded copy with no `.git`, no lockfile, or no toolchain here that builds it | Steps 0 and 1: say it at the top of the report, and write a row for each check that could not run ("not assessed: lockfile missing", "not run: no toolchain"). No conclusion on the integrity of the dependencies, and no green for the build |
 
 Ambiguous request: REVIEW in ANALYZE, publishing nothing.
 

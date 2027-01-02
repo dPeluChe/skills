@@ -42,7 +42,7 @@ Dependency rows (D) are hygiene with a lower immediate price and a long tail:
 |---|---|---|
 | D1 | No lockfile | Every manifest has a committed lockfile |
 | D2 | Install scripts nobody asked for | Each package with an install script is needed at install time, or `npm ci --ignore-scripts` works; the known native builds below are not asked about |
-| D3 | Dependencies from a URL, git or tarball | Who controls that URL; is the version pinned by integrity |
+| D3 | Dependencies from a URL, git or tarball | Who controls that URL; is the version pinned by integrity. Most audits look packages up by their name in the registry, so a clean one says nothing of these: compare with the last release of the source, and ask what watches for the next one |
 | D4 | Floating versions (`*`, `latest`, unpinned requirements) | Pinned, or resolved by a lockfile |
 | D5 | Known advisories | Measured by an advisory scanner, with its coverage |
 | D6 | Known compromised versions | Matched by canary against recorded attacks |

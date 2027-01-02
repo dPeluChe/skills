@@ -72,6 +72,8 @@ Platform detail beyond these rows is in `platforms.md`.
   commit SHA (a tag can move), base images pinned, install scripts, non-registry sources, who may publish.
 - **Input validation**: size limits, type checks, injection (SQL, shell, template, path), SSRF on
   any server-side fetch of a user URL, redirect targets, file upload type and name, deserialization.
+  A segment of a URL made with `encodeURIComponent` still lets `.` and `..` through, and `new URL()` or `fetch`
+  resolves them: `/items/../admin` is another route. The code has to refuse those two values.
 - **Text that becomes markup**, wherever the app shows text it did not write (a comment, a
   message, a model's answer, an imported file). List each place: HTML-insertion APIs
   (`innerHTML`, `dangerouslySetInnerHTML`, `v-html`), markdown renderers, hand-written helpers that
@@ -136,6 +138,11 @@ A security finding's file, line and exploit path stay in the private destination
 - No secrets, tokens or personal data in logs; debug logging off in release builds.
 - Errors reach a place someone looks (alerting, error tracking); health endpoints and metrics
   exist for the critical flows; a failed background job is visible.
+- **What the error or analytics SDK sends**, where there is one. Its address (the DSN) is `https` on any
+  public host, and the setup refuses `http`. A heartbeat with the key in a header of its own follows no
+  redirects: HTTP clients drop `Authorization` on another host, not a custom header. An invalid address
+  does the same in every service: all start without telemetry, or none starts. The scrubbing covers the message, the text of the exception,
+  the tags and the extra data, and not only the request: a token in an error text goes out with it.
 
 ## Tests and CI
 
@@ -209,6 +216,10 @@ What sits between the code and the browser, which no sibling skill owns:
 Delegate to `deps-review` where installed. By hand: known advisories on what ships, abandoned or
 single-maintainer packages on a critical path, duplicate versions of one package, dev-only
 tools in runtime dependencies, license terms that conflict with how the project ships.
+
+A public repo, by hand in both cases: a `LICENSE`, also inside what it publishes (`npm pack --dry-run`); a
+`SECURITY.md` with a private way to report; and, when its actions are pinned to a commit, a
+`.github/dependabot.yml` or the like that moves them. A pin that nobody moves keeps the old defects.
 
 ## Docs
 
