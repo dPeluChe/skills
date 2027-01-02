@@ -59,7 +59,8 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - Session races: a hook that writes state or cache after an `await` without checking that the
   session or the owner is still the same one; a submit with no guard against a second click.
 - Tokens and session storage in `localStorage`, cleanup of cached data on sign-out, redirect
-  targets from a query string validated, `dangerouslySetInnerHTML` and unescaped CSV export.
+  targets from a query string validated, unescaped CSV export, and every place where text becomes
+  markup (`dangerouslySetInnerHTML`, markdown): `checklist.md`, Text that becomes markup.
 - Build and bundle: secrets or private URLs in the client bundle, source maps shipped, lazy
   loading of heavy routes, a generated API type file that has drifted from the backend spec.
 - Under a strict CSP, an inline script needs a nonce or a hash, and an inline handler (`onclick=`) is

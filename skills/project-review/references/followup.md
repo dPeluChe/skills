@@ -50,7 +50,8 @@ When publishing is authorized (an explicit request or a standing assignment):
 - Update the index issue too: tick or strike closed items, fix the counts, note regressions.
 - Partially fixed: update the checklist (tick done lines) and leave the rest open.
 - Never close an issue the reviewer did not file, and never close one that needs the owner's
-  decision. Security issues in the private repo follow the same rules.
+  decision. Security issues in a private repo follow the same rules; a draft advisory stays a draft until the
+  owner publishes or closes it.
 - A fix that changes the facts behind a finding: say so in the follow-up report, with the
   finding's id; the earlier report stays as it was.
 
@@ -112,7 +113,7 @@ Verdict: <one line>
 Findings: P0 <n> | P1 <n> | P2 <n> | P3 <n>   Issues: <n> filed | <n> drafts local
 Validated since last time: <n fixed> | <n partial> | <n open> | <n regressed>
 Needs your decision: <question> | none
-Private, waiting: <n findings held locally or in the private repo, and why>
+Private, waiting: <n findings held locally or as draft advisories, and why>
 Not tested: <one line>
 Cleanup: <removed> | <left, because>
 Next review: <proposed default date and scope>

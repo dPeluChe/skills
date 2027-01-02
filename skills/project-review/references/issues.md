@@ -3,6 +3,7 @@
 ## Contents
 
 - The rule: every valid observation is covered
+- What the owner asked for wins
 - Grouping
 - Issue template
 - Labels
@@ -25,6 +26,14 @@ problem described in an earlier report or a doc, with no issue or backlog key, i
 cite the document and file the key and the fix.
 Everything omitted is listed with its reason in the report ("Omitted"). Observations that
 overstate are downgraded, not dropped.
+
+## What the owner asked for wins
+
+An explicit instruction about the output path, the format, the grouping or which repo gets each issue
+wins over the defaults here and in `report.md`. Say it in one line of the report's Output, naming what it
+replaced: `Format: as requested, overriding issues.md grouping`. One thing needs more than that: an
+instruction about where issues go ("one repo per finding", "file everything in the repo it is from")
+does not by itself publish a security finding of a public repo. Ask about that one by name.
 
 ## Grouping
 
@@ -95,11 +104,19 @@ report. Never create labels in a repo the owner did not name.
 
 | Finding | Repo visibility | Destination |
 |---|---|---|
-| Not security | public or private | the repo it belongs to, when the owner authorized filing |
-| Security | private | the repo it belongs to |
-| Security | **public** | the private workspace repo only, with the public repo named in the title |
-| Cross-repo, not security | any | the workspace repo, when the owner has one |
-| Cross-repo, security | any | the private workspace repo only |
+| Not security | public or private | the repo where the analyzed code lives |
+| Security | private | the repo where the analyzed code lives |
+| Security | **public** | a draft security advisory of that same repo, never an issue |
+| Cross-repo | any | the repo where the main fix is needed, by the rows above, naming the change the other repos need |
+
+All of it only when the owner authorized filing. A cross-repo issue in a public repo describes its own side
+and says "a companion change is needed", with no name or path of a private repo.
+
+A draft advisory is seen only by the repo's administrators, its security managers and the
+collaborators added to it. Open it from the repo's Security tab, or with `gh api -X POST
+repos/<owner>/<repo>/security-advisories --input <file>` (`summary`, `description` and
+`vulnerabilities` are required, and it takes an administrator or security manager). Read it back: its
+`state` has to be `draft`. Publishing it, or asking for a CVE, is the owner's.
 
 Security means: a vulnerability, an exposed or weak secret, an auth or authorization gap, an
 exploit path, anything that helps an attacker. When unsure, treat it as security. The one
@@ -109,7 +126,7 @@ not make public the route that you found without it.
 
 Leaks happen around the issue, not only inside it. A finding kept private must not appear in:
 
-- a **public index issue** (list it as "N findings shared privately", no titles, no file names);
+- a **public index issue** (only the number: "N private advisories", no titles, no file names, no links);
 - a **public comment**, a code comment, a commit message or a **PR description**;
 - a **cross-reference** such as `org/private-repo#12` written in a public place: the reference
   text itself discloses that the issue exists and where;
@@ -118,10 +135,9 @@ Leaks happen around the issue, not only inside it. A finding kept private must n
 Cross-repo groups with both kinds of finding get two index issues: a private one with everything
 and a public one with the non-security part only.
 
-If no private destination exists, or access to it fails (no token, no permission): do not fall
-back to the public repo. Keep the draft in `.project-review/`, mark it "private, not filed", and
-tell the owner which findings are waiting and why, and that GitHub can hold them as a draft
-security advisory of that repo, which only its maintainers see. Opening one is their decision.
+If the advisory cannot be opened (no token, no permission, advisories turned off): do not fall back to
+a public issue. Keep the draft in `.project-review/`, mark it "private, not filed", and tell the
+owner which findings are waiting and why.
 If `.project-review/` sits in a public working tree and is not ignored, say so, do not stage it,
 and exclude it through `.git/info/exclude` (never by editing the repo's `.gitignore`) or move it
 outside the clone.
@@ -134,7 +150,7 @@ the follow-up uses as its baseline), the findings as a
 checklist grouped by priority (each line a link to its issue), `Qué se corrió`, `Qué no se
 corrió`, and `Fuera de alcance` when there is any. It carries the review label and no priority
 label. It goes in the workspace repo; when that repo is public the index lists only the
-non-security findings and says "security findings shared privately", and a private index holds
+non-security findings and the number of private advisories, and a private index holds
 the full list. A public index also leaves private repositories out of the reviewed list (names
 and SHAs); the private index lists them all.
 

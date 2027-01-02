@@ -26,6 +26,7 @@ Workspace: <name, root>
 | Repo | Visibility | Stack | Role | SHA | Status | Read? |
 | Repo | repokit: checks that resolve / declared | Workflows and `runs-on` | Telemetry |
 Output: <path used; no gh, or a baseline the owner ran: say so here>
+Format: <as requested, overriding issues.md grouping | defaults>
 Scratch: <databases, caches, folders outside the repos: removed | kept, why>
 Method: <what ran, what was only read, what the second pass was, access limits>
 
@@ -47,7 +48,7 @@ Evidence: <quote or command output; secrets masked>
 Impact: <who is hurt and how>
 Recommendation: <the change, small>
 Verified: ran | read
-Issue: <draft slug or published link; for a security finding in a public repo, "private">
+Issue: <draft slug or published link; for a security finding in a public repo, "private advisory">
 
 ## 7. Verified by running versus reading
 | Check | Command | Result | Skipped tests | Ran / Read |
