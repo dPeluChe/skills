@@ -283,9 +283,12 @@ for p in ("console.log(`pre ${`a hunter2`} post`)", "rows.map(r => `<td>${r.x ? 
 for p, left in (('x = foo /2; s = "a/hunter2"', 'x = foo /2; s = "..."'), ('go(a[0] /b * 9); s = "a/hunter2"', 'go(a[0] /b * 9); s = "..."'),
                 ('if (!/"/.test(x)) s = "hunter2"', 'if (!/.../.test(x)) s = "..."'), ('return /[/"]/.test(y) + "hunter2"', 'return /.../.test(y) + "..."'),
                 ('a.return /2; s = "b/hunter2"', 'a.return /2; s = "..."'), ("a /* c */ /2; s = `b/hunter2`", "a  /2; s = `...`"),
-                ('(a + b) /2; n = b /3', "(a + b) /.../3"), ("a\n" + " " * 50 + '/2; s = "b/hunter2"', "a\n" + " " * 50 + '/2; s = "..."')):
+                ('(a + b) /2; n = b /3', "(a + b) /2; n = b /3"), ('go(a) /2; s = "b/hunter2"', 'go(a) /2; s = "..."'),
+                ('(x) / /a/*b; s = "*/hunter2"', '(x) / /.../*b; s = "..."'), ('if (x(1)) /"/.test(y); s = "hunter2"', 'if (x(1)) /.../.test(y); s = "..."'),
+                ('o.if(a) /2 /"/hunter2"', 'o.if(a) /2 /"..."'), ("go(a) /2 // hunter2", "go(a) /2 "), ('x = {} /2; n = 3 /4', "x = {} /.../4"),
+                ("a\n" + " " * 50 + '/2; s = "b/hunter2"', "a\n" + " " * 50 + '/2; s = "..."')):
     assert no_literals(p, "node") == left, (p, no_literals(p, "node"))
-for p in ('go(a) /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', 'if (x) /"/.test(y); s = "hunter2"', "go(a) /2 // hunter2", 'go(a! /2, "b/hunter2")'):
+for p in ('x = {} /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', "go(1)\n--> hunter2", "go(1) <!-- hunter2", "x = {} /2 /3 // hunter2", 'go(a! /2, "b/hunter2")'):
     assert no_literals(p, "node").endswith("...\n...") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
 for p in ('print(f"{"a hunter2"}")', 'x = n // 2; s = """\nhunter2\n"""', "print(f'{a:.2f} hunter2', f'{{hunter2}}')"):
     assert py(p) and "hunter" not in str(py(p)), (p, py(p))

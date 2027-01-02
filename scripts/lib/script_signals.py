@@ -30,10 +30,11 @@ DB_FILE = re.compile(r"(?<![\w./~-])([\w./~-]*\w\.(?:db|sqlite3?|duckdb))\b")
 _LINE = r"""|(["'])((?:\\.|(?!\4)[^\\\n])*)(\4|\\?(?=\n|\Z))"""
 PY_LITERAL = re.compile(r"""(\"{3}|'{3})((?:\\.|(?!\1).)*)(\1|\Z)""" + _LINE + r"|#[^\n]*", re.S)
 # ... or a slash, which starts a regex or divides; whole is what the regex would be
-JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|//[^\n]*|/\*.*?(?:\*/|\Z)"
+JS_LITERAL = re.compile(r"(`)((?:\\.|(?!\1).)*)(\1|\Z)" + _LINE + r"|//[^\n]*|/\*.*?(?:\*/|\Z)|(?P<html><!--|-->)"
                         r"|(?P<slash>/)(?P<whole>(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)?", re.S)
 VALUE = re.compile(r"""[\w$\])}"!]$""")
 LAST_WORD = re.compile(r"(?<![\w$.])(?:(return|typeof|case|delete|void|throw|new|in|instanceof|do|else|default|extends|break|continue)|of|yield|await)$")
+JS_TOKEN = re.compile(r"[\w$]+|\S")
 F_STRING = re.compile(r"(?i)(?<!\w)(?:r?[ft]|[ft]r)$")
 # what is left of these when it holds another text, which can have the same quotes
 JS_FILL, PY_FILL = re.compile(r"\$\{[^{}\"'/`]*\}|\\."), re.compile(r"\{\{|\}\}|\{[^{}\"']*\}")
@@ -122,19 +123,35 @@ def shown(source):
     return os.path.basename(source) if DB_FILE.fullmatch(source) else source
 
 
-def slash(before, whole, after):
+def after_parens(code, prev, heads):
+    """Reads the parentheses of a piece of js. It gives the last word or sign of it, which for a `)` also says if it closes
+    an `if (...)`, where a regex can follow, or a value. heads are the ones still open."""
+    for m in JS_TOKEN.finditer(code):
+        tok = m.group(0)
+        if tok == "(":
+            heads.append(prev == "if(")
+        elif tok == ")":
+            tok = {True: "if)", False: "f)"}.get(heads.pop() if heads else None, ")")
+        elif prev not in (".", "#") and (tok in ("if", "while", "for", "with") or tok == "await" and prev == "if("):
+            tok = "if("
+        prev = tok
+    return prev
+
+
+def slash(before, prev, whole, rest):
     """What a slash of js is: "" when it divides, a regex, or the mark to show nothing else when the code before it can
-    have both and a quote depends on it."""
+    have both and there is a text or a comment after it."""
+    if not whole:  # a regex ends in its line
+        return ""
     word = LAST_WORD.search(before)
-    if before.endswith(("++", "--", "...", ")", "}")) or before.endswith(">") and not before.endswith("=>") or word and not word.group(1):
-        sure = False
-    else:
-        sure = not before.endswith("!") or not VALUE.search(before[:-1].rstrip())
-        if not word and re.search(r"""[\w$\]".]$""", before):
-            return ""
-    if not whole:
-        return "\1" if sure else ""
-    return "\1" if not sure and re.search("[\"'`]|/[/*]", whole + after) else "/.../"
+    if prev == "if)":
+        return "/.../"
+    if prev == "f)":
+        return ""
+    if before.endswith(("++", "--", "...", ")", "}")) or before.endswith(">") and not before.endswith("=>") or word and not word.group(1) \
+            or before.endswith("!") and VALUE.search(before[:-1].rstrip()):
+        return "\1" if re.search("[\"'`]|/[/*]", rest) else "/.../"
+    return "" if not word and re.search(r"""[\w$\]".]$""", before) else "/.../"
 
 
 def no_literals(program, lang="python"):
@@ -143,22 +160,29 @@ def no_literals(program, lang="python"):
     and after a text inside another one, nothing of the program."""
     js = lang in ("node", "deno", "bun")
     literal, out, code, at = JS_LITERAL if js else PY_LITERAL, [], "", 0
+    prev, heads = "", []
     while True:
         m = literal.search(program, at)
         out.append(program[at:m.start() if m else None])
         if not m:
             break
+        prev = after_parens(out[-1], prev, heads) if js else ""
         code, at = (code + out[-1]).rstrip()[-40:], m.end()
         q, text, end = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(4), m.group(5), m.group(6))
-        if js and m.group("slash"):
-            put = slash(code, m.group("whole"), program[at:at + 1])
+        if js and m.group("html"):  # js still takes these for a comment, the second one only at the start of a line
+            put = m.group(0) if m.group(0) == "-->" and out[-1].rpartition("\n")[2].strip() else "\1"
+            prev, code = ">", code + ">"
+        elif js and m.group("slash"):
+            put = slash(code, prev, m.group("whole"), program[m.start() + 1:])
             if not put:
                 put, at = "/", m.start() + 1
-            code += "/" if put == "/" else '"'
+            prev = "/" if put == "/" else '"'
+            code += prev
         elif not q:
             put, code = "\n" * m.group(0).count("\n"), code + " "
         else:
-            code += '"'
+            prev = '"'
+            code += prev
             f = FILE_NAME.match(text)
             put = q + (f.group(1) if f else "..." if text else "") + "\n" * text.count("\n") + end if end == q else "\0"
             if "${" in JS_FILL.sub("", text) if q == "`" else not js and F_STRING.search(program[:m.start()][-3:]) and "{" in PY_FILL.sub("", text):
