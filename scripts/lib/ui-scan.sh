@@ -279,6 +279,9 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no $( (( no_git )) || echo "tracked ")UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
+  local desktop; desktop="$(_ui_desktop || true)"
+  [[ -n "$desktop" ]] && echo "   desktop app ($(paste -sd, - <<<"$desktop" | sed 's/,/, /g')): UI-37 not applicable to its files, a native window has no phone browser bar"
+
   local ignore ign ignored hits cats seen keys marks fmt # marks: fid<TAB>file<TAB>open|ignored, for --since
   _scan_init .ui-review/ignore.md '  %-14s %-40s %s | %s\n'
   local id label re unless ln text out grc broke="" bans="" tags="" tag shown
@@ -318,7 +321,8 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
         UI-16) [[ "$actions" == *$'\n'"$f:$ln"$'\n'* ]] || continue ;;
         UI-30) [[ "$scrollers" == *$'\n'"$f:$ln"$'\tok\n'* ]] && continue
                [[ "$scrollers" == *$'\n'"$f:$ln"$'\tunknown\n'* ]] && shown="$label (not confirmed: no element found with its class)" ;;
-        UI-37) [[ "$text" =~ min-h(eight)?[-:] && ! "$text" =~ (^|[^-a-z])(h-screen|height:) ]] && shown="100vh minimum on a phone (min-h-screen)" ;;
+        UI-37) [[ -n "$desktop" ]] && grep -qxF -- "$(_ui_package "$f")" <<<"$desktop" && continue
+               [[ "$text" =~ min-h(eight)?[-:] && ! "$text" =~ (^|[^-a-z])(h-screen|height:) ]] && shown="100vh minimum on a phone (min-h-screen)" ;;
       esac
       if [[ "$id" == UI-3[01] || "$id" == UI-11 ]]; then # the exception may sit on another line of the same tag
         [[ -n "$tags" ]] || tags=$'\n'"$(_ui_batch _ui_tags :: "${files[@]}" 2>/dev/null || true)"$'\n'
@@ -377,12 +381,12 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
 
   # UI-43: a function that schedules itself with requestAnimationFrame, unguarded, in a file with
   # no cancelAnimationFrame keeps painting after the component is gone; a one-shot call is fine.
-  # UI-46 and UI-47 read whole tags, so a tag split over lines still counts
+  # UI-46, UI-47 and UI-54 read the whole file, so what is split over lines still counts
   local pid plab
   while IFS=$'\t' read -r f ln pid plab basis text; do
     [[ -z "$f" ]] && continue
     _scan_emit "$pid" "$f" "$ln" "$plab" "$text" "$basis"
-  done < <({ _ui_batch _ui_raf_loops :: "${files[@]}"; _ui_batch _ui_media :: "${files[@]}"; _ui_batch _ui_source_a11y :: "${files[@]}"
+  done < <({ _ui_batch _ui_raf_loops :: "${files[@]}"; _ui_batch _ui_media :: "${files[@]}"; _ui_batch _ui_source_a11y :: "${files[@]}"; _ui_batch _ui_markup :: "${files[@]}"
     command -v python3 >/dev/null 2>&1 && printf '%s\n' "${files[@]}" | grep -E '\.(css|scss)$' | tr '\n' '\0' \
       | xargs -0 python3 -I "$SCRIPT_DIR/lib/ui_tokens.py"; } 2>/dev/null || true)
 
@@ -393,9 +397,16 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
      && [[ -z "$(_ui_batch grep -lE 'reducedMotion=|useReducedMotion' :: "${files[@]}" 2>/dev/null)" ]]; then
     _scan_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
-    local anim
+    local anim loaders uses="" what="no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
     anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
-    [[ -n "$anim" ]] && _scan_idf="(project)" _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
+    if [[ -z "$anim" ]]; then # Tailwind's utilities bring the motion with no @keyframes; a loader alone is fine, as in UI-14
+      loaders="$(awk -F'\t' '$1 == "UI-14" { print $4 }' <<<"$_UI_RULES")"
+      uses="$( { _ui_batch grep -noHE '.*(^|[^-a-z])animate-(spin|pulse|bounce|ping|\[).*' :: "${files[@]}" 2>/dev/null || true; } \
+        | grep -viE "^[^:]*:[0-9]*:.*($loaders)" | grep -oE '^[^:]*:|[^-a-z]animate-(spin|pulse|bounce|ping|\[)' || true)"
+      anim="$(head -1 <<<"$uses")"; anim="${anim%:}"
+      uses="$(grep -c 'animate-' <<<"$uses" || true) animate-* use(s), "
+    fi
+    [[ -n "$anim" ]] && _scan_idf="(project)" _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "$uses$what" "$what"
   fi
 
   local -a bare=()

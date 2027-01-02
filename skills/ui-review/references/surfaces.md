@@ -1,7 +1,18 @@
-# Surfaces: landing or app
+# Surfaces: landing, app or desktop app
 
 A landing sells to a stranger in seconds; an app is used by the same people every day to get
-work done. The same sign weighs differently on each, and some checks only belong to one.
+work done. A desktop app is an app in a native window of its own. The same sign weighs differently
+on each, and some checks only belong to one.
+
+## Contents
+
+- Telling them apart
+- What changes by surface
+- Landing: measured scores
+- Landing: motion worth suggesting
+- App: what a dashboard or internal flow needs instead
+- Desktop app: what changes from an app
+- Long pages: one view showing everything
 
 ## Telling them apart
 
@@ -9,6 +20,9 @@ work done. The same sign weighs differently on each, and some checks only belong
   pricing, services, a proposal or demo landing, a blog post.
 - **App**: behind a login or for a known team: dashboards, admin panels, settings, internal
   flows (checkout steps, onboarding wizards, back-office forms).
+- **Desktop app**: a web UI inside Tauri (`src-tauri/`) or Electron (`electron` in `package.json`). The
+  App column applies, with the changes in **Desktop app** below. One that Tauri also builds for
+  phones (`src-tauri/gen/android` or `gen/apple`) is an app, not this.
 - One repo often has both (an Astro or Next marketing route group next to `/dashboard`).
 
 ## What changes by surface
@@ -72,6 +86,21 @@ On top of them:
 - Keyboard: every action reachable, shortcuts for repeated work.
 - Navigation that keeps the user's place: filters and pagination in the URL, back returns to
   the same scroll and selection.
+
+## Desktop app: what changes from an app
+
+- **UI-37 does not apply**: a native window has no browser bar over its bottom, so `h-screen` is right for
+  the root layout. `flowkit ui-scan` drops it and says so in its header; a shared UI package outside
+  the app's folder keeps it, because a website may use it too.
+- **UI-34 only counts** for a flex or grid child with no scroll parent of its own: panels here scroll
+  on their own, and a `sticky top-0` header inside one works.
+- **Widths**: the smallest window the app allows (`minWidth` and `minHeight` in `tauri.conf.json` or
+  in `new BrowserWindow`) and 1280px, not 390px. No minimum set is a finding: say at which width
+  the layout breaks.
+- **Keyboard and focus weigh more**: there is no address bar or back button to fall back on. Every action by
+  keyboard, a visible focus, `Escape` closes what opened, and the shortcuts of the system (copy, paste,
+  close, settings) still do their job. A focus trap with no way out is broken.
+- **No SEO, no Lighthouse**, and the window's own state counts: resized, full screen, unfocused.
 
 ## Long pages: one view showing everything
 
