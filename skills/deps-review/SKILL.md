@@ -71,8 +71,8 @@ the network, checks each project in the tree on its own, and marks every line `x
 means are in `references/costs.md`.
 
 Exit 1 = findings, 0 = none among what was assessed, 2 = not run. A last line that says
-`incomplete` names a lockfile it did not read: those checks are not assessed, whatever the exit
-code. A `?` on D1 means a build file installs from a lockfile this tree lacks: on a partial copy
+`incomplete` is not a pass: it counts what was not assessed, listed above it, or names a lockfile
+it did not read, whatever the exit code. A `?` on D1 means a build file installs from a lockfile this tree lacks: on a partial copy
 it is a gap of the copy, not a defect of the repo. Without flowkit, check the same list by hand from `references/costs.md` and say the scan did not run.
 
 ## Step 2: measure what needs a tool or the network
@@ -88,6 +88,9 @@ table (tool, ecosystem, what it read, result):
   the repo: pass `-r <requirements file>`, or not assessed. They send the dependency list to an advisory service;
   that is the accepted cost. Classify each flagged package as runtime, dev/build or unclassified,
   with its chain, and report the counts apart.
+- **A clean audit can be early**: a maintainer publishes in the package's own repository first, and the audit may not
+  have it yet. For the direct runtime dependencies and every package that `overrides` or `resolutions`
+  pins, follow "Advisories of the package's own repository" in `references/ecosystems.md`.
 - Known compromised versions (D6): `canary scan <path>` if canary is installed (it matches lockfiles
   and installed trees against recorded supply-chain attacks and prints what it could not
   establish). Not installed: not assessed.

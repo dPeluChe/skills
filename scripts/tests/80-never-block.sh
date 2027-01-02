@@ -37,8 +37,8 @@ if [[ -f "$WRAPPER" ]]; then
 lint: true
 ```
 EOF
-  # sabotage awk: block extraction dies -> empty commands -> fail-soft path
-  inject_crash "$WRAPPER" "$TMP/gate80-crash.sh" '  awk() { return 127; }'
+  # sabotage awk, which the lib calls through env: block extraction dies -> empty commands -> fail-soft path
+  inject_crash "$WRAPPER" "$TMP/gate80-crash.sh" '  awk() { return 127; }; env() { return 127; }'
   if ( cd "$TMP/fix80-valid" && FK_LIB_DIR="$HOOKS/lib" sh -e "$TMP/gate80-crash.sh" src/app.ts ) \
        > "$TMP/out.log" 2> "$TMP/err.log"; then
     if grep -q "no preship config block" "$TMP/err.log"; then

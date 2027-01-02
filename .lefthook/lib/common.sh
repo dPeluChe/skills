@@ -39,7 +39,8 @@ fk_code_lines() { # $1 = file name (picks the comment syntax); source on stdin -
     *.html|*.vue|*.svelte|*.astro|*.xml) _st="web" ;;
     *) _st="c" ;;
   esac
-  LC_ALL=C awk -v st="$_st" -v sq="'''" '
+  # shellcheck disable=SC2016  # awk code, not shell
+  env LC_ALL=C awk -v st="$_st" -v sq="'''" '
     function open_block(s,  tok, rest) {
       if ((st == "c" || st == "web" || st == "sql") && substr(s, 1, 2) == "/*") { tok = "*/"; rest = substr(s, 3) }
       else if (st == "web" && substr(s, 1, 4) == "<!--") { tok = "-->"; rest = substr(s, 5) }
@@ -72,7 +73,9 @@ fk_root() { # [$1 = dir]
 
 fk_config_filter() { # CLAUDE.md on stdin -> yaml body of its '## (pre)ship config' fence
   # LC_ALL=C: one Latin-1 byte in CLAUDE.md stops tr, and the repo would look unconfigured
-  LC_ALL=C tr -d '\r' | LC_ALL=C awk '
+  # env sets it, not the shell: with no LANG, Homebrew's bash can crash on it in a child (exit 139)
+  # shellcheck disable=SC2016  # awk code, not shell
+  env LC_ALL=C tr -d '\r' | env LC_ALL=C awk '
     /^## / { on = ($0 ~ /^## (pre)?ship config$/); fence = 0; next }
     on && !fence && /^```ya?ml$/ { fence = 1; next }
     fence && /^```$/ { fence = 0; next }
@@ -87,7 +90,8 @@ fk_config_block() { # [$1 = dir]; the config block of that repo's CLAUDE.md
 
 fk_yaml_get() { # $1 = key; reads a config block on stdin
   # a ' #' inside quotes is not a comment; quotes around the whole value are YAML's, not the shell's
-  LC_ALL=C awk -v k="$1:" -v sq="'" '!got && index($0, k) == 1 {
+  # shellcheck disable=SC2016  # awk code, not shell
+  env LC_ALL=C awk -v k="$1:" -v sq="'" '!got && index($0, k) == 1 {
     got = 1; $0 = substr($0, length(k) + 1); sub(/^[[:space:]]+/, "")
     q = ""; out = ""
     for (i = 1; i <= length($0); i++) {

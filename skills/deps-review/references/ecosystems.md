@@ -36,9 +36,29 @@ partial coverage of D5. Write it as that, not as "advisories: clean":
 | D6 compromised versions | none | nothing | not assessed: canary not installed |
 | Secrets in history | none | nothing | not assessed: gitleaks not installed |
 
+## Advisories of the package's own repository
+
+For the direct runtime dependencies, and for every package pinned by `overrides`, `resolutions` or
+`pnpm.overrides`: Dependabot does not raise those, so nobody hears of a security release.
+
+```bash
+npm view <package> repository.url        # which repository it is; for a crate, `cargo info <crate>`
+gh api "repos/<owner>/<repo>/security-advisories?state=published&per_page=30" \
+  --jq '.[] | .ghsa_id as $id | .severity as $s | .vulnerabilities[] | [$id, $s, .package.name, .vulnerable_version_range, .patched_versions] | @tsv'
+npm view <package> time --json           # versions published after the installed one: read their release notes
+```
+
+- Look at `package.name`: a monorepo publishes the advisories of all its packages in one list.
+- Compare with the version in the lockfile, not with the range of `package.json`.
+- Each row that applies says **"only in the package's repository"** when the audit did not give it.
+- An empty list means that this repository published none. A 404, no token or a host that is not GitHub is
+  "not assessed". Write how many packages were read out of how many.
+
 ## Go
 
 `govulncheck ./...` is the measurement: it also says whether the vulnerable function is called.
+Use the one that is installed. Never add it with `go get`, nor set `GOFLAGS=-mod=mod`: both can write `go.mod` and `go.sum`.
+If `git status` is different after the run, undo nothing and say it.
 Without it, or without a network, these say how the modules look and nothing about advisories:
 
 ```bash
@@ -60,6 +80,10 @@ however fresh the versions look.
 A Dockerfile, a workflow or a setup script can bring in a tool no lockfile names. Read them for
 `curl | sh`, `wget`, `git clone`, `ADD https://`, `go install x@latest`, `npx <tool>` and actions
 pinned to a tag. Each one needs a version or commit and a checksum; a base image needs a digest.
+
+The commands that the product itself gives to its users are one more place: a setup screen, a README or a generated
+config with `npx -y <package>` and no version runs whatever is published that day, often with the
+user's token in its `env`. Search the source for `npx`, `uvx` and `bunx`, not only the scripts.
 
 `flowkit deps-scan` marks three of them in a Dockerfile or a workflow: a download piped to a shell, a
 download with no checksum, and an install that falls back to a loose one (`npm ci || npm install`),

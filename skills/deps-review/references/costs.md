@@ -9,7 +9,7 @@ read by the scanner as written (`name/*` covers a scope); edit the block, not a 
 |---|---|---|---|
 | A1 | A provider key in the frontend (a client prefix such as `NEXT_PUBLIC_`, `VITE_`, `EXPO_PUBLIC_`) | A public Gemini key ran up about $15,400 before the alert arrived (2026) | No secret-looking variable with a client prefix is read by client code; public-by-design keys (Supabase anon, Stripe publishable, site keys) need their own guard (A9) |
 | A2 | Fonts loaded from Google at runtime | A Munich court awarded €100 to one visitor for the IP sent to Google (2022) | Fonts self-hosted (`next/font` downloads at build, which is fine) |
-| A3 | No privacy notice | California sued Delta for up to $2,500 per download (2012) | A privacy page exists and is linked from the app |
+| A3 | No privacy notice | California sued Delta for up to $2,500 per download (2012) | A privacy page exists and is linked from the app. The scan names the page or the route it took as one: open it. A note in `docs/` is not a page |
 | A4 | SMS or email endpoints with no rate limit | Fake 2FA SMS cost Twitter about $60M a year | Every sending endpoint is rate limited per user and per IP |
 | A4 | SMS without recorded consent | TCPA: $500 per message, $1,500 if willful (US) | Opt-in stored before the first message |
 | A5 | No spend cap on a usage-billed service | A DDoS on a free Netlify site produced a $104,500 bill | A cap or billing alert on every billed account (AI APIs, hosting, maps, search) |
@@ -42,7 +42,7 @@ Dependency rows (D) are hygiene with a lower immediate price and a long tail:
 |---|---|---|
 | D1 | No lockfile | Every manifest has a committed lockfile |
 | D2 | Install scripts nobody asked for | Each package with an install script is needed at install time, or `npm ci --ignore-scripts` works; the known native builds below are not asked about |
-| D3 | Dependencies from a URL, git or tarball | Who controls that URL; is the version pinned by integrity |
+| D3 | Dependencies from a URL, git or tarball | Who controls that URL; is the version pinned by integrity. Most audits look packages up by their name in the registry, so a clean one says nothing of these: compare with the last release of the source, and ask what watches for the next one |
 | D4 | Floating versions (`*`, `latest`, unpinned requirements) | Pinned, or resolved by a lockfile |
 | D5 | Known advisories | Measured by an advisory scanner, with its coverage |
 | D6 | Known compromised versions | Matched by canary against recorded attacks |

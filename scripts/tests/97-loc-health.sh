@@ -189,3 +189,19 @@ if grep -q "f.txt has 20 code lines (>10" "$TMP/loc5a.log" \
 else
   nope "hook loc-warning: diff-aware behavior wrong (see $TMP/loc5a.log / b / c)"
 fi
+
+# ── (6) loc_exempt: a file the owner keeps long, with a reason and an end date ──
+LC6="$TMP/loc-exempt"; mkdir -p "$LC6/db" "$LC6/src"; make_repo "$LC6"
+# shellcheck disable=SC2016  # a code fence, not a command
+printf '# t\n\n## preship config\n\n```yaml\nlint: true\nloc_limit: 10\nloc_exempt:\n  - db/migrations.rs (until 2099-01-01): one constant per migration\n  - "src/table*.ts (until 2099-01-01): a table of rates"\n  - src/old.ts (until 2020-01-01): split with the port\n  - src/vague.ts: because\ntests: false\n```\n' > "$LC6/CLAUDE.md"
+for f in db/migrations.rs src/table1.ts src/old.ts src/vague.ts; do seq 30 > "$LC6/$f"; done
+git -C "$LC6" add -A
+"$FLOWKIT" loc-health "$LC6" > "$TMP/loc6.log" 2>&1
+m="$(missing_lines "$TMP/loc6.log" '2 file(s) over 10 code lines' 'exempt by decision: 2 file(s)' 'db/migrations.rs (until 2099-01-01: one constant per migration)' \
+  'src/table1.ts (until 2099-01-01: a table of rates)' 'exemption ended, counted again' 'src/old.ts (until 2020-01-01: split with the port)' \
+  'loc_exempt line(s) not read' 'src/vague.ts: because' 'ALERT: files above the 10-line rule')"
+git -C "$LC6" rm -q --cached src/old.ts src/vague.ts
+"$FLOWKIT" loc-health "$LC6" > "$TMP/loc6b.log" 2>&1
+if [[ -z "$m" ]] && grep -q '^ok loc-health: .*exempt by decision' "$TMP/loc6b.log" && ! grep -q ALERT "$TMP/loc6b.log"; then
+  ok "loc-health: loc_exempt with a reason and a date is listed and is no ALERT; past its date, or without one, it counts"
+else nope "loc-health: loc_exempt (missing:$m, see $TMP/loc6.log, $TMP/loc6b.log)"; fi

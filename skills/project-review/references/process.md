@@ -111,6 +111,7 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 | `repokit status` | which checks the repo declares |
 | `repokit run [check...]` | run lint, typecheck, test now |
 | `repokit gate [base]` | a branch: every rule and check, and whether it weakens one. On the default branch there is nothing to compare |
+| `repokit gate --all` | the whole tree, on the default branch or when there is no branch to compare: the notes of every rule, such as a workflow with no `permissions:`. It blocks nothing and runs no check |
 | `repokit docs` | links, paths and commands in docs that point at nothing |
 | `repokit orphans` | files nobody names, imports or loads (check before reporting one as dead) |
 | `repokit doctor --lint` | proves the lint really sees a planted error of each kind |
@@ -119,7 +120,7 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 **No trust step protects a fresh clone.** `repokit trust` is only for the hooks: until the owner
 gives it, a commit or a push runs no command of the repo. `repokit run` and `repokit gate` run them
 at once, trusted or not. Read the commands in `.repokit.yml` first, under the rule in `SKILL.md`
-about running a repo's code. `repokit gate --rules`, `docs`, `orphans` and `size` run none.
+about running a repo's code. `repokit gate --rules`, `gate --all`, `docs`, `orphans` and `size` run none.
 
 **No repokit on the machine**: install it apart, in a throwaway folder. `REPOKIT_BIN=<scratch>/bin`
 with its `install.sh` only puts the binary there; `repokit install` is what registers the hooks
@@ -151,6 +152,18 @@ report which they were.
   passes because the concurrent tests were skipped.
 - Run the tests that handle dates once more in another time zone than CI's (`TZ=`, `PGTZ=`).
 
+**A test that failed in only one run** is not "flaky" until the cause is known:
+
+1. Repeat that test alone and then with its suite: `go test -count=20 -run <name>`, `vitest run -t <name>` in a
+   loop. Write how many of how many failed.
+2. Only near midnight, or only in CI: run it with CI's `TZ` and `PGTZ`.
+3. Only together with others, or with a lock timeout or a deadlock (`40P01` in Postgres): in the throwaway
+   database set `log_statement = 'all'`, `log_lock_waits = on` and a `deadlock_timeout` shorter than the
+   `lock_timeout`. A deadlock report has both queries. A lock wait has the query that waits and only the PID of the
+   one that holds the lock: look up what that PID ran before. Compare the order in which each side takes its
+   locks: the transactions of the app, and the SQL functions and triggers they fire. Two that take the
+   same rows in opposite order are a defect of the product, not of the test.
+
 Each check ends as **ran green**, **ran red** (quote the first error), or **not run (why)**.
 A green you did not run yourself, such as CI status read from GitHub, is "read".
 
@@ -171,7 +184,11 @@ One row per repo in the table of `report.md`, section 2:
   it from one that only reads its data. For the first: started before the code it watches,
   configured from the environment, an event seen to arrive, a service that is down does not
   break the app, one SDK version across repos. Use the service's own doctor command when it has
-  one. Not used at all is a suggestion, not a finding.
+  one, after reading whether it sends events: many do. Without sending any, `curl` the public page
+  and the scripts it loads: the DSN is there, `environment` says production, `release` is the
+  version that is live, and the `.map` files answer 404. That proves the setup, not that an event
+  arrives: say which of the two you checked. Not used at all is a suggestion, not a finding. What its setup lets through is in
+  `checklist.md`, Observability and logs.
 - **Protected branches**: `gh api --paginate repos/<o>/<r>/rulesets` and the detail of each (who may bypass,
   required checks, merge methods) before writing "unprotected". The older
   `branches/<b>/protection` answers 404 when the protection lives in a ruleset.
@@ -197,7 +214,9 @@ catches. A mismatch cites both sides' file:line.
 
 For two repos of the same owner, in this order:
 
-1. Routes registered against routes the client calls, method and path.
+1. Routes registered against routes the client calls, method and path. For each one, the scope that the
+   route asks for against the one that the client's token has: less is a 403 in production, and more is a
+   token that can do what its client never needs. An MCP server is a client too.
 2. JSON keys the decoders read against the tags the server writes, and the other way for request
    bodies. A server that rejects unknown fields (`DisallowUnknownFields`, `deny_unknown_fields`,
    a strict schema) turns an extra key in a request into an outage: check that side first.
