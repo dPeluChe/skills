@@ -150,7 +150,7 @@ def slash(before, prev, whole, rest):
         return ""
     if before.endswith(("++", "--", "...", ")", "}")) or before.endswith(">") and not before.endswith("=>") or word and not word.group(1) \
             or before.endswith("!") and VALUE.search(before[:-1].rstrip()):
-        return "\1" if re.search("[\"'`]|/[/*]", rest) else "/.../"
+        return "\1" if re.search("[\"'`]|/[/*]|<!--|[\n\u2028\u2029]\\s*-->", rest) else "/.../"
     return "" if not word and re.search(r"""[\w$\]".]$""", before) else "/.../"
 
 

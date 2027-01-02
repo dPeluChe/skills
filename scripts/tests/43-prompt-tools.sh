@@ -292,7 +292,7 @@ for p, left in (('x = foo /2; s = "a/hunter2"', 'x = foo /2; s = "..."'), ('go(a
 for p in ("//c\r s = `abc\nhunter2`; go(s)", '//"\u2028 s = "hunter2"', '//"\u2029 s = "hunter2"', "#!`\n s = `hunter2`", 's = "a\u2028hunter2"', 's = "a\\\rhunter2"'):
     assert "s = " in no_literals(p, "node") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
 assert "hunter" not in no_literals("#c'\r s = 'hunter2'") and no_literals("go(1)\u2028--> hunter2", "node").endswith("...\n...")
-for p in ('x = {} /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', "go(1)\n--> hunter2", "go(1) <!-- hunter2", "x = {} /2 /3 // hunter2", 'go(a! /2, "b/hunter2")'):
+for p in ('x = {} /2; s = "b/hunter2"', 'go(a); i++ /2; s = "b/hunter2"', "go(1)\n--> hunter2", "go(1) <!-- hunter2", "z = x++ / y; <!-- / hunter2", "z = x-- / y\n--> / hunter2", "x = {} /2 /3 // hunter2", 'go(a! /2, "b/hunter2")'):
     assert no_literals(p, "node").endswith("...\n...") and "hunter" not in no_literals(p, "node"), (p, no_literals(p, "node"))
 for p in ('print(f"{"a hunter2"}")', 'x = n // 2; s = """\nhunter2\n"""', "print(f'{a:.2f} hunter2', f'{{hunter2}}')"):
     assert py(p) and "hunter" not in str(py(p)), (p, py(p))
