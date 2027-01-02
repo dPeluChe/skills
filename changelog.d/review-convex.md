@@ -1,0 +1,1 @@
+`project-review` lists the public functions of a Convex backend one by one (session, role and owner of the row), says which Convex commands never run against production, how to check telemetry without sending an event, and when to use `repokit gate --all`.
