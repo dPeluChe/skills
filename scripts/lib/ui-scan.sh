@@ -279,8 +279,8 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
   if [[ ${#files[@]} -eq 0 ]]; then echo "-- ui-scan: no $( (( no_git )) || echo "tracked ")UI source files"; return 2; fi
   echo "-- ui-scan ($root, ${#files[@]} files)"
 
-  local desktop n native=""; desktop="$(_ui_desktop || true)"
-  [[ -n "$desktop" ]] && echo "   desktop app: $(paste -sd, - <<<"$desktop" | sed 's/,/, /g')"
+  local desktop pkg; local -a native=(); desktop="$(_ui_desktop || true)"
+  [[ -n "$desktop" ]] && { echo "   desktop app: ${desktop//$'\n'/, }"; desktop=$'\n'"$desktop"$'\n'; }
 
   local ignore ign ignored hits cats seen keys marks fmt # marks: fid<TAB>file<TAB>open|ignored, for --since
   _scan_init .ui-review/ignore.md '  %-14s %-40s %s | %s\n'
@@ -321,7 +321,7 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
         UI-16) [[ "$actions" == *$'\n'"$f:$ln"$'\n'* ]] || continue ;;
         UI-30) [[ "$scrollers" == *$'\n'"$f:$ln"$'\tok\n'* ]] && continue
                [[ "$scrollers" == *$'\n'"$f:$ln"$'\tunknown\n'* ]] && shown="$label (not confirmed: no element found with its class)" ;;
-        UI-37) [[ -n "$desktop" ]] && grep -qxF -- "$(_ui_package "$f")" <<<"$desktop" && { native+="$f:$ln"$'\n'; continue; }
+        UI-37) [[ -n "$desktop" ]] && { _ui_package "$f"; [[ "$desktop" == *$'\n'"$pkg"$'\n'* ]] && { native+=("$f:$ln"); continue; }; }
                [[ "$text" =~ min-h(eight)?[-:] && ! "$text" =~ (^|[^-a-z])(h-screen|height:) ]] && shown="100vh minimum on a phone (min-h-screen)" ;;
       esac
       if [[ "$id" == UI-3[01] || "$id" == UI-11 ]]; then # the exception may sit on another line of the same tag
@@ -335,9 +335,8 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
     done <<<"$out"
   done <<<"$rules"$'\n'"$bans"
   # the same files can also be a website, and nothing in the repo says so for sure: the lines are named, not dropped
-  if [[ -n "$native" ]]; then
-    n="$(grep -c . <<<"$native" || true)"
-    echo "   UI-37 left out of $n line(s) of the desktop app; they count if it is also served as a website: $(grep . <<<"$native" | head -8 | paste -sd' ' -)$( (( n > 8 )) && echo " and $((n - 8)) more")"
+  if (( ${#native[@]} > 0 )); then
+    echo "   UI-37 left out of ${#native[@]} line(s) of the desktop app; they count if it is also served as a website: ${native[*]:0:8}$( (( ${#native[@]} > 8 )) && echo " and $((${#native[@]} - 8)) more")"
   fi
 
   # UI-15, bare rating: a product card's rating is data, so only marketing files count, and
@@ -402,14 +401,13 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
      && [[ -z "$(_ui_batch grep -lE 'reducedMotion=|useReducedMotion' :: "${files[@]}" 2>/dev/null)" ]]; then
     _scan_emit UI-20 package.json "" "motion without reduced-motion config" "no <MotionConfig reducedMotion=\"user\"> (its default ignores the OS setting)"
   elif [[ -z "$(_ui_batch grep -lE 'prefers-reduced-motion|motion-reduce:|motion-safe:|useReducedMotion|reducedMotion=' :: "${files[@]}" 2>/dev/null)" ]]; then
-    local anim loaders uses="" what="no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
+    local anim loaders uses="" util='(^|[^-a-z])animate-(spin|pulse|bounce|ping|\[)' what="no prefers-reduced-motion block or motion-safe/motion-reduce anywhere (a candidate: confirm in the browser)"
     anim="$( { _ui_batch grep -lE '@keyframes' :: "${files[@]}" || grep -lE '"(gsap|lottie-web|lottie-react|@lottiefiles/[a-z-]+)"[[:space:]]*:' package.json || true; } 2>/dev/null | head -1)"
     if [[ -z "$anim" ]]; then # Tailwind's utilities bring the motion with no @keyframes; a loader alone is fine, as in UI-14
       loaders="$(awk -F'\t' '$1 == "UI-14" { print $4 }' <<<"$_UI_RULES")"
-      uses="$( { _ui_batch grep -noHE '.*(^|[^-a-z])animate-(spin|pulse|bounce|ping|\[).*' :: "${files[@]}" 2>/dev/null || true; } \
-        | grep -viE "^[^:]*:[0-9]*:.*($loaders)" | grep -oE '^[^:]*:|[^-a-z]animate-(spin|pulse|bounce|ping|\[)' || true)"
-      anim="$(head -1 <<<"$uses")"; anim="${anim%:}"
-      uses="$(grep -c 'animate-' <<<"$uses" || true) animate-* use(s), "
+      uses="$( { _ui_batch grep -nHE "$util" :: "${files[@]}" 2>/dev/null || true; } | grep -viE "^[^:]*:[0-9]*:.*($loaders)" || true)"
+      anim="${uses%%:*}"
+      uses="$( { cut -d: -f3- <<<"$uses" | grep -oE "$util" || true; } | grep -c . || true) animate-* use(s), "
     fi
     [[ -n "$anim" ]] && _scan_idf="(project)" _scan_emit UI-20 "$anim" "" "animation without a reduced-motion guard" "$uses$what" "$what"
   fi
@@ -499,7 +497,7 @@ run_ui_scan() { # [--since <report.md>] [--no-git] [--fixtures] [path]
     echo "x ui-scan: not run for rule(s)$broke (grep failed, see above); $hits candidate(s) from the rest"
     return 2
   fi
-  if (( hits == 0 )); then echo "ok ui-scan: no candidates"; return 0; fi
+  if (( hits == 0 )); then echo "ok ui-scan: no candidates${native[0]:+ besides the lines named above}"; return 0; fi
   local ncat; ncat="$(wc -w <<<"$cats" | tr -d ' ')"
   echo "x ui-scan: $hits candidate(s) in $ncat rule(s); confirm each before reporting"
   return 1

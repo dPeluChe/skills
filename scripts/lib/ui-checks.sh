@@ -154,25 +154,27 @@ _ui_markup() { # UI-54 a string that goes into the page as markup, unless it is 
       my $line = substr($f, $from, $to - $from); next if $line =~ m{^\s*(//|\*|/\*|\{/\*|<!--)};
       # a literal with nothing joined to it, on its line or on the next one
       next if substr($f, $end) =~ /^$lit((?:$gap)(?:as\s+\w+$gap)?+)(?!\+(?!\+)|[.?\[(`&|])(.?)/s && ($2 =~ m{\n} || $3 =~ /^[;,)\]}"\x27]?$/);
-      my ($api) = substr($f, $at, $end - $at) =~ /(__html|dangerouslySetInnerHTML|insertAdjacentHTML|outerHTML|innerHTML|v-html|set:html|\@html)/;
+      my ($api) = substr($f, $at, $end - $at) =~ /([\w:\@-]*html)/i;
       (my $value = substr($f, $end, 60)) =~ s/\n\s*(?=[.+?])/ /g; $value =~ s/[\n;].*//s; $line =~ s/\s+/ /g;
       print "$ARGV\t", 1 + (substr($f, 0, $at) =~ tr/\n//), "\tUI-54\tstring inserted as markup: where does it come from, what sanitizes it\t$api $value\t$line\n" }' "$@"
 }
 
-_ui_package() { # $1 = file -> the folder of its nearest package.json, . for the root
-  local d="$1"
-  while [[ "$d" == */* ]]; do d="${d%/*}"; [[ -f "$d/package.json" ]] && { printf '%s\n' "$d"; return; }; done
-  echo .
+_ui_package() { # $1 = file -> pkg: the folder of its nearest package.json, . for the root
+  pkg="$1"
+  while [[ "$pkg" == */* ]]; do pkg="${pkg%/*}"; [[ -f "$pkg/package.json" ]] && return; done
+  pkg=.
 }
 
 _ui_desktop() { # packages that only run in a native window: Tauri without its phone targets, or Electron
-  local f d
-  { while IFS= read -r f; do d="${f%/*}"
-      [[ "$f" == */* && ! -d "$d/gen/android" && ! -d "$d/gen/apple" ]] && _ui_package "$d"
-    done < <(_ui_ls '*tauri.conf.json')
-    while IFS= read -r f; do
-      [[ -f "$f" ]] && grep -qE '"electron"[[:space:]]*:' "$f" && _ui_package "$f"
-    done < <(_ui_ls '*package.json'); } | sort -u
+  local f pkg; local -a all=()
+  { while IFS= read -r f; do
+      case "$f" in
+        *package.json) all+=("$f") ;;
+        */*) [[ ! -d "${f%/*}/gen/android" && ! -d "${f%/*}/gen/apple" ]] && { _ui_package "${f%/*}"; echo "$pkg"; } ;;
+      esac
+    done < <(_ui_ls '*tauri.conf.json' '*package.json')
+    while IFS= read -r f; do _ui_package "$f"; echo "$pkg"; done \
+      < <((( ${#all[@]} == 0 )) || _ui_batch grep -lsE '"electron"[[:space:]]*:' :: "${all[@]}"); } | sort -u
 }
 
 _ui_titled() { # files -> the ones that set a title; metadata with only a description or icons does not
