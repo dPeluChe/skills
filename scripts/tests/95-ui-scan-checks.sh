@@ -257,6 +257,9 @@ button.c { outline: none; }
 .e { outline: none; }
 .e::after { content: ""; }
 .e:focus-visible::after { outline: 2px solid red; }
+.m { outline: none; } /* BAD */
+@media (min-width: 1200px) { .m::after { content: ""; } }
+.m:focus-visible::after { outline: 2px solid red; }
 .l { outline: none; } /* BAD */
 .l:focus-visible::after { outline: 2px solid red; }
 .f:hover, .f:focus-visible { outline: none; background: #eee; }
@@ -276,6 +279,7 @@ const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === KEYS.LEFT)
 const X = () => <div role="tablist" onKeyDownCapture={onKey}><a/></div>
 const { tabListProps } = useTabList(p); const X = () => <div role="tablist" {...tabListProps}><a/></div>
 const X = () => <div role="tablist" {...tabs.getListProps()}><a/></div>
+const X = () => { const listProps = useMemo(() => ({ className: "tabs" }), []); return <div role="tablist" {...listProps}><a/></div> } // BAD
 const X = ({ restProps }: any) => { const a = useState(1); return <div role="tablist" {...restProps}><a/></div> } // BAD
 const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === "Escape") close() }}><a/></div> // BAD
 const X = () => <div role="tablist" onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) pick() }}><a/></div> // BAD
