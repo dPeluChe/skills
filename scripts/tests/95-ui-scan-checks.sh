@@ -255,7 +255,10 @@ button.c { outline: none; }
 .d { outline: none; }
 .d:focus-visible .knob { box-shadow: 0 0 0 2px red; }
 .e { outline: none; }
+.e::after { content: ""; }
 .e:focus-visible::after { outline: 2px solid red; }
+.l { outline: none; } /* BAD */
+.l:focus-visible::after { outline: 2px solid red; }
 .f:hover, .f:focus-visible { outline: none; background: #eee; }
 .g { outline: none; } /* BAD */
 .g[data-on]:focus-visible { box-shadow: 0 0 0 2px red; }
@@ -271,7 +274,9 @@ const X = () => <div role="tablist" onKeyDown={(e) => move(e.key)}><a/></div>
 const X = () => <div role="tablist" onKeyDown={(e) => { const d = STEP[e.key]; if (d) go(d) }}><a/></div>
 const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === KEYS.LEFT) go(-1) }}><a/></div>
 const X = () => <div role="tablist" onKeyDownCapture={onKey}><a/></div>
-const X = () => <div role="tablist" {...tabListProps}><a/></div>
+const { tabListProps } = useTabList(p); const X = () => <div role="tablist" {...tabListProps}><a/></div>
+const X = () => <div role="tablist" {...tabs.getListProps()}><a/></div>
+const X = ({ restProps }: any) => { const a = useState(1); return <div role="tablist" {...restProps}><a/></div> } // BAD
 const X = () => <div role="tablist" onKeyDown={(e) => { if (e.key === "Escape") close() }}><a/></div> // BAD
 const X = () => <div role="tablist" onKeyDown={(e) => { if (["Enter", " "].includes(e.key)) pick() }}><a/></div> // BAD
 const X = () => <div role="tablist" onKeyDown={({ key }) => { switch (key) { case "Escape": close() } }}><a/></div> // BAD
