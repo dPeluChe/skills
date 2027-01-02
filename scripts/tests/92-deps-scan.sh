@@ -17,7 +17,7 @@ printf '{ "name": "c", "dependencies": { "left-pad": "1.3.0" } }\n' > "$DC/packa
 printf '{ "lockfileVersion": 3, "packages": { "": {}, "node_modules/left-pad": { "version": "1.3.0", "resolved": "https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz" } } }\n' > "$DC/package-lock.json"
 printf 'const k = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;\n' > "$DC/api/charge.ts"
 "$FLOWKIT" deps-scan "$DC" > "$TMP/ds2.log" 2>&1; rc=$?
-if [[ "$rc" -eq 0 ]] && grep -q 'ok deps-scan: no findings among what was assessed' "$TMP/ds2.log" \
+if [[ "$rc" -eq 0 ]] && grep -q -- '^-- deps-scan: no findings among what was assessed; incomplete: 2 not assessed' "$TMP/ds2.log" && ! grep -q '^ok deps-scan' "$TMP/ds2.log" \
   && grep -q '? A1 public prefix on a secret.*server-side only' "$TMP/ds2.log" && grep -q 'not assessed: D5' "$TMP/ds2.log"; then
   ok "deps-scan: a pinned repo is clean only 'among what was assessed'; a server-side public-prefixed secret is a question"
 else nope "deps-scan: clean repo (rc=$rc, see $TMP/ds2.log)"; fi
@@ -271,3 +271,37 @@ got="$(grep -oE 'D1 no lockfile +[^:]+' "$TMP/ds16.log" | awk '{print $NF}' | so
 if [[ "$got" == "npm/examples/basic/package.json pnpm/examples/x/package.json yarn/packages/old/package.json yarn/tools/gen/package.json " ]]; then
   ok "deps-scan: a parent lockfile covers workspace members (npm, pnpm, yarn), not an example or a tool that it does not name"
 else nope "deps-scan: nested packages (got: $got, see $TMP/ds16.log)"; fi
+
+# ── A3: a page a visitor can open, not a note about privacy ──
+DA="$TMP/deps-privacy"; m=""
+priv() { # $1 = name, $2 = file, $3 = what the A3 line has to say
+  mkdir -p "$DA/$1/src" "$(dirname "$DA/$1/$2")"
+  printf '{ "name": "p", "dependencies": { "react": "19.0.0" } }\n' > "$DA/$1/package.json"
+  printf 'export const A = 1;\n' > "$DA/$1/src/index.jsx"; printf '%s\n' "${4:-export const x = 1;}" > "$DA/$1/$2"
+  "$FLOWKIT" deps-scan "$DA/$1" > "$TMP/ds-priv.log" 2>&1 || true
+  grep -qF -- "$3" "$TMP/ds-priv.log" || m+=" $1"
+}
+priv note docs/RESEARCH/PRIVACY_TERMS_RESEARCH.md 'x A3 no privacy page'
+priv readme PRIVACY_NOTES.md 'x A3 no privacy page'
+priv test src/__tests__/Privacy.test.tsx 'x A3 no privacy page'
+priv hook src/hooks/usePrivacyMode.ts 'x A3 no privacy page'
+priv html public/privacy.html 'ok A3 privacy page: . has public/privacy.html'
+priv next app/privacy/page.tsx 'ok A3 privacy page: . has app/privacy/page.tsx'
+priv inner 'app/docs/privacy/page.tsx' 'ok A3 privacy page: . has app/docs/privacy/page.tsx'
+priv comp src/legal/AvisoDePrivacidad.tsx 'ok A3 privacy page: . has src/legal/AvisoDePrivacidad.tsx'
+priv content src/content/legal/aviso-de-privacidad.md 'ok A3 privacy page: . has src/content/legal/aviso-de-privacidad.md'
+priv pages src/content/pages/es/privacy.json 'ok A3 privacy page: . has src/content/pages/es/privacy.json'
+priv router src/App.jsx 'ok A3 privacy page: . has src/App.jsx (route /privacy)' '<Route path="/privacy" element={<Legal />} />'
+if [[ -z "$m" ]]; then ok "deps-scan: A3 takes a page or a route and names it; a note in docs/, a test or a hook about privacy is not one"
+else nope "deps-scan: A3 privacy page (wrong:$m)"; fi
+if python3 -I - "$REPO_DIR/scripts/lib" "$TMP/deps-clean" "$REPO_DIR/skills/deps-review/references/costs.md" <<'PY' > "$TMP/ds-nogap.log" 2>&1
+import sys; sys.path.insert(0, sys.argv[1]); import deps_scan
+class NoGaps(list):
+    def append(self, g): pass
+init = deps_scan.Scan.__init__
+def without(self, *a): init(self, *a); self.gaps = NoGaps()
+deps_scan.Scan.__init__ = without; sys.argv = ["deps_scan", *sys.argv[2:]]; sys.exit(deps_scan.main())
+PY
+then nogap="$(tail -1 "$TMP/ds-nogap.log")"; else nogap="exit $?"; fi
+if [[ "$nogap" == "ok deps-scan: no findings"* ]]; then ok "deps-scan: with nothing left unassessed the last line is ok"
+else nope "deps-scan: no gaps (see $TMP/ds-nogap.log)"; fi

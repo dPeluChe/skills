@@ -20,6 +20,12 @@ _loc_limit() { # $1 = repo root; prints the numeric limit (default 500)
   [[ "$raw" =~ ^[0-9]+$ ]] && printf '%s\n' "$raw" || printf '500\n'
 }
 
+_loc_exempt() { # $1 = repo root -> "glob<TAB>until<TAB>reason" per file the owner lets be long
+  # loc_exempt: in the config block of CLAUDE.md, one per line: - <glob> (until YYYY-MM-DD): <reason>
+  fk_config_block "$1" | awk '/^[^ #-]/ { on = /^loc_exempt:/; next } on && /^ *- / { sub(/^ *- +/, ""); print }' \
+    | sed -E "s/^[\"'](.*)[\"']\$/\\1/; s/^(.+) \\(until ([0-9]{4}-[0-9]{2}-[0-9]{2})\\): *([^ ].*)\$/\\1	\\2	\\3/"
+}
+
 _loc_not_source() { # $1 = root, $2 = file; 0 when no person wrote it: binary, or marked as generated
   env LC_ALL=C grep -qI '' "$1/$2" 2>/dev/null || return 0
   # the mark opens the line or is about "this file": a script that says it writes generated files is source
@@ -69,7 +75,10 @@ run_loc_health() {
   fi
 
   local over="" near="" heavy="" skipped="" code com read_n=0 is_over is_near is_heavy
+  local exempt="" expired="" bad="" rules today glob till why
   local -a read_files=()
+  rules="$(_loc_exempt "$target")"; today="$(date +%F)"
+  bad="$(grep -v '	' <<<"$rules" || true)"; rules="$(grep '	' <<<"$rules" || true)"
   # a [[ =~ ]] match instead of a grep per file: forks were most of the run time
   shopt -s nocasematch
   for f in ${files[@]+"${files[@]}"}; do
@@ -83,6 +92,15 @@ run_loc_health() {
     # only a file about to be reported pays for the forks that tell written from generated
     if (( is_over + is_near + is_heavy > 0 )) && _loc_not_source "$target" "$f"; then skipped+="$code	$f"$'\n'; continue; fi
     read_files+=("$f")
+    if (( is_over + is_near > 0 )) && [[ -n "$rules" ]]; then
+      while IFS='	' read -r glob till why; do
+        # shellcheck disable=SC2053  # a glob on purpose
+        [[ "$f" == $glob ]] || continue
+        if [[ "$till" < "$today" ]]; then (( is_over )) && expired+="$code	$f (until $till: $why)"$'\n'
+        else (( is_over )) && exempt+="$code	$f (until $till: $why)"$'\n'; is_over=0; is_near=0; fi
+        break
+      done <<<"$rules"
+    fi
     (( is_over )) && over+="$code	$f"$'\n'
     (( is_near )) && near+="$code	$f"$'\n'
     (( is_heavy )) && heavy+="$com	$f"$'\n'
@@ -101,6 +119,18 @@ run_loc_health() {
     _print_ranked "$over"
   else
     echo "  ok no files over $limit code lines"
+  fi
+  if [[ -n "$exempt" ]]; then
+    echo "  - exempt by decision: $(grep -c . <<<"${exempt%$'\n'}") file(s) over the limit (loc_exempt):"
+    _print_ranked "$exempt"
+  fi
+  if [[ -n "$expired" ]]; then
+    echo "  ! exemption ended, counted again:"
+    _print_ranked "$expired"
+  fi
+  if [[ -n "$bad" ]]; then
+    echo "  ! loc_exempt line(s) not read, each needs \"- <file> (until YYYY-MM-DD): <reason>\":"
+    while IFS= read -r f; do echo "      $f"; done <<<"$bad"
   fi
   if [[ -n "$near" ]]; then
     echo "  - $(printf '%s' "$near" | grep -c .) file(s) near the limit ($warn to $limit code lines), plan the split:"
@@ -125,9 +155,9 @@ run_loc_health() {
   if [[ "$over_n" -gt 0 || "$heavy_n" -gt 0 ]]; then
     [[ "$over_n" -gt 0 ]] && echo "ALERT: files above the $limit-line rule -- consider splitting the largest."
     [[ "$heavy_n" -gt 0 ]] && echo "ALERT: comment-heavy files -- trim to WHY-only notes, move explanations to docs/."
-    echo "  Advisory only -- this never blocks. Per-repo limit: loc_limit in CLAUDE.md preship config."
+    echo "  Advisory only -- this never blocks. Per-repo limit: loc_limit in CLAUDE.md preship config; a file the owner keeps long: loc_exempt there."
   else
-    echo "ok loc-health: every file within the $limit-line rule, no comment-heavy files"
+    echo "ok loc-health: every file within the $limit-line rule$([[ -n "$exempt" ]] && echo ", or exempt by decision"), no comment-heavy files"
   fi
   exit 0
 }
