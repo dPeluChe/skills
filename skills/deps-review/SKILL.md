@@ -88,6 +88,9 @@ table (tool, ecosystem, what it read, result):
   the repo: pass `-r <requirements file>`, or not assessed. They send the dependency list to an advisory service;
   that is the accepted cost. Classify each flagged package as runtime, dev/build or unclassified,
   with its chain, and report the counts apart.
+- **A clean audit can be early**: a maintainer publishes in the package's own repository first, and the audit may not
+  have it yet. For the direct runtime dependencies and every package that `overrides` or `resolutions`
+  pins, follow "Advisories of the package's own repository" in `references/ecosystems.md`.
 - Known compromised versions (D6): `canary scan <path>` if canary is installed (it matches lockfiles
   and installed trees against recorded supply-chain attacks and prints what it could not
   establish). Not installed: not assessed.

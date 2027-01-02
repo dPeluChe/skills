@@ -105,6 +105,7 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 | `repokit status` | which checks the repo declares |
 | `repokit run [check...]` | run lint, typecheck, test now |
 | `repokit gate [base]` | a branch: every rule and check, and whether it weakens one. On the default branch there is nothing to compare |
+| `repokit gate --all` | the whole tree, on the default branch or when there is no branch to compare: the notes of every rule, such as a workflow with no `permissions:`. It blocks nothing and runs no check |
 | `repokit docs` | links, paths and commands in docs that point at nothing |
 | `repokit orphans` | files nobody names, imports or loads (check before reporting one as dead) |
 | `repokit doctor --lint` | proves the lint really sees a planted error of each kind |
@@ -113,7 +114,7 @@ Use the repo's own commands through repokit where it is installed (`dPeluChe/rep
 **No trust step protects a fresh clone.** `repokit trust` is only for the hooks: until the owner
 gives it, a commit or a push runs no command of the repo. `repokit run` and `repokit gate` run them
 at once, trusted or not. Read the commands in `.repokit.yml` first, under the rule in `SKILL.md`
-about running a repo's code. `repokit gate --rules`, `docs`, `orphans` and `size` run none.
+about running a repo's code. `repokit gate --rules`, `gate --all`, `docs`, `orphans` and `size` run none.
 
 **No repokit on the machine**: install it apart, in a throwaway folder. `REPOKIT_BIN=<scratch>/bin`
 with its `install.sh` only puts the binary there; `repokit install` is what registers the hooks
@@ -177,7 +178,10 @@ One row per repo in the table of `report.md`, section 2:
   it from one that only reads its data. For the first: started before the code it watches,
   configured from the environment, an event seen to arrive, a service that is down does not
   break the app, one SDK version across repos. Use the service's own doctor command when it has
-  one. Not used at all is a suggestion, not a finding. What its setup lets through is in
+  one, after reading whether it sends events: many do. Without sending any, `curl` the public page
+  and the scripts it loads: the DSN is there, `environment` says production, `release` is the
+  version that is live, and the `.map` files answer 404. That proves the setup, not that an event
+  arrives: say which of the two you checked. Not used at all is a suggestion, not a finding. What its setup lets through is in
   `checklist.md`, Observability and logs.
 - **Protected branches**: `gh api --paginate repos/<o>/<r>/rulesets` and the detail of each (who may bypass,
   required checks, merge methods) before writing "unprotected". The older

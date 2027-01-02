@@ -126,6 +126,21 @@ Hand screens to `ui-review` (rendered pass at phone and desktop widths) and rout
 - A shared secret as an argument of a public function is the only lock on it, and every caller has to
   hold it: make it an internal function, or check identity. It reaches the logs when the function
   logs it, returns it or puts it in an error.
+- **Read only when the deployment is production**, which is often the only one. Look at
+  `CONVEX_DEPLOYMENT` and `CONVEX_DEPLOY_KEY` first (`prod:` in front), and never print the key. `npx convex deploy`
+  publishes, `npx convex dev` pushes the functions to its deployment and may ask to make one, `npx convex run` runs
+  a function that can write, and `npx convex import` and `env set` change it. None of them runs, and an e2e
+  suite that writes there is "not run (production)".
+- **Every public function, one by one.** `grep -rnE '= (query|mutation|action|httpAction)\(' convex`, without
+  `_generated`, plus the wrappers of the project (`authedMutation`): anybody with the URL can call them.
+  List for each one: does it ask who calls (`ctx.auth`, or the helper of the project), which role, and
+  **whether the row belongs to the caller**. A role is not enough: a mutation for staff that takes an
+  `id` must compare the owner of that row with the user of the session. Compare it with its
+  sisters, since the one that forgot is next to three that do it. No check at all is a finding
+  unless the data is public on purpose.
+- Also in those files: `Math.random` for a draw, a code or an invitation (use `crypto.getRandomValues` in an
+  action), a role given by a constant such as one email address, and functions for tests or seeds that
+  travel to production, `internal*` ones too.
 - Files in `_storage` have a row that says who owns them, a quota per tenant, and go when it does.
 
 ## Content loaders
