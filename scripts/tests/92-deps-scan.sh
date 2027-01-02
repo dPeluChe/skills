@@ -274,9 +274,9 @@ else nope "deps-scan: nested packages (got: $got, see $TMP/ds16.log)"; fi
 
 # ── A3: a page a visitor can open, not a note about privacy ──
 DA="$TMP/deps-privacy"; m=""
-priv() { # $1 = name, $2 = file, $3 = what the A3 line has to say
+priv() { # $1 = name, $2 = file, $3 = what the A3 line has to say, $5 = the framework
   mkdir -p "$DA/$1/src" "$(dirname "$DA/$1/$2")"
-  printf '{ "name": "p", "dependencies": { "react": "19.0.0" } }\n' > "$DA/$1/package.json"
+  printf '{ "name": "p", "dependencies": { "%s": "19.0.0" } }\n' "${5:-react}" > "$DA/$1/package.json"
   printf 'export const A = 1;\n' > "$DA/$1/src/index.jsx"; printf '%s\n' "${4:-export const x = 1;}" > "$DA/$1/$2"
   "$FLOWKIT" deps-scan "$DA/$1" > "$TMP/ds-priv.log" 2>&1 || true
   grep -qF -- "$3" "$TMP/ds-priv.log" || m+=" $1"
@@ -299,6 +299,15 @@ priv nuxtlayout layouts/privacy.vue 'x A3 no privacy page'
 priv astrolayout src/layouts/privacy.astro 'x A3 no privacy page'
 priv remix app/routes/privacy/route.tsx 'ok A3 privacy page: . has app/routes/privacy/route.tsx'
 priv expo app/privacy.tsx 'ok A3 privacy page: . has app/privacy.tsx'
+for f in app/privacy.js app/privacy.ts src/app/legal/privacy.jsx app/privacy/index.js; do n="expo${f//[^a-z]/}"; priv "$n" "$f" "ok A3 privacy page: . has $f" "" expo; done
+priv nextonly app/privacy.tsx 'x A3 no privacy page' "" next
+priv nextcomp app/privacy/PrivacyPage.tsx 'x A3 no privacy page' "" next
+priv nextjspage 'src/app/(legal)/privacy/page.js' 'ok A3 privacy page' "" next
+priv nextpages src/pages/privacy.tsx 'ok A3 privacy page' "" next
+for f in default PrivacyBanner actions; do priv "remix$f" "app/routes/privacy/$f.tsx" 'x A3 no privacy page' "" react; done
+priv remixflat app/routes/legal.privacy.tsx 'ok A3 privacy page' "" react
+priv remixold app/routes/legal/privacy.tsx 'ok A3 privacy page' "" react
+priv remixts app/routes/privacy/actions.ts 'x A3 no privacy page' "" react
 priv script public/privacy/index.js 'x A3 no privacy page'
 priv kit src/routes/privacy/+page.svelte 'ok A3 privacy page: . has src/routes/privacy/+page.svelte'
 priv nextpage app/privacy/page.js 'ok A3 privacy page: . has app/privacy/page.js'

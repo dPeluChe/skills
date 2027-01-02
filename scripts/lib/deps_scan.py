@@ -44,8 +44,7 @@ PAGE_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|astro|html?)$", re.I)
 ROUTES = re.compile(r"(^|/)(pages|routes)/", re.I)
 # not a page: the endpoints and loaders of SvelteKit and Remix, and the layouts of Nuxt and Astro
 BESIDE_PAGE = re.compile(r"/(\+(?!page[.@])[^/]*|\+page[^/]*\.[jt]s|[^/]*\.server\.[jt]sx?|(layout|loading|error)\.[jt]sx?)$|/layouts/")
-# Next gives names of its own to the files of app/ (route, default, forbidden...), and only page is one; Remix has app/routes/
-IN_APP = re.compile(r"/app/(?!(.*/)?routes/)(.*/)?([^/]+)\.[jt]sx$")
+IN_APP = re.compile(r"/app/(routes/)?(.*/)?([^/]+)\.[jt]s(x?)$")
 PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`](?!\w+://)([\w/:*?()\[\]$-]*(?:%s)[\w/:*?()\[\]$-]*)["'`]""" % PRIVACY.pattern, re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
@@ -54,8 +53,19 @@ CHAT_HINT = re.compile(r"\b(useChat|chatbot|ChatWidget|role:\s*[\"']assistant[\"
 A1_RANK = {"client": 0, "server": 1, "env": 2}
 
 
-def privacy_page(rel):
-    """Whether this path is a page about privacy that the app can serve."""
+def app_page(m, deps):
+    """Whether a script of app/ is a page. Each framework names its own, and next to them it keeps the rest of the code."""
+    routes, folder, name, x = m.groups()
+    if "next" in deps and "expo" not in deps:
+        return name == "page"
+    said = bool(PRIVACY.search(name))
+    if routes:  # Remix: routes/privacy.tsx, or routes/privacy/route.tsx with its components beside
+        return name in ("route", "index") or said and (not folder or name == name.lower())
+    return name in ("page", "index") or said and (x != "" or "expo" in deps)
+
+
+def privacy_page(rel, deps=()):
+    """Whether this path of a project with these dependencies is a page about privacy that it can serve."""
     if not PRIVACY.search(rel):
         return False
     served = SERVED.search(rel)
@@ -65,21 +75,21 @@ def privacy_page(rel):
         return False
     in_app = IN_APP.search("/" + rel)
     if in_app:
-        return in_app.group(3) in ("page", "index") or bool(PRIVACY.search(in_app.group(3)))
+        return "/api/" not in "/" + rel and app_page(in_app, deps)
     if PAGE_FILE.search(rel):
         return True
     if not served:
         return False
     if rel.lower().endswith((".md", ".mdx", ".pdf", ".txt", ".json", ".yml", ".yaml")):
         return True
-    # a script is a page by its path in a folder of routes, and in app/ by its name too; elsewhere it is code about privacy
+    # a script is a page by its path in a folder of routes; elsewhere it is code about privacy
     if not rel.endswith((".ts", ".js")) or "/api/" in "/" + rel:
         return False
     folder, name = os.path.split(rel)
     routes = ROUTES.search(rel)
     if routes:
         return bool(PRIVACY.search(rel[routes.end():])) and not re.match(r"use[A-Z]|_", name)
-    return bool(PRIVACY.search(folder)) and (name[:-3] in ("page", "index") if served.group(2).lower() == "app" else served.group(2).lower() == "content")
+    return bool(PRIVACY.search(folder)) and served.group(2).lower() == "content"
 
 
 def packages(md):
@@ -288,7 +298,7 @@ class Scan:
         """A checks for one project: its own files and dependencies, never a sibling's."""
         deps, label = self.apps.get(proj, set()), self.rel(proj)
         seen, fonts, chat = {}, [], []
-        privacy = next((self.rel(p) for p in files if privacy_page(self.rel(p))), None)
+        privacy = next((self.rel(p) for p in files if privacy_page(os.path.relpath(p, proj), deps)), None)
         for p in files:
             r = self.rel(p)
             if not (p.endswith(SOURCE_EXT) or ENV_FILE.search(r)):
