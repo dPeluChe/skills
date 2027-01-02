@@ -74,7 +74,11 @@ A `test run` row is one test typed by hand again and again: a **tool** is a name
 script for it (a make target or a `package.json` script named after the test). Whole-suite runs never show up.
 
 Group rows that are the same job written differently: five inline programs that all read the
-same results file are one tool with flags, not five. When a key is too short to tell the job, ask
+same results file are one tool with flags, not five. A `temp scripts` row already is such a
+group: scripts with other names that use the same module of the repo, URL or database file.
+
+Before proposing a tool around a runner or CLI the repo already uses, check the `--help` of the
+version installed there: an option it has (a parallel test run, a JSON output) is the proposal. When a key is too short to tell the job, ask
 the user what it did, or rerun the scan with a narrower DIR or `--days`. A row inside the window
 keeps showing after its tool lands, until those sessions age out; mark it built in the report.
 

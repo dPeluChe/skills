@@ -46,7 +46,7 @@ def without_heredocs(cmd):
     return "\n".join(keep)
 
 
-def segments(cmd):
+def segments(cmd, control=CONTROL):
     """Command segments split on shell control operators outside quotes and backslash escapes."""
     out, cur, q, i = [], [], "", 0
     while i < len(cmd):
@@ -59,7 +59,7 @@ def segments(cmd):
         elif c in "'\"":
             q = c
         else:
-            m = CONTROL.match(cmd, i)
+            m = control.match(cmd, i)
             if m:
                 out.append("".join(cur)); cur = []; i = m.end()
                 continue

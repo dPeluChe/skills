@@ -246,3 +246,47 @@ assert covered("t:\n\tpytest tests/integration/test_checkout_payment_flow.py\n",
 PY
 then ok "prompt tools: test-run keys survive heredocs, escaped pipes, cargo flag values and long filters; vitest project labels are read"
 else nope "prompt tools: test-run key edge cases wrong"; fi
+
+# a temp script is seen wherever a command starts it, and never inside a heredoc that is only text
+if python3 -I - "$REPO_DIR/scripts/lib" <<'PY'
+import sys; sys.path.insert(0, sys.argv[1]); from tools_scan import keys_for_cmd
+k = lambda c: [x[1] for x in keys_for_cmd(c.replace("T/", "/tmp/c/scratchpad/")) if x[0] == "temp script"]
+both = ["a.py", "b.py"]
+assert k("(python3 T/a.py 4) & (python3 T/b.py 5) & wait") == both
+assert k("cd x 2>&1\npython3 T/a.py\nbash -x T/b.py") == both
+assert k("S=T/\n(python3 $S/a.py 4) &\nuv run ${S}/b.py") == both
+assert k("cd T/ && python3 a.py | tail; T/b.py") == both
+assert k("cat > T/a.py <<'E'\nprint(1)\nE\nfor i in 1 2; do bun run T/b.py $i; done") == both[1:]
+assert k("cat > T/n.md <<'E'\npython3 T/a.py\nE") == k("cat T/a.py") == k("rm -f T/a.py") == k("cd src && python3 a.py") == []
+assert k("T=/tmp/c; S=$T/x\npython3 $S/a.py; cd $S; python3 b.py") == both
+assert "hunter" not in str(keys_for_cmd("K=hunter2; curl -s localhost:80/$K; curl -s http://localhost:80/$K; python3 -c \"print('$K')\""))
+assert keys_for_cmd("echo x\npython3 - <<'E'\nimport os\nprint(rows)\nE\nsqlite3 a.db") == [("inline python", "print(rows)"), ("db query", "sqlite3 a.db")]
+PY
+then ok "prompt tools: temp scripts on any line, in parentheses, in the background, through a variable, after cd or by path are counted; text in a heredoc is not"
+else nope "prompt tools: a way to run a temp script is missed"; fi
+
+# scripts with other names on one source are one row; two are not, nor a placeholder url, nor a tool of a sub-repo
+TG_HOME="$TMP/tg-home"; TG_REPO="$TMP/tg/app"; make_repo "$TG_REPO"; make_repo "$TG_REPO/sub"
+mkdir -p "$TG_REPO/src"; echo x > "$TG_REPO/src/state.ts"; echo x > "$TG_REPO/src/pair.ts"; echo x > "$TG_REPO/sub/own.sh"
+git -C "$TG_REPO" add src; git -C "$TG_REPO/sub" add own.sh
+python3 -I - "$TG_HOME" "$(cd "$TG_REPO" && pwd -P)" <<'PY'
+import json, os, re, sys
+home, repo = sys.argv[1:3]
+d = os.path.join(home, ".claude", "projects", re.sub(r"[^A-Za-z0-9-]", "-", repo)); os.makedirs(d)
+def write(name, text): return ("Write", {"file_path": "/tmp/c/scratchpad/" + name, "content": text})
+def bash(cmd): return ("Bash", {"command": cmd})
+uses = [write("one.ts", "import { s } from '%s/src/state.ts'\nfetch('http://x/')" % repo), write("two.ts", "import('../src/state')\nfetch('http://x/')"),
+        bash("cat > /tmp/c/scratchpad/three.mjs <<'E'\nconst s = require('%s/src/state')\nfetch('http://x/')\nE" % repo),
+        write("p1.ts", "import a from './src/pair'"), write("p2.ts", "import a from './src/pair'")]
+uses += [bash("bash /tmp/c/scratchpad/wt/own.sh")] * 6
+uses += [write("u%d.py" % i, "get('https://user:MARKER@api.acme.dev/v1/items/%d?key=MARKER')" % i) for i in range(3)]
+with open(os.path.join(d, "s1.jsonl"), "w") as f:
+    for n, i in uses:
+        f.write(json.dumps({"cwd": repo, "timestamp": "2026-12-01T10:00:00Z", "message": {"content": [{"type": "tool_use", "name": n, "input": i}]}}) + "\n")
+PY
+(cd "$TG_REPO" && FLOWKIT_AGENT_HOME="$TG_HOME" "$FLOWKIT" prompt tools) > "$TMP/tg.log" 2>&1
+if grep -qE 'temp scripts todo +3 scripts \(one.ts, three.mjs, two.ts\) on src/state.ts' "$TMP/tg.log" \
+   && grep -qE '3 scripts \(u0.py, u1.py, u2.py\) on api.acme.dev/v1/items/<id>' "$TMP/tg.log" \
+   && ! grep -qE 'MARKER|src/pair|own.sh| x/' "$TMP/tg.log"; then
+  ok "prompt tools: three temp scripts on one module or url are one row; two are not, nor a placeholder url, nor a sub-repo's own script"
+else nope "prompt tools: scripts on the same source (see $TMP/tg.log)"; fi
