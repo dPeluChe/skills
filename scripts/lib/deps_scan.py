@@ -75,7 +75,7 @@ def privacy_page(rel, deps=()):
         return False
     in_app = IN_APP.search("/" + rel)
     if in_app:
-        return "/api/" not in "/" + rel and app_page(in_app, deps)
+        return "/api/" not in "/" + rel and "+api." not in rel and app_page(in_app, deps)
     if PAGE_FILE.search(rel):
         return True
     if not served:

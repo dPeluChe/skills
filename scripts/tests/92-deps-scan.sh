@@ -300,6 +300,7 @@ priv astrolayout src/layouts/privacy.astro 'x A3 no privacy page'
 priv remix app/routes/privacy/route.tsx 'ok A3 privacy page: . has app/routes/privacy/route.tsx'
 priv expo app/privacy.tsx 'ok A3 privacy page: . has app/privacy.tsx'
 for f in app/privacy.js app/privacy.ts src/app/legal/privacy.jsx app/privacy/index.js; do n="expo${f//[^a-z]/}"; priv "$n" "$f" "ok A3 privacy page: . has $f" "" expo; done
+priv expoapi app/privacy+api.ts 'x A3 no privacy page' "" expo
 priv nextonly app/privacy.tsx 'x A3 no privacy page' "" next
 priv nextcomp app/privacy/PrivacyPage.tsx 'x A3 no privacy page' "" next
 priv nextjspage 'src/app/(legal)/privacy/page.js' 'ok A3 privacy page' "" next
