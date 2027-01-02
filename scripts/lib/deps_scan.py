@@ -42,8 +42,10 @@ NOT_A_PAGE = re.compile(r"(^|/)(docs?|research|tests?|__tests__|e2e|__fixtures__
 SERVED = re.compile(r"(^|/)(app|pages|routes|public|static|content)/", re.I)
 PAGE_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|astro|html?)$", re.I)
 ROUTES = re.compile(r"(^|/)(pages|routes)/", re.I)
-# files of a route that are not its page: endpoints, loaders and layouts of SvelteKit, Remix and Next
-BESIDE_PAGE = re.compile(r"/(\+(?!page[.@])[^/]*|\+page[^/]*\.[jt]s|[^/]*\.server\.[jt]sx?)$|/app/(.*/)?(layout|loading|error|not-found|template)\.[jt]sx?$")
+# not a page: the endpoints and loaders of SvelteKit and Remix, and the layouts of Nuxt and Astro
+BESIDE_PAGE = re.compile(r"/(\+(?!page[.@])[^/]*|\+page[^/]*\.[jt]s|[^/]*\.server\.[jt]sx?|(layout|loading|error)\.[jt]sx?)$|/layouts/")
+# Next gives names of its own to the files of app/ (route, default, forbidden...), and only page is one; Remix has app/routes/
+IN_APP = re.compile(r"/app/(?!(.*/)?routes/)(.*/)?([^/]+)\.[jt]sx$")
 PRIVACY_ROUTE = re.compile(r"""\bpath\s*[=:]\s*\{?\s*["'`](?!\w+://)([\w/:*?()\[\]$-]*(?:%s)[\w/:*?()\[\]$-]*)["'`]""" % PRIVACY.pattern, re.I)
 CLIENT_SECRET = re.compile(r"\b((?:NEXT_PUBLIC_|VITE_|EXPO_PUBLIC_|REACT_APP_|PUBLIC_|NUXT_PUBLIC_|GATSBY_)[A-Z0-9_]*"
                            r"(?:SECRET|PRIVATE|API_?KEY|TOKEN|PASSWORD|PASSWD|SERVICE_ROLE|ACCESS_KEY)[A-Z0-9_]*)\b")
@@ -61,6 +63,9 @@ def privacy_page(rel):
         return False
     if BESIDE_PAGE.search("/" + rel):
         return False
+    in_app = IN_APP.search("/" + rel)
+    if in_app:
+        return in_app.group(3) in ("page", "index") or bool(PRIVACY.search(in_app.group(3)))
     if PAGE_FILE.search(rel):
         return True
     if not served:
